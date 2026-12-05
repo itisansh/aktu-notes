@@ -22,6 +22,14 @@ Run `npm test` for backend checks. Credentials stay in `.env`, which Git ignores
 
 Repository: [itisansh/aktu-notes](https://github.com/itisansh/aktu-notes). Deployment and domain binding are pending.
 
+| Purpose | Production address |
+| --- | --- |
+| APK download, app information and privacy policy | `https://aktunotes.itsansh.xyz` |
+| Render backend: `APP_URL` and mobile `EXPO_PUBLIC_API_URL` | `https://api.aktunotes.itsansh.xyz` |
+| Resend `EMAIL_FROM` | `noreply@aktunotes.itsansh.xyz` |
+
+Before the custom API domain is connected, use the actual Render `https://SERVICE.onrender.com` address for both API variables. The Google redirect must use that same backend origin plus `/api/auth/callback/google`. Change all three together when switching domains. Keep `APP_URL=http://localhost:3000` for local backend development.
+
 ## Module 2 — Catalogue
 
 Run `npm run setup:catalogue` once per database to create validated collections and indexes. Existing incompatible collections are left unchanged and reported for review.
@@ -40,13 +48,13 @@ No public write endpoints are exposed. Admin editing, file validation and subjec
 
 ## Module 3 — Authentication
 
-- Domain: `itsansh.xyz` (DNS and Render binding not yet checked).
+- Website: `https://aktunotes.itsansh.xyz`; backend: `https://api.aktunotes.itsansh.xyz` (deployment and DNS binding still pending verification).
 - Login: verified email/password plus Google OAuth2/OpenID Connect using Better Auth.
 - Email service: Resend, for verification and password-reset emails.
-- Proposed sender: `AKTU Notes <noreply@mail.itsansh.xyz>`; verify that subdomain in Resend before sending. Use Resend's exact DNS records, with email link tracking disabled for authentication emails.
-- Set `APP_URL=https://itsansh.xyz` in production, keeping localhost for local development.
+- Sender: `noreply@aktunotes.itsansh.xyz`; verify `aktunotes.itsansh.xyz` in Resend before sending. Use Resend's exact DNS records, with email link tracking disabled for authentication emails.
+- Set `APP_URL=https://api.aktunotes.itsansh.xyz` in production, keeping localhost for local development.
 - Add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `RESEND_API_KEY` privately in `.env` and Render environment settings. Never commit them or paste them in chat.
-- Create a Google **Web application** OAuth client. Local redirect: `http://localhost:3000/api/auth/callback/google`. Production redirect: `https://itsansh.xyz/api/auth/callback/google` after connecting that domain to the backend.
+- Create a Google **Web application** OAuth client. Local redirect: `http://localhost:3000/api/auth/callback/google`. Production redirect: `https://api.aktunotes.itsansh.xyz/api/auth/callback/google` after connecting that domain to the backend.
 - Set `BETTER_AUTH_SECRET` to a random value of at least 32 characters. Production requires HTTPS and configured Google and Resend credentials.
 
 The backend includes sessions, verification emails, password reset, session revocation and rate limits. Missing provider credentials disable that sign-in method locally. Real Google sign-in and Resend delivery still need credentials and end-to-end validation.

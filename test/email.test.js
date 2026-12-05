@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEmailSender, emailSettings, inspectEmailDomain } from '../src/services/email.service.js';
 
-const env = { RESEND_API_KEY: 'test-only-key', EMAIL_FROM: 'AKTU Notes <noreply@mail.itsansh.xyz>' };
+const env = { RESEND_API_KEY: 'test-only-key', EMAIL_FROM: 'noreply@aktunotes.itsansh.xyz' };
 
 test('email stays disabled without both settings and rejects malformed senders', () => {
   assert.equal(emailSettings({ RESEND_API_KEY: 'test-only-key' }).ready, false);
@@ -30,7 +30,7 @@ test('domain check handles pagination and requires verification, sending and dis
   const client = { domains: {
     list: async options => {
       pages++;
-      return { data: { has_more: !options.after, data: options.after ? [{ id: 'sender', name: 'mail.itsansh.xyz' }] : [{ id: 'other', name: 'itsansh.xyz' }] } };
+      return { data: { has_more: !options.after, data: options.after ? [{ id: 'sender', name: 'aktunotes.itsansh.xyz' }] : [{ id: 'other', name: 'itsansh.xyz' }] } };
     },
     get: async id => {
       assert.equal(id, 'sender');
