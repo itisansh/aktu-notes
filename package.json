@@ -7,6 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
+    "check:email": "node --env-file=.env src/scripts/check-email.js",
     "check:auth": "node --env-file=.env src/scripts/check-auth.js",
     "setup:catalogue": "node --env-file=.env src/scripts/setup-catalogue.js",
     "check:catalogue": "node --env-file=.env src/scripts/check-catalogue.js",

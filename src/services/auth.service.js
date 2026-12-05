@@ -1,7 +1,7 @@
 import { betterAuth } from 'better-auth';
 import { mongodbAdapter } from '@better-auth/mongo-adapter';
 import { expo } from '@better-auth/expo';
-import { Resend } from 'resend';
+import { createEmailSender, emailSettings } from './email.service.js';
 
 /**
  * Validates authentication environment variables and returns active provider flags.
@@ -18,7 +18,7 @@ export function authSettings(env = process.env) {
   if (url.username || url.password || url.search || url.hash || url.pathname !== '/') {
     throw new Error('APP_URL must be an origin.');
   }
-  const emailReady = Boolean(env.RESEND_API_KEY && env.EMAIL_FROM);
+  const emailReady = emailSettings(env).ready;
   const googleReady = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
   if (env.NODE_ENV === 'production' && (!emailReady || !googleReady)) {
     throw new Error('Configure Resend and Google before production.');
@@ -31,12 +31,7 @@ export function authSettings(env = process.env) {
  */
 export function createAuth(db, client, env = process.env, sendMail) {
   const settings = authSettings(env);
-  const mailer = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
-  const send = sendMail || (async ({ to, subject, text }) => {
-    if (!mailer) throw new Error('Email delivery is not configured.');
-    const result = await mailer.emails.send({ from: env.EMAIL_FROM, to, subject, text });
-    if (result.error) throw new Error('Email delivery failed. Please retry.');
-  });
+  const send = sendMail || createEmailSender(env);
   const email = (subject) => async ({ user, url }) =>
     send({
       to: user.email,

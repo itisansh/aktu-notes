@@ -53,6 +53,16 @@ The backend includes sessions, verification emails, password reset, session revo
 
 Run `npm run check:auth` for the integration check. It creates a temporary account in a separate `<database>_auth_test` database, captures emails locally, checks verification/reset/session behavior and removes that account afterwards.
 
+## Module 4 — Email
+
+- Add `RESEND_API_KEY` and `EMAIL_FROM` to the backend `.env`; `.env.example` has the proposed sender.
+- Run `npm run check:email` to validate local email settings without sending mail or accessing Resend.
+- Verify the exact sender domain/subdomain in Resend and disable open/click tracking for authentication links.
+- Optional: `npm run check:email -- --remote` reads domain status from Resend. A sending-only key cannot read domain settings; check the dashboard instead of broadening your production key's permissions.
+- `npm run check:auth` exercises the Express routes, email links and app redirects with captured test messages. Actual inbox delivery and Google sign-in still require a manual test after configuration.
+
+The design reference is in `artifacts/`; the actual React Native app is in `mobile/`. The backend follows the shared `routes → controllers → services`, `models`, `middlewares`, `database`, `scripts` and `utils` folders.
+
 ### Mobile app
 
 1. In `mobile`, run `npm ci`.
