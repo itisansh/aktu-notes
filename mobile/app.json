@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "AKTU Notes", "slug": "aktu-notes", "scheme": "aktunotes",
+    "version": "0.1.0", "orientation": "portrait", "userInterfaceStyle": "light",
+    "ios": { "bundleIdentifier": "xyz.itsansh.aktunotes" },
+    "android": { "package": "xyz.itsansh.aktunotes" },
+    "plugins": ["expo-secure-store", "expo-web-browser"]
+  }
+}
