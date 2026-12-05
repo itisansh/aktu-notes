@@ -64,15 +64,17 @@
   html[data-theme="dark"] .setrow .tile{color:var(--text)}
   html[data-theme="dark"] .badge.sample, html[data-theme="dark"] .empty-note{border-color:rgba(255,255,255,.25)}
   html[data-theme="dark"] .progressbar, html[data-theme="dark"] .reader-progress{background:rgba(255,255,255,.12)}
-  html[data-theme="dark"] .tabbar{background:rgba(24,25,29,.5); border:1px solid rgba(255,255,255,.16); box-shadow:0 14px 34px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.12)}
-  html[data-theme="dark"] .tabbar::before{background:linear-gradient(115deg, rgba(255,255,255,.10), rgba(255,255,255,0) 42%)}
-  html[data-theme="dark"] .tabbar button{color:#9CA3AF}
-  html[data-theme="dark"] .tabbar button.on{color:#FFFFFF; background:rgba(255,255,255,.14); box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
-  html[data-theme="dark"] .tabbar.pressing button.on{background:transparent; box-shadow:none}
-  html[data-theme="dark"] .lens{background:rgba(44,45,51,.85); border-color:rgba(255,255,255,.2); box-shadow:0 8px 20px rgba(0,0,0,.5)}
-  html[data-theme="dark"] .lens-bar .ltab{color:#CFD3DA}
+  html[data-theme="dark"] .tabbar{background:rgba(30,30,30,.55); -webkit-backdrop-filter:blur(22px) saturate(160%); backdrop-filter:blur(22px) saturate(160%); box-shadow:0 16px 38px rgba(0,0,0,.58), 0 0 0 1px rgba(255,255,255,.04), inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(255,255,255,.04)}
+  html[data-theme="dark"] .tabbar.collapsed{background:rgba(26,26,28,.68); -webkit-backdrop-filter:blur(26px) saturate(170%); backdrop-filter:blur(26px) saturate(170%)}
+  html[data-theme="dark"] .tabbar::before{background:linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,0) 45%)}
+  html[data-theme="dark"] .tabbar::after{background:linear-gradient(135deg, rgba(255,255,255,.35) 0%, rgba(255,220,180,.14) 45%, rgba(255,255,255,.05) 100%)}
+  html[data-theme="dark"] .tabbar button{color:rgba(255,255,255,.60)}
+  html[data-theme="dark"] .tabbar button.on{color:#FFFFFF}
+  html[data-theme="dark"] .tab-indicator{background:rgba(255,255,255,.18); border-color:rgba(255,255,255,.22); box-shadow:inset 0 1px 0 rgba(255,255,255,.26), 0 4px 14px rgba(0,0,0,.28)}
+  html[data-theme="dark"] .lens{background:rgba(48,50,58,.72); border-color:rgba(255,255,255,.34); box-shadow:0 14px 32px rgba(0,0,0,.58), 0 0 0 1px rgba(255,255,255,.08), inset 0 1px 0 rgba(255,255,255,.35)}
+  html[data-theme="dark"] .lens-bar .ltab{color:rgba(255,255,255,.72)}
   html[data-theme="dark"] .lens-bar .ltab.hot{color:#FFFFFF}
-  html[data-theme="dark"] .lens-glare{background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,0) 55%)}
+  html[data-theme="dark"] .lens-glare{background:linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,0) 58%)}
   @media (max-width:900px){ .stage{order:-1} }
   /* ---------- side panel ---------- */
   .side h1{font-size:27px; line-height:1.15; margin:0 0 10px; font-weight:800; letter-spacing:-.02em}
@@ -375,103 +377,128 @@
   .sheet .field input{width:100%; background:var(--card); border:1px solid var(--line); border-radius:11px; padding:11px 12px; font-size:14px; font-family:inherit; color:var(--text)}
   .sheet-err{color:#B91C1C !important; font-size:12px !important; font-weight:700; margin:0 0 8px !important; text-align:left !important}
 
-  /* ---------- floating dashboard — dark glass bar + press-hold lens ---------- */
+  /* ---------- floating dashboard — liquid glass bar + sliding blob + press-hold lens ---------- */
   .tabbar{
-    position:absolute; left:12px; right:12px; bottom:16px; z-index:50;
-    height:68px; border-radius:34px;
+    position:absolute; left:50%; transform:translateX(-50%); bottom:12px; z-index:50;
+    width:calc(100% - 32px); height:72px; border-radius:36px;
     display:grid; grid-template-columns:repeat(4,1fr); align-items:stretch;
     padding:5px;
-    /* LIGHT translucent glass over the live blur layer underneath.
-       No backdrop-filter is used anywhere on this page. The colour you see
-       inside the pill is the blurred (not mirrored) duplicate showing through. */
-    background:rgba(255,255,255,.38);
-    -webkit-backdrop-filter:blur(8px) saturate(160%);
-    backdrop-filter:blur(8px) saturate(160%);
-    border:1px solid rgba(255,255,255,.7);
+    background:rgba(255,255,255,.46);
+    -webkit-backdrop-filter:blur(18px) saturate(165%);
+    backdrop-filter:blur(18px) saturate(165%);
     box-shadow:
-      0 14px 34px rgba(15,17,21,.18),
-      0 3px 10px rgba(15,17,21,.10),
-      inset 0 1px 0 rgba(255,255,255,1),
-      inset 0 -1px 0 rgba(255,255,255,.55);
+      0 16px 36px rgba(15,17,21,.16),
+      0 3px 10px rgba(15,17,21,.08),
+      inset 0 1px 0 rgba(255,255,255,.95),
+      inset 0 -1px 0 rgba(255,255,255,.45);
+    transition:
+      width .42s cubic-bezier(.22,1.2,.36,1),
+      height .42s cubic-bezier(.22,1.2,.36,1),
+      border-radius .42s cubic-bezier(.22,1.2,.36,1),
+      padding .36s ease,
+      background .28s ease,
+      -webkit-backdrop-filter .28s ease,
+      backdrop-filter .28s ease;
     touch-action:none;
     user-select:none; -webkit-user-select:none;
   }
-  .tabbar::before{
-    content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
-    background:linear-gradient(115deg, rgba(255,255,255,.65) 0%, rgba(255,255,255,0) 42%);
+  .tabbar.collapsed{
+    width:72%; height:56px; border-radius:28px; padding:4px 8px;
+    background:rgba(255,255,255,.60);
+    -webkit-backdrop-filter:blur(24px) saturate(175%);
+    backdrop-filter:blur(24px) saturate(175%);
   }
+  /* Soft inner top highlight */
+  .tabbar::before{
+    content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:0;
+    background:linear-gradient(180deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 46%);
+  }
+  /* 1px gradient stroke rim: bright top-left -> subtle warm tint -> soft bottom-right */
+  .tabbar::after{
+    content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:4;
+    padding:1px;
+    background:linear-gradient(135deg, rgba(255,255,255,.95) 0%, rgba(255,236,210,.45) 45%, rgba(15,17,21,.09) 100%);
+    -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite:xor;
+    mask-composite:exclude;
+  }
+  /* Shared sliding liquid-blob capsule behind the active tab */
+  .tab-indicator{
+    position:absolute; top:5px; bottom:5px; left:0; z-index:0;
+    border-radius:999px; pointer-events:none;
+    background:rgba(232,234,237,.86);
+    border:1px solid rgba(255,255,255,.85);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.95), 0 4px 12px rgba(15,17,21,.08);
+    transform-origin:center center;
+    will-change:transform, width, left, opacity;
+    transition:opacity .18s ease, top .32s ease, bottom .32s ease;
+  }
+  .tabbar.collapsed .tab-indicator{top:6px; bottom:6px}
+  .tabbar.pressing .tab-indicator{opacity:0}
   .tabbar button{
     position:relative; z-index:1;
-    background:none; border:0; color:#6B7280; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
-    font-size:10px; font-weight:600; padding:5px 0 3px; border-radius:999px; min-height:0;
-    transition:opacity .24s ease, transform .32s cubic-bezier(.34,1.25,.5,1), color .18s ease, background .18s ease;
+    background:none; border:0; color:rgba(15,17,21,.58);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    font-size:11px; font-weight:500; padding:4px 0 3px; border-radius:999px; min-height:0;
+    transition:opacity .22s ease, transform .28s cubic-bezier(.34,1.25,.5,1), color .18s ease, gap .28s ease;
   }
-  .tabbar button svg{width:22px; height:22px}
-  .tabbar button.on{
-    color:#0F1115;
-    background:#E8EAED;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.9), inset 0 0 0 1px rgba(15,17,21,.05);
+  .tabbar button svg{width:23px; height:23px; transition:transform .28s cubic-bezier(.34,1.25,.5,1)}
+  .tabbar button .tab-label{
+    line-height:1.1; white-space:nowrap;
+    transition:opacity .22s ease, transform .26s ease, max-height .26s ease;
+    max-height:16px;
   }
+  .tabbar button.on{color:#0F1115; font-weight:800}
+  .tabbar button.on svg,
+  .tabbar button.on .tab-avatar{transform:scale(1.07)}
+  .tabbar button.passing{color:var(--text)}
+  .tabbar button.passing svg,
+  .tabbar button.passing .tab-avatar{transform:scale(1.16)}
+  .tabbar button.passing .tab-label{transform:scale(1.06)}
+  .tabbar.collapsed button{gap:0; padding:0}
+  .tabbar.collapsed button svg{transform:scale(.9)}
+  .tabbar.collapsed button.on svg{transform:scale(.98)}
+  .tabbar.collapsed button .tab-label{opacity:0; transform:translateY(4px); max-height:0; overflow:hidden}
   .tabbar .tab-avatar{
     width:24px; height:24px; border-radius:50%; flex:none;
     background:radial-gradient(circle at 32% 28%, #FDE68A, #D97706 78%);
     color:#231303; display:grid; place-items:center; font-size:11px; font-weight:800;
     border:1.5px solid rgba(255,255,255,.9);
+    transition:transform .28s cubic-bezier(.34,1.25,.5,1);
   }
-  /* While a finger is down the dashboard itself stays fully visible.
-     ONLY the tab currently sitting under the lens is hidden in the bar —
-     its magnified copy inside the lens is the single one you see, so
-     there is no double icon. Every other tab stays exactly where it was.
-     When the lens slides off a tab, the lens-under class is removed and
-     the tab eases back to normal (opacity + scale transition above). */
-  .tabbar.pressing button.on{background:transparent; box-shadow:none}
-  .tabbar button.lens-under{opacity:0; transform:scale(.55)}
+  .tabbar button.lens-under{opacity:0; transform:scale(.72)}
 
-  /* THE LENS — a small mirror bubble over the pill. This is the ONLY
-     place a mirror / magnification effect appears.
-     Inside it sits a copy of the bar's own tabs, scaled just 1.35x and
-     re-positioned every pointermove so the tab under your finger is gently
-     magnified. Shape is cylindrical / stadium: top and bottom edges are
-     straight, left and right ends are smoothly rounded semicircles
-     (border-radius = half the height, not 50%, so it is not an oval).
-     The only motion is a tiny breathing scale. No filter effects — a
-     plain transform keeps it light.
-     While held, the bar stays visible: only the single tab under the lens
-     is hidden in the bar itself (so that one icon never doubles), the
-     other tabs stay on show, and each tab eases back to normal as the
-     lens slides past it. */
+  /* PRESS-AND-HOLD / DRAG GLASS LENS — scales ~1.25x beyond bar edges with bright rim */
   .lens{
     position:absolute; top:50%; left:25%; z-index:3;
-    width:100px; height:74px; border-radius:37px;
-    transform:translate(-50%,-50%) scale(.55);
+    width:104px; height:80px; border-radius:40px;
+    transform:translate(-50%,-50%) scale(.72);
     opacity:0; pointer-events:none; overflow:hidden;
-    background:rgba(255,255,255,.88);
-    border:1px solid rgba(255,255,255,.95);
+    background:rgba(255,255,255,.82);
+    -webkit-backdrop-filter:blur(18px) saturate(180%);
+    backdrop-filter:blur(18px) saturate(180%);
+    border:1px solid rgba(255,255,255,.96);
     box-shadow:
-      0 8px 20px rgba(15,17,21,.16),
+      0 12px 28px rgba(15,17,21,.20),
+      0 0 0 1px rgba(255,235,205,.35),
       inset 0 1px 0 rgba(255,255,255,1);
-    transition:opacity .14s ease, transform .26s cubic-bezier(.34,1.3,.5,1);
+    transition:opacity .14s ease, transform .26s cubic-bezier(.34,1.35,.5,1);
+    will-change:transform, left, opacity;
   }
   .tabbar.pressing .lens{
     opacity:1;
-    transform:translate(-50%,-54%) scale(1);
-    animation:lensbreathe 3.2s ease-in-out infinite;
+    transform:translate(-50%,-54%) scale(var(--lens-sx, 1), var(--lens-sy, 1));
   }
-  @keyframes lensbreathe{
-    0%,100%{transform:translate(-50%,-54%) scale(1)}
-    50%{transform:translate(-50%,-54%) scale(1.025)}
-  }
-  @media (prefers-reduced-motion: reduce){ .tabbar.pressing .lens{animation:none} }
-  .lens-inner{position:absolute; left:0; top:0; transform-origin:0 0}
+  .lens-inner{position:absolute; left:0; top:0; transform-origin:0 0; will-change:transform}
   .lens-bar{
     display:grid; grid-template-columns:repeat(4,1fr); align-items:stretch;
-    height:68px; padding:5px;
+    height:72px; padding:5px;
   }
   .lens-bar .ltab{
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
-    color:#4B5563; font-size:10px; font-weight:600; border-radius:999px;
+    color:#4B5563; font-size:11px; font-weight:600; border-radius:999px;
   }
-  .lens-bar .ltab svg{width:22px; height:22px}
+  .lens-bar .ltab svg{width:23px; height:23px}
   .lens-bar .ltab.hot{color:#0F1115; font-weight:800}
   .lens-bar .ltab .tab-avatar{
     width:24px; height:24px; border-radius:50%;
@@ -481,7 +508,7 @@
   }
   .lens-glare{
     position:absolute; inset:0; border-radius:inherit; pointer-events:none;
-    background:linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0) 55%);
+    background:linear-gradient(180deg, rgba(255,255,255,.65), rgba(255,255,255,0) 56%);
   }
   .caption{color:var(--muted); font-size:12.5px; margin-top:14px; text-align:center; max-width:392px; line-height:1.55}
   .caption b{color:var(--text)}
@@ -1097,27 +1124,28 @@
           <button class="sheet-ghost" id="auth-close">Close</button>
         </div>
 
-        <!-- floating dashboard / bottom tab bar — press, hold and slide -->
+        <!-- floating dashboard / bottom tab bar — liquid glass pill + sliding capsule + press-hold lens -->
         <nav class="tabbar" id="tabbar" aria-label="App tabs">
+          <div class="tab-indicator" id="tab-indicator" aria-hidden="true"></div>
           <div class="lens" id="tab-lens" aria-hidden="true">
             <div class="lens-inner" id="lens-inner"></div>
             <div class="lens-glare"></div>
           </div>
           <button data-goto="home" class="on">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2 2.8 11.4c-.4.4-.1 1 .5 1H5v7.3c0 .6.4 1 1 1h4.2v-6.2h3.6v6.2H18c.6 0 1-.4 1-1v-7.3h1.7c.6 0 .9-.6.5-1L12 3.2Z"/></svg>
-            Home
+            <span class="tab-label">Home</span>
           </button>
           <button data-goto="sources">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.6-4.6"/></svg>
-            Browse
+            <span class="tab-label">Browse</span>
           </button>
           <button data-goto="library">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.2 8.2A2.8 2.8 0 0 1 8 5.4h8a2.8 2.8 0 0 1 2.8 2.8v.3H5.2v-.3ZM4 10.5h16V18a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-7.5Zm5.5 4.7a1.3 1.3 0 1 0 0 2.6h5a1.3 1.3 0 1 0 0-2.6h-5ZM8.6 3.4A1.6 1.6 0 0 1 10.2 2h3.6a1.6 1.6 0 0 1 1.6 1.4l.1.6H8.5l.1-.6Z"/></svg>
-            Library
+            <span class="tab-label">Library</span>
           </button>
           <button data-goto="profile">
             <span class="tab-avatar" aria-hidden="true">A</span>
-            Profile
+            <span class="tab-label">Profile</span>
           </button>
         </nav>
       </div>
@@ -1130,6 +1158,8 @@
   function scheduleMirror(){} function buildMirror(){}
 
   /* ---------------- navigation ---------------- */
+  var syncTabIndicator = function(){};
+  var expandTabBar = function(){};
   var screens = ["home","sources","years","subjects","notes","reader","stats","library","profile","pyqyears","pyqsubjects","pyqpapers"];
   function showScreen(name){
     screens.forEach(function(s){
@@ -1143,11 +1173,16 @@
     document.querySelectorAll(".switcher button").forEach(function(b){
       b.classList.toggle("on", b.getAttribute("data-goto")===name);
     });
+    expandTabBar();
+    syncTabIndicator(true);
     scheduleMirror();
     setTimeout(buildMirror, 60);
   }
   document.querySelectorAll("[data-goto]").forEach(function(el){
-    el.addEventListener("click", function(){ showScreen(el.getAttribute("data-goto")); });
+    el.addEventListener("click", function(e){
+      if(el.closest && el.closest("#tabbar") && e.detail !== 0) return;
+      showScreen(el.getAttribute("data-goto"));
+    });
   });
 
   /* ---------------- bot flow data: Source -> Year -> Subjects -> Notes ---------------- */
@@ -1489,66 +1524,138 @@
   });
   document.getElementById("reader-theme").addEventListener("click", function(){ readerDark = !readerDark; renderPage(); });
 
-  /* ---------------- floating bar lens — press, hold, slide ----------------
-     The lens holds a second copy of the bar's own tabs. While a pointer is
-     down it eases open and follows the finger; the copy inside is scaled
-     1.35x and shifted on every move so the tab under the finger stays
-     centred in the small bubble — a gentle magnification of the bar itself.
-     Transform-only, no filters, so it stays lightweight. Releasing the
-     pointer opens the tab the lens is sitting on. A plain tap still works:
-     down + up on the same tab just selects it.
-     The bar underneath is NOT hidden while pressing: only the one tab
-     under the lens is hidden in the bar (see .lens-under), all the other
-     tabs remain visible, and a tab returns smoothly to normal as soon as
-     the lens slides past it. */
+  /* ---------------- floating dashboard — spring liquid blob, press-hold lens & scroll collapse ---------------- */
   var tabbar = document.getElementById("tabbar");
+  var indicator = document.getElementById("tab-indicator");
   var lens = document.getElementById("tab-lens");
   var lensInner = document.getElementById("lens-inner");
-  var LENS_SCALE = 1.35, LENS_RX = 50, LENS_RY = 37;
+  var LENS_SCALE = 1.25, LENS_RX = 52, LENS_RY = 40;
   var tabTargets = ["home", "sources", "library", "profile"];
-  var lensIdx = 0, lensActive = false;
+  var tabButtons = tabbar ? Array.prototype.slice.call(tabbar.querySelectorAll("button")) : [];
+  var lensIdx = 0, lensActive = false, prevLensX = 0, wasCollapsedOnDown = false;
+  var indState = { x: 5, w: 72, vx: 0, targetX: 5, targetW: 72, raf: 0, ready: false };
+
+  function indicatorBoxFor(index){
+    if(!tabbar || !tabButtons[index]) return { x: 5, w: 72 };
+    var btn = tabButtons[index];
+    var collapsed = tabbar.classList.contains("collapsed");
+    var pad = collapsed ? Math.max(4, (btn.offsetWidth - 44) / 2) : 0;
+    return { x: btn.offsetLeft + pad, w: Math.max(36, btn.offsetWidth - pad * 2) };
+  }
+
+  function applyIndicator(x, w, vx){
+    if(!indicator) return;
+    var speed = Math.min(1, Math.abs(vx) / 22);
+    var sx = 1 + speed * 0.25;
+    var sy = 1 - speed * 0.08;
+    indicator.style.left = x.toFixed(2) + "px";
+    indicator.style.width = w.toFixed(2) + "px";
+    indicator.style.transform = "scaleX(" + sx.toFixed(3) + ") scaleY(" + sy.toFixed(3) + ")";
+    if(tabbar && speed > 0.12){
+      var center = x + w / 2;
+      tabButtons.forEach(function(b){
+        var bc = b.offsetLeft + b.offsetWidth / 2;
+        b.classList.toggle("passing", Math.abs(bc - center) < w * 0.55);
+      });
+    } else {
+      tabButtons.forEach(function(b){ b.classList.remove("passing"); });
+    }
+  }
+
+  function stepIndicatorSpring(){
+    indState.raf = 0;
+    var dt = 0.016;
+    var stiffness = 180, damping = 16;
+    var ax = (indState.targetX - indState.x) * stiffness - indState.vx * damping;
+    indState.vx += ax * dt;
+    indState.x += indState.vx * dt;
+    indState.w += (indState.targetW - indState.w) * 0.28;
+    applyIndicator(indState.x, indState.w, indState.vx);
+    if(Math.abs(indState.targetX - indState.x) > 0.25 || Math.abs(indState.vx) > 0.25 || Math.abs(indState.targetW - indState.w) > 0.25){
+      indState.raf = requestAnimationFrame(stepIndicatorSpring);
+    } else {
+      indState.x = indState.targetX; indState.w = indState.targetW; indState.vx = 0;
+      applyIndicator(indState.x, indState.w, 0);
+    }
+  }
+
+  syncTabIndicator = function(animate){
+    if(!tabbar || !indicator) return;
+    var activeIdx = tabButtons.findIndex(function(b){ return b.classList.contains("on"); });
+    if(activeIdx < 0) activeIdx = 0;
+    var box = indicatorBoxFor(activeIdx);
+    indState.targetX = box.x;
+    indState.targetW = box.w;
+    if(!indState.ready || animate === false){
+      indState.ready = true;
+      indState.x = box.x; indState.w = box.w; indState.vx = 0;
+      if(indState.raf){ cancelAnimationFrame(indState.raf); indState.raf = 0; }
+      applyIndicator(box.x, box.w, 0);
+      return;
+    }
+    if(!indState.raf) indState.raf = requestAnimationFrame(stepIndicatorSpring);
+  };
+
+  expandTabBar = function(){
+    if(!tabbar || !tabbar.classList.contains("collapsed")) return;
+    tabbar.classList.remove("collapsed");
+    setTimeout(function(){ buildLens(); syncTabIndicator(true); }, 180);
+  };
 
   function buildLens(){
     if(!tabbar || !lensInner) return;
     var html = '<div class="lens-bar" style="width:' + tabbar.clientWidth + 'px">';
-    tabbar.querySelectorAll("button").forEach(function(b){
+    tabButtons.forEach(function(b){
       html += '<div class="ltab">' + b.innerHTML + '</div>';
     });
     html += '</div>';
     lensInner.innerHTML = html;
   }
+
   function moveLens(clientX){
     var rect = tabbar.getBoundingClientRect();
-    var x = Math.max(26, Math.min(rect.width - 26, clientX - rect.left));
+    var x = Math.max(28, Math.min(rect.width - 28, clientX - rect.left));
+    var dx = x - prevLensX;
+    prevLensX = x;
+    var stretch = Math.min(0.18, Math.abs(dx) * 0.015);
+    lens.style.setProperty("--lens-sx", (1.18 + stretch).toFixed(3));
+    lens.style.setProperty("--lens-sy", (1.18 - stretch * 0.45).toFixed(3));
     lens.style.left = x + "px";
     lensIdx = Math.max(0, Math.min(3, Math.floor(x / (rect.width / 4))));
     var tx = LENS_RX - x * LENS_SCALE;
-    var ty = LENS_RY - 34 * LENS_SCALE;
+    var ty = LENS_RY - (tabbar.clientHeight / 2) * LENS_SCALE;
     lensInner.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + LENS_SCALE + ")";
     lensInner.querySelectorAll(".ltab").forEach(function(t, i){
       t.classList.toggle("hot", i === lensIdx);
     });
-    /* Only the tab under the lens pops out: hide just that one in the
-       real bar (its magnified copy is in the lens), keep every other tab
-       visible. Tabs the lens has just left lose the class and transition
-       back to normal size/opacity — seamless as it slides left to right. */
-    tabbar.querySelectorAll("button").forEach(function(b, i){
+    tabButtons.forEach(function(b, i){
       b.classList.toggle("lens-under", i === lensIdx);
     });
   }
+
   function clearLensUnder(){
     if(!tabbar) return;
-    tabbar.querySelectorAll("button").forEach(function(b){ b.classList.remove("lens-under"); });
+    tabButtons.forEach(function(b){ b.classList.remove("lens-under"); });
+    lens.style.removeProperty("--lens-sx");
+    lens.style.removeProperty("--lens-sy");
   }
+
   if(tabbar){
     tabbar.addEventListener("pointerdown", function(e){
+      wasCollapsedOnDown = tabbar.classList.contains("collapsed");
+      if(wasCollapsedOnDown){
+        expandTabBar();
+        return;
+      }
       lensActive = true;
+      prevLensX = e.clientX - tabbar.getBoundingClientRect().left;
       tabbar.classList.add("pressing");
       try{ tabbar.setPointerCapture(e.pointerId); }catch(err){}
       moveLens(e.clientX);
     });
     tabbar.addEventListener("pointermove", function(e){ if(lensActive) moveLens(e.clientX); });
     tabbar.addEventListener("pointerup", function(){
+      if(wasCollapsedOnDown){ wasCollapsedOnDown = false; return; }
       if(!lensActive) return;
       lensActive = false;
       tabbar.classList.remove("pressing");
@@ -1556,12 +1663,43 @@
       showScreen(tabTargets[lensIdx]);
     });
     tabbar.addEventListener("pointercancel", function(){
+      wasCollapsedOnDown = false;
       lensActive = false;
       tabbar.classList.remove("pressing");
       clearLensUnder();
     });
-    window.addEventListener("resize", buildLens);
+    window.addEventListener("resize", function(){ buildLens(); syncTabIndicator(false); });
+    tabbar.addEventListener("transitionend", function(e){
+      if(e.propertyName === "width") syncTabIndicator(false);
+    });
   }
+
+  /* Scroll compression with 24px hysteresis on active screens */
+  (function(){
+    var lastY = 0, accum = 0, HYSTERESIS = 24;
+    document.querySelectorAll(".screen").forEach(function(sc){
+      sc.addEventListener("scroll", function(){
+        if(!tabbar || lensActive) return;
+        var y = sc.scrollTop;
+        var dy = y - lastY;
+        lastY = y;
+        if(y <= 8){
+          accum = 0;
+          expandTabBar();
+          return;
+        }
+        accum = (dy > 0 && accum < 0) || (dy < 0 && accum > 0) ? dy : accum + dy;
+        if(accum >= HYSTERESIS && y > 24 && !tabbar.classList.contains("collapsed")){
+          accum = 0;
+          tabbar.classList.add("collapsed");
+          setTimeout(function(){ syncTabIndicator(true); }, 180);
+        } else if(accum <= -HYSTERESIS && tabbar.classList.contains("collapsed")){
+          accum = 0;
+          expandTabBar();
+        }
+      }, { passive: true });
+    });
+  })();
 
 
   /* ---------------- AKTU PYQs \u2014 universal branch, NO source ----------------
@@ -1977,6 +2115,7 @@
   renderLibrary();
   buildMirror();
   buildLens();
+  syncTabIndicator(false);
   window.addEventListener("resize", scheduleMirror);
 </script>
 </body>

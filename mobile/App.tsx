@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Linking from 'expo-linking';
 import { useNetworkState } from 'expo-network';
 import { authClient, apiURL } from './auth-client';
@@ -9,7 +10,7 @@ import { downloads } from './services/downloads';
 
 type Mode = 'login' | 'signup' | 'forgot' | 'reset';
 export default function App() {
-  return <SafeAreaProvider><AccountApp /></SafeAreaProvider>;
+  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><AccountApp /></SafeAreaProvider></GestureHandlerRootView>;
 }
 function AccountApp() {
   const [mode, setMode] = useState<Mode>('login');
