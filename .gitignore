@@ -6,3 +6,5 @@ uploads/
 *.log
 .expo/
 dist/
+mobile/android/
+mobile/ios/

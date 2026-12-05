@@ -1,9 +1,36 @@
 {
   "expo": {
-    "name": "AKTU Notes", "slug": "aktu-notes", "scheme": "aktunotes",
-    "version": "0.1.0", "orientation": "portrait", "userInterfaceStyle": "light",
-    "ios": { "bundleIdentifier": "xyz.itsansh.aktunotes" },
-    "android": { "package": "xyz.itsansh.aktunotes" },
-    "plugins": ["expo-secure-store", "expo-web-browser"]
+    "name": "AKTU Notes",
+    "slug": "aktu-notes",
+    "scheme": "aktunotes",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "xyz.itsansh.aktunotes",
+      "infoPlist": {
+        "UIFileSharingEnabled": false,
+        "LSSupportsOpeningDocumentsInPlace": false
+      }
+    },
+    "android": {
+      "package": "xyz.itsansh.aktunotes",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-sqlite",
+      "@config-plugins/react-native-blob-util",
+      "@config-plugins/react-native-pdf"
+    ]
   }
 }

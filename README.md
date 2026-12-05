@@ -1,6 +1,6 @@
 # AKTU Notes
 
-Free study materials for university students. React Native (Expo) app with a Node.js 24, Express and Mongoose backend connected to MongoDB Atlas. Owners transfer PDFs directly to a Render persistent disk and register them with a command. Catalogue, authentication and file registration are implemented; the student PDF reader and app-private offline downloads are pending.
+Free study materials for university students. React Native (Expo) app with a Node.js 24, Express and Mongoose backend connected to MongoDB Atlas. Owners transfer PDFs directly to a Render persistent disk and register them with a command. Catalogue, authentication, file registration, the native PDF reader and app-private offline downloads are implemented. Deployment and native device verification remain pending.
 
 ## Run
 
@@ -100,8 +100,12 @@ Only registered, published PDFs are served at `/api/materials/:id/file`, with a 
 
 Production requires an absolute `UPLOAD_DIR`. Files outside a Render disk mount are temporary; a disk is limited to one service instance. [Render storage and transfer documentation](https://render.com/docs/disks).
 
-### Module 6 — Reader and app-private offline downloads (pending)
+### Module 6 — Reader and app-private offline downloads
 
-The planned Downloads section will keep files in persistent app-private storage, indexed per account, rather than the shared phone Downloads folder. Offline reading still needs bytes on the device; hosting on Render does not change that. The app will not provide share/export actions, and the download manager will manage removal, interrupted downloads, free-space errors and content versions. Continuous PDF scrolling and device testing remain to be implemented. This cannot guarantee that a modified/rooted device will never extract a file.
+The app now browses real subjects/materials, renders continuously scrolling PDFs with zoom, saves page position/bookmarks, and provides a Downloads section. Downloads are verified against the server's size/SHA-256 before being advertised as ready. Failed/cancelled downloads are cleaned up and can be retried; interrupted downloads restart rather than resuming partial bytes.
+
+PDFs use account-scoped app-private directories, not Android's public Downloads/MediaStore or iOS file sharing. There are no Share/Export actions. Local SQLite holds only the download index, bookmarks and reading position; server data still uses Mongoose. Signing out asks for confirmation and removes that account's local PDFs and saved reading data. Better Auth's SecureStore cache permits offline access during an unexpired session; after expiry, sign in online again.
+
+The PDF reader requires a development/native build, not Expo Go. Expo SDK 55-compatible PDF/blob plugins are pinned. Follow [mobile/README.md](mobile/README.md) for build and device checks. TypeScript, Android bundle generation, native prebuild configuration, and private-storage integration tests are checked; an actual APK/device test is still required. App-private storage is not DRM and cannot guarantee protection on a rooted/modified device.
 
 References: [Resend domains](https://resend.com/docs/dashboard/domains/introduction), [Google web-server OAuth](https://developers.google.com/identity/protocols/oauth2/web-server).
