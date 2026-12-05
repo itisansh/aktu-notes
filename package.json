@@ -12,6 +12,7 @@
     "check:models": "node --env-file=.env src/scripts/check-models.js",
     "check:email": "node --env-file=.env src/scripts/check-email.js",
     "check:auth": "node --env-file=.env src/scripts/check-auth.js",
+    "seed:admin": "node --env-file=.env src/scripts/seed-admin.js",
     "setup:catalogue": "node --env-file-if-exists=.env src/scripts/setup-catalogue.js",
     "check:catalogue": "node --env-file=.env src/scripts/check-catalogue.js",
     "start": "node --env-file=.env server.js",
