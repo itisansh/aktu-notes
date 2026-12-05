@@ -1,9 +1,9 @@
 import { connectDatabase } from '../database/db.js';
 
 try {
-  const { client } = await connectDatabase();
-  console.log('MongoDB connection and ping succeeded. No data changed.');
-  await client.close();
+  const { connection } = await connectDatabase();
+  console.log('Mongoose connection and database ping succeeded. No data changed.');
+  await connection.close();
 } catch {
   console.error('MongoDB connection failed. Check credentials, Atlas network access and cluster availability.');
   process.exitCode = 1;

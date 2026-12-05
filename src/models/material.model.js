@@ -1,4 +1,5 @@
-import { labelSchema, curriculumProperties } from './curriculum.schema.js';
+import { Schema } from 'mongoose';
+import { labelField, curriculumProperties, modelOptions } from './curriculum.schema.js';
 
 export const MATERIAL_COLLECTION = 'materials';
 
@@ -12,28 +13,34 @@ export const materialPublicProjection = {
   source: 1,
   unit: 1,
   examSession: 1,
-  createdAt: 1
+  createdAt: 1,
+  size: 1,
+  pageCount: 1,
+  contentHash: 1
 };
 
-export const materialSchema = {
-  bsonType: 'object',
-  required: ['title', 'subjectId', 'type', 'status', 'source', 'branches', 'semester', 'syllabusVersion', 'createdAt'],
-  properties: {
-    title: labelSchema,
-    subjectId: { bsonType: 'objectId' },
-    type: { enum: ['notes', 'handwritten', 'pyq'] },
-    status: { enum: ['draft', 'published', 'archived'] },
-    source: labelSchema,
-    ...curriculumProperties,
-    createdAt: { bsonType: 'date' },
-    filePath: labelSchema,
-    unit: labelSchema,
-    examSession: labelSchema
-  }
-};
+export const materialSchema = new Schema({
+  title: labelField,
+  subjectId: { type: Schema.Types.ObjectId, ref: 'Subject', required: true },
+  type: { type: String, enum: ['notes', 'handwritten', 'pyq'], required: true },
+  status: { type: String, enum: ['draft', 'published', 'archived'], default: 'draft', required: true },
+  source: labelField,
+  ...curriculumProperties,
+  createdAt: { type: Date, default: Date.now, required: true },
+  filePath: { ...labelField, required: false, select: false },
+  unit: { ...labelField, required: false },
+  examSession: { ...labelField, required: false },
+  size: { type: Number, min: 1, max: 25 * 1024 * 1024, validate: Number.isInteger },
+  pageCount: { type: Number, min: 1, max: 2000, validate: Number.isInteger },
+  uploadedBy: { type: String, select: false },
+  contentHash: { type: String, match: /^[a-f\d]{64}$/ }
+}, { ...modelOptions, collection: MATERIAL_COLLECTION });
 
-export const materialIndexes = [
-  { key: { status: 1, subjectId: 1, type: 1 } },
-  { key: { status: 1, branches: 1, semester: 1, syllabusVersion: 1 } },
-  { key: { title: 'text', source: 'text' } }
-];
+materialSchema.index({ status: 1, subjectId: 1, type: 1 });
+materialSchema.index({ status: 1, branches: 1, semester: 1, syllabusVersion: 1 });
+materialSchema.index({ title: 'text', source: 'text' });
+materialSchema.index({ filePath: 1 }, { unique: true, sparse: true });
+
+export function getMaterialModel(connection) {
+  return connection.models.Material || connection.model('Material', materialSchema);
+}

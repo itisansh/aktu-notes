@@ -8,17 +8,18 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 }
 
 try {
-  const { client, db } = await connectDatabase();
-  let auth;
+  const { connection } = await connectDatabase();
+  let app;
   try {
-    auth = createAuth(db, client);
+    const auth = createAuth(connection);
+    const { emailReady, googleReady } = authSettings();
+    app = createApp(connection, auth, { email: emailReady, google: googleReady });
   } catch (error) {
-    await client.close();
+    await connection.close();
     throw error;
   }
 
-  const { emailReady, googleReady } = authSettings();
-  const server = createApp(db, auth, { email: emailReady, google: googleReady }).listen(
+  const server = app.listen(
     port,
     '0.0.0.0',
     () => console.log(`AKTU Notes listening on port ${port}`)
@@ -26,7 +27,7 @@ try {
 
   server.on('error', async () => {
     console.error('Server failed to listen.');
-    await client.close();
+    await connection.close();
     process.exitCode = 1;
   });
 
@@ -36,13 +37,13 @@ try {
     stopping = true;
     const timeout = setTimeout(() => process.exit(1), 10000).unref();
     server.close(async () => {
-      await client.close();
+      await connection.close();
       clearTimeout(timeout);
     });
   };
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
 } catch {
-  console.error('Startup failed: check database access and authentication environment settings.');
+  console.error('Startup failed: check database access, authentication settings and UPLOAD_DIR.');
   process.exitCode = 1;
 }

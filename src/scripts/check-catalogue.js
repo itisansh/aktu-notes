@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { connectDatabase } from '../database/db.js';
 import { createApp } from '../app.js';
 
-const { client, db } = await connectDatabase();
-const server = createApp(db).listen(0, '127.0.0.1');
+const { connection } = await connectDatabase();
+const server = createApp(connection).listen(0, '127.0.0.1');
 await new Promise(resolve => server.once('listening', resolve));
 try {
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -22,5 +22,5 @@ try {
   console.log('Invalid requests rejected; public writes unavailable. No data changed.');
 } finally {
   await new Promise(resolve => server.close(resolve));
-  await client.close();
+  await connection.close();
 }

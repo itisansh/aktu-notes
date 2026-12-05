@@ -7,9 +7,12 @@
     "node": "24.x"
   },
   "scripts": {
+    "check:import": "node --env-file-if-exists=.env src/scripts/check-import.js",
+    "import:materials": "node --env-file-if-exists=.env src/scripts/import-materials.js",
+    "check:models": "node --env-file=.env src/scripts/check-models.js",
     "check:email": "node --env-file=.env src/scripts/check-email.js",
     "check:auth": "node --env-file=.env src/scripts/check-auth.js",
-    "setup:catalogue": "node --env-file=.env src/scripts/setup-catalogue.js",
+    "setup:catalogue": "node --env-file-if-exists=.env src/scripts/setup-catalogue.js",
     "check:catalogue": "node --env-file=.env src/scripts/check-catalogue.js",
     "start": "node --env-file=.env server.js",
     "start:render": "node server.js",
@@ -24,6 +27,8 @@
     "dotenv": "^18.0.10",
     "express": "5.3.0",
     "mongodb": "7.10.0",
+    "mongoose": "9.13.2",
+    "pdf-lib": "1.17.1",
     "resend": "6.42.0"
   }
 }

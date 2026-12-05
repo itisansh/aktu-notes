@@ -1,6 +1,6 @@
 # AKTU Notes
 
-Free study materials for university students. React Native (Expo) app with a Node.js 24, Express and MongoDB Atlas backend. Catalogue and authentication are implemented; admin uploads and the PDF reader are still pending.
+Free study materials for university students. React Native (Expo) app with a Node.js 24, Express and Mongoose backend connected to MongoDB Atlas. Owners transfer PDFs directly to a Render persistent disk and register them with a command. Catalogue, authentication and file registration are implemented; the student PDF reader and app-private offline downloads are pending.
 
 ## Run
 
@@ -10,6 +10,8 @@ Free study materials for university students. React Native (Expo) app with a Nod
 4. Open `http://localhost:3000/health`.
 
 Run `npm test` for backend checks. Credentials stay in `.env`, which Git ignores.
+
+Database overview: [src/database/README.md](src/database/README.md). Model fields live in `src/models/`; readable Mongoose queries live in `src/services/`.
 
 ## Render settings
 
@@ -32,7 +34,7 @@ Before the custom API domain is connected, use the actual Render `https://SERVIC
 
 ## Module 2 — Catalogue
 
-Run `npm run setup:catalogue` once per database to create validated collections and indexes. Existing incompatible collections are left unchanged and reported for review.
+Run `npm run setup:catalogue` once per database to create missing collections and Mongoose indexes. It preserves existing records, indexes and Atlas validators. Mongoose schemas validate new application writes.
 
 - `GET /api/subjects` — subjects, with optional `q`, `branch`, `semester`, `syllabusVersion`.
 - `GET /api/materials` — published materials; also accepts `subjectId` and `type` (`notes`, `handwritten`, `pyq`).
@@ -44,7 +46,9 @@ Run `npm run check:catalogue` to test the live database and API without writing 
 
 Collections start empty. Subject records require name, code, university (`AKTU`), programme (`B.Tech`), uppercase branches, semester and syllabusVersion. Materials require title, subjectId, type, status, source, the same curriculum fields and createdAt. File paths are excluded from public responses.
 
-No public write endpoints are exposed. Admin editing, file validation and subject-reference checks belong to the authenticated upload module; do not manually publish incomplete records. Actual subject mappings must be checked against the applicable syllabus when real content is added.
+No HTTP upload/write endpoints are exposed. Owners register PDF metadata through the operator-only import command, which validates files and links them to subjects. Actual subject mappings must be checked against the applicable syllabus when real content is added.
+
+Run `npm run check:models` to test Mongoose create/find/populate and validation against a separate `<database>_mongoose_test` database. Its synthetic records are removed afterwards; no production notes are created.
 
 ## Module 3 — Authentication
 
@@ -79,5 +83,25 @@ The design reference is in `artifacts/`; the actual React Native app is in `mobi
 4. Run `npm start` to start the development server, and `npm run check` for TypeScript checks.
 
 Only the backend URL belongs in the mobile environment. Google client secrets, the Resend key and MongoDB credentials belong on the backend. Native device sign-in has not yet been verified.
+
+### Module 5 — Direct Render uploads and registration
+
+1. Attach a persistent disk at `/var/data` and set backend `UPLOAD_DIR=/var/data/notes`.
+2. In the service's Shell, run `mkdir -p /var/data/notes`, then transfer PDFs into that directory with SSH/SFTP/SCP. Preserve your chosen subfolders and filenames.
+3. Copy [artifacts/materials.example.json](artifacts/materials.example.json) to a private manifest and fill in real subject/material details. Each `file` is relative to `UPLOAD_DIR`. A PDF's `type` is `notes`, `handwritten` or `pyq`.
+4. In the service's normal Shell, run `npm run setup:catalogue` once, then `npm run import:materials -- /var/data/materials.json --dry-run`.
+5. Run `npm run import:materials -- /var/data/materials.json` to register. Entries default to `draft`; set their manifest `status` to `published` when ready, or `archived` to withdraw them, and rerun.
+
+The importer checks every entry/PDF before writing. It uses short Mongoose transactions per subject/material pair; if a later write fails, earlier successful entries remain and rerunning is safe. The same file path updates the existing material rather than duplicating it. Original PDFs are never moved, copied or stored inside MongoDB. Use unique/versioned filenames for replacements, then register the new file before withdrawing the old one. Replacing a PDF without re-importing leaves its recorded hash/size out of date.
+
+Only registered, published PDFs are served at `/api/materials/:id/file`, with a valid login session and byte-range support. Disk paths are hidden; size/page count and a SHA-256 content hash are available for the future reader/download manager. There is no public static PDF directory or app upload screen. Files must be unencrypted PDFs of up to 25 MB and 2000 pages. This validation is not malware scanning or DRM.
+
+`npm run check:import` tests real Mongoose registration/transactions and authenticated file delivery in a separate `<database>_import_test` database using temporary generated PDFs. It removes its test records/files afterwards.
+
+Production requires an absolute `UPLOAD_DIR`. Files outside a Render disk mount are temporary; a disk is limited to one service instance. [Render storage and transfer documentation](https://render.com/docs/disks).
+
+### Module 6 — Reader and app-private offline downloads (pending)
+
+The planned Downloads section will keep files in persistent app-private storage, indexed per account, rather than the shared phone Downloads folder. Offline reading still needs bytes on the device; hosting on Render does not change that. The app will not provide share/export actions, and the download manager will manage removal, interrupted downloads, free-space errors and content versions. Continuous PDF scrolling and device testing remain to be implemented. This cannot guarantee that a modified/rooted device will never extract a file.
 
 References: [Resend domains](https://resend.com/docs/dashboard/domains/introduction), [Google web-server OAuth](https://developers.google.com/identity/protocols/oauth2/web-server).

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.js';
 import { databaseConfig } from '../src/database/db.js';
+import { testConnection } from './helpers/models.js';
 
 test('missing or invalid MongoDB settings fail without exposing credentials', () => {
   assert.throws(() => databaseConfig({}), /MONGODB_URI/);
@@ -9,8 +10,9 @@ test('missing or invalid MongoDB settings fail without exposing credentials', ()
 });
 for (const healthy of [true, false]) {
   test(`health endpoint reports database ${healthy ? 'available' : 'unavailable'}`, async () => {
-    const db = { command: async () => { if (!healthy) throw new Error('private diagnostic'); return { ok: 1 }; } };
-    const server = createApp(db).listen(0, '127.0.0.1');
+    const connection = testConnection();
+    connection.db.command = async () => { if (!healthy) throw new Error('private diagnostic'); return { ok: 1 }; };
+    const server = createApp(connection).listen(0, '127.0.0.1');
     await new Promise(resolve => server.once('listening', resolve));
     try {
       const response = await fetch(`http://127.0.0.1:${server.address().port}/health`);
@@ -22,14 +24,7 @@ for (const healthy of [true, false]) {
 }
 
 test('routes enforce validation errors, 404 fallback, and auth middleware', async () => {
-  const db = {
-    command: async () => ({ ok: 1 }),
-    collection: () => ({
-      find: () => ({ sort: () => ({ skip: () => ({ limit: () => ({ toArray: async () => [] }) }) }) }),
-      countDocuments: async () => 0,
-      findOne: async () => null
-    })
-  };
+  const connection = testConnection();
   const auth = {
     handler: () => {},
     api: {
@@ -37,7 +32,7 @@ test('routes enforce validation errors, 404 fallback, and auth middleware', asyn
         headers.get('x-test-user') ? { user: { id: '1', name: 'A', email: 'a@b.c', emailVerified: true }, session: { id: 's1' } } : null
     }
   };
-  const server = createApp(db, auth, { email: true, google: false }).listen(0, '127.0.0.1');
+  const server = createApp(connection, auth, { email: true, google: false }).listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   try {
     const base = `http://127.0.0.1:${server.address().port}`;

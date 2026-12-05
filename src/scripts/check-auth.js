@@ -4,10 +4,17 @@ import { createServer } from 'node:http';
 import { connectDatabase } from '../database/db.js';
 import { createAuth } from '../services/auth.service.js';
 import { createApp } from '../app.js';
+import { Schema } from 'mongoose';
 
-const { client, db } = await connectDatabase();
+const { connection } = await connectDatabase();
 // Dedicated test-only database; never touches student accounts or sends mail.
-const testDb = client.db(`${db.databaseName}_auth_test`);
+const testConnection = connection.useDb(`${connection.name}_auth_test`, { useCache: true });
+// These small models are only for cleaning up synthetic test accounts.
+// Better Auth owns the complete authentication schemas.
+const cleanupOptions = { autoCreate: false, autoIndex: false, versionKey: false };
+const User = testConnection.model('AuthCheckUser', new Schema({ email: String }, cleanupOptions), 'user');
+const Session = testConnection.model('AuthCheckSession', new Schema({ userId: Schema.Types.ObjectId }, cleanupOptions), 'session');
+const Account = testConnection.model('AuthCheckAccount', new Schema({ userId: Schema.Types.ObjectId }, cleanupOptions), 'account');
 const mails = [];
 const email = `check-${randomUUID()}@example.invalid`;
 const server = createServer();
@@ -15,8 +22,8 @@ let userId;
 try {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
-  const auth = createAuth(testDb, client, { BETTER_AUTH_SECRET: randomUUID() + randomUUID(), APP_URL: origin }, async mail => { mails.push(mail); });
-  server.on('request', createApp(testDb, auth, { email: true, google: false }));
+  const auth = createAuth(testConnection, { BETTER_AUTH_SECRET: randomUUID() + randomUUID(), APP_URL: origin }, async mail => { mails.push(mail); });
+  server.on('request', createApp(testConnection, auth, { email: true, google: false }, { env: { APP_URL: origin } }));
   const request = (path, body, cookie) => fetch(`${origin}/api/auth${path}`, { redirect: 'manual', method: body ? 'POST' : 'GET', headers: { ...(body ? { 'Content-Type': 'application/json', Origin: origin } : {}), ...(cookie ? { Cookie: cookie } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
   assert.deepEqual(await (await fetch(`${origin}/api/auth-config`)).json(), { email: true, google: false });
   assert.equal((await fetch(`${origin}/api/me`)).status, 401);
@@ -61,13 +68,11 @@ try {
 } finally {
   await new Promise(resolve => server.close(resolve));
   // Delete only this run's synthetic account and its associated sessions/accounts.
-  userId ||= (await testDb.collection('user').findOne({ email }))?._id?.toString();
+  userId ||= (await User.findOne({ email }).lean())?._id?.toString();
   if (userId) {
-    const { ObjectId } = await import('mongodb');
-    const id = new ObjectId(userId);
-    await testDb.collection('session').deleteMany({ userId: id });
-    await testDb.collection('account').deleteMany({ userId: id });
-    await testDb.collection('user').deleteOne({ _id: id, email });
+    await Session.deleteMany({ userId });
+    await Account.deleteMany({ userId });
+    await User.deleteOne({ _id: userId, email });
   }
-  await client.close();
+  await connection.close();
 }

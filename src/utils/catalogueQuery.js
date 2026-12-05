@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb';
+import { Types } from 'mongoose';
 import { InputError } from './errors.js';
 
 const text = (value, max = 100) => {
@@ -15,7 +15,7 @@ export function objectId(value) {
   if (typeof value !== 'string' || !/^[a-f\d]{24}$/i.test(value)) {
     throw new InputError('Invalid document ID');
   }
-  return new ObjectId(value);
+  return new Types.ObjectId(value);
 }
 
 /**

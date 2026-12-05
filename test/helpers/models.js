@@ -1,0 +1,72 @@
+import mongoose from 'mongoose';
+import { getSubjectModel } from '../../src/models/subject.model.js';
+import { getMaterialModel } from '../../src/models/material.model.js';
+
+// Real Mongoose schemas, with an isolated in-memory store for HTTP/file tests.
+export function testConnection() {
+  const connection = mongoose.createConnection();
+  const records = { subjects: [], materials: [] };
+  connection.records = records;
+  connection.failInsert = false;
+  connection.db = { command: async () => ({ ok: 1 }) };
+  connection.transaction = async action => {
+    const snapshot = Object.fromEntries(Object.entries(records).map(([key, items]) => [key, items.map(item => ({ ...item }))]));
+    try { return await action({}); }
+    catch (error) { for (const name of Object.keys(records)) records[name] = snapshot[name]; throw error; }
+  };
+  const matches = (item, filter) => Object.entries(filter).every(([key, value]) => String(item[key]) === String(value));
+  const project = (item, selection) => {
+    if (!item) return null;
+    if (selection && typeof selection === 'object') return Object.fromEntries(Object.entries(item).filter(([key]) => key === '_id' || selection[key]));
+    const copy = { ...item };
+    if (selection !== '+filePath') delete copy.filePath;
+    delete copy.uploadedBy;
+    return copy;
+  };
+  for (const [name, Model] of [['subjects', getSubjectModel(connection)], ['materials', getMaterialModel(connection)]]) {
+    const query = (items, single = false) => {
+      let selection; let offset = 0; let limit = items.length;
+      const chain = {
+        select: value => { selection = value; return chain; },
+        sort: order => { items = items.toSorted((a, b) => order._id * String(a._id).localeCompare(String(b._id))); return chain; },
+        skip: value => { offset = value; return chain; },
+        limit: value => { limit = value; return chain; },
+        lean: async () => single ? project(items[0], selection) : items.slice(offset, offset + limit).map(item => project(item, selection))
+      };
+      return chain;
+    };
+    Model.find = filter => query(records[name].filter(item => matches(item, filter)));
+    Model.findOne = filter => query(records[name].filter(item => matches(item, filter)), true);
+    Model.findById = id => Model.findOne({ _id: id });
+    Model.countDocuments = async filter => records[name].filter(item => matches(item, filter)).length;
+    Model.create = async data => {
+      if (name === 'materials' && connection.failInsert) throw Error('Private database diagnostic');
+      const document = new Model(data);
+      await document.validate();
+      if (name === 'subjects' && records[name].some(item => item.code === document.code && item.semester === document.semester && item.syllabusVersion === document.syllabusVersion)) throw Object.assign(Error('Duplicate'), { code: 11000 });
+      records[name].push(document.toObject());
+      return document;
+    };
+    Model.findByIdAndUpdate = (id, update) => {
+      const item = records[name].find(item => matches(item, { _id: id }));
+      if (item) Object.assign(item, update.$set);
+      return query(item ? [item] : [], true);
+    };
+    Model.findOneAndUpdate = (filter, update, options = {}) => ({
+      lean: async () => {
+        if (name === 'materials' && connection.failInsert) throw Error('Private database diagnostic');
+        const item = records[name].find(item => matches(item, filter));
+        if (!item && !options.upsert) return null;
+        const data = { ...(item || filter), ...update.$set };
+        for (const key of Object.keys(update.$unset || {})) delete data[key];
+        const document = new Model(data);
+        await document.validate();
+        const stored = document.toObject();
+        if (item) Object.assign(item, stored);
+        else records[name].push(stored);
+        return project(stored);
+      }
+    });
+  }
+  return connection;
+}

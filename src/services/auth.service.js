@@ -29,7 +29,7 @@ export function authSettings(env = process.env) {
 /**
  * Creates and configures the Better Auth instance backed by MongoDB and Resend.
  */
-export function createAuth(db, client, env = process.env, sendMail) {
+export function createAuth(connection, env = process.env, sendMail) {
   const settings = authSettings(env);
   const send = sendMail || createEmailSender(env);
   const email = (subject) => async ({ user, url }) =>
@@ -43,7 +43,9 @@ export function createAuth(db, client, env = process.env, sendMail) {
     appName: 'AKTU Notes',
     baseURL: settings.baseURL,
     secret: env.BETTER_AUTH_SECRET,
-    database: mongodbAdapter(db, { client }),
+    // Better Auth manages its login records through its official adapter,
+    // sharing the connection opened by Mongoose.
+    database: mongodbAdapter(connection.db, { client: connection.getClient() }),
     trustedOrigins: [settings.baseURL, 'aktunotes://'],
     plugins: [expo()],
     emailAndPassword: {

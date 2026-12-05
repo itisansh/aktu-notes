@@ -7,15 +7,15 @@ import { notFoundHandler, errorHandler } from './middlewares/error.middleware.js
 /**
  * Creates and configures the Express application instance.
  */
-export function createApp(db, auth, providers = {}) {
+export function createApp(connection, auth, providers = {}, options = {}) {
   const app = express();
   app.disable('x-powered-by');
 
   if (auth) {
     app.use('/api', createAuthRouter(auth, providers));
   }
-  app.use('/', createHealthRouter(db));
-  app.use('/api', createCatalogueRouter(db));
+  app.use('/', createHealthRouter(connection));
+  app.use('/api', createCatalogueRouter(connection, auth, options));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
