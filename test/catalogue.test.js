@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { catalogueQuery, objectId } from '../src/catalogue.js';
+import { catalogueQuery, objectId } from '../src/utils/catalogueQuery.js';
 
 test('material reads always exclude unpublished items', () => {
   assert.equal(catalogueQuery({}, true).filter.status, 'published');

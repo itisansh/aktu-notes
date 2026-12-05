@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { connectDatabase } from './db.js';
-import { createAuth } from './auth.js';
+import { connectDatabase } from '../database/db.js';
+import { createAuth } from '../services/auth.service.js';
+
 const { client, db } = await connectDatabase();
 // Dedicated test-only database; never touches student accounts or sends mail.
 const testDb = client.db(`${db.databaseName}_auth_test`);

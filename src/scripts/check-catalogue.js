@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { connectDatabase } from './db.js';
-import { createApp } from './app.js';
+import { connectDatabase } from '../database/db.js';
+import { createApp } from '../app.js';
 
 const { client, db } = await connectDatabase();
 const server = createApp(db).listen(0, '127.0.0.1');

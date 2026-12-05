@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authSettings } from '../src/auth.js';
+import { authSettings } from '../src/services/auth.service.js';
 
 test('auth rejects missing secrets and insecure production URLs', () => {
   assert.throws(() => authSettings({}));
