@@ -122,6 +122,13 @@ function LibraryContent({ owner, name, online, onSignOut }: { owner: string; nam
         data={records}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
+        // Lag fix (low-end Android): don't keep off-screen cards mounted,
+        // and render in small batches instead of all 20 at once.
+        removeClippedSubviews
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        windowSize={5}
+        updateCellsBatchingPeriod={50}
         keyExtractor={item => 'material' in item ? `${item.material._id}:${item.material.contentHash}` : item._id}
         contentContainerStyle={s.list}
         ListEmptyComponent={<Text style={s.empty}>{loading ? 'Loading…' : tab === 'downloads' ? 'No downloads yet. Browse materials and tap Download to save them inside the app.' : 'No matching materials yet. Try another search or check back after notes are added.'}</Text>}
