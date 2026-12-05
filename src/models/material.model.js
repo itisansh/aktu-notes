@@ -1,4 +1,4 @@
-import { Schema } from 'mongoose';
+import mongoose, { Schema } from 'mongoose';
 import { labelField, curriculumProperties, modelOptions } from './curriculum.schema.js';
 
 export const MATERIAL_COLLECTION = 'materials';
@@ -41,6 +41,9 @@ materialSchema.index({ status: 1, branches: 1, semester: 1, syllabusVersion: 1 }
 materialSchema.index({ title: 'text', source: 'text' });
 materialSchema.index({ filePath: 1 }, { unique: true, sparse: true });
 
-export function getMaterialModel(connection) {
-  return connection.models.Material || connection.model('Material', materialSchema);
+export const Material = mongoose.models.Material || mongoose.model('Material', materialSchema, MATERIAL_COLLECTION);
+
+export function getMaterialModel(connection = mongoose.connection) {
+  if (!connection || connection === mongoose.connection) return Material;
+  return connection.models.Material || connection.model('Material', materialSchema, MATERIAL_COLLECTION);
 }

@@ -1,8 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { databaseConfig } from '../src/database/db.js';
+import { Subject, SUBJECT_COLLECTION, getSubjectModel } from '../src/models/subject.model.js';
+import { Material, MATERIAL_COLLECTION, getMaterialModel } from '../src/models/material.model.js';
 import { testConnection } from './helpers/models.js';
+
+test('exported Mongoose models bind to default connection and support isolated connections', () => {
+  assert.equal(Subject.modelName, 'Subject');
+  assert.equal(Subject.collection.collectionName, SUBJECT_COLLECTION);
+  assert.equal(Subject.db, mongoose.connection);
+  assert.equal(getSubjectModel(), Subject);
+  assert.equal(getSubjectModel(mongoose.connection), Subject);
+
+  assert.equal(Material.modelName, 'Material');
+  assert.equal(Material.collection.collectionName, MATERIAL_COLLECTION);
+  assert.equal(Material.db, mongoose.connection);
+  assert.equal(getMaterialModel(), Material);
+  assert.equal(getMaterialModel(mongoose.connection), Material);
+
+  const isolated = testConnection();
+  assert.notEqual(getSubjectModel(isolated), Subject);
+  assert.notEqual(getMaterialModel(isolated), Material);
+});
 
 test('missing or invalid MongoDB settings fail without exposing credentials', () => {
   assert.throws(() => databaseConfig({}), /MONGODB_URI/);

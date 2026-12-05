@@ -22,7 +22,7 @@ try {
   const server = app.listen(
     port,
     '0.0.0.0',
-    () => console.log(`AKTU Notes listening on port ${port}`)
+    () => console.log(`Database connected. AKTU Notes listening on port ${port}`)
   );
 
   server.on('error', async () => {

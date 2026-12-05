@@ -16,24 +16,23 @@ export function databaseConfig(env = process.env) {
  */
 export async function connectDatabase() {
   const { uri, name } = databaseConfig();
-  const connection = mongoose.createConnection(uri, {
-    dbName: name,
-    serverSelectionTimeoutMS: 30000,
-    maxPoolSize: 10,
-    autoIndex: false,
-    autoCreate: false
-  });
   try {
-    await connection.asPromise();
-    await pingDatabase(connection);
-    return { connection };
+    await mongoose.connect(uri, {
+      dbName: name,
+      serverSelectionTimeoutMS: 30000,
+      maxPoolSize: 10,
+      autoIndex: false,
+      autoCreate: false
+    });
+    await pingDatabase(mongoose.connection);
+    return { connection: mongoose.connection };
   } catch {
-    await connection.close();
+    await mongoose.connection.close().catch(() => {});
     throw new Error('Database connection failed. Check Atlas network access, credentials and cluster availability.');
   }
 }
 
 // A connection health check, separate from the application's model queries.
-export async function pingDatabase(connection) {
+export async function pingDatabase(connection = mongoose.connection) {
   await connection.db.command({ ping: 1 }, { timeoutMS: 3000 });
 }

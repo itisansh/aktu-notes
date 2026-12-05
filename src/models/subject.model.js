@@ -1,4 +1,4 @@
-import { Schema } from 'mongoose';
+import mongoose, { Schema } from 'mongoose';
 import { labelField, curriculumProperties, modelOptions } from './curriculum.schema.js';
 
 export const SUBJECT_COLLECTION = 'subjects';
@@ -25,6 +25,9 @@ subjectSchema.index({ university: 1, programme: 1, code: 1, syllabusVersion: 1, 
 subjectSchema.index({ branches: 1, semester: 1, syllabusVersion: 1 });
 subjectSchema.index({ name: 'text', code: 'text' });
 
-export function getSubjectModel(connection) {
-  return connection.models.Subject || connection.model('Subject', subjectSchema);
+export const Subject = mongoose.models.Subject || mongoose.model('Subject', subjectSchema, SUBJECT_COLLECTION);
+
+export function getSubjectModel(connection = mongoose.connection) {
+  if (!connection || connection === mongoose.connection) return Subject;
+  return connection.models.Subject || connection.model('Subject', subjectSchema, SUBJECT_COLLECTION);
 }
