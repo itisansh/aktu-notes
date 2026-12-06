@@ -101,16 +101,14 @@ iframe:focus-visible {
   justify-content: space-between;
   gap: 20px;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(15, 17, 21, 0.08);
   box-shadow: 0 1px 2px rgba(15, 17, 21, 0.04);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  backdrop-filter: blur(18px) saturate(140%);
   transition: background-color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
 }
 
 .header.is-scrolled {
-  background: rgba(255, 255, 255, 0.92);
+  background: #ffffff;
   border-color: var(--line);
   box-shadow: 0 10px 30px rgba(15, 17, 21, 0.08);
 }
@@ -318,12 +316,13 @@ a:hover .arrow-down {
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
   gap: 48px;
-  padding-top: 28px;
-  padding-bottom: 56px;
-  align-items: center;
+  padding-top: 18px;
+  padding-bottom: 52px;
+  align-items: start;
 }
 
 .hero-copy {
+  padding-top: 24px;
   padding-bottom: 12px;
 }
 
@@ -1353,6 +1352,10 @@ details[open] summary::after {
     padding-top: 20px;
     padding-bottom: 40px;
     gap: 36px;
+  }
+
+  .hero-copy {
+    padding-top: 0;
   }
 
   .intro {
