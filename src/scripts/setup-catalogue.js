@@ -50,9 +50,8 @@ export function detectValidatorDrift(collections, targets = [
  */
 export async function checkCatalogueValidators(db, warn = console.warn) {
   if (typeof db?.listCollections !== 'function') return [];
-  const collections = await db
-    .listCollections({ name: { $in: [SUBJECT_COLLECTION, MATERIAL_COLLECTION] } })
-    .toArray();
+  // Avoid operator filters like { name: { $in: [...] } }; Atlas shared tiers reject non-regex name filter docs.
+  const collections = await db.listCollections().toArray();
   const warnings = detectValidatorDrift(collections);
   for (const item of warnings) {
     warn(

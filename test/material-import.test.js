@@ -232,10 +232,16 @@ test('setup-catalogue detects Atlas $jsonSchema enum drift without modifying dat
   assert.equal(warnings[0].field, 'type');
 
   const logged = [];
+  const listFilters = [];
   const fakeDb = {
-    listCollections: () => ({ toArray: async () => drifted })
+    listCollections: (filter) => {
+      listFilters.push(filter);
+      return { toArray: async () => drifted };
+    }
   };
   const checked = await checkCatalogueValidators(fakeDb, msg => logged.push(msg));
+  assert.equal(listFilters.length, 1);
+  assert.equal(listFilters[0]?.name, undefined);
   assert.equal(checked.length, 1);
   assert.equal(logged.length, 1);
   assert.match(logged[0], /syllabus/);
