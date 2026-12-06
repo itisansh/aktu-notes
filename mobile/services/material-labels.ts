@@ -1,5 +1,35 @@
 import type { Material } from './types';
-import { resolveCanonicalSubjectName } from './syllabus-catalog.ts';
+import { findSyllabusSubject, resolveCanonicalSubjectName } from './syllabus-catalog.ts';
+
+const UNIT_PREFIX_RE = /^(?:unit|u)[\s_-]*\d+$/i;
+const UNIT_FIRST_RE = /^(?:unit|u)[\s_-]*\d+[\s_]*[:\-—–][\s_]*(.+)$/i;
+const TRAILING_DESCRIPTOR_RE =
+  /(?:[\s_-]*[([](?:one[\s_-]*shot|handwritten|complete[\s_-]*notes?|all[\s_-]*units?|notes?|pyqs?|syllabus)[)\]]|[\s_:-]+(?:one[\s_-]*shot|handwritten|complete[\s_-]*notes?|all[\s_-]*units?|notes?|pyqs?|syllabus))$/i;
+
+function cleanSegment(value: string): string {
+  return value.replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function resolveSubjectSegment(segment: string, semester?: number): string {
+  const cleaned = cleanSegment(segment);
+  if (!cleaned) return '';
+
+  const direct = resolveCanonicalSubjectName(cleaned, semester);
+  if (direct !== cleaned || findSyllabusSubject(cleaned, semester)) {
+    return direct;
+  }
+
+  let candidate = cleaned;
+  while (TRAILING_DESCRIPTOR_RE.test(candidate)) {
+    const stripped = candidate.replace(TRAILING_DESCRIPTOR_RE, '').trim();
+    if (!stripped || stripped === candidate) break;
+    const match = findSyllabusSubject(stripped, semester);
+    if (match) return match.name;
+    candidate = stripped;
+  }
+
+  return cleaned;
+}
 
 /**
  * Formats a material page count as a full singular/plural label (e.g., "12 pages", "1 page").
@@ -25,20 +55,31 @@ export function extractSubjectName(
 
   const emDashParts = raw.split(/\s+[—–]\s+/);
   if (emDashParts.length > 1 && emDashParts[0].trim()) {
-    return resolveCanonicalSubjectName(emDashParts[0].trim(), material.semester);
+    const first = cleanSegment(emDashParts[0]);
+    if ((UNIT_PREFIX_RE.test(first) || /^all[\s_-]*units?$/i.test(first)) && emDashParts[1]?.trim()) {
+      return resolveSubjectSegment(emDashParts[1], material.semester);
+    }
+    return resolveSubjectSegment(first, material.semester);
   }
 
-  const unitSplit = raw.split(/[\s_]*[-:][\s_]*(?:unit|u)[\s_-]*\d+(?=$|[\s_.:-])|[\s_]+(?:unit|u)[\s_-]*\d+(?=$|[\s_.:-])/i);
+  const unitFirst = UNIT_FIRST_RE.exec(raw);
+  if (unitFirst?.[1]?.trim()) {
+    return resolveSubjectSegment(unitFirst[1], material.semester);
+  }
+
+  const unitSplit = raw.split(
+    /[\s_]*[-:][\s_]*(?:unit|u)[\s_-]*\d+(?=$|[\s_.:-])|[\s_]+(?:unit|u)[\s_-]*\d+(?=$|[\s_.:-])/i
+  );
   if (unitSplit.length > 1 && unitSplit[0].trim()) {
-    return resolveCanonicalSubjectName(unitSplit[0].replace(/[_]+/g, ' ').trim(), material.semester);
+    return resolveSubjectSegment(unitSplit[0], material.semester);
   }
 
   const colonParts = raw.split(/\s*:\s*/);
-  if (colonParts.length > 1 && colonParts[0].trim() && !/^(?:unit|u)[\s_-]*\d+/i.test(colonParts[0].trim())) {
-    return resolveCanonicalSubjectName(colonParts[0].trim(), material.semester);
+  if (colonParts.length > 1 && colonParts[0].trim() && !UNIT_PREFIX_RE.test(cleanSegment(colonParts[0]))) {
+    return resolveSubjectSegment(colonParts[0], material.semester);
   }
 
-  return resolveCanonicalSubjectName(raw.replace(/[_]+/g, ' ').trim(), material.semester);
+  return resolveSubjectSegment(raw, material.semester);
 }
 
 /**
@@ -55,19 +96,22 @@ export function formatUnitLabel(
     return unit;
   }
 
+  const title = String(material.title || '');
   if (material.type === 'pyq') {
-    const session = String(material.examSession || '').trim();
+    const session =
+      String(material.examSession || '').trim() ||
+      /(20\d{2}[-–]\d{2,4})/.exec(title)?.[1].replace('–', '-') ||
+      '';
     return session ? `PYQ ${session}` : 'PYQ';
   }
   if (material.type === 'syllabus') {
     return 'Syllabus';
   }
 
-  const title = String(material.title || '');
-  if (/all[\s_-]*units?|complete\s+notes/i.test(title) && !/unit[\s_-]*\d+/i.test(title)) {
+  if (/all[\s_-]*units?|complete[\s_-]+notes/i.test(title) && !/(?:unit|u)[\s_-]*\d+/i.test(title)) {
     return 'All Units';
   }
-  const titleUnit = /(?:^|[\s_.:-])(?:unit|u)[\s_-]*(\d+)(?=$|[\s_.:-])/i.exec(title);
+  const titleUnit = /(?:^|[\s_.:()\[\]-])(?:unit|u)[\s_-]*(\d+)(?=$|[\s_.:()\[\]-])/i.exec(title);
   if (titleUnit) return `Unit ${titleUnit[1]}`;
 
   return '';
@@ -78,9 +122,10 @@ export function formatUnitLabel(
  */
 export function formatNoteStyleTag(material: Pick<Material, 'title' | 'type'>): string {
   const title = String(material.title || '');
-  const isOneShot = /(?:^|[\s_.:-])one[\s_-]*shot(?=$|[\s_.:-])/i.test(title);
+  const isOneShot = /(?:^|[\s_.:()\[\]-])one[\s_-]*shot(?=$|[\s_.:()\[\]-])/i.test(title);
   const isHandwritten =
-    material.type === 'handwritten' || /(?:^|[\s_.:-])handwritten(?=$|[\s_.:-])/i.test(title);
+    material.type === 'handwritten' ||
+    /(?:^|[\s_.:()\[\]-])handwritten(?=$|[\s_.:()\[\]-])/i.test(title);
 
   if (isHandwritten && isOneShot) return 'Handwritten · One Shot';
   if (isOneShot) return 'One Shot';

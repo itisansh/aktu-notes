@@ -162,3 +162,85 @@ test('material label edge cases handle missing metadata, long filenames, and pre
   assert.equal(formatSimpleMaterialTitle(blankTitle), 'Study Material - Multi Atoms');
   assert.equal(formatFullMaterialName(blankTitle), 'Untitled material');
 });
+
+test('Phase 3 label edge cases resolve alias+style, unit-first, bracketed tags, and PYQ session fallbacks', () => {
+  assert.equal(
+    formatSimpleMaterialTitle({
+      title: 'MLT_One_Shot.pdf',
+      source: 'Bitwise Learning',
+      type: 'notes',
+      semester: 5
+    }),
+    'Machine Learning Techniques - Bitwise Learning - One Shot'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle({
+      title: 'COA_Handwritten.pdf',
+      source: 'Anshika Bajpai',
+      type: 'handwritten',
+      semester: 3
+    }),
+    'Computer Organization and Architecture - Anshika Bajpai - Handwritten'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle({
+      title: 'Unit 2: Operating System',
+      source: 'Core Concepts',
+      type: 'notes',
+      semester: 4
+    }),
+    'Operating System - Unit 2 - Core Concepts'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle({
+      title: 'Unit 3 — Compiler Design',
+      source: 'Multi Atoms',
+      type: 'notes',
+      semester: 6
+    }),
+    'Compiler Design - Unit 3 - Multi Atoms'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle({
+      title: 'MLT (One Shot).pdf',
+      source: 'Bitwise Learning',
+      type: 'notes',
+      semester: 5
+    }),
+    'Machine Learning Techniques - Bitwise Learning - One Shot'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle({
+      title: 'DBMS [Handwritten].pdf',
+      source: 'Anshika Bajpai',
+      type: 'notes',
+      semester: 5
+    }),
+    'Database Management Systems - Anshika Bajpai - Handwritten'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle({
+      title: 'Operating_System_Complete_Notes.pdf',
+      source: 'Multi Atoms',
+      type: 'notes',
+      semester: 4
+    }),
+    'Operating System - All Units - Multi Atoms'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle({
+      title: 'BCS501 2023-24 End Sem Paper',
+      source: 'AKTU',
+      type: 'pyq',
+      semester: 5
+    }),
+    'Database Management Systems - PYQ 2023-24 - AKTU'
+  );
+});
