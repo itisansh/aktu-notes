@@ -14,7 +14,7 @@ export function createApp(connection, auth, providers = {}, options = {}) {
   if (auth) {
     app.use('/api', createAuthRouter(auth, providers));
   }
-  app.use('/', createHealthRouter(connection));
+  app.use('/', createHealthRouter(connection, options));
   app.use('/api', createCatalogueRouter(connection, auth, options));
 
   app.use(notFoundHandler);

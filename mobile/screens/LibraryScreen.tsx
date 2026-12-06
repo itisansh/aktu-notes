@@ -24,6 +24,7 @@ import { downloads } from '../services/downloads';
 import { displaySize, LibraryError, readableMaterial } from '../services/types';
 import type { CataloguePage, LocalDocument, Material, ReadableMaterial, Subject } from '../services/types';
 import type { UserPreferences } from '../services/preferences';
+import type { AppUpdateState } from '../services/app-update';
 import { getTheme, YEAR_LABELS, YEAR_SEMESTER_RANGE, yearSemesters } from '../services/theme';
 import type { AcademicYear, ThemePalette } from '../services/theme';
 
@@ -54,6 +55,9 @@ export default function LibraryScreen(props: {
   onUpdatePref: <K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => void;
   externalNotice: string;
   onClearExternalNotice: () => void;
+  appUpdate?: Extract<AppUpdateState, { status: 'optional' }> | null;
+  onOpenUpdate?: () => void;
+  onDismissUpdate?: () => void;
   onSignIn: () => void;
   onSignOut: () => Promise<void>;
 }) {
@@ -73,6 +77,9 @@ function LibraryContent({
   onUpdatePref,
   externalNotice,
   onClearExternalNotice,
+  appUpdate,
+  onOpenUpdate,
+  onDismissUpdate,
   onSignIn,
   onSignOut
 }: {
@@ -84,6 +91,9 @@ function LibraryContent({
   onUpdatePref: <K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => void;
   externalNotice: string;
   onClearExternalNotice: () => void;
+  appUpdate?: Extract<AppUpdateState, { status: 'optional' }> | null;
+  onOpenUpdate?: () => void;
+  onDismissUpdate?: () => void;
   onSignIn: () => void;
   onSignOut: () => Promise<void>;
 }) {
@@ -773,6 +783,23 @@ function LibraryContent({
         </Text>
       )}
 
+      {appUpdate && onOpenUpdate && onDismissUpdate && (
+        <View style={[s.updateBanner, { backgroundColor: palette.card, borderColor: palette.bannerBorder }]}>
+          <View style={s.grow}>
+            <Text style={[s.updateTitle, { color: palette.text }]}>
+              Update available · v{appUpdate.latestVersion}
+            </Text>
+            <Text style={[s.updateBody, { color: palette.muted }]} numberOfLines={2}>
+              {appUpdate.releaseNotes || 'A newer version of AKTU Notes is ready to download.'}
+            </Text>
+          </View>
+          <View style={s.updateActions}>
+            <Action label="Update" theme={prefs.theme} onPress={onOpenUpdate} />
+            <Action label="Later" secondary theme={prefs.theme} onPress={onDismissUpdate} />
+          </View>
+        </View>
+      )}
+
       {isBrowseTab && !isDashboard && (
         <View style={s.searchBox}>
           <View style={s.navRow}>
@@ -1336,6 +1363,18 @@ const s = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   title: { fontSize: 24, fontWeight: '800' },
   banner: { paddingHorizontal: 20, paddingVertical: 10, fontWeight: '600', fontSize: 13 },
+  updateBanner: {
+    marginHorizontal: 20,
+    marginTop: 4,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 13,
+    gap: 10
+  },
+  updateTitle: { fontSize: 14, fontWeight: '800' },
+  updateBody: { fontSize: 12.5, fontWeight: '600', marginTop: 2, lineHeight: 18 },
+  updateActions: { flexDirection: 'row', gap: 8 },
   greetSub: { fontSize: 13.5, fontWeight: '600', lineHeight: 20 },
   ctxRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   ctxChip: { borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7 },

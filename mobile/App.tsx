@@ -15,12 +15,16 @@ import { Text, TextInput } from './components/Typography';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
+import Constants from 'expo-constants';
 import { useNetworkState } from 'expo-network';
 import { authClient, apiURL } from './auth-client';
 import LibraryScreen from './screens/LibraryScreen';
 import ProjectInfo, { ProjectLinks } from './components/ProjectInfo';
 import { BrandMark } from './components/BrandMark';
 import { loadAuthProviders, signOutAccount } from './services/account-recovery';
+import { fetchAppUpdate, validApkDownloadUrl } from './services/app-update';
+import type { AppUpdateState } from './services/app-update';
 import { downloads } from './services/downloads';
 import { DEFAULT_PREFERENCES, loadPreferences, savePreference } from './services/preferences';
 import type { UserPreferences } from './services/preferences';
@@ -120,6 +124,8 @@ function AccountApp({
   const [providerRevision, setProviderRevision] = useState(0);
   const [providerState, setProviderState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [locallySignedOut, setLocallySignedOut] = useState(false);
+  const [appUpdate, setAppUpdate] = useState<AppUpdateState>({ status: 'up-to-date' });
+  const [updateDismissed, setUpdateDismissed] = useState(false);
   const { data: session } = authClient.useSession();
   const network = useNetworkState();
   const [now, setNow] = useState(Date.now());
@@ -149,6 +155,28 @@ function AccountApp({
       });
     return () => controller.abort();
   }, [providerRevision, network.isConnected, network.isInternetReachable]);
+
+  useEffect(() => {
+    if (network.isConnected === false || network.isInternetReachable === false) return;
+    const currentVersion = Constants.expoConfig?.version ?? '0.1.0';
+    const controller = new AbortController();
+    fetchAppUpdate(apiURL!, currentVersion, controller.signal)
+      .then((next) => {
+        if (!controller.signal.aborted) setAppUpdate(next);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [network.isConnected, network.isInternetReachable]);
+
+  const openAppUpdate = useCallback((url: string) => {
+    const safeUrl = validApkDownloadUrl(url);
+    if (!safeUrl) return;
+    void Linking.openURL(safeUrl).catch(() =>
+      WebBrowser.openBrowserAsync(safeUrl).catch(() => {
+        setScreenNotice('Could not open the update link. Check your browser settings and try again.');
+      })
+    );
+  }, []);
 
   useEffect(() => {
     if (!link || !link.startsWith('aktunotes://')) return;
@@ -294,6 +322,11 @@ function AccountApp({
         onUpdatePref={onUpdatePref}
         externalNotice={screenNotice}
         onClearExternalNotice={() => setScreenNotice('')}
+        appUpdate={appUpdate.status === 'optional' && !updateDismissed ? appUpdate : null}
+        onOpenUpdate={() => {
+          if (appUpdate.status !== 'up-to-date') openAppUpdate(appUpdate.apkUrl);
+        }}
+        onDismissUpdate={() => setUpdateDismissed(true)}
         onSignIn={() => {
           change('login');
           setAuthOpen(true);
@@ -523,6 +556,25 @@ function AccountApp({
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <Modal visible={appUpdate.status === 'required'} transparent animationType="fade" onRequestClose={() => {}}>
+        <View style={[s.overlay, { backgroundColor: palette.overlay, justifyContent: 'center', padding: 20 }]}>
+          <View style={[s.updateModal, { backgroundColor: palette.card, borderColor: palette.line }]}>
+            <BrandMark size={48} theme={prefs.theme} />
+            <Text style={[s.title, { color: palette.text, marginTop: 12, marginBottom: 6 }]}>
+              Update required · v{appUpdate.status === 'required' ? appUpdate.latestVersion : ''}
+            </Text>
+            <Text style={[s.text, { color: palette.muted, marginTop: 0, marginBottom: 14 }]}>
+              {appUpdate.status === 'required' && appUpdate.releaseNotes
+                ? appUpdate.releaseNotes
+                : 'A newer version of AKTU Notes is required to keep using the app safely.'}
+            </Text>
+            {button('Download update', () => {
+              if (appUpdate.status === 'required') openAppUpdate(appUpdate.apkUrl);
+            })}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -596,5 +648,13 @@ const s = StyleSheet.create({
   linkBtn: { paddingVertical: 10, alignItems: 'center', marginTop: 4 },
   linkBtnText: { fontWeight: '700', fontSize: 13.5 },
   text: { lineHeight: 20, marginTop: 12, fontSize: 13 },
-  message: { marginTop: 14, lineHeight: 21, fontWeight: '600', fontSize: 13.5 }
+  message: { marginTop: 14, lineHeight: 21, fontWeight: '600', fontSize: 13.5 },
+  updateModal: {
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 22
+  }
 });

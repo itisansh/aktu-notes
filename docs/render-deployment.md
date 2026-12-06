@@ -57,6 +57,10 @@ Enter secrets privately in Render Environment; do not put them in Git or chat.
 | EMAIL_FROM | Verified sender address, e.g. noreply@aktunotes.itsansh.xyz |
 | UPLOAD_DIR | /var/data/notes |
 | PERSISTENT_DISK_PATH | /var/data |
+| APP_LATEST_VERSION | Optional: latest mobile release semver (e.g. `1.0.2`) |
+| APP_MIN_VERSION | Optional: minimum supported semver before blocking update modal |
+| APP_APK_URL | Optional: HTTPS GitHub Release `.apk` asset URL |
+| APP_RELEASE_NOTES | Optional: short release summary shown in the in-app update prompt |
 
 Render supplies RENDER=true. Do not enable it on your Windows development machine. Do not rotate BETTER_AUTH_SECRET on every deploy; doing so disrupts sessions.
 
