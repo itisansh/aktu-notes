@@ -21,6 +21,7 @@ export function createResultRouter(options = {}) {
 
   router.get('/health', controller.getHealth);
   router.post('/no-dob', controller.lookupNoDob);
+  router.get('/no-dob/pdf', controller.downloadNoDobPdf);
 
   return router;
 }
