@@ -1127,12 +1127,12 @@ function LibraryContent({
       >
         <View style={s.itemRow}>
           <View style={[s.thumbBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
-            <Text style={[s.thumbText, { color: palette.accentStrong }]}>SOON</Text>
+            <Text style={[s.thumbText, { color: palette.accentStrong }]}>LIVE</Text>
           </View>
           <View style={s.grow}>
             <Text style={[s.cardTitle, { color: palette.text }]}>Check AKTU Results</Text>
             <Text style={[s.muted, { color: palette.muted }]}>
-              Adding soon · Check results with roll number only (no DOB).
+              Official OneView (with DOB) &amp; fast No-DOB lookup.
             </Text>
           </View>
           <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
