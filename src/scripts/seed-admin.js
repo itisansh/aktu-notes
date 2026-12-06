@@ -16,8 +16,8 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
   console.error('Provide a valid email via ADMIN_EMAIL or --email.');
   process.exit(1);
 }
-if (password.length < 12 || password.length > 128) {
-  console.error('Provide a password of 12–128 characters via ADMIN_PASSWORD or --password.');
+if (password.length < 8 || password.length > 128) {
+  console.error('Provide a password of 8–128 characters via ADMIN_PASSWORD or --password.');
   process.exit(1);
 }
 

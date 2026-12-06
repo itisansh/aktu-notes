@@ -39,7 +39,7 @@ import { Manrope_800ExtraBold } from '@expo-google-fonts/manrope/800ExtraBold';
 import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono/700Bold';
 import { GoogleMark } from './components/StudyArtwork';
 
-type Mode = 'login' | 'signup' | 'forgot' | 'reset';
+type Mode = 'login' | 'signup' | 'verify' | 'forgot' | 'reset';
 
 export default function App() {
   const [fontsReady, fontError] = useFonts({
@@ -117,6 +117,7 @@ function AccountApp({
   const [confirm, setConfirm] = useState('');
   const [name, setName] = useState('');
   const [token, setToken] = useState('');
+  const [otp, setOtp] = useState('');
   const [message, setMessage] = useState('');
   const [screenNotice, setScreenNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -209,11 +210,15 @@ function AccountApp({
     setPassword('');
     setConfirm('');
     setToken('');
+    setOtp('');
     setMessage('');
   };
 
-  async function run(action: () => Promise<{ error?: { message?: string } | null }>, success = '') {
-    if (busy) return;
+  async function run(
+    action: () => Promise<{ error?: { message?: string; code?: string; status?: number } | null; data?: unknown }>,
+    success = ''
+  ) {
+    if (busy) return null;
     setBusy(true);
     setMessage('');
     try {
@@ -223,8 +228,10 @@ function AccountApp({
         setPassword('');
         setConfirm('');
       }
+      return result;
     } catch {
       setMessage('Could not connect. Please try again.');
+      return null;
     } finally {
       setBusy(false);
     }
@@ -234,12 +241,16 @@ function AccountApp({
       setMessage('Enter a valid email address.');
       return;
     }
-    if (['signup', 'reset'].includes(mode) && (password.length < 12 || password.length > 128)) {
-      setMessage('Use a password of 12–128 characters.');
+    if (['signup', 'reset'].includes(mode) && (password.length < 8 || password.length > 128)) {
+      setMessage('Use a password of 8–128 characters.');
       return;
     }
     if (mode === 'signup' && !name.trim()) {
       setMessage('Enter your name.');
+      return;
+    }
+    if ((mode === 'verify' || (mode === 'reset' && !token)) && !/^\d{6}$/.test(otp.trim())) {
+      setMessage('Enter the 6-digit code from your email.');
       return;
     }
     if (mode === 'reset' && password !== confirm) {
@@ -247,34 +258,75 @@ function AccountApp({
       return;
     }
     if (mode === 'login') {
-      void run(() =>
-        authClient.signIn.email({ email: email.trim(), password }).then((result) => {
-          if (!result.error) setLocallySignedOut(false);
-          return result;
-        })
-      );
+      void run(async () => {
+        const result = await authClient.signIn.email({ email: email.trim(), password });
+        if (!result.error) {
+          setLocallySignedOut(false);
+        } else if (
+          result.error.status === 403 ||
+          result.error.code === 'EMAIL_NOT_VERIFIED' ||
+          /verify/i.test(result.error.message || '')
+        ) {
+          setOtp('');
+          setMode('verify');
+          return { error: { message: 'Email not verified yet. Enter the 6-digit code sent to your inbox.' } };
+        }
+        return result;
+      });
     } else if (mode === 'signup') {
-      void run(
-        () =>
-          authClient.signUp.email({
-            name: name.trim(),
-            email: email.trim(),
-            password,
-            callbackURL: 'aktunotes://verified'
-          }),
-        'Check your inbox to verify your email.'
-      );
+      void run(async () => {
+        const result = await authClient.signUp.email({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          callbackURL: 'aktunotes://verified'
+        });
+        if (!result.error) {
+          setOtp('');
+          setMode('verify');
+        }
+        return result;
+      }, `We sent a 6-digit verification code to ${email.trim()}. Enter it below.`);
+    } else if (mode === 'verify') {
+      void run(async () => {
+        const result = await authClient.emailOtp.verifyEmail({
+          email: email.trim(),
+          otp: otp.trim()
+        });
+        if (!result.error) {
+          setOtp('');
+          if (result.data && typeof result.data === 'object' && 'token' in result.data && result.data.token) {
+            setLocallySignedOut(false);
+            setAuthOpen(false);
+          } else {
+            setMode('login');
+          }
+        }
+        return result;
+      }, 'Email verified. You are signed in.');
     } else if (mode === 'forgot') {
-      void run(
-        () => authClient.requestPasswordReset({ email: email.trim(), redirectTo: 'aktunotes://reset-password' }),
-        'If this account exists, a reset link is on its way.'
-      );
+      void run(async () => {
+        const result = await authClient.emailOtp.requestPasswordReset({ email: email.trim() });
+        if (!result.error) {
+          setToken('');
+          setOtp('');
+          setMode('reset');
+        }
+        return result;
+      }, `If this account exists, a 6-digit reset code was sent to ${email.trim()}.`);
     } else if (mode === 'reset') {
       void run(async () => {
-        const result = await authClient.resetPassword({ newPassword: password, token });
+        const result = token
+          ? await authClient.resetPassword({ newPassword: password, token })
+          : await authClient.emailOtp.resetPassword({
+              email: email.trim(),
+              otp: otp.trim(),
+              password
+            });
         if (!result.error) {
           await authClient.signOut({ fetchOptions: { timeout: 10000 } }).catch(() => {});
           setToken('');
+          setOtp('');
           setMode('login');
         }
         return result;
@@ -387,7 +439,7 @@ function AccountApp({
 
               {mode !== 'login' && mode !== 'signup' && (
                 <Text style={[s.title, { color: palette.text }]}>
-                  {mode === 'forgot' ? 'Reset password' : 'New password'}
+                  {mode === 'verify' ? 'Verify your email' : mode === 'forgot' ? 'Reset password' : 'New password'}
                 </Text>
               )}
 
@@ -433,7 +485,7 @@ function AccountApp({
                 </>
               )}
 
-              {mode !== 'reset' && (
+              {(mode !== 'reset' || !token) && (
                 <>
                   <Text style={[s.label, { color: palette.faint }]}>EMAIL</Text>
                   <TextInput
@@ -450,12 +502,32 @@ function AccountApp({
                 </>
               )}
 
-              {mode !== 'forgot' && (
+              {(mode === 'verify' || (mode === 'reset' && !token)) && (
+                <>
+                  <Text style={[s.label, { color: palette.faint }]}>
+                    {mode === 'verify' ? 'VERIFICATION CODE' : 'RESET CODE'}
+                  </Text>
+                  <TextInput
+                    accessibilityLabel={mode === 'verify' ? 'Verification code' : 'Reset code'}
+                    placeholder="6-digit code"
+                    placeholderTextColor={palette.faint}
+                    style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+                    value={otp}
+                    onChangeText={(value) => setOtp(value.replace(/\D/g, '').slice(0, 6))}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    textContentType="oneTimeCode"
+                  />
+                </>
+              )}
+
+              {mode !== 'forgot' && mode !== 'verify' && (
                 <>
                   <Text style={[s.label, { color: palette.faint }]}>PASSWORD</Text>
                   <TextInput
                     accessibilityLabel="Password"
-                    placeholder={mode === 'login' ? 'Your password' : '12–128 characters'}
+                    placeholder={mode === 'login' ? 'Your password' : '8–128 characters'}
                     placeholderTextColor={palette.faint}
                     style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
                     value={password}
@@ -487,7 +559,8 @@ function AccountApp({
                 {
                   login: 'Log in',
                   signup: 'Create account',
-                  forgot: 'Send reset link',
+                  verify: 'Verify & continue',
+                  forgot: 'Send reset code',
                   reset: 'Update password'
                 }[mode],
                 submit,
@@ -503,21 +576,27 @@ function AccountApp({
                 button('Back to sign in', () => change('login'), true)
               )}
 
-              {(mode === 'login' || mode === 'signup') &&
+              {(mode === 'verify' || mode === 'signup' || mode === 'login') &&
                 button(
-                  'Resend verification email',
+                  mode === 'verify' ? 'Resend verification code' : 'I have a verification code',
                   () => {
-                    if (!email.trim()) {
+                    if (mode !== 'verify') {
+                      setOtp('');
+                      setMode('verify');
+                      setMessage('Enter your email and the 6-digit code from your inbox.');
+                      return;
+                    }
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
                       setMessage('Enter your email first.');
                       return;
                     }
                     void run(
                       () =>
-                        authClient.sendVerificationEmail({
+                        authClient.emailOtp.sendVerificationOtp({
                           email: email.trim(),
-                          callbackURL: 'aktunotes://verified'
+                          type: 'email-verification'
                         }),
-                      'If verification is needed, check your inbox.'
+                      `Sent a fresh 6-digit code to ${email.trim()}.`
                     );
                   },
                   true,

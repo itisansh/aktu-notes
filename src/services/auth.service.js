@@ -1,4 +1,5 @@
 import { betterAuth } from 'better-auth';
+import { emailOTP } from 'better-auth/plugins';
 import { mongodbAdapter } from '@better-auth/mongo-adapter';
 import { expo } from '@better-auth/expo';
 import { createEmailSender, emailSettings } from './email.service.js';
@@ -39,6 +40,22 @@ export function createAuth(connection, env = process.env, sendMail) {
       text: `${subject}\n\n${url}\n\nIf you did not request this, ignore this email.`
     });
 
+  const sendOtpMail = async ({ email: recipient, otp, type }) => {
+    const subject =
+      type === 'forget-password'
+        ? 'Your AKTU Notes password reset code'
+        : 'Your AKTU Notes verification code';
+    const action =
+      type === 'forget-password'
+        ? 'reset your password'
+        : 'verify your email address';
+    await send({
+      to: recipient,
+      subject,
+      text: `${subject}\n\nYour 6-digit code to ${action} is:\n\n${otp}\n\nThis code expires in 10 minutes. If you did not request this, ignore this email.`
+    });
+  };
+
   return betterAuth({
     appName: 'AKTU Notes',
     baseURL: settings.baseURL,
@@ -47,11 +64,21 @@ export function createAuth(connection, env = process.env, sendMail) {
     // sharing the connection opened by Mongoose.
     database: mongodbAdapter(connection.db, { client: connection.getClient() }),
     trustedOrigins: [settings.baseURL, 'aktunotes://'],
-    plugins: [expo()],
+    plugins: [
+      expo(),
+      emailOTP({
+        overrideDefaultEmailVerification: true,
+        otpLength: 6,
+        expiresIn: 600,
+        allowedAttempts: 5,
+        storeOTP: 'hashed',
+        sendVerificationOTP: sendOtpMail
+      })
+    ],
     emailAndPassword: {
       enabled: settings.emailReady || Boolean(sendMail),
       requireEmailVerification: true,
-      minPasswordLength: 12,
+      minPasswordLength: 8,
       maxPasswordLength: 128,
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: 1800,
@@ -60,7 +87,7 @@ export function createAuth(connection, env = process.env, sendMail) {
     emailVerification: {
       sendOnSignUp: true,
       sendOnSignIn: true,
-      autoSignInAfterVerification: false,
+      autoSignInAfterVerification: true,
       expiresIn: 3600,
       sendVerificationEmail: email('Verify your AKTU Notes email')
     },
@@ -76,11 +103,15 @@ export function createAuth(connection, env = process.env, sendMail) {
       max: 60,
       customRules: {
         '/sign-in/email': { window: 60, max: 5 },
-        '/sign-up/email': { window: 60, max: 3 },
+        '/sign-up/email': { window: 60, max: 5 },
         '/request-password-reset': { window: 60, max: 3 },
-        '/send-verification-email': { window: 60, max: 3 }
+        '/send-verification-email': { window: 60, max: 3 },
+        '/email-otp/send-verification-otp': { window: 60, max: 5 },
+        '/email-otp/verify-email': { window: 60, max: 5 },
+        '/email-otp/request-password-reset': { window: 60, max: 3 },
+        '/email-otp/reset-password': { window: 60, max: 5 }
       }
     },
-    logger: { disabled: true }
+    logger: { level: 'error' }
   });
 }

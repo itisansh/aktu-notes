@@ -1,4 +1,5 @@
 import { createAuthClient } from 'better-auth/react';
+import { emailOTPClient } from 'better-auth/client/plugins';
 import { expoClient } from '@better-auth/expo/client';
 import * as SecureStore from 'expo-secure-store';
 
@@ -9,5 +10,5 @@ if (origin.username || origin.password || origin.search || origin.hash || origin
 if (!__DEV__ && origin.protocol !== 'https:') throw new Error('Production API access requires HTTPS.');
 export const authClient = createAuthClient({
   baseURL: apiURL,
-  plugins: [expoClient({ scheme: 'aktunotes', storagePrefix: 'aktu-notes', storage: SecureStore })]
+  plugins: [expoClient({ scheme: 'aktunotes', storagePrefix: 'aktu-notes', storage: SecureStore }), emailOTPClient()]
 });

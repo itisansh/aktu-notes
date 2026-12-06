@@ -23,8 +23,14 @@ export function createEmailSender(env = process.env, client) {
     if (!settings.ready) throw new Error('Email delivery is not configured.');
     try {
       const result = await mailer.emails.send({ from: settings.from, to, subject, text });
-      if (result.error || !result.data?.id) throw new Error('Delivery rejected');
-    } catch {
+      if (result.error || !result.data?.id) {
+        console.error('Resend email delivery rejected:', result.error?.statusCode ?? result.error?.name ?? 'unknown');
+        throw new Error('Delivery rejected');
+      }
+    } catch (error) {
+      if (error?.message !== 'Delivery rejected') {
+        console.error('Resend email delivery error:', error?.name ?? 'Error');
+      }
       // Provider failures can contain private request details; expose only a safe message.
       throw new Error('Email delivery failed. Please retry.');
     }

@@ -35,11 +35,13 @@ try {
   userId = (await response.json()).user.id;
   response = await request('/sign-in/email', { email, password: 'Test-only-password-482!' });
   assert.equal(response.status, 403);
-  const verificationURL = mails[0].text.split('\n').find(line => line.startsWith('http'));
-  assert.ok(verificationURL);
-  response = await fetch(verificationURL, { redirect: 'manual' });
-  assert.ok(response.status === 302 || response.status === 200);
-  assert.equal(response.headers.get('location'), 'aktunotes://verified');
+  const otpMatch = mails[0].text.match(/\b(\d{6})\b/);
+  assert.ok(otpMatch, 'Expected 6-digit verification code in sign-up email');
+  response = await request('/email-otp/verify-email', { email, otp: otpMatch[1] });
+  assert.equal(response.status, 200);
+  const verifiedPayload = await response.json();
+  assert.equal(verifiedPayload.status, true);
+  assert.equal(verifiedPayload.user.emailVerified, true);
   response = await request('/sign-in/email', { email, password: 'Test-only-password-482!' });
   assert.equal(response.status, 200);
   const cookie = response.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');

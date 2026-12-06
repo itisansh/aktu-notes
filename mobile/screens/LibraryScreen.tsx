@@ -18,6 +18,7 @@ import { BrandMark } from '../components/BrandMark';
 import { GlassTabBar, TabBarProvider, useTabBarScroll } from '../components/glass-tab-bar';
 import type { GlassTabConfig } from '../components/glass-tab-bar';
 import ReaderScreen from './ReaderScreen';
+import ResultsScreen from './ResultsScreen';
 import { ApiError, apiGet } from '../services/api';
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
@@ -125,6 +126,7 @@ function LibraryContent({
   const [fraction, setFraction] = useState(0);
   const [notice, setNotice] = useState('');
   const [reader, setReader] = useState<{ material: ReadableMaterial; path: string } | null>(null);
+  const [showResults, setShowResults] = useState(false);
   const alive = useRef(true);
   const catalogueCache = useRef(new Map<string, { items: (Subject | Material)[]; total: number }>());
   const lastHandledRevision = useRef(0);
@@ -484,6 +486,17 @@ function LibraryContent({
     );
   }
 
+  if (showResults) {
+    return (
+      <ResultsScreen
+        theme={prefs.theme}
+        initialRollNumber={prefs.rollNumber}
+        online={online}
+        onClose={() => setShowResults(false)}
+      />
+    );
+  }
+
   const libraryRecords = libTab === 'saved' ? savedDocs : local;
   const records: (Subject | Material | LocalDocument)[] =
     tab === 'downloads' ? libraryRecords : remote.scope === scope ? remote.items : [];
@@ -741,6 +754,30 @@ function LibraryContent({
           );
         })}
       </View>
+
+      <Text style={[s.heading, { color: palette.text }]}>AKTU Tools</Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setShowResults(true)}
+        style={({ pressed }) => [
+          s.card,
+          { backgroundColor: palette.card, borderColor: palette.lineSoft },
+          pressed && { opacity: 0.86 }
+        ]}
+      >
+        <View style={s.itemRow}>
+          <View style={[s.thumbBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+            <Text style={[s.thumbText, { color: palette.accentStrong }]}>SOON</Text>
+          </View>
+          <View style={s.grow}>
+            <Text style={[s.cardTitle, { color: palette.text }]}>Check AKTU Results</Text>
+            <Text style={[s.muted, { color: palette.muted }]}>
+              Adding soon · Check results with roll number only (no DOB).
+            </Text>
+          </View>
+          <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+        </View>
+      </Pressable>
 
       <Pressable accessibilityRole="button" onPress={() => openInfo('about')}>
         <Text style={[s.credit, { color: palette.muted }]}>

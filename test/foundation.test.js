@@ -64,6 +64,14 @@ test('routes enforce validation errors, 404 fallback, and auth middleware', asyn
     const meRes = await fetch(`${base}/api/me`, { headers: { 'x-test-user': '1' } });
     assert.equal(meRes.status, 200);
     assert.equal((await meRes.json()).user.email, 'a@b.c');
+
+    const statusRes = await fetch(`${base}/api/results/status`);
+    assert.equal(statusRes.status, 200);
+    assert.deepEqual(await statusRes.json(), { enabled: false, underConstruction: true });
+    assert.equal((await fetch(`${base}/api/results?rollNumber=bad`)).status, 400);
+    const pendingRes = await fetch(`${base}/api/results?rollNumber=2200560100001`);
+    assert.equal(pendingRes.status, 503);
+    assert.equal((await pendingRes.json()).underConstruction, true);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
