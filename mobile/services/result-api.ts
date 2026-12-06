@@ -1,4 +1,5 @@
 import { apiEndpoint } from './api';
+import { fetchWithTimeout } from './fetch-with-timeout';
 import {
   OFFICIAL_ERP_URL,
   OFFICIAL_ONEVIEW_URL,
@@ -12,29 +13,6 @@ export { OFFICIAL_ERP_URL, OFFICIAL_ONEVIEW_URL, ResultApiError };
 
 const HEALTH_TIMEOUT_MS = 10000;
 const LOOKUP_TIMEOUT_MS = 20000;
-
-async function fetchWithTimeout(
-  url: string,
-  init: RequestInit,
-  timeoutMs: number,
-  externalSignal?: AbortSignal
-): Promise<Response> {
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  if (externalSignal?.aborted) abort();
-  externalSignal?.addEventListener('abort', abort);
-  const timer = setTimeout(abort, timeoutMs);
-  try {
-    return await fetch(url, {
-      ...init,
-      signal: controller.signal,
-      redirect: 'error'
-    });
-  } finally {
-    clearTimeout(timer);
-    externalSignal?.removeEventListener('abort', abort);
-  }
-}
 
 async function readErrorBody(response: Response): Promise<RawResultErrorBody | null> {
   try {
@@ -50,9 +28,9 @@ async function readErrorBody(response: Response): Promise<RawResultErrorBody | n
 export async function fetchResultHealth(signal?: AbortSignal): Promise<ResultHealthStatus> {
   const response = await fetchWithTimeout(
     apiEndpoint('/api/result/health'),
-    { method: 'GET' },
+    { method: 'GET', redirect: 'error' },
     HEALTH_TIMEOUT_MS,
-    signal
+    { signal }
   );
   if (!response.ok) {
     throw parseResultApiError(response.status, await readErrorBody(response), 'Could not check result service status.');
@@ -68,6 +46,7 @@ export async function fetchResultNoDob(rollNo: string, signal?: AbortSignal): Pr
     apiEndpoint('/api/result/no-dob'),
     {
       method: 'POST',
+      redirect: 'error',
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json'
@@ -75,7 +54,7 @@ export async function fetchResultNoDob(rollNo: string, signal?: AbortSignal): Pr
       body: JSON.stringify({ rollNo: rollNo.trim() })
     },
     LOOKUP_TIMEOUT_MS,
-    signal
+    { signal }
   );
 
   if (!response.ok) {

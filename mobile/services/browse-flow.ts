@@ -115,6 +115,17 @@ export function createInitialBrowseState(preferredYear: AcademicYear | ''): Brow
 }
 
 /**
+ * Returns a BrowseFlowState for global cross-section subject search.
+ */
+export function createGlobalSearchBrowseState(): BrowseFlowState {
+  return {
+    ...createInitialBrowseState(''),
+    browseYear: 'all',
+    step: 'subjects'
+  };
+}
+
+/**
  * Computes initial Browse state when entering a section (Notes, Handwritten, PYQs, or Syllabus).
  */
 export function enterBrowseSection(

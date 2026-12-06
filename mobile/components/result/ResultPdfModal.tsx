@@ -1,29 +1,13 @@
-import React, { Component, useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Pdf from 'react-native-pdf';
 import Action from '../Action';
+import PdfErrorBoundary from '../PdfErrorBoundary';
 import { Text } from '../Typography';
 import { buildResultPdfFilename, formatTempPdfExpiryBanner } from '../../services/result-pdf-helpers';
 import { getTheme } from '../../services/theme';
 import type { ThemeMode } from '../../services/theme';
-
-class ResultPdfErrorBoundary extends Component<
-  { fallback: ReactNode; children: ReactNode },
-  { hasError: boolean }
-> {
-  state = { hasError: false };
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  render() {
-    if (this.state.hasError) return this.props.fallback;
-    return this.props.children;
-  }
-}
 
 /**
  * In-app viewer for ephemeral AKTU result marksheet PDFs with pinch/zoom, page counter, 6h expiry banner, and safe sharing.
@@ -114,7 +98,7 @@ export default function ResultPdfModal({
           {!source || pdfFailed ? (
             fallbackView
           ) : (
-            <ResultPdfErrorBoundary key={source.uri} fallback={fallbackView}>
+            <PdfErrorBoundary key={source.uri} fallback={fallbackView}>
               <Pdf
                 source={source}
                 horizontal={false}
@@ -137,7 +121,7 @@ export default function ResultPdfModal({
                 }}
                 style={[s.pdf, { backgroundColor: palette.panel }]}
               />
-            </ResultPdfErrorBoundary>
+            </PdfErrorBoundary>
           )}
         </View>
 

@@ -1,21 +1,23 @@
-export async function loadAuthProviders(url: string, signal?: AbortSignal, fetcher: typeof fetch = fetch, timeoutMs = 10000): Promise<{ email: boolean; google: boolean }> {
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  if (signal?.aborted) abort();
-  signal?.addEventListener('abort', abort);
-  let timer: ReturnType<typeof setTimeout>;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => { controller.abort(); reject(new Error('Authentication configuration timed out.')); }, timeoutMs);
-  });
-  try {
-    return await Promise.race([timeout, (async () => {
-      const response = await fetcher(`${url}/api/auth-config`, { signal: controller.signal });
-      if (!response.ok) throw new Error('Authentication configuration unavailable.');
-      const value = await response.json();
-      if (typeof value?.email !== 'boolean' || typeof value?.google !== 'boolean') throw new Error('Invalid authentication configuration.');
-      return { email: value.email, google: value.google };
-    })()]);
-  } finally { clearTimeout(timer!); signal?.removeEventListener('abort', abort); }
+import { fetchWithTimeout } from './fetch-with-timeout.ts';
+
+export async function loadAuthProviders(
+  url: string,
+  signal?: AbortSignal,
+  fetcher: typeof fetch = fetch,
+  timeoutMs = 10000
+): Promise<{ email: boolean; google: boolean }> {
+  const response = await fetchWithTimeout(
+    `${url}/api/auth-config`,
+    {},
+    timeoutMs,
+    { signal, fetcher, timeoutMessage: 'Authentication configuration timed out.' }
+  );
+  if (!response.ok) throw new Error('Authentication configuration unavailable.');
+  const value = await response.json();
+  if (typeof value?.email !== 'boolean' || typeof value?.google !== 'boolean') {
+    throw new Error('Invalid authentication configuration.');
+  }
+  return { email: value.email, google: value.google };
 }
 
 export async function signOutAccount(cleanup: () => Promise<unknown>, signOut: () => Promise<{ error?: unknown }>) {

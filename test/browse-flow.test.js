@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  createGlobalSearchBrowseState,
   createInitialBrowseState,
   enterBrowseSection,
   mergeEducatorSources,
@@ -125,10 +126,10 @@ test('dashboard hit stepBack returns to dashboard while global search subject st
   assert.equal(stepBackBrowseFlow(fromHit), null);
 
   const fromGlobalSearch = {
-    ...createInitialBrowseState(''),
-    browseYear: 'all',
+    ...createGlobalSearchBrowseState(),
     step: 'materials',
     subject: sampleSubject
   };
   assert.equal(stepBackBrowseFlow(fromGlobalSearch)?.step, 'subjects');
+  assert.equal(createGlobalSearchBrowseState().browseYear, 'all');
 });

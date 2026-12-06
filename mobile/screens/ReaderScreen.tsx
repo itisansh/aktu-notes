@@ -1,10 +1,10 @@
-import React, { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, PanResponder, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Pdf from 'react-native-pdf';
 import type { PdfRef } from 'react-native-pdf';
 import Action from '../components/Action';
+import PdfErrorBoundary from '../components/PdfErrorBoundary';
 import { BackIcon, BookmarkIcon, DownloadedIcon, DownloadIcon } from '../components/StudyArtwork';
 import { Text } from '../components/Typography';
 import { downloads } from '../services/downloads';
@@ -23,22 +23,6 @@ import {
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
 import type { ReadableMaterial } from '../services/types';
-
-class PdfErrorBoundary extends Component<
-  { fallback: ReactNode; children: ReactNode },
-  { hasError: boolean }
-> {
-  state = { hasError: false };
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  render() {
-    if (this.state.hasError) return this.props.fallback;
-    return this.props.children;
-  }
-}
 
 export default function ReaderScreen({
   owner,

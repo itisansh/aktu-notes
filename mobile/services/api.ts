@@ -1,4 +1,5 @@
 import { apiURL, authClient } from '../auth-client';
+import { fetchWithTimeout } from './fetch-with-timeout';
 import type {
   CataloguePage,
   Material,
@@ -95,37 +96,27 @@ async function apiRequest<T>(
   options: { signal?: AbortSignal; fallbackError?: string } = {}
 ): Promise<T> {
   const { signal, fallbackError = 'Could not load materials. Please try again.' } = options;
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  if (signal?.aborted) abort();
-  signal?.addEventListener('abort', abort);
-  const timer = setTimeout(abort, REQUEST_TIMEOUT_MS);
-  try {
-    const response = await fetch(apiEndpoint(path), {
+  const response = await fetchWithTimeout(
+    apiEndpoint(path),
+    {
       headers: await sessionHeaders(),
-      signal: controller.signal,
       redirect: 'error'
-    });
-    if (!response.ok) {
-      let body: { error?: string; underConstruction?: boolean } | null = null;
-      try {
-        body = (await response.json()) as { error?: string; underConstruction?: boolean };
-      } catch {}
-      const message =
-        response.status === 401
-          ? 'Please sign in again.'
-          : body?.error || fallbackError;
-      throw new ApiError(response.status, message, Boolean(body?.underConstruction));
-    }
-    return (await response.json()) as T;
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', abort);
+    },
+    REQUEST_TIMEOUT_MS,
+    { signal }
+  );
+  if (!response.ok) {
+    let body: { error?: string; underConstruction?: boolean } | null = null;
+    try {
+      body = (await response.json()) as { error?: string; underConstruction?: boolean };
+    } catch {}
+    const message =
+      response.status === 401
+        ? 'Please sign in again.'
+        : body?.error || fallbackError;
+    throw new ApiError(response.status, message, Boolean(body?.underConstruction));
   }
-}
-
-export function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  return apiRequest<T>(path, { signal });
+  return (await response.json()) as T;
 }
 
 export function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {

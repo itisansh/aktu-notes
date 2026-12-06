@@ -37,6 +37,7 @@ import { ApiError, fetchMaterials, fetchSources, fetchSubjects } from '../servic
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
 import {
+  createGlobalSearchBrowseState,
   createInitialBrowseState,
   enterBrowseSection,
   mergeEducatorSources,
@@ -46,6 +47,7 @@ import {
   stepBackBrowseFlow
 } from '../services/browse-flow';
 import type { BrowseFlowState, EducatorCardItem, MaterialSection } from '../services/browse-flow';
+import { sanitizeRollInput } from '../services/result-calc';
 import {
   formatFullMaterialName,
   formatPageCount,
@@ -161,8 +163,33 @@ function LibraryContent({
   const alive = useRef(true);
   const catalogueCache = useRef(new Map<string, { items: (Subject | Material)[]; total: number }>());
   const sourceCache = useRef(new Map<string, SourceSummary[]>());
+  const sourceInFlight = useRef(new Map<string, Promise<SourceSummary[]>>());
   const lastHandledRevision = useRef(0);
   const { scrollHandler, expand } = useTabBarScroll();
+
+  const loadSourcesOnce = useCallback(async (sourceType: MaterialSection, force = false): Promise<SourceSummary[]> => {
+    if (!force && sourceCache.current.has(sourceType)) {
+      return sourceCache.current.get(sourceType)!;
+    }
+    const pending = sourceInFlight.current.get(sourceType);
+    if (pending && !force) return pending;
+
+    const req = fetchSources({ type: sourceType })
+      .then((res) => {
+        sourceCache.current.set(sourceType, res.items);
+        if (alive.current) {
+          setSourcesBySection((prev) => ({ ...prev, [sourceType]: res.items }));
+        }
+        return res.items;
+      })
+      .finally(() => {
+        if (sourceInFlight.current.get(sourceType) === req) {
+          sourceInFlight.current.delete(sourceType);
+        }
+      });
+    sourceInFlight.current.set(sourceType, req);
+    return req;
+  }, []);
 
   const cacheResult = useCallback((key: string, value: { items: (Subject | Material)[]; total: number }) => {
     const cache = catalogueCache.current;
@@ -277,23 +304,13 @@ function LibraryContent({
   useEffect(() => {
     if (!online) return;
     if (sourceCache.current.has('notes')) return;
-    const controller = new AbortController();
-    let active = true;
     const task = InteractionManager.runAfterInteractions(() => {
-      fetchSources({ type: 'notes' }, controller.signal)
-        .then((res) => {
-          if (!active) return;
-          sourceCache.current.set('notes', res.items);
-          setSourcesBySection((prev) => ({ ...prev, notes: res.items }));
-        })
-        .catch(() => {});
+      void loadSourcesOnce('notes').catch(() => {});
     });
     return () => {
-      active = false;
       task.cancel();
-      controller.abort();
     };
-  }, [online]);
+  }, [online, loadSourcesOnce]);
 
   // Ensure educator options stay available when searching/filtering subjects or materials
   useEffect(() => {
@@ -301,20 +318,8 @@ function LibraryContent({
     const targetSection = section || 'notes';
     if (browseStep === 'sources' || browseStep === 'years') return;
     if (sourceCache.current.has(targetSection)) return;
-    const controller = new AbortController();
-    let active = true;
-    fetchSources({ type: targetSection }, controller.signal)
-      .then((res) => {
-        if (!active) return;
-        sourceCache.current.set(targetSection, res.items);
-        setSourcesBySection((prev) => ({ ...prev, [targetSection]: res.items }));
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [isBrowseTab, isDashboard, online, browseStep, section]);
+    void loadSourcesOnce(targetSection).catch(() => {});
+  }, [isBrowseTab, isDashboard, online, browseStep, section, loadSourcesOnce]);
 
   // Browse / Section catalogue fetch (sources, subjects, or materials + in-memory cache)
   useEffect(() => {
@@ -332,16 +337,10 @@ function LibraryContent({
         return;
       }
       lastHandledRevision.current = revision;
-      const controller = new AbortController();
       let active = true;
       setSourcesLoading(true);
       setNotice('');
-      fetchSources({ type: sourceSection }, controller.signal)
-        .then((data) => {
-          if (!active) return;
-          sourceCache.current.set(sourceSection, data.items);
-          setSourcesBySection((prev) => ({ ...prev, [sourceSection]: data.items }));
-        })
+      loadSourcesOnce(sourceSection, forceRefresh)
         .catch(() => {
           if (active) setNotice('Could not reach the library. Your downloaded PDFs still work offline.');
         })
@@ -350,7 +349,6 @@ function LibraryContent({
         });
       return () => {
         active = false;
-        controller.abort();
       };
     }
 
@@ -440,7 +438,8 @@ function LibraryContent({
     page,
     scope,
     materialsView,
-    cacheResult
+    cacheResult,
+    loadSourcesOnce
   ]);
 
   useEffect(() => {
@@ -859,16 +858,7 @@ function LibraryContent({
           onSubmitEditing={() => {
             if (!homeQuery.trim()) return;
             setTab('search');
-            setBrowse({
-              section: null,
-              step: 'subjects',
-              selectedSource: null,
-              browseYear: 'all',
-              enteredViaYearList: false,
-              fromDashboardHit: false,
-              semester: null,
-              subject: null
-            });
+            setBrowse(createGlobalSearchBrowseState());
             setQuery(homeQuery.trim());
             setSearch(homeQuery.trim());
             setPage(1);
@@ -974,16 +964,7 @@ function LibraryContent({
               theme={prefs.theme}
               onPress={() => {
                 setTab('search');
-                setBrowse({
-                  section: null,
-                  step: 'subjects',
-                  selectedSource: null,
-                  browseYear: 'all',
-                  enteredViaYearList: false,
-                  fromDashboardHit: false,
-                  semester: null,
-                  subject: null
-                });
+                setBrowse(createGlobalSearchBrowseState());
                 setQuery(homeQuery.trim());
                 setSearch(homeQuery.trim());
                 setPage(1);
@@ -1495,10 +1476,12 @@ function LibraryContent({
               <Text style={[s.fieldLabel, { color: palette.faint }]}>ROLL NUMBER — OPTIONAL</Text>
               <TextInput
                 accessibilityLabel="Roll number"
-                placeholder="Optional — add it if you want it on your profile"
+                placeholder="Optional — 13-digit university roll number"
                 placeholderTextColor={palette.faint}
+                keyboardType="number-pad"
+                maxLength={13}
                 value={prefs.rollNumber}
-                onChangeText={(value) => onUpdatePref('rollNumber', value)}
+                onChangeText={(value) => onUpdatePref('rollNumber', sanitizeRollInput(value))}
                 style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
               />
             </View>

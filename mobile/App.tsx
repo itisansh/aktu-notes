@@ -140,13 +140,28 @@ function AccountApp({
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const { data: session } = authClient.useSession();
   const network = useNetworkState();
-  const [now, setNow] = useState(Date.now());
+  const [sessionExpired, setSessionExpired] = useState(false);
   const palette = getTheme(prefs.theme);
 
+  const expiresAtMs = session?.session?.expiresAt ? new Date(String(session.session.expiresAt)).getTime() : 0;
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(timer);
-  }, []);
+    if (!expiresAtMs || !Number.isFinite(expiresAtMs)) {
+      setSessionExpired(false);
+      return;
+    }
+    const remaining = expiresAtMs - Date.now();
+    if (remaining <= 0) {
+      setSessionExpired(true);
+      return;
+    }
+    setSessionExpired(false);
+    // Clamp to max 32-bit signed int delay (~24.8 days) to prevent timer overflow.
+    const delay = Math.min(remaining, 2_147_483_647);
+    const timer = setTimeout(() => {
+      if (Date.now() >= expiresAtMs) setSessionExpired(true);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [expiresAtMs]);
 
   const link = Linking.useURL();
   useEffect(() => {
@@ -345,7 +360,7 @@ function AccountApp({
     }
   }
 
-  const signedIn = !locallySignedOut && !!session && new Date(String(session.session.expiresAt)).getTime() > now;
+  const signedIn = !locallySignedOut && !!session && !sessionExpired && expiresAtMs > Date.now();
 
   useEffect(() => {
     if (signedIn && mode !== 'reset') {
