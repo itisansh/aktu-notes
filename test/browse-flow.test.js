@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  createInitialBrowseState,
   enterBrowseSection,
   mergeEducatorSources,
   selectBrowseYear,
@@ -112,4 +113,22 @@ test('mergeEducatorSources keeps core presets and appends newly uploaded educato
       ['New Educator', 2]
     ]
   );
+});
+
+test('dashboard hit stepBack returns to dashboard while global search subject stepBack returns to subjects', () => {
+  const fromHit = {
+    ...createInitialBrowseState('3'),
+    step: 'materials',
+    fromDashboardHit: true,
+    subject: sampleSubject
+  };
+  assert.equal(stepBackBrowseFlow(fromHit), null);
+
+  const fromGlobalSearch = {
+    ...createInitialBrowseState(''),
+    browseYear: 'all',
+    step: 'materials',
+    subject: sampleSubject
+  };
+  assert.equal(stepBackBrowseFlow(fromGlobalSearch)?.step, 'subjects');
 });

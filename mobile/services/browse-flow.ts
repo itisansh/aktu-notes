@@ -99,32 +99,39 @@ export type BrowseFlowState = {
 };
 
 /**
+ * Returns the idle dashboard BrowseFlowState before entering any section.
+ */
+export function createInitialBrowseState(preferredYear: AcademicYear | ''): BrowseFlowState {
+  return {
+    section: null,
+    step: 'sources',
+    selectedSource: null,
+    browseYear: preferredYear || null,
+    enteredViaYearList: false,
+    fromDashboardHit: false,
+    semester: null,
+    subject: null
+  };
+}
+
+/**
  * Computes initial Browse state when entering a section (Notes, Handwritten, PYQs, or Syllabus).
  */
 export function enterBrowseSection(
   section: MaterialSection,
   preferredYear: AcademicYear | ''
 ): BrowseFlowState {
+  const base = createInitialBrowseState(preferredYear);
   if (sectionHasEducator(section)) {
-    return {
-      section,
-      step: 'sources',
-      selectedSource: null,
-      browseYear: preferredYear || null,
-      enteredViaYearList: false,
-      semester: null,
-      subject: null
-    };
+    return { ...base, section };
   }
   const hasYear = preferredYear !== '';
   return {
+    ...base,
     section,
     step: hasYear ? 'subjects' : 'years',
-    selectedSource: null,
     browseYear: hasYear ? preferredYear : null,
-    enteredViaYearList: !hasYear,
-    semester: null,
-    subject: null
+    enteredViaYearList: !hasYear
   };
 }
 

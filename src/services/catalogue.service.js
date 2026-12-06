@@ -34,6 +34,7 @@ export function createCatalogueService(connection) {
         .select({ source: 1, subjectId: 1, semester: 1 })
         .lean();
 
+      const YEAR_KEYS = ['1', '2', '3', '4'];
       const bySource = new Map();
       for (const row of rows) {
         const source = typeof row.source === 'string' ? row.source.trim() : '';
@@ -44,12 +45,7 @@ export function createCatalogueService(connection) {
             source,
             materialCount: 0,
             subjectIds: new Set(),
-            years: {
-              1: { materials: 0, subjectIds: new Set() },
-              2: { materials: 0, subjectIds: new Set() },
-              3: { materials: 0, subjectIds: new Set() },
-              4: { materials: 0, subjectIds: new Set() }
-            }
+            years: Object.fromEntries(YEAR_KEYS.map(yr => [yr, { materials: 0, subjectIds: new Set() }]))
           };
           bySource.set(source, bucket);
         }
@@ -69,12 +65,9 @@ export function createCatalogueService(connection) {
           source: bucket.source,
           materialCount: bucket.materialCount,
           subjectCount: bucket.subjectIds.size,
-          years: {
-            1: { materials: bucket.years[1].materials, subjects: bucket.years[1].subjectIds.size },
-            2: { materials: bucket.years[2].materials, subjects: bucket.years[2].subjectIds.size },
-            3: { materials: bucket.years[3].materials, subjects: bucket.years[3].subjectIds.size },
-            4: { materials: bucket.years[4].materials, subjects: bucket.years[4].subjectIds.size }
-          }
+          years: Object.fromEntries(
+            YEAR_KEYS.map(yr => [yr, { materials: bucket.years[yr].materials, subjects: bucket.years[yr].subjectIds.size }])
+          )
         }))
         .sort((a, b) => b.materialCount - a.materialCount || a.source.localeCompare(b.source));
 

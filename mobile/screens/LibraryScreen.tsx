@@ -25,6 +25,7 @@ import { ApiError, fetchMaterials, fetchSources, fetchSubjects } from '../servic
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
 import {
+  createInitialBrowseState,
   enterBrowseSection,
   mergeEducatorSources,
   sectionHasEducator,
@@ -112,15 +113,7 @@ function LibraryContent({
   const openInfo = useProjectInfo();
   const [tab, setTab] = useState<TabKey>(online ? 'home' : 'downloads');
   const [libTab, setLibTab] = useState<LibraryViewTab>('downloaded');
-  const [browse, setBrowse] = useState<BrowseFlowState>(() => ({
-    section: null,
-    step: 'sources',
-    selectedSource: null,
-    browseYear: prefs.year || null,
-    enteredViaYearList: false,
-    semester: null,
-    subject: null
-  }));
+  const [browse, setBrowse] = useState<BrowseFlowState>(() => createInitialBrowseState(prefs.year));
   const [sourcesBySection, setSourcesBySection] = useState<Record<string, SourceSummary[]>>({});
   const [sourcesLoading, setSourcesLoading] = useState(false);
   const [query, setQuery] = useState('');
@@ -390,6 +383,12 @@ function LibraryContent({
     if (!online && isBrowseTab) setTab('downloads');
   }, [online, isBrowseTab]);
 
+  const clearBrowseSearch = useCallback(() => {
+    setPage(1);
+    setSearch('');
+    setQuery('');
+  }, []);
+
   // Step-by-step Android hardware back navigation
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -398,31 +397,18 @@ function LibraryContent({
       const previous = stepBackBrowseFlow(browse);
       if (previous) {
         setBrowse(previous);
-        setPage(1);
-        setSearch('');
-        setQuery('');
+        clearBrowseSearch();
         return true;
       }
       if (tab === 'home') {
-        setBrowse({
-          section: null,
-          step: 'sources',
-          selectedSource: null,
-          browseYear: prefs.year || null,
-          enteredViaYearList: false,
-          fromDashboardHit: false,
-          semester: null,
-          subject: null
-        });
-        setPage(1);
-        setSearch('');
-        setQuery('');
+        setBrowse(createInitialBrowseState(prefs.year));
+        clearBrowseSearch();
         return true;
       }
       return false;
     });
     return () => listener.remove();
-  }, [reader, isBrowseTab, isDashboard, browse, tab, prefs.year]);
+  }, [reader, isBrowseTab, isDashboard, browse, tab, prefs.year, clearBrowseSearch]);
 
   const tabs: GlassTabConfig[] = useMemo(
     () => [
@@ -448,30 +434,17 @@ function LibraryContent({
       startTransition(() => {
         setTab(next);
         if (next === 'home') {
-          setBrowse({
-            section: null,
-            step: 'sources',
-            selectedSource: null,
-            browseYear: prefs.year || null,
-            enteredViaYearList: false,
-            fromDashboardHit: false,
-            semester: null,
-            subject: null
-          });
-          setSearch('');
-          setQuery('');
-          setPage(1);
+          setBrowse(createInitialBrowseState(prefs.year));
+          clearBrowseSearch();
         } else if (next === 'search') {
           setBrowse(enterBrowseSection('notes', prefs.year));
-          setSearch('');
-          setQuery('');
-          setPage(1);
+          clearBrowseSearch();
         } else if (next === 'downloads') {
           void refresh().catch(() => setNotice('Could not refresh Library.'));
         }
       });
     },
-    [online, expand, refresh, prefs.year]
+    [online, expand, refresh, prefs.year, clearBrowseSearch]
   );
 
   const run = useCallback(async (action: () => Promise<void>) => {
@@ -558,13 +531,19 @@ function LibraryContent({
       subject: value,
       step: 'materials'
     }));
-    setQuery('');
-    setSearch('');
-    setPage(1);
-  }, []);
+    clearBrowseSearch();
+  }, [clearBrowseSearch]);
   const totalSavedBytes = useMemo(
     () => local.reduce((sum, item) => sum + item.material.size, 0),
     [local]
+  );
+  const educatorCards = useMemo(
+    () => (sectionHasEducator(section) ? mergeEducatorSources(section, sourcesBySection[section!] || []) : []),
+    [section, sourcesBySection]
+  );
+  const selectedEducatorInfo = useMemo(
+    () => educatorCards.find((item) => item.source === selectedSource) || null,
+    [educatorCards, selectedSource]
   );
 
   if (showResults) {
@@ -579,6 +558,8 @@ function LibraryContent({
   }
 
   const libraryRecords = libTab === 'saved' ? savedDocs : local;
+  const isFlowSelectionView = isBrowseTab && (browseStep === 'sources' || browseStep === 'years');
+  const hideFlatListItems = isDashboard || isFlowSelectionView;
   const records: (Subject | Material | LocalDocument)[] =
     tab === 'downloads'
       ? libraryRecords
@@ -591,53 +572,38 @@ function LibraryContent({
     isBrowseTab &&
     !isDashboard &&
     online &&
-    (browseStep === 'sources' || browseStep === 'years'
-      ? sourcesLoading
-      : loading || remote.scope !== scope);
+    (isFlowSelectionView ? sourcesLoading : loading || remote.scope !== scope);
   const firstName = accountName.trim().split(' ')[0] || 'Student';
   const activeSems = !browseYear || browseYear === 'all' ? [1, 2, 3, 4, 5, 6, 7, 8] : yearSemesters(browseYear);
-  const educatorCards = useMemo(
-    () => (sectionHasEducator(section) ? mergeEducatorSources(section, sourcesBySection[section!] || []) : []),
-    [section, sourcesBySection]
-  );
-  const selectedEducatorInfo = useMemo(
-    () => educatorCards.find((item) => item.source === selectedSource) || null,
-    [educatorCards, selectedSource]
-  );
 
   const openSection = (nextSection: MaterialSection) => {
     setBrowse(enterBrowseSection(nextSection, prefs.year));
+    clearBrowseSearch();
+  };
+
+  const openYearList = () => {
+    setBrowse((prev) => ({
+      ...prev,
+      step: 'years',
+      enteredViaYearList: true,
+      semester: null
+    }));
     setPage(1);
-    setSearch('');
-    setQuery('');
   };
 
   const stepBack = () => {
     const previous = stepBackBrowseFlow(browse);
     if (previous) {
       setBrowse(previous);
-      setPage(1);
-      setSearch('');
-      setQuery('');
+      clearBrowseSearch();
       return;
     }
     if (tab === 'home') {
-      setBrowse({
-        section: null,
-        step: 'sources',
-        selectedSource: null,
-        browseYear: prefs.year || null,
-        enteredViaYearList: false,
-        fromDashboardHit: false,
-        semester: null,
-        subject: null
-      });
+      setBrowse(createInitialBrowseState(prefs.year));
+      clearBrowseSearch();
     } else {
       handleTabSelect('home');
     }
-    setPage(1);
-    setSearch('');
-    setQuery('');
   };
 
   const breadcrumbText = (() => {
@@ -1026,15 +992,7 @@ function LibraryContent({
                         label="Choose year"
                         active={false}
                         palette={palette}
-                        onPress={() => {
-                          setBrowse((prev) => ({
-                            ...prev,
-                            step: 'years',
-                            enteredViaYearList: true,
-                            semester: null
-                          }));
-                          setPage(1);
-                        }}
+                        onPress={openYearList}
                       />
                       <Chip
                         label="All years"
@@ -1334,7 +1292,7 @@ function LibraryContent({
 
       {tab !== 'profile' && (
         <Animated.FlatList<Subject | Material | LocalDocument>
-          data={isDashboard || (isBrowseTab && (browseStep === 'sources' || browseStep === 'years')) ? [] : records}
+          data={hideFlatListItems ? [] : records}
           onScroll={scrollHandler}
           scrollEventThrottle={16}
           removeClippedSubviews
@@ -1360,9 +1318,7 @@ function LibraryContent({
                     palette={palette}
                     onSelect={(chosen) => {
                       setBrowse((prev) => selectEducatorSource(prev, chosen.source, prefs.year));
-                      setPage(1);
-                      setSearch('');
-                      setQuery('');
+                      clearBrowseSearch();
                     }}
                   />
                 ))}
@@ -1384,9 +1340,7 @@ function LibraryContent({
                       palette={palette}
                       onSelect={(chosenYear) => {
                         setBrowse((prev) => selectBrowseYear(prev, chosenYear));
-                        setPage(1);
-                        setSearch('');
-                        setQuery('');
+                        clearBrowseSearch();
                       }}
                     />
                   );
@@ -1395,7 +1349,7 @@ function LibraryContent({
             ) : null
           }
           ListEmptyComponent={
-            isDashboard || (isBrowseTab && (browseStep === 'sources' || browseStep === 'years')) ? null : (
+            hideFlatListItems ? null : (
               <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line, gap: 10 }]}>
                 <Text style={[s.muted, { color: palette.muted, textAlign: 'center' }]}>
                   {isFetchingScope
@@ -1418,15 +1372,7 @@ function LibraryContent({
                       label="Choose year"
                       secondary
                       theme={prefs.theme}
-                      onPress={() => {
-                        setBrowse((prev) => ({
-                          ...prev,
-                          step: 'years',
-                          enteredViaYearList: true,
-                          semester: null
-                        }));
-                        setPage(1);
-                      }}
+                      onPress={openYearList}
                     />
                     <Action
                       label="Other educators"
@@ -1449,7 +1395,7 @@ function LibraryContent({
             )
           }
           ListFooterComponent={
-            isDashboard || (isBrowseTab && (browseStep === 'sources' || browseStep === 'years')) ? null : tab === 'downloads' ? (
+            hideFlatListItems ? null : tab === 'downloads' ? (
               <Text style={[s.privateNote, { color: palette.muted }]}>
                 {displaySize(totalSavedBytes)} stored offline · Only inside this app
               </Text>
