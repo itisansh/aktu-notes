@@ -20,24 +20,6 @@ export type Material = {
 export type ReadableMaterial = Material & { contentHash: string; size: number; pageCount: number };
 export type LocalDocument = { material: ReadableMaterial; offline: boolean; page: number; lastRead: number; bookmarkCount: number };
 export type CataloguePage<T> = { items: T[]; total: number; page: number; limit: number };
-export type AktuResultSemester = {
-  semester: string | number;
-  sgpa?: string | number;
-  result?: string;
-  marks?: string;
-};
-export type AktuResult = {
-  rollNumber: string;
-  studentName?: string;
-  course?: string;
-  branch?: string;
-  college?: string;
-  semesters: AktuResultSemester[];
-};
-export type ResultsStatus = {
-  enabled: boolean;
-  underConstruction: boolean;
-};
 export class LibraryError extends Error {}
 
 export const GUEST_ACCOUNT_ID = 'guest';

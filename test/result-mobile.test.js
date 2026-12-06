@@ -1,12 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ResultHistoryStore } from '../mobile/services/result-history-model.ts';
 import {
   OFFICIAL_ERP_URL,
   OFFICIAL_ONEVIEW_URL,
-  parseResultApiError
+  parseResultApiError,
+  ResultApiError
 } from '../mobile/services/result-api-helpers.ts';
+import {
+  buildResultPdfFilename,
+  classifyResultPdfResponse,
+  formatTempPdfExpiryBanner,
+  readHeaderCaseInsensitive
+} from '../mobile/services/result-pdf-helpers.ts';
+import {
+  deriveCurrentYear,
+  formatCourseBranchLabel,
+  formatInstituteLabel,
+  formatTargetCgpaMessage,
+  hasNullSubjectMarks,
+  RESULT_DISCLAIMER,
+  resultStatusTone
+} from '../mobile/services/result-detail.ts';
+import { requiredSgpaForTarget } from '../mobile/services/result-calc.ts';
 
 function sqlAdapter(db) {
   return {
@@ -37,7 +56,6 @@ test('ResultHistoryStore persists at most 3 valid recent roll numbers on-device 
     '2400540100002'
   ]);
 
-  // Re-saving an existing roll moves it to the front without duplicating
   await store.saveRecentRoll('2400540100002', 5000);
   assert.deepEqual(await store.listRecentRolls(), [
     '2400540100002',
@@ -70,4 +88,100 @@ test('parseResultApiError formats 429 retryAfterSeconds, 502 provider down, and 
 
   assert.equal(OFFICIAL_ONEVIEW_URL, 'https://oneview.aktu.ac.in/WebPages/AKTU/OneView.aspx');
   assert.equal(OFFICIAL_ERP_URL, 'https://erp.aktu.ac.in/WebPages/OneView/OneView.aspx');
+});
+
+test('result PDF helpers handle filename, case-insensitive headers, directUrl vs binary PDF, and 429 errors', () => {
+  assert.equal(buildResultPdfFilename(' 2400540100043 '), 'AKTU-Result-2400540100043.pdf');
+  assert.equal(
+    readHeaderCaseInsensitive({ 'Content-Type': 'application/pdf', 'X-Temp-File-Expires-At': '2026-12-07T03:00:00Z' }, 'x-temp-file-expires-at'),
+    '2026-12-07T03:00:00Z'
+  );
+
+  const direct = classifyResultPdfResponse({
+    status: 200,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    bodyText: JSON.stringify({ directUrl: 'https://oneview.aktu.ac.in/OVEngine.aspx?enc=abc', expiresIn: 'use now' })
+  });
+  assert.deepEqual(direct, {
+    kind: 'direct',
+    directUrl: 'https://oneview.aktu.ac.in/OVEngine.aspx?enc=abc',
+    expiresIn: 'use now'
+  });
+
+  const tempPdf = classifyResultPdfResponse({
+    status: 200,
+    headers: { 'content-type': 'application/pdf', 'X-Temp-File-Expires-At': '2026-12-07T03:00:00.000Z' }
+  });
+  assert.deepEqual(tempPdf, {
+    kind: 'temp-pdf',
+    expiresAt: '2026-12-07T03:00:00.000Z'
+  });
+
+  assert.throws(
+    () =>
+      classifyResultPdfResponse({
+        status: 429,
+        headers: { 'Content-Type': 'application/json' },
+        bodyText: JSON.stringify({ error: 'RATE_LIMITED', message: 'PDF limit reached', retryAfterSeconds: 45 })
+      }),
+    (err) => err instanceof ResultApiError && err.status === 429 && err.retryAfterSeconds === 45
+  );
+
+  assert.throws(
+    () =>
+      classifyResultPdfResponse({
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+        bodyText: '<html>not a pdf</html>'
+      }),
+    (err) => err instanceof ResultApiError && err.code === 'INVALID_PDF_RESPONSE'
+  );
+
+  assert.match(formatTempPdfExpiryBanner('2026-12-07T03:00:00.000Z'), /Server copy expires in 6h/);
+  assert.equal(formatTempPdfExpiryBanner(null), 'Server copy expires in 6h — save it to your phone now');
+});
+
+test('detail-view helpers format labels, status tones, target planner guidance, and never show percentage', () => {
+  assert.equal(deriveCurrentYear([{ year: 1 }, { year: 3 }, { year: 2 }]), 3);
+  assert.equal(deriveCurrentYear([]), null);
+
+  assert.equal(formatInstituteLabel({ code: '054', name: 'ABES Institute' }), '(054) ABES Institute');
+  assert.equal(formatInstituteLabel({ code: null, name: 'ABES Institute' }), 'ABES Institute');
+  assert.equal(formatCourseBranchLabel({ code: '04', name: 'B.TECH', branchCode: '10', branchName: 'CSE' }), 'B.TECH · CSE');
+
+  assert.equal(resultStatusTone('PASS'), 'pass');
+  assert.equal(resultStatusTone('PCP'), 'warning');
+  assert.equal(resultStatusTone('PWG'), 'warning');
+  assert.equal(resultStatusTone('CP'), 'danger');
+  assert.equal(resultStatusTone(null), 'neutral');
+
+  assert.equal(hasNullSubjectMarks([{ internal: null, external: null, total: null }]), true);
+  assert.equal(hasNullSubjectMarks([{ internal: 20, external: 45, total: 65 }]), false);
+
+  const reachable = requiredSgpaForTarget(7.0, 44, 7.5, 22);
+  assert.equal(formatTargetCgpaMessage(reachable), 'You need 8.50 SGPA next sem to reach 7.5 overall');
+
+  const impossible = requiredSgpaForTarget(5.0, 100, 8.0, 22);
+  assert.equal(formatTargetCgpaMessage(impossible), 'Not possible in one semester');
+
+  const already = requiredSgpaForTarget(8.2, 60, 8.0, 22);
+  assert.equal(formatTargetCgpaMessage(already), 'Already reached (8.0)');
+
+  assert.match(RESULT_DISCLAIMER, /oneview\.aktu\.ac\.in/);
+
+  // Verify no percentage calculation or display crept into Phase 5 result UI/helpers
+  const uiFiles = [
+    'mobile/components/result/StudentHeaderCard.tsx',
+    'mobile/components/result/SubjectTable.tsx',
+    'mobile/components/result/YearCard.tsx',
+    'mobile/components/result/SgpaTrend.tsx',
+    'mobile/components/result/ResultPdfModal.tsx',
+    'mobile/services/result-detail.ts',
+    'mobile/services/result-pdf-helpers.ts',
+    'mobile/services/result-pdf.ts'
+  ];
+  for (const relPath of uiFiles) {
+    const content = fs.readFileSync(path.resolve(relPath), 'utf8');
+    assert.equal(/\bpercent(age)?\b/i.test(content), false, `Found percentage reference in ${relPath}`);
+  }
 });

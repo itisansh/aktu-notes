@@ -1,9 +1,7 @@
 import { apiURL, authClient } from '../auth-client';
 import type {
-  AktuResult,
   CataloguePage,
   Material,
-  ResultsStatus,
   SourceSummary,
   Subject
 } from './types';
@@ -180,21 +178,4 @@ export function fetchMaterialById(id: string, signal?: AbortSignal): Promise<Mat
 
 export function materialFileUrl(id: string): string {
   return apiEndpoint(`/api/materials/${encodeURIComponent(id)}/file`);
-}
-
-export function fetchResultsStatus(signal?: AbortSignal): Promise<ResultsStatus> {
-  return apiRequest<ResultsStatus>('/api/results/status', {
-    signal,
-    fallbackError: 'Could not check AKTU results status.'
-  });
-}
-
-export function fetchAktuResult(rollNumber: string, signal?: AbortSignal): Promise<AktuResult> {
-  return apiRequest<AktuResult>(
-    `/api/results${buildQuery({ rollNumber: rollNumber.trim() })}`,
-    {
-      signal,
-      fallbackError: 'Could not load AKTU results. Please try again.'
-    }
-  );
 }
