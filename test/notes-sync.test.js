@@ -39,6 +39,8 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   assert.ok(starterFolders.some((f) => f.includes('2nd Year/Sem 3/Data Structure (BCS301)/Unit 1')));
   assert.ok(starterFolders.some((f) => f.includes('3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 1')));
   assert.ok(starterFolders.some((f) => f.includes('4th Year/Sem 7/Artificial Intelligence (BCS701)/Unit 1')));
+  assert.ok(starterFolders.includes('Handwritten/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 1'));
+  assert.equal(starterFolders.some((f) => f.includes('Anshika Bajpai')), false);
   assert.ok(starterFolders.includes('Syllabus/1st Year'));
   for (const folder of starterFolders) {
     for (const seg of folder.split('/')) {
@@ -75,6 +77,18 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   const noteEntry = buildEntry(relPdf, {}, subjects, config, yearMeta);
   assert.equal(noteEntry.subject.code, 'BCS055');
   assert.equal(noteEntry.unit, '1');
+
+  const handwrittenEntry = buildEntry(
+    'Handwritten/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 1/notes.pdf',
+    {},
+    subjects,
+    config,
+    yearMeta
+  );
+  assert.equal(handwrittenEntry.type, 'handwritten');
+  assert.equal(handwrittenEntry.source, 'Anshika Bajpai');
+  assert.equal(handwrittenEntry.subject.code, 'BCS501');
+  assert.equal(handwrittenEntry.unit, '1');
 
   const conn = mongoose.createConnection();
   const validated = await importMaterials(conn, [noteEntry], { env: { UPLOAD_DIR: dir }, dryRun: true });
