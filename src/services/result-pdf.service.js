@@ -136,9 +136,9 @@ export async function buildResultPdfBytes(result) {
   let rowY = y - 18;
   for (const [l1, v1, l2, v2] of infoLines) {
     page.drawText(`${l1}:`, { x: MARGIN + 10, y: rowY, size: 8.5, font: fontBold, color: COLORS.muted });
-    page.drawText(truncateToWidth(v1, fontRegular, 8.5, 190), { x: MARGIN + 88, y: rowY, size: 8.5, font: fontRegular, color: COLORS.ink });
-    page.drawText(`${l2}:`, { x: MARGIN + 292, y: rowY, size: 8.5, font: fontBold, color: COLORS.muted });
-    page.drawText(truncateToWidth(v2, fontRegular, 8.5, 130), { x: MARGIN + 375, y: rowY, size: 8.5, font: fontRegular, color: COLORS.ink });
+    page.drawText(truncateToWidth(v1, fontRegular, 8.5, 178), { x: MARGIN + 88, y: rowY, size: 8.5, font: fontRegular, color: COLORS.ink });
+    page.drawText(`${l2}:`, { x: MARGIN + 278, y: rowY, size: 8.5, font: fontBold, color: COLORS.muted });
+    page.drawText(truncateToWidth(v2, fontRegular, 8.5, 134), { x: MARGIN + 372, y: rowY, size: 8.5, font: fontRegular, color: COLORS.ink });
     rowY -= 18;
   }
   y -= boxHeight + 12;
@@ -161,9 +161,15 @@ export async function buildResultPdfBytes(result) {
   const divisionText = result.overall?.division || 'N/A';
 
   page.drawText(`CGPA: ${cgpaText}`, { x: MARGIN + 12, y: y - 22, size: 10.5, font: fontBold, color: COLORS.ink });
-  page.drawText(`Credits Earned: ${creditsText}`, { x: MARGIN + 135, y: y - 22, size: 9.5, font: fontBold, color: COLORS.ink });
-  page.drawText(`Carry-Overs: ${carryText}`, { x: MARGIN + 285, y: y - 22, size: 9.5, font: fontBold, color: carryText > 0 ? COLORS.backInk : COLORS.passInk });
-  page.drawText(`Division: ${safePdfText(divisionText, 24)}`, { x: MARGIN + 395, y: y - 22, size: 9.5, font: fontBold, color: COLORS.ink });
+  page.drawText(`Credits Earned: ${creditsText}`, { x: MARGIN + 125, y: y - 22, size: 9.5, font: fontBold, color: COLORS.ink });
+  page.drawText(`Carry-Overs: ${carryText}`, { x: MARGIN + 265, y: y - 22, size: 9.5, font: fontBold, color: carryText > 0 ? COLORS.backInk : COLORS.passInk });
+  page.drawText(truncateToWidth(`Division: ${safePdfText(divisionText, 24)}`, fontBold, 9.5, CONTENT_W - 384), {
+    x: MARGIN + 376,
+    y: y - 22,
+    size: 9.5,
+    font: fontBold,
+    color: COLORS.ink
+  });
   y -= overallHeight + 14;
 
   // Year-wise sections
@@ -193,15 +199,16 @@ export async function buildResultPdfBytes(result) {
       height: 24,
       color: COLORS.ink
     });
-    page.drawText(truncateToWidth(yearTitle, fontBold, 9.5, 340), {
+    page.drawText(truncateToWidth(yearTitle, fontBold, 9.5, 290), {
       x: MARGIN + 10,
       y: y - 15,
       size: 9.5,
       font: fontBold,
       color: COLORS.white
     });
-    page.drawText(`Result: ${safePdfText(yr.result || 'N/A', 12)}   SGPA: ${yr.sgpa !== null ? yr.sgpa.toFixed(2) : '-'}   YGPA: ${ygpa !== null ? ygpa.toFixed(2) : '-'}`, {
-      x: MARGIN + 310,
+    const yearMetrics = `Result: ${safePdfText(yr.result || 'N/A', 12)}   SGPA: ${yr.sgpa !== null ? yr.sgpa.toFixed(2) : '-'}   YGPA: ${ygpa !== null ? ygpa.toFixed(2) : '-'}`;
+    page.drawText(truncateToWidth(yearMetrics, fontBold, 8.5, CONTENT_W - 314), {
+      x: MARGIN + 306,
       y: y - 15,
       size: 8.5,
       font: fontBold,

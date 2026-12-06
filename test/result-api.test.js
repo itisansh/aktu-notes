@@ -223,3 +223,33 @@ test('Rate limiter enforces 10/min per IP (11th returns 429), 5s distinct-roll c
   assert.equal(dailyBlocked.allowed, false);
   assert.ok(dailyBlocked.retryAfterSeconds >= 1);
 });
+
+test('GET provider mode appends rollNo cleanly even with query params and URL fragments', async (t) => {
+  const seenUrls = [];
+  const srv = await startTestServer({
+    env: {
+      RESULT_NODOB_PROVIDER_URL: 'https://provider.example/check?mode=fast#frag',
+      RESULT_NODOB_PROVIDER_METHOD: 'GET'
+    },
+    logger: { info: () => {} },
+    fetchImpl: async (url) => {
+      seenUrls.push(String(url));
+      return new Response(
+        JSON.stringify({ rollNo: '2400540100043', name: 'STUDENT', years: [] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+  });
+  t.after(srv.close);
+
+  const res = await fetch(`${srv.origin}/api/result/no-dob`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rollNo: '2400540100043' })
+  });
+  assert.equal(res.status, 200);
+  assert.equal(seenUrls.length, 1);
+  const parsed = new URL(seenUrls[0]);
+  assert.equal(parsed.searchParams.get('mode'), 'fast');
+  assert.equal(parsed.searchParams.get('rollNo'), '2400540100043');
+});

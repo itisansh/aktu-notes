@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { createApp } from '../src/app.js';
+import { buildResultPdfBytes } from '../src/services/result-pdf.service.js';
 import {
   enforceTempPdfCapacity,
   RESULT_PDF_TTL_MS,
@@ -208,4 +209,34 @@ test('enforceTempPdfCapacity evicts oldest PDFs and PDF rate limit blocks 6th ro
   const body = await sixth.json();
   assert.equal(body.error, 'RATE_LIMITED');
   assert.ok(Number.isInteger(body.retryAfterSeconds) && body.retryAfterSeconds >= 1);
+});
+
+test('buildResultPdfBytes handles long sessions, DOB label, and long division strings cleanly', async () => {
+  const bytes = await buildResultPdfBytes({
+    rollNo: '2400540100043',
+    enrollmentNo: '2400540100043-ENRL',
+    name: 'LONG STUDENT NAME FOR LAYOUT CHECK',
+    fatherName: 'FATHER NAME',
+    gender: 'F',
+    dob: '14/08/2005',
+    institute: { code: '054', name: 'VERY LONG INSTITUTE NAME OF ENGINEERING AND TECHNOLOGY' },
+    course: { name: 'B.TECH', branchName: 'COMPUTER SCIENCE AND ENGINEERING' },
+    overall: { cgpa: 8.75, totalCreditsEarned: 88, totalCarryOvers: 0, division: 'FIRST DIVISION WITH HONOURS' },
+    years: [
+      {
+        year: 1,
+        session: '2024-25(REGULAR/CARRYOVER-EXTENDED)',
+        semesters: [1, 2],
+        result: 'PASS WITH GRACE',
+        marksObtained: 1250,
+        marksTotal: 1800,
+        sgpa: 8.75,
+        carryOver: [],
+        subjects: []
+      }
+    ],
+    fetchedAt: '2026-12-06T21:00:00.000Z'
+  });
+  const doc = await PDFDocument.load(bytes);
+  assert.equal(doc.getPageCount(), 1);
 });

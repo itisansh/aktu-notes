@@ -14,6 +14,7 @@ export const GRADE_POINTS: Record<string, number> = {
 
 export const GRADE_ORDER = ['O', 'A+', 'A', 'B+', 'B', 'C', 'P', 'F'] as const;
 export type GradeBucket = (typeof GRADE_ORDER)[number];
+const NON_EARNED_GRADES = new Set(['F', 'AB', 'ABS', 'DET', 'UFM', 'I', 'W']);
 
 export interface AktuResultSubject {
   code: string;
@@ -183,7 +184,7 @@ export function creditsSummary(years: ReadonlyArray<Pick<AktuResultYear, 'subjec
       }
       attempted += subject.credits;
       const grade = normalizeGrade(subject.grade);
-      if (!subject.backPaper && grade !== 'F') {
+      if (!subject.backPaper && (!grade || !NON_EARNED_GRADES.has(grade))) {
         earned += subject.credits;
       }
     }

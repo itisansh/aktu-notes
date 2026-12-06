@@ -176,3 +176,18 @@ test('normalizeResultPayload preserves null marks, computes missing SGPA, and om
   assert.equal(normalized.overall.totalCarryOvers, 0);
   assertNoPercentageField(normalized);
 });
+
+test('creditsSummary excludes non-earned AKTU statuses such as AB and DET', () => {
+  const years = [
+    {
+      subjects: [
+        { credits: 4, grade: 'A', backPaper: false },
+        { credits: 4, grade: 'AB', backPaper: false },
+        { credits: 3, grade: 'DET', backPaper: false },
+        { credits: 2, grade: 'F', backPaper: false }
+      ]
+    }
+  ];
+  assert.deepEqual(serverCreditsSummary(years), { earned: 4, attempted: 13 });
+  assert.deepEqual(mobileCreditsSummary(years), { earned: 4, attempted: 13 });
+});

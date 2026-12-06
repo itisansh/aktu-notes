@@ -62,7 +62,8 @@ export function createResultController(options = {}) {
       }
 
       const cached = guard.getCachedResult(rollNo);
-      const limit = guard.checkLookupLimit(req.ip, rollNo, { isCached: Boolean(cached) });
+      const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
+      const limit = guard.checkLookupLimit(clientIp, rollNo, { isCached: Boolean(cached) });
       if (!limit.allowed) {
         res.set('Retry-After', String(limit.retryAfterSeconds));
         return res.status(429).json({
@@ -94,7 +95,8 @@ export function createResultController(options = {}) {
         });
       }
 
-      const limit = guard.checkPdfLimit(req.ip, rollNo);
+      const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
+      const limit = guard.checkPdfLimit(clientIp, rollNo);
       if (!limit.allowed) {
         res.set('Retry-After', String(limit.retryAfterSeconds));
         return res.status(429).json({

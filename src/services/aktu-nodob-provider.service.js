@@ -101,10 +101,12 @@ export function createAktuNoDobProvider(options = {}) {
     let statusCode = 0;
 
     try {
-      const targetUrl =
-        config.method === 'GET'
-          ? `${config.url}${config.url.includes('?') ? '&' : '?'}rollNo=${encodeURIComponent(rollNo)}`
-          : config.url;
+      let targetUrl = config.url;
+      if (config.method === 'GET') {
+        const url = new URL(config.url);
+        url.searchParams.set('rollNo', rollNo);
+        targetUrl = url.toString();
+      }
 
       const requestInit = {
         method: config.method,

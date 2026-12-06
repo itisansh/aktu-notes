@@ -14,6 +14,7 @@ export const GRADE_POINTS = Object.freeze({
 });
 
 export const GRADE_ORDER = Object.freeze(['O', 'A+', 'A', 'B+', 'B', 'C', 'P', 'F']);
+const NON_EARNED_GRADES = new Set(['F', 'AB', 'ABS', 'DET', 'UFM', 'I', 'W']);
 
 /**
  * Rounds a finite number to 2 decimal places, returning null for non-finite values.
@@ -138,7 +139,7 @@ export function creditsSummary(years) {
       if (credits === null || credits <= 0) continue;
       attempted += credits;
       const grade = normalizeGrade(subject.grade);
-      const isBack = subject.backPaper === true || grade === 'F';
+      const isBack = subject.backPaper === true || (grade !== null && NON_EARNED_GRADES.has(grade));
       if (!isBack) earned += credits;
     }
   }
