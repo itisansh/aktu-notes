@@ -56,7 +56,7 @@
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "buildArchs": ["arm64-v8a", "armeabi-v7a"],
-            "extraProguardRules": "-keep class org.wonday.pdf.** { *; }\n-keep class com.github.barteksc.pdfviewer.** { *; }\n-keep class io.legere.pdfiumandroid.** { *; }\n-keep class com.facebook.react.viewmanagers.RNPDFPdfViewManagerDelegate { *; }\n-keep class com.facebook.react.viewmanagers.RNPDFPdfViewManagerInterface { *; }\n-keep class com.ReactNativeBlobUtil.** { *; }"
+            "extraProguardRules": "-keepattributes Signature,*Annotation*\n-keep class org.wonday.pdf.** { *; }\n-keep class com.github.barteksc.pdfviewer.** { *; }\n-keep class io.legere.pdfiumandroid.** { *; }\n-keep class com.facebook.react.viewmanagers.RNPDFPdfViewManagerDelegate { *; }\n-keep class com.facebook.react.viewmanagers.RNPDFPdfViewManagerInterface { *; }\n-keep class com.ReactNativeBlobUtil.** { *; }"
           }
         }
       ]

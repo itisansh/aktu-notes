@@ -1,8 +1,63 @@
 import React from 'react';
-import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 
 export function StudyIcon({ paper = false }: { paper?: boolean }) {
   return <Svg width={21} height={21} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><Path d={paper ? 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5' : 'M4 4h6c2 0 2 1 2 2v15c0-2-2-3-4-3H4zM20 4h-6c-2 0-2 1-2 2v15c0-2 2-3 4-3h4z'} /></Svg>;
+}
+
+export function DownloadIcon({ color = '#0F1115', size = 20 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 4v11" />
+      <Path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+      <Path d="M4 17.5v1A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-1" />
+    </Svg>
+  );
+}
+
+export function DownloadedIcon({ color = '#15803D', size = 20 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx={12} cy={12} r={9} />
+      <Path d="m8.5 12.2 2.4 2.4 4.8-5.1" />
+    </Svg>
+  );
+}
+
+export function TrashIcon({ color = '#B91C1C', size = 19 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M4 7h16" />
+      <Path d="M10 11v6M14 11v6" />
+      <Path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
+      <Path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" />
+    </Svg>
+  );
+}
+
+export function BackIcon({ color = '#0F1115', size = 20 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="m15 18-6-6 6-6" />
+    </Svg>
+  );
+}
+
+export function BookmarkIcon({ color = '#0F1115', filled = false, size = 19 }: { color?: string; filled?: boolean; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? color : 'none'} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-3.8L6 21V4z" />
+    </Svg>
+  );
+}
+
+export function LockIcon({ color = '#B45309', size = 16 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Rect x={5} y={11} width={14} height={10} rx={2.5} />
+      <Path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
+    </Svg>
+  );
 }
 export function ReadingArtwork({ alternate }: { alternate: boolean }) {
   return <Svg width="100%" height="100%" viewBox="0 0 252 158" style={{ position: 'absolute', opacity: .55 }} fill="none" stroke="rgba(255,255,255,.4)" strokeWidth={1.2}>

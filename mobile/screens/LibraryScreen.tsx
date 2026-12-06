@@ -6,6 +6,7 @@ import {
   InteractionManager,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   View
 } from 'react-native';
@@ -15,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProjectLinks, useProjectInfo } from '../components/ProjectInfo';
 import Action from '../components/Action';
 import { BrandMark } from '../components/BrandMark';
+import { DownloadedIcon, DownloadIcon, LockIcon, TrashIcon } from '../components/StudyArtwork';
 import { GlassTabBar, TabBarProvider, useTabBarScroll } from '../components/glass-tab-bar';
 import type { GlassTabConfig } from '../components/glass-tab-bar';
 import ReaderScreen from './ReaderScreen';
@@ -477,24 +479,6 @@ function LibraryContent({
     [local]
   );
 
-  if (reader) {
-    return (
-      <ReaderScreen
-        owner={readerOwner}
-        material={reader.material}
-        path={reader.path}
-        online={online}
-        canSaveOffline={Boolean(owner)}
-        onRequireSignIn={() => {
-          setReader(null);
-          onSignIn();
-        }}
-        appTheme={prefs.theme}
-        onClose={closeReader}
-      />
-    );
-  }
-
   if (showResults) {
     return (
       <ResultsScreen
@@ -668,9 +652,15 @@ function LibraryContent({
                       {hit.item.source} · Sem {hit.item.semester} · {displaySize(hit.item.size)}
                     </Text>
                   </View>
-                  <Text style={{ color: owner || isGuestFreeMaterial(hit.item) ? palette.greenInk : palette.accentStrong, fontWeight: '700' }}>
-                    {owner ? '›' : isGuestFreeMaterial(hit.item) ? 'FREE' : '🔒'}
-                  </Text>
+                  {owner ? (
+                    <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 18 }}>›</Text>
+                  ) : isGuestFreeMaterial(hit.item) ? (
+                    <View style={[s.freePill, { borderColor: palette.greenInk }]}>
+                      <Text style={[s.freePillText, { color: palette.greenInk }]}>FREE</Text>
+                    </View>
+                  ) : (
+                    <LockIcon color={palette.accentStrong} size={16} />
+                  )}
                 </Pressable>
               )
             )
@@ -784,7 +774,9 @@ function LibraryContent({
   );
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[s.root, { backgroundColor: palette.panel }]}>
+    <>
+      <SafeAreaView edges={['top', 'left', 'right']} style={[s.root, { backgroundColor: palette.panel }]}>
+        <StatusBar barStyle={prefs.theme === 'dark' ? 'light-content' : 'dark-content'} />
       <View style={s.header}>
         <BrandMark size={46} theme={prefs.theme} />
         <View style={s.grow}>
@@ -1244,8 +1236,27 @@ function LibraryContent({
         />
       )}
 
-      <GlassTabBar tabs={tabs} activeKey={tab} onSelect={handleTabSelect} theme={prefs.theme} />
-    </SafeAreaView>
+        <GlassTabBar tabs={tabs} activeKey={tab} onSelect={handleTabSelect} theme={prefs.theme} />
+      </SafeAreaView>
+
+      {reader && (
+        <View style={s.readerOverlay}>
+          <ReaderScreen
+            owner={readerOwner}
+            material={reader.material}
+            path={reader.path}
+            online={online}
+            canSaveOffline={Boolean(owner)}
+            onRequireSignIn={() => {
+              setReader(null);
+              onSignIn();
+            }}
+            appTheme={prefs.theme}
+            onClose={closeReader}
+          />
+        </View>
+      )}
+    </>
   );
 }
 const SubjectCard = React.memo(function SubjectCard({
@@ -1314,59 +1325,88 @@ const MaterialCard = React.memo(function MaterialCard({
       ? 'ALL'
       : `U${material.unit}`
     : material.type.slice(0, 4).toUpperCase();
+  const locked = !owner && !freeForGuest;
 
   return (
-    <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-      <View style={s.itemRow}>
-        <View style={[s.thumbBadge, { backgroundColor: palette.cardAlt, borderColor: palette.line }]}>
-          <Text style={[s.thumbText, { color: palette.muted }]}>{badgeText}</Text>
-        </View>
-        <View style={s.grow}>
-          <Text style={[s.cardTitle, { color: palette.text }]}>{material.title}</Text>
-          <Text style={[s.muted, { color: palette.muted }]}>
-            {material.source} · {material.type} · {displaySize(material.size)}
-            {material.pageCount ? ` · ${material.pageCount} pages` : ''}
-            {localDoc && showBookmarkStats
-              ? ` · Page ${localDoc.page} · ${localDoc.bookmarkCount} ${localDoc.bookmarkCount === 1 ? 'mark' : 'marks'}`
-              : ''}
+    <View style={[s.materialRowCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${material.title}`}
+        disabled={busy}
+        onPress={() => onOpen(material)}
+        style={({ pressed }) => [s.materialTapArea, pressed && !busy && { opacity: 0.72 }]}
+      >
+        <View
+          style={[
+            s.thumbBadge,
+            freeForGuest && !owner
+              ? { backgroundColor: 'rgba(22, 163, 74, 0.12)', borderColor: 'rgba(22, 163, 74, 0.35)' }
+              : { backgroundColor: palette.cardAlt, borderColor: palette.line }
+          ]}
+        >
+          <Text style={[s.thumbText, { color: freeForGuest && !owner ? palette.greenInk : palette.muted }]}>
+            {badgeText}
           </Text>
         </View>
-        {!owner && (
-          freeForGuest ? (
-            <View style={[s.freePill, { borderColor: palette.greenInk }]}>
-              <Text style={[s.freePillText, { color: palette.greenInk }]}>FREE</Text>
-            </View>
-          ) : (
-            <Text style={{ fontSize: 15 }}>🔒</Text>
-          )
-        )}
-      </View>
+        <View style={s.grow}>
+          <Text numberOfLines={2} style={[s.materialTitle, { color: palette.text }]}>
+            {material.title}
+          </Text>
+          <View style={s.materialMetaRow}>
+            <Text numberOfLines={1} style={[s.materialMetaText, { color: palette.muted }]}>
+              {material.source} · {displaySize(material.size)}
+              {material.pageCount ? ` · ${material.pageCount}p` : ''}
+              {localDoc && showBookmarkStats
+                ? ` · P.${localDoc.page} · ${localDoc.bookmarkCount}★`
+                : ''}
+            </Text>
+            {!owner && freeForGuest && (
+              <View style={[s.freePill, { borderColor: palette.greenInk }]}>
+                <Text style={[s.freePillText, { color: palette.greenInk }]}>FREE</Text>
+              </View>
+            )}
+            {locked && <LockIcon color={palette.accentStrong} size={13} />}
+          </View>
+        </View>
+      </Pressable>
 
-      <View style={s.row}>
-        <Action
-          label={owner ? 'Read PDF' : freeForGuest ? 'Read free' : 'Log in to read'}
-          theme={theme}
+      {showRemove ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${material.title} from downloads`}
           disabled={busy}
-          onPress={() => onOpen(material)}
-        />
-        {showRemove ? (
-          <Action
-            label="Remove"
-            secondary
-            theme={theme}
-            disabled={busy}
-            onPress={() => onRemove(readableMaterial(material))}
-          />
-        ) : (
-          <Action
-            label={stored ? 'Downloaded' : 'Download'}
-            secondary
-            theme={theme}
-            disabled={busy || stored || !online}
-            onPress={() => onSave(material)}
-          />
-        )}
-      </View>
+          onPress={() => onRemove(readableMaterial(material))}
+          style={({ pressed }) => [
+            s.materialIconBtn,
+            { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+            busy && { opacity: 0.45 },
+            pressed && !busy && { opacity: 0.72 }
+          ]}
+        >
+          <TrashIcon color={palette.danger} size={18} />
+        </Pressable>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={stored ? `${material.title} saved offline` : `Download ${material.title}`}
+          disabled={busy || stored || !online}
+          onPress={() => onSave(material)}
+          style={({ pressed }) => [
+            s.materialIconBtn,
+            stored
+              ? { backgroundColor: 'rgba(22, 163, 74, 0.12)', borderColor: 'rgba(22, 163, 74, 0.32)' }
+              : { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+            (busy || (!stored && !online)) && { opacity: 0.42 },
+            pressed && !busy && !stored && online && { opacity: 0.72 }
+          ]}
+        >
+          {stored ? (
+            <DownloadedIcon color={palette.greenInk} size={20} />
+          ) : (
+            <DownloadIcon color={palette.text} size={20} />
+          )}
+        </Pressable>
+      )}
     </View>
   );
 });
@@ -1402,6 +1442,7 @@ const Chip = React.memo(function Chip({
 
 const s = StyleSheet.create({
   root: { flex: 1 },
+  readerOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 20, elevation: 20 },
   header: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 8 },
   grow: { flex: 1, minWidth: 0 },
   title: { fontSize: 24, fontWeight: '800' },
@@ -1517,6 +1558,39 @@ const s = StyleSheet.create({
   resumeBarTrack: { height: 4, borderRadius: 99, backgroundColor: 'rgba(255, 255, 255, 0.22)', overflow: 'hidden' },
   resumeBarFill: { height: '100%', backgroundColor: '#FFFFFF', borderRadius: 99 },
   card: { borderWidth: 1, borderRadius: 22, padding: 18, gap: 10 },
+  materialRowCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 18,
+    paddingVertical: 12,
+    paddingHorizontal: 13,
+    gap: 10
+  },
+  materialTapArea: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minWidth: 0
+  },
+  materialTitle: { fontSize: 15, fontWeight: '700', lineHeight: 20 },
+  materialMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    marginTop: 4,
+    flexWrap: 'wrap'
+  },
+  materialMetaText: { fontSize: 12, fontWeight: '600', flexShrink: 1 },
+  materialIconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cardTitle: { fontSize: 16, fontWeight: '700' },
   muted: { lineHeight: 20, fontSize: 13 },
