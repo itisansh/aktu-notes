@@ -455,6 +455,7 @@ function LibraryContent({
 
   // Step-by-step Android hardware back navigation
   useEffect(() => {
+    if (showResults) return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (reader) return false;
       if (!isBrowseTab || isDashboard) return false;
@@ -472,7 +473,7 @@ function LibraryContent({
       return false;
     });
     return () => listener.remove();
-  }, [reader, isBrowseTab, isDashboard, browse, tab, prefs.year, clearBrowseSearch]);
+  }, [showResults, reader, isBrowseTab, isDashboard, browse, tab, prefs.year, clearBrowseSearch]);
 
   const tabs: GlassTabConfig[] = useMemo(
     () => [

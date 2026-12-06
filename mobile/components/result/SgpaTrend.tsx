@@ -32,6 +32,7 @@ export default function SgpaTrend({
   const grades = gradeDistribution(result.years);
   const credits = creditsSummary(result.years);
   const carryOvers = collectCarryOvers(result.years);
+  const hasSpread = Boolean(trend.best && trend.worst && trend.best.sgpa > trend.worst.sgpa);
 
   const creditsBasis =
     result.overall.totalCreditsEarned !== null && result.overall.totalCreditsEarned > 0
@@ -76,9 +77,9 @@ export default function SgpaTrend({
         {trend.points.length > 0 ? (
           <View style={s.trendWrap}>
             <View style={s.barRow}>
-              {trend.points.map((point) => {
-                const isBest = trend.best?.year === point.year && trend.points.length > 1;
-                const isWorst = trend.worst?.year === point.year && trend.points.length > 1;
+              {trend.points.map((point, index) => {
+                const isBest = hasSpread && trend.best === point;
+                const isWorst = hasSpread && trend.worst === point;
                 const fillColor = isBest
                   ? palette.green
                   : isWorst
@@ -87,7 +88,7 @@ export default function SgpaTrend({
                 const heightPct = Math.max(12, Math.min(100, (point.sgpa / 10) * 100));
 
                 return (
-                  <View key={`${point.year}-${point.label}`} style={s.barCol}>
+                  <View key={`${point.year}-${point.label}-${index}`} style={s.barCol}>
                     <Text style={[s.barScore, { color: palette.text }]}>{point.sgpa.toFixed(2)}</Text>
                     <View style={[s.barTrack, { backgroundColor: palette.cardAlt }]}>
                       <View style={[s.barFill, { height: `${heightPct}%`, backgroundColor: fillColor }]} />
@@ -100,7 +101,7 @@ export default function SgpaTrend({
               })}
             </View>
 
-            {trend.best && trend.worst ? (
+            {hasSpread && trend.best && trend.worst ? (
               <View style={s.bestWorstRow}>
                 <View style={[s.highlightPill, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
                   <Text style={[s.highlightLabel, { color: palette.greenInk }]}>
@@ -110,6 +111,14 @@ export default function SgpaTrend({
                 <View style={[s.highlightPill, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
                   <Text style={[s.highlightLabel, { color: palette.danger }]}>
                     Lowest: {trend.worst.label} ({trend.worst.sgpa.toFixed(2)})
+                  </Text>
+                </View>
+              </View>
+            ) : trend.points.length > 1 && trend.best ? (
+              <View style={s.bestWorstRow}>
+                <View style={[s.highlightPill, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
+                  <Text style={[s.highlightLabel, { color: palette.muted }]}>
+                    Consistent SGPA across years ({trend.best.sgpa.toFixed(2)})
                   </Text>
                 </View>
               </View>

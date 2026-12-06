@@ -27,12 +27,27 @@ export type ShareResultPdfOutcome = {
 };
 
 /**
+ * Returns true when a cached result PDF still exists on device storage.
+ */
+export async function resultPdfExists(filePath: string): Promise<boolean> {
+  if (!filePath) return false;
+  try {
+    return await BlobUtil.fs.exists(filePath);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Fetches /api/result/no-dob/pdf once: returns direct AKTU link if present, or downloads temp PDF to app cache.
  */
 export async function downloadResultPdf(rollNo: string, signal?: AbortSignal): Promise<DownloadedResultPdf> {
   const check = validateRollNumber(rollNo);
   if (!check.valid) {
     throw new ResultApiError(400, 'INVALID_ROLL', check.error || 'Enter 13-digit university roll number.');
+  }
+  if (signal?.aborted) {
+    throw new ResultApiError(499, 'ABORTED', 'Download cancelled.');
   }
 
   const filename = buildResultPdfFilename(check.rollNo);
@@ -51,10 +66,6 @@ export async function downloadResultPdf(rollNo: string, signal?: AbortSignal): P
   const cancel = () => {
     task.cancel(() => {});
   };
-  if (signal?.aborted) {
-    cancel();
-    throw new ResultApiError(499, 'ABORTED', 'Download cancelled.');
-  }
   signal?.addEventListener('abort', cancel);
 
   try {
@@ -152,22 +163,26 @@ export async function shareResultPdf(filePath: string, rollNo: string): Promise<
           };
         }
       }
+      return {
+        ok: false,
+        savedToDownloads: false,
+        message: 'Could not open a PDF viewer or save to Downloads on this device.'
+      };
     }
 
-    const fileUri = filePath.startsWith('file://') ? filePath : `file://${filePath}`;
-    try {
-      await Share.share({
-        title: filename,
-        message: `AKTU Provisional Result (${rollNo.trim()})`,
-        url: fileUri
-      });
-      return {
-        ok: true,
-        savedToDownloads: false,
-        message: 'Share sheet opened.'
-      };
-    } catch {
-      if (Platform.OS === 'ios') {
+    if (Platform.OS === 'ios') {
+      const fileUri = filePath.startsWith('file://') ? filePath : `file://${filePath}`;
+      try {
+        await Share.share({
+          title: filename,
+          url: fileUri
+        });
+        return {
+          ok: true,
+          savedToDownloads: false,
+          message: 'Share sheet opened.'
+        };
+      } catch {
         try {
           await BlobUtil.ios.openDocument(filePath);
           return {

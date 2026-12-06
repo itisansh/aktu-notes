@@ -18,7 +18,7 @@ import { sanitizeRollInput, validateRollNumber } from '../services/result-calc';
 import type { AktuResultPayload, ResultHealthStatus } from '../services/result-calc';
 import { RESULT_DISCLAIMER } from '../services/result-detail';
 import { clearRecentRolls, loadRecentRolls, saveRecentRoll } from '../services/result-history';
-import { downloadResultPdf, shareResultPdf } from '../services/result-pdf';
+import { downloadResultPdf, resultPdfExists, shareResultPdf } from '../services/result-pdf';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
 
@@ -58,6 +58,7 @@ export default function ResultsScreen({
 
   const controllerRef = useRef<AbortController | null>(null);
   const pdfControllerRef = useRef<AbortController | null>(null);
+  const modalSwitchTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     void loadRecentRolls().then(setRecentRolls);
@@ -102,6 +103,7 @@ export default function ResultsScreen({
 
   useEffect(() => {
     return () => {
+      clearTimeout(modalSwitchTimerRef.current);
       controllerRef.current?.abort();
       pdfControllerRef.current?.abort();
     };
@@ -177,10 +179,13 @@ export default function ResultsScreen({
 
   async function handleDownloadPdf() {
     if (!result || pdfBusy) return;
-    if (hasDownloadedTempPdf) {
-      setPdfError('');
-      setPdfModalOpen(true);
-      return;
+    if (pdfFile && pdfFile.rollNo === result.rollNo) {
+      if (await resultPdfExists(pdfFile.filePath)) {
+        setPdfError('');
+        setPdfModalOpen(true);
+        return;
+      }
+      setPdfFile(null);
     }
     if (!online) {
       setPdfError('Connect to the internet to download your result PDF.');
@@ -272,8 +277,8 @@ export default function ResultsScreen({
             <OverallSummaryCard result={result} theme={theme} />
 
             {result.years.length > 0 ? (
-              result.years.map((yearItem) => (
-                <YearCard key={yearItem.year} year={yearItem} theme={theme} />
+              result.years.map((yearItem, index) => (
+                <YearCard key={`${yearItem.year}-${yearItem.session || index}`} year={yearItem} theme={theme} />
               ))
             ) : (
               <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
@@ -421,8 +426,15 @@ export default function ResultsScreen({
         visible={officialOpen}
         theme={theme}
         rollNo={activeRollNo}
+        noDobDown={noDobDown}
         onClose={() => setOfficialOpen(false)}
-        onTryWithoutDob={() => void checkWithoutDob()}
+        onTryWithoutDob={() => {
+          setResult(null);
+          setPdfFile(null);
+          setPdfError('');
+          setPdfShareNotice('');
+          void checkWithoutDob();
+        }}
       />
 
       <ResultPdfModal
@@ -437,7 +449,10 @@ export default function ResultsScreen({
         onShare={() => void handleSharePdf()}
         onCheckOfficial={() => {
           setPdfModalOpen(false);
-          setOfficialOpen(true);
+          clearTimeout(modalSwitchTimerRef.current);
+          modalSwitchTimerRef.current = setTimeout(() => {
+            setOfficialOpen(true);
+          }, 220);
         }}
       />
     </SafeAreaView>

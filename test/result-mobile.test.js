@@ -25,7 +25,7 @@ import {
   RESULT_DISCLAIMER,
   resultStatusTone
 } from '../mobile/services/result-detail.ts';
-import { requiredSgpaForTarget } from '../mobile/services/result-calc.ts';
+import { requiredSgpaForTarget, sgpaTrend } from '../mobile/services/result-calc.ts';
 
 function sqlAdapter(db) {
   return {
@@ -184,4 +184,37 @@ test('detail-view helpers format labels, status tones, target planner guidance, 
     const content = fs.readFileSync(path.resolve(relPath), 'utf8');
     assert.equal(/\bpercent(age)?\b/i.test(content), false, `Found percentage reference in ${relPath}`);
   }
+
+  const equalTrend = sgpaTrend([
+    {
+      year: 1,
+      session: '2024-25',
+      semesters: [1, 2],
+      result: 'PASS',
+      marksObtained: null,
+      marksTotal: null,
+      sgpa: 8.0,
+      cgpa: 8.0,
+      carryOver: [],
+      audit: null,
+      dateOfDeclaration: null,
+      subjects: []
+    },
+    {
+      year: 2,
+      session: '2025-26',
+      semesters: [3, 4],
+      result: 'PASS',
+      marksObtained: null,
+      marksTotal: null,
+      sgpa: 8.0,
+      cgpa: 8.0,
+      carryOver: [],
+      audit: null,
+      dateOfDeclaration: null,
+      subjects: []
+    }
+  ]);
+  assert.equal(equalTrend.points.length, 2);
+  assert.equal(equalTrend.best?.sgpa, equalTrend.worst?.sgpa);
 });

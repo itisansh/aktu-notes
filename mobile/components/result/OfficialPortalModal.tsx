@@ -12,12 +12,14 @@ export default function OfficialPortalModal({
   visible,
   theme,
   rollNo,
+  noDobDown = false,
   onClose,
   onTryWithoutDob
 }: {
   visible: boolean;
   theme: ThemeMode;
   rollNo: string;
+  noDobDown?: boolean;
   onClose: () => void;
   onTryWithoutDob: () => void;
 }) {
@@ -135,10 +137,13 @@ export default function OfficialPortalModal({
           <View style={[s.fallbackCard, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
             <Text style={[s.cardTitle, { color: palette.text }]}>AKTU portal down or captcha stuck?</Text>
             <Text style={[s.copy, { color: palette.muted }]}>
-              Switch to the roll-number-only lookup instead.
+              {noDobDown
+                ? 'No-DOB lookup is currently down. Keep using the official portal above.'
+                : 'Switch to the roll-number-only lookup instead.'}
             </Text>
             <Pressable
               accessibilityRole="button"
+              disabled={noDobDown}
               onPress={() => {
                 onClose();
                 onTryWithoutDob();
@@ -146,10 +151,13 @@ export default function OfficialPortalModal({
               style={({ pressed }) => [
                 s.fallbackBtn,
                 { borderColor: palette.accent, backgroundColor: palette.card },
-                pressed && { opacity: 0.8 }
+                noDobDown && { opacity: 0.45 },
+                pressed && !noDobDown && { opacity: 0.8 }
               ]}
             >
-              <Text style={[s.fallbackBtnText, { color: palette.accentStrong }]}>Try without DOB</Text>
+              <Text style={[s.fallbackBtnText, { color: palette.accentStrong }]}>
+                {noDobDown ? 'No-DOB unavailable right now' : 'Try without DOB'}
+              </Text>
             </Pressable>
           </View>
         </ScrollView>
