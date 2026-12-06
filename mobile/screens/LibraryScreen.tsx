@@ -19,7 +19,7 @@ import { GlassTabBar, TabBarProvider, useTabBarScroll } from '../components/glas
 import type { GlassTabConfig } from '../components/glass-tab-bar';
 import ReaderScreen from './ReaderScreen';
 import ResultsScreen from './ResultsScreen';
-import { ApiError, apiGet } from '../services/api';
+import { ApiError, fetchMaterials, fetchSubjects } from '../services/api';
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
 import { displaySize, LibraryError, readableMaterial } from '../services/types';
@@ -193,10 +193,9 @@ function LibraryContent({
     let active = true;
     setHomeSearching(true);
     const timer = setTimeout(() => {
-      const q = new URLSearchParams({ q: trimmed, limit: '4' });
       Promise.all([
-        apiGet<CataloguePage<Subject>>(`/api/subjects?${q}`, controller.signal),
-        apiGet<CataloguePage<Material>>(`/api/materials?${q}`, controller.signal)
+        fetchSubjects({ q: trimmed, limit: 4 }, controller.signal),
+        fetchMaterials({ q: trimmed, limit: 4 }, controller.signal)
       ])
         .then(([subjRes, matRes]) => {
           if (!active) return;
@@ -228,20 +227,10 @@ function LibraryContent({
     const controller = new AbortController();
     let active = true;
     const task = InteractionManager.runAfterInteractions(() => {
-      const [semA, semB] = yearSemesters(prefs.year);
-      Promise.all([
-        apiGet<CataloguePage<Subject>>(`/api/subjects?page=1&limit=20&semester=${semA}`, controller.signal),
-        apiGet<CataloguePage<Subject>>(`/api/subjects?page=1&limit=20&semester=${semB}`, controller.signal)
-      ])
-        .then(([resA, resB]) => {
+      fetchSubjects({ page: 1, limit: 20, year: Number(prefs.year) }, controller.signal)
+        .then((res) => {
           if (!active) return;
-          const seen = new Set<string>();
-          const merged = [...resA.items, ...resB.items].filter((item) => {
-            if (seen.has(item._id)) return false;
-            seen.add(item._id);
-            return true;
-          });
-          cacheResult(defaultScope, { items: merged, total: Math.max(resA.total, resB.total) });
+          cacheResult(defaultScope, { items: res.items, total: res.total });
         })
         .catch(() => {});
     });
@@ -252,7 +241,7 @@ function LibraryContent({
     };
   }, [online, prefs.year, cacheResult]);
 
-  // Browse / Section catalogue fetch (supports year-scoped dual semesters + in-memory cache)
+  // Browse / Section catalogue fetch (single year/semester query + in-memory cache)
   useEffect(() => {
     if (!isBrowseTab || isDashboard || !online) return;
     const forceRefresh = revision !== lastHandledRevision.current;
@@ -272,33 +261,34 @@ function LibraryContent({
     setLoading(true);
     setNotice('');
 
-    const resource = materialsView ? 'materials' : 'subjects';
-    const buildParams = (semValue?: number) => {
-      const params = new URLSearchParams({ page: String(page), limit: '20' });
-      if (subject) params.set('subjectId', subject._id);
-      if (search) params.set('q', search);
-      if (section) params.set('type', section);
-      if (semValue !== undefined) params.set('semester', String(semValue));
-      return params;
-    };
+    const yearArg = !subject && semester === null && browseYear !== 'all' ? Number(browseYear) : undefined;
+    const semesterArg = !subject && semester !== null ? semester : undefined;
 
-    const load = async () => {
-      if (subject || semester !== null || browseYear === 'all') {
-        const semArg = subject ? undefined : semester ?? undefined;
-        return apiGet<CataloguePage<Subject | Material>>(`/api/${resource}?${buildParams(semArg)}`, controller.signal);
+    const load = async (): Promise<CataloguePage<Subject | Material>> => {
+      if (materialsView) {
+        return fetchMaterials(
+          {
+            page,
+            limit: 20,
+            subjectId: subject?._id,
+            q: search || undefined,
+            type: section ?? undefined,
+            year: yearArg,
+            semester: semesterArg
+          },
+          controller.signal
+        );
       }
-      const [semA, semB] = yearSemesters(browseYear);
-      const [resA, resB] = await Promise.all([
-        apiGet<CataloguePage<Subject | Material>>(`/api/${resource}?${buildParams(semA)}`, controller.signal),
-        apiGet<CataloguePage<Subject | Material>>(`/api/${resource}?${buildParams(semB)}`, controller.signal)
-      ]);
-      const seen = new Set<string>();
-      const merged = [...resA.items, ...resB.items].filter((item) => {
-        if (seen.has(item._id)) return false;
-        seen.add(item._id);
-        return true;
-      });
-      return { items: merged, total: Math.max(resA.total, resB.total), page, limit: 20 };
+      return fetchSubjects(
+        {
+          page,
+          limit: 20,
+          q: search || undefined,
+          year: yearArg,
+          semester: semesterArg
+        },
+        controller.signal
+      );
     };
 
     load()

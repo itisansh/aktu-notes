@@ -1,9 +1,8 @@
 import BlobUtil from 'react-native-blob-util';
-import { ApiError, apiEndpoint, apiGet, sessionHeaders } from './api';
+import { ApiError, fetchMaterialById, materialFileUrl, sessionHeaders } from './api';
 import { libraryStore } from './library-store';
 import { PrivateDownloads } from './private-downloads.ts';
 import { LibraryError, readableMaterial } from './types.ts';
-import type { Material } from './types.ts';
 
 let pending: Promise<PrivateDownloads> | undefined;
 export function downloads(): Promise<PrivateDownloads> {
@@ -30,7 +29,7 @@ export function downloads(): Promise<PrivateDownloads> {
       if (signal.aborted) throw new LibraryError('Download cancelled.');
       if (!headers.Cookie) throw new ApiError(401, 'Please sign in again.');
       const task = BlobUtil.config({ path: destination, overwrite: true, trusty: false, followRedirect: false, timeout: 120000 })
-        .fetch('GET', apiEndpoint(`/api/materials/${material._id}/file`), headers);
+        .fetch('GET', materialFileUrl(material._id), headers);
       const cancel = () => { task.cancel(() => {}); };
       signal.addEventListener('abort', cancel);
       task.progress({ interval: 250 }, (received, total) => progress(total > 0 ? Math.min(received / total, 1) : 0));
@@ -47,7 +46,7 @@ export function downloads(): Promise<PrivateDownloads> {
         throw new LibraryError('Download failed. Check your connection and try again.');
       } finally { signal.removeEventListener('abort', cancel); }
     }
-  }, repository, async (id, signal) => readableMaterial(await apiGet<Material>(`/api/materials/${id}`, signal))))
+  }, repository, async (id, signal) => readableMaterial(await fetchMaterialById(id, signal))))
     .catch(error => { pending = undefined; throw error; });
   return pending;
 }

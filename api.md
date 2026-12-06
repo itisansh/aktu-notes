@@ -5,7 +5,9 @@ REST API documentation for the AKTU Notes backend (`server.js` / `src/`).
 - **Production Base URL:** `https://api.aktunotes.itsansh.xyz`
 - **Local Development URL:** `http://localhost:3000`
 - **Authentication:** Cookie-based sessions powered by Better Auth (plus `@better-auth/expo` on mobile).
-- **Trusted Origins:** Configured `APP_URL` and `aktunotes://`.
+- **Base URL Env:** `BETTER_AUTH_URL` (falls back to `APP_URL`, or `http://localhost:3000` locally).
+- **Trusted Origins:** `BETTER_AUTH_URL` / `APP_URL`, `WEB_URL` (default `https://aktunotes.itsansh.xyz`), Expo scheme from `mobile/app.json` (`aktunotes://`, `aktunotes://*`), and optional `BETTER_AUTH_TRUSTED_ORIGINS` (`exp://`, `exp://*` outside production).
+- **Proxy IP Resolution:** Express `trust proxy` (via `TRUST_PROXY`, default `1`) and `advanced.ipAddress.ipAddressHeaders` (`cf-connecting-ip`, `true-client-ip`, `x-real-ip`, `x-forwarded-for`, `x-resolved-client-ip`, plus optional `TRUSTED_PROXIES`).
 
 ---
 
@@ -123,22 +125,23 @@ Returns the authenticated user from the active session. Sets `Cache-Control: no-
 
 ### Better Auth Endpoints (`/api/auth/*`)
 
-All `/api/auth/*` endpoints are handled by Better Auth with database-backed rate limiting (global limit: 60 requests per 60s, plus stricter per-route rules below).
+All `/api/auth/*` endpoints are handled by Better Auth with database-backed rate limiting per resolved client IP (global limit: 120 requests per 60s, plus per-route rules below).
 
 | Method & Path | Rate Limit | Request Body / Notes |
 | --- | --- | --- |
-| `POST /api/auth/sign-up/email` | 5 / 60s | `{ name, email, password, callbackURL? }` — `password` must be **8–128 characters**. Sends a 6-digit verification OTP to `email` via Resend (10-minute expiry). |
-| `POST /api/auth/sign-in/email` | 5 / 60s | `{ email, password }` — Requires `emailVerified: true`; unverified accounts trigger a fresh 6-digit OTP (`403`). |
-| `POST /api/auth/email-otp/verify-email` | 5 / 60s | `{ email, otp }` — Verifies the 6-digit OTP (max 5 attempts) and automatically creates a session (`autoSignInAfterVerification: true`). |
-| `POST /api/auth/email-otp/send-verification-otp` | 5 / 60s | `{ email, type }` — `type` is `"email-verification"`, `"forget-password"`, or `"sign-in"`. |
-| `POST /api/auth/email-otp/request-password-reset` | 3 / 60s | `{ email }` — Sends a 6-digit reset OTP via Resend if the account exists. |
-| `POST /api/auth/email-otp/reset-password` | 5 / 60s | `{ email, otp, password }` — Updates password (`8–128` chars) and revokes existing sessions. |
-| `POST /api/auth/request-password-reset` | 3 / 60s | `{ email, redirectTo }` — Link-based password reset fallback. |
-| `POST /api/auth/reset-password` | — | `{ newPassword, token }` — Link-based password reset completion (`8–128` chars). |
-| `POST /api/auth/sign-in/social` | — | `{ provider: "google", callbackURL: "aktunotes://home" }` — Initiates Google OAuth flow. |
-| `GET /api/auth/callback/google` | — | Google OAuth redirect callback (`APP_URL + /api/auth/callback/google`). |
-| `GET /api/auth/get-session` | — | Returns `{ session, user }` or `null`. |
-| `POST /api/auth/sign-out` | — | Revokes the current session. |
+| `POST /api/auth/sign-up/email` | 20 / 60s | `{ name, email, password, callbackURL? }` — `password` must be **8–128 characters**. Sends a single 6-digit verification OTP to `email` via Resend (10-minute expiry). |
+| `POST /api/auth/sign-in/email` | 20 / 60s | `{ email, password }` — Requires `emailVerified: true`; unverified accounts trigger a fresh 6-digit OTP (`403`). |
+| `POST /api/auth/email-otp/verify-email` | 20 / 60s | `{ email, otp }` — Verifies the 6-digit OTP (max 5 attempts) and automatically creates a session (`autoSignInAfterVerification: true`). |
+| `POST /api/auth/email-otp/send-verification-otp` | 10 / 60s | `{ email, type }` — Sends a new 6-digit OTP (`"email-verification"`, `"forget-password"`, or `"sign-in"`) and invalidates the previous code. |
+| `POST /api/auth/email-otp/check-verification-otp` | 3 / 60s | `{ email, type, otp }` — Validates an OTP without consuming it. |
+| `POST /api/auth/email-otp/request-password-reset` | 10 / 60s | `{ email }` — Sends a 6-digit reset OTP via Resend if the account exists. |
+| `POST /api/auth/email-otp/reset-password` | 15 / 60s | `{ email, otp, password }` — Updates password (`8–128` chars) and revokes existing sessions. |
+| `POST /api/auth/request-password-reset` | 10 / 60s | `{ email, redirectTo }` — Link-based password reset fallback. |
+| `POST /api/auth/reset-password` | 15 / 60s | `{ newPassword, token }` — Link-based password reset completion (`8–128` chars). |
+| `POST /api/auth/sign-in/social` | 20 / 60s | `{ provider: "google", callbackURL: "aktunotes://home" }` — Initiates Google OAuth flow. |
+| `GET /api/auth/callback/google` | — | Google OAuth redirect callback (`BETTER_AUTH_URL + /api/auth/callback/google`). |
+| `GET /api/auth/get-session` | 120 / 60s | Returns `{ session, user }` or `null`. |
+| `POST /api/auth/sign-out` | 120 / 60s | Revokes the current session. |
 
 ---
 
@@ -246,3 +249,36 @@ Streams the PDF bytes for a **published** material stored on the server's privat
 - `401` if not signed in
 - `400` if `:id` is invalid
 - `404` (`{ "error": "PDF unavailable" }`) if unpublished or missing on disk
+
+---
+
+## AKTU Results
+
+### `GET /api/results/status`
+Reports whether roll-number-only AKTU result lookup is enabled (`AKTU_RESULTS_ENABLED=true`). Sets `Cache-Control: no-store`.
+
+**Response `200`:**
+```json
+{
+  "enabled": false,
+  "underConstruction": true
+}
+```
+
+---
+
+### `GET /api/results`
+Validates the `rollNumber` query parameter (`8–15` digits) and reports availability. Sets `Cache-Control: no-store`.
+
+**Response `400` (invalid roll number):**
+```json
+{ "error": "Enter a valid 8–15 digit AKTU roll number" }
+```
+
+**Response `503` (under construction):**
+```json
+{
+  "error": "AKTU Results without DOB is under construction and adding soon.",
+  "underConstruction": true
+}
+```
