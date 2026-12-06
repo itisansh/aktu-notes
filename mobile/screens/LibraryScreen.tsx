@@ -4,6 +4,7 @@ import {
   Alert,
   BackHandler,
   InteractionManager,
+  Modal,
   Pressable,
   ScrollView,
   StatusBar,
@@ -16,7 +17,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProjectLinks, useProjectInfo } from '../components/ProjectInfo';
 import Action from '../components/Action';
 import { BrandMark } from '../components/BrandMark';
-import { DownloadedIcon, DownloadIcon, LockIcon, TrashIcon } from '../components/StudyArtwork';
+import DropdownField from '../components/DropdownField';
+import type { DropdownOption } from '../components/DropdownField';
+import {
+  CalendarIcon,
+  DownloadedIcon,
+  DownloadIcon,
+  LockIcon,
+  MoonIcon,
+  TrashIcon,
+  UserIcon
+} from '../components/StudyArtwork';
 import { GlassTabBar, TabBarProvider, useTabBarScroll } from '../components/glass-tab-bar';
 import type { GlassTabConfig } from '../components/glass-tab-bar';
 import ReaderScreen from './ReaderScreen';
@@ -34,9 +45,15 @@ import {
   stepBackBrowseFlow
 } from '../services/browse-flow';
 import type { BrowseFlowState, EducatorCardItem, MaterialSection } from '../services/browse-flow';
+import {
+  formatFullMaterialName,
+  formatPageCount,
+  formatSimpleMaterialTitle
+} from '../services/material-labels';
 import { displaySize, GUEST_ACCOUNT_ID, isGuestFreeMaterial, LibraryError, readableMaterial } from '../services/types';
 import type { CataloguePage, LocalDocument, Material, ReadableMaterial, SourceSummary, Subject } from '../services/types';
-import type { UserPreferences } from '../services/preferences';
+import { BRANCH_OPTIONS, relevantMaterialQuery } from '../services/preferences';
+import type { PreferredMaterialType, UserPreferences } from '../services/preferences';
 import type { AppUpdateState } from '../services/app-update';
 import { getTheme, YEAR_LABELS, YEAR_SEMESTER_RANGE, yearSemesters } from '../services/theme';
 import type { AcademicYear, ThemePalette } from '../services/theme';
@@ -136,6 +153,9 @@ function LibraryContent({
   const [fraction, setFraction] = useState(0);
   const [notice, setNotice] = useState('');
   const [reader, setReader] = useState<{ material: ReadableMaterial; path: string } | null>(null);
+  const [inspectedMaterial, setInspectedMaterial] = useState<Material | null>(null);
+  const [relevantItems, setRelevantItems] = useState<Material[]>([]);
+  const [relevantLoading, setRelevantLoading] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const alive = useRef(true);
   const catalogueCache = useRef(new Map<string, { items: (Subject | Material)[]; total: number }>());
@@ -230,6 +250,28 @@ function LibraryContent({
     };
   }, [homeQuery, isDashboard, online]);
 
+  // Load relevant materials tailored to the user's saved academic profile
+  useEffect(() => {
+    if (!isDashboard || !online) return;
+    const controller = new AbortController();
+    let active = true;
+    setRelevantLoading(true);
+    fetchMaterials(relevantMaterialQuery(prefs), controller.signal)
+      .then((res) => {
+        if (active) setRelevantItems(res.items);
+      })
+      .catch(() => {
+        if (active) setRelevantItems([]);
+      })
+      .finally(() => {
+        if (active) setRelevantLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [isDashboard, online, prefs.year, prefs.semester, prefs.branch, prefs.preferredSource, prefs.preferredType]);
+
   // Background prefetch Notes educator counts so first Home -> Notes or Browse switch is instant
   useEffect(() => {
     if (!online) return;
@@ -251,6 +293,27 @@ function LibraryContent({
       controller.abort();
     };
   }, [online]);
+
+  // Ensure educator options stay available when searching/filtering subjects or materials
+  useEffect(() => {
+    if (!isBrowseTab || isDashboard || !online) return;
+    const targetSection = section || 'notes';
+    if (browseStep === 'sources' || browseStep === 'years') return;
+    if (sourceCache.current.has(targetSection)) return;
+    const controller = new AbortController();
+    let active = true;
+    fetchSources({ type: targetSection }, controller.signal)
+      .then((res) => {
+        if (!active) return;
+        sourceCache.current.set(targetSection, res.items);
+        setSourcesBySection((prev) => ({ ...prev, [targetSection]: res.items }));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [isBrowseTab, isDashboard, online, browseStep, section]);
 
   // Browse / Section catalogue fetch (sources, subjects, or materials + in-memory cache)
   useEffect(() => {
@@ -575,6 +638,125 @@ function LibraryContent({
     (isFlowSelectionView ? sourcesLoading : loading || remote.scope !== scope);
   const firstName = accountName.trim().split(' ')[0] || 'Student';
   const activeSems = !browseYear || browseYear === 'all' ? [1, 2, 3, 4, 5, 6, 7, 8] : yearSemesters(browseYear);
+  const profileSems = prefs.year ? yearSemesters(prefs.year) : [1, 2, 3, 4, 5, 6, 7, 8];
+
+  const educatorOptions: DropdownOption[] = useMemo(() => {
+    const baseSection = section || 'notes';
+    const merged = mergeEducatorSources(baseSection, sourcesBySection[baseSection] || []);
+    const allKnown = new Map<string, string>();
+    for (const item of merged) {
+      allKnown.set(item.source, item.materialCount > 0 ? `${item.materialCount} ${item.materialCount === 1 ? 'file' : 'files'}` : 'No uploads yet');
+    }
+    return [
+      { value: '', label: 'All educators', subtitle: 'Search across all uploaded sources' },
+      ...Array.from(allKnown.entries()).map(([src, sub]) => ({ value: src, label: src, subtitle: sub }))
+    ];
+  }, [section, sourcesBySection]);
+
+  const yearOptions: DropdownOption[] = useMemo(
+    () => [
+      { value: 'all', label: 'All years' },
+      ...(['1', '2', '3', '4'] as const).map((yr) => ({
+        value: yr,
+        label: `${YEAR_LABELS[yr]}${yr === prefs.year ? ' · yours' : ''}`,
+        subtitle: YEAR_SEMESTER_RANGE[yr]
+      }))
+    ],
+    [prefs.year]
+  );
+
+  const semesterOptions: DropdownOption[] = useMemo(
+    () => [
+      { value: '', label: 'All semesters' },
+      ...activeSems.map((value) => ({ value: String(value), label: `Semester ${value}` }))
+    ],
+    [activeSems]
+  );
+
+  const typeOptions: DropdownOption[] = useMemo(
+    () => [
+      { value: '', label: 'All types' },
+      { value: 'notes', label: 'Notes' },
+      { value: 'handwritten', label: 'Handwritten' },
+      { value: 'pyq', label: 'AKTU PYQs' },
+      { value: 'syllabus', label: 'Syllabus' }
+    ],
+    []
+  );
+
+  const profileEducatorOptions: DropdownOption[] = useMemo(() => {
+    const merged = [
+      ...mergeEducatorSources('notes', sourcesBySection.notes || []),
+      ...mergeEducatorSources('handwritten', sourcesBySection.handwritten || [])
+    ];
+    const seen = new Set<string>();
+    const options: DropdownOption[] = [
+      { value: '', label: 'All educators', subtitle: 'Show notes from every educator' }
+    ];
+    for (const item of merged) {
+      const key = item.source.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      options.push({
+        value: item.source,
+        label: item.source,
+        subtitle: item.materialCount > 0 ? `${item.materialCount} ${item.materialCount === 1 ? 'file' : 'files'}` : undefined
+      });
+    }
+    return options;
+  }, [sourcesBySection]);
+
+  const profileSemesterOptions: DropdownOption[] = useMemo(
+    () => [
+      { value: '', label: 'All semesters in year' },
+      ...profileSems.map((value) => ({ value: String(value), label: `Semester ${value}` }))
+    ],
+    [profileSems]
+  );
+
+  const profileSummary = useMemo(() => {
+    const parts: string[] = [];
+    if (prefs.year) parts.push(YEAR_LABELS[prefs.year]);
+    if (prefs.semester) parts.push(`Sem ${prefs.semester}`);
+    if (prefs.branch && prefs.branch !== 'ALL') parts.push(prefs.branch);
+    if (prefs.preferredSource) parts.push(prefs.preferredSource);
+    return parts.length ? parts.join(' · ') : 'All B.Tech materials';
+  }, [prefs.year, prefs.semester, prefs.branch, prefs.preferredSource]);
+
+  const hasActiveFilters = Boolean(
+    query.trim() ||
+      search ||
+      semester !== null ||
+      (browseYear && browseYear !== (prefs.year || 'all')) ||
+      (!section && selectedSource)
+  );
+
+  const clearAllFilters = () => {
+    clearBrowseSearch();
+    setBrowse((prev) => ({
+      ...prev,
+      browseYear: section ? prefs.year || 'all' : 'all',
+      semester: null,
+      selectedSource: sectionHasEducator(section) ? prev.selectedSource : null
+    }));
+  };
+
+  const openRelevantInBrowse = () => {
+    const targetType: MaterialSection =
+      prefs.preferredType !== 'all' ? prefs.preferredType : 'notes';
+    setTab('search');
+    setBrowse({
+      section: targetType,
+      step: 'subjects',
+      selectedSource: sectionHasEducator(targetType) && prefs.preferredSource ? prefs.preferredSource : null,
+      browseYear: prefs.year || 'all',
+      enteredViaYearList: false,
+      fromDashboardHit: false,
+      semester: prefs.semester,
+      subject: null
+    });
+    clearBrowseSearch();
+  };
 
   const openSection = (nextSection: MaterialSection) => {
     setBrowse(enterBrowseSection(nextSection, prefs.year));
@@ -638,9 +820,23 @@ function LibraryContent({
             style={[s.ctxChip, { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.line }]}
           >
             <Text style={[s.ctxChipText, { color: palette.text }]}>
-              {prefs.year ? YEAR_SEMESTER_RANGE[prefs.year] : 'Choose year in Browse'}
+              {prefs.semester
+                ? `Sem ${prefs.semester}`
+                : prefs.year
+                  ? YEAR_SEMESTER_RANGE[prefs.year]
+                  : 'All sems'}
+              {prefs.branch && prefs.branch !== 'ALL' ? ` · ${prefs.branch}` : ''}
             </Text>
           </Pressable>
+          {!!prefs.preferredSource && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setTab('profile')}
+              style={[s.ctxChip, { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.line }]}
+            >
+              <Text style={[s.ctxChipText, { color: palette.text }]}>{prefs.preferredSource}</Text>
+            </Pressable>
+          )}
           {!owner && (
             <Pressable
               accessibilityRole="button"
@@ -743,6 +939,8 @@ function LibraryContent({
                   key={`mat-${hit.item._id}`}
                   accessibilityRole="button"
                   onPress={() => open(hit.item)}
+                  onLongPress={() => setInspectedMaterial(hit.item)}
+                  delayLongPress={320}
                   style={[s.hitRow, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
                 >
                   <View style={[s.thumbBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
@@ -751,9 +949,12 @@ function LibraryContent({
                     </Text>
                   </View>
                   <View style={s.grow}>
-                    <Text style={[s.hitTitle, { color: palette.text }]}>{hit.item.title}</Text>
+                    <Text numberOfLines={2} style={[s.hitTitle, { color: palette.text }]}>
+                      {formatSimpleMaterialTitle(hit.item)}
+                    </Text>
                     <Text style={[s.hitMeta, { color: palette.muted }]}>
-                      {hit.item.source} · Sem {hit.item.semester} · {displaySize(hit.item.size)}
+                      Sem {hit.item.semester} · {displaySize(hit.item.size)}
+                      {hit.item.pageCount ? ` · ${formatPageCount(hit.item.pageCount)}` : ''}
                     </Text>
                   </View>
                   {owner ? (
@@ -795,7 +996,7 @@ function LibraryContent({
                   </View>
                 </View>
                 <Text numberOfLines={2} style={s.resumeTitle}>
-                  {item.material.title}
+                  {formatSimpleMaterialTitle(item.material)}
                 </Text>
                 <Text style={s.resumeCopy}>
                   Page {item.page} of {item.material.pageCount} · Continue →
@@ -847,6 +1048,48 @@ function LibraryContent({
           );
         })}
       </View>
+
+      <View style={s.sectionHeaderRow}>
+        <View style={s.grow}>
+          <Text style={[s.heading, { color: palette.text }]}>Relevant for You</Text>
+          <Text style={[s.muted, { color: palette.muted }]}>{profileSummary}</Text>
+        </View>
+        <Action label="Customize" secondary theme={prefs.theme} onPress={() => setTab('profile')} />
+      </View>
+      {relevantLoading ? (
+        <ActivityIndicator color={palette.accent} style={{ paddingVertical: 14 }} />
+      ) : relevantItems.length > 0 ? (
+        <View style={s.flowList}>
+          {relevantItems.slice(0, 4).map((item) => (
+            <MaterialCard
+              key={`rel-${item._id}`}
+              material={item}
+              localDoc={null}
+              stored={storedKeys.has(`${item._id}:${item.contentHash}`)}
+              owner={owner}
+              online={online}
+              busy={busy}
+              showRemove={false}
+              showBookmarkStats={false}
+              palette={palette}
+              onOpen={open}
+              onSave={save}
+              onRemove={remove}
+              onInspect={setInspectedMaterial}
+            />
+          ))}
+        </View>
+      ) : (
+        <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line, gap: 8 }]}>
+          <Text style={[s.muted, { color: palette.muted }]}>
+            No uploads match {profileSummary} yet. Adjust your profile filters or browse all materials.
+          </Text>
+          <View style={s.row}>
+            <Action label="Adjust profile" secondary theme={prefs.theme} onPress={() => setTab('profile')} />
+            <Action label="Browse notes" secondary theme={prefs.theme} onPress={() => openSection('notes')} />
+          </View>
+        </View>
+      )}
 
       <Text style={[s.heading, { color: palette.text }]}>AKTU Tools</Text>
       <Pressable
@@ -985,65 +1228,75 @@ function LibraryContent({
               />
 
               {!subject && (
-                <>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    <View style={s.chipRow}>
-                      <Chip
-                        label="Choose year"
-                        active={false}
-                        palette={palette}
-                        onPress={openYearList}
-                      />
-                      <Chip
-                        label="All years"
-                        active={browseYear === 'all'}
-                        palette={palette}
-                        onPress={() => {
-                          setBrowse((prev) => ({ ...prev, browseYear: 'all', semester: null }));
-                          setPage(1);
-                        }}
-                      />
-                      {(['1', '2', '3', '4'] as const).map((yr) => (
-                        <Chip
-                          key={yr}
-                          label={`${YEAR_LABELS[yr]}${yr === prefs.year ? ' · yours' : ''}`}
-                          active={browseYear === yr}
-                          palette={palette}
-                          onPress={() => {
-                            setBrowse((prev) => ({ ...prev, browseYear: yr, semester: null }));
-                            setPage(1);
-                          }}
-                        />
-                      ))}
-                    </View>
-                  </ScrollView>
-
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    <View style={s.chipRow}>
-                      <Chip
-                        label="All sems"
-                        active={semester === null}
-                        palette={palette}
-                        onPress={() => {
-                          setBrowse((prev) => ({ ...prev, semester: null }));
-                          setPage(1);
-                        }}
-                      />
-                      {activeSems.map((value) => (
-                        <Chip
-                          key={value}
-                          label={`Sem ${value}`}
-                          active={semester === value}
-                          palette={palette}
-                          onPress={() => {
-                            setBrowse((prev) => ({ ...prev, semester: value }));
-                            setPage(1);
-                          }}
-                        />
-                      ))}
-                    </View>
-                  </ScrollView>
-                </>
+                <View style={s.filterGrid}>
+                  {(sectionHasEducator(section) || !section) && (
+                    <DropdownField
+                      compact
+                      label="Educator"
+                      value={selectedSource || ''}
+                      options={educatorOptions}
+                      palette={palette}
+                      disabled={busy}
+                      onSelect={(nextSource) => {
+                        setBrowse((prev) => ({
+                          ...prev,
+                          selectedSource: nextSource || null
+                        }));
+                        setPage(1);
+                      }}
+                    />
+                  )}
+                  <DropdownField
+                    compact
+                    label="Year"
+                    value={browseYear || 'all'}
+                    options={yearOptions}
+                    palette={palette}
+                    disabled={busy}
+                    onSelect={(nextYear) => {
+                      setBrowse((prev) => ({
+                        ...prev,
+                        browseYear: nextYear === 'all' ? 'all' : (nextYear as AcademicYear),
+                        semester: null
+                      }));
+                      setPage(1);
+                    }}
+                  />
+                  <DropdownField
+                    compact
+                    label="Semester"
+                    value={semester === null ? '' : String(semester)}
+                    options={semesterOptions}
+                    palette={palette}
+                    disabled={busy}
+                    onSelect={(nextSem) => {
+                      setBrowse((prev) => ({
+                        ...prev,
+                        semester: nextSem ? Number(nextSem) : null
+                      }));
+                      setPage(1);
+                    }}
+                  />
+                  {(tab === 'search' || !section) && (
+                    <DropdownField
+                      compact
+                      label="Category"
+                      value={section || ''}
+                      options={typeOptions}
+                      palette={palette}
+                      disabled={busy}
+                      onSelect={(nextType) => {
+                        setBrowse((prev) => ({
+                          ...prev,
+                          section: (nextType || null) as MaterialSection | null,
+                          selectedSource:
+                            nextType === 'pyq' || nextType === 'syllabus' ? null : prev.selectedSource
+                        }));
+                        setPage(1);
+                      }}
+                    />
+                  )}
+                </View>
               )}
 
               <View style={s.row}>
@@ -1058,6 +1311,24 @@ function LibraryContent({
                     setRevision((v) => v + 1);
                   }}
                 />
+                {!subject && (
+                  <Action
+                    label="Year list"
+                    secondary
+                    theme={prefs.theme}
+                    disabled={busy || loading}
+                    onPress={openYearList}
+                  />
+                )}
+                {hasActiveFilters && (
+                  <Action
+                    label="Clear filters"
+                    secondary
+                    theme={prefs.theme}
+                    disabled={busy || loading}
+                    onPress={clearAllFilters}
+                  />
+                )}
                 <Action
                   label="Refresh"
                   secondary
@@ -1133,71 +1404,81 @@ function LibraryContent({
           scrollEventThrottle={16}
           contentContainerStyle={s.profileBody}
         >
-          <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-            <Text style={[s.fieldLabel, { color: palette.faint }]}>YOUR NAME</Text>
-            <TextInput
-              accessibilityLabel="Your name"
-              placeholder="Your name"
-              placeholderTextColor={palette.faint}
-              value={owner ? accountName : prefs.displayName}
-              editable={!owner}
-              onChangeText={(value) => onUpdatePref('displayName', value)}
-              style={[
-                s.input,
-                {
-                  backgroundColor: palette.panel,
-                  borderColor: palette.line,
-                  color: owner ? palette.muted : palette.text
-                }
-              ]}
-            />
+          <View style={[s.formCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <View style={s.formField}>
+              <Text style={[s.fieldLabel, { color: palette.faint }]}>YOUR NAME</Text>
+              <TextInput
+                accessibilityLabel="Your name"
+                placeholder="Your name"
+                placeholderTextColor={palette.faint}
+                value={owner ? accountName : prefs.displayName}
+                editable={!owner}
+                onChangeText={(value) => onUpdatePref('displayName', value)}
+                style={[
+                  s.input,
+                  {
+                    backgroundColor: palette.panel,
+                    borderColor: palette.line,
+                    color: owner ? palette.muted : palette.text
+                  }
+                ]}
+              />
+            </View>
 
-            <Text style={[s.fieldLabel, { color: palette.faint }]}>ROLL NUMBER — OPTIONAL</Text>
-            <TextInput
-              accessibilityLabel="Roll number"
-              placeholder="Optional — add it if you want it on your profile"
-              placeholderTextColor={palette.faint}
-              value={prefs.rollNumber}
-              onChangeText={(value) => onUpdatePref('rollNumber', value)}
-              style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
-            />
+            <View style={s.formField}>
+              <Text style={[s.fieldLabel, { color: palette.faint }]}>ROLL NUMBER — OPTIONAL</Text>
+              <TextInput
+                accessibilityLabel="Roll number"
+                placeholder="Optional — add it if you want it on your profile"
+                placeholderTextColor={palette.faint}
+                value={prefs.rollNumber}
+                onChangeText={(value) => onUpdatePref('rollNumber', value)}
+                style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+              />
+            </View>
 
-            <Text style={[s.fieldLabel, { color: palette.faint }]}>YOUR YEAR — MAIN FILTER</Text>
-            <View style={s.segRow}>
-              {(['1', '2', '3', '4'] as const).map((yr) => {
-                const active = prefs.year === yr;
-                return (
-                  <Pressable
-                    key={yr}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    onPress={() => {
-                      onUpdatePref('year', yr);
-                      setBrowse((prev) => ({ ...prev, browseYear: yr, semester: null }));
-                    }}
-                    style={[
-                      s.segBtn,
-                      {
-                        backgroundColor: active ? palette.ink : palette.panel,
-                        borderColor: active ? palette.ink : palette.line
-                      }
-                    ]}
-                  >
-                    <Text style={[s.segBtnText, { color: active ? palette.inkText : palette.muted }]}>
-                      {YEAR_LABELS[yr]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+            <View style={s.formField}>
+              <Text style={[s.fieldLabel, { color: palette.faint }]}>YOUR YEAR — MAIN FILTER</Text>
+              <View style={s.segRow}>
+                {(['1', '2', '3', '4'] as const).map((yr) => {
+                  const active = prefs.year === yr;
+                  return (
+                    <Pressable
+                      key={yr}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => {
+                        onUpdatePref('year', yr);
+                        if (prefs.semester !== null && !yearSemesters(yr).includes(prefs.semester)) {
+                          onUpdatePref('semester', null);
+                        }
+                        setBrowse((prev) => ({ ...prev, browseYear: yr, semester: null }));
+                      }}
+                      style={[
+                        s.segBtn,
+                        {
+                          backgroundColor: active ? palette.ink : palette.panel,
+                          borderColor: active ? palette.ink : palette.line
+                        }
+                      ]}
+                    >
+                      <Text style={[s.segBtnText, { color: active ? palette.inkText : palette.muted }]}>
+                        {YEAR_LABELS[yr]}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ selected: prefs.year === '' }}
                 onPress={() => {
                   onUpdatePref('year', '');
+                  onUpdatePref('semester', null);
                   setBrowse((prev) => ({ ...prev, browseYear: null, semester: null }));
                 }}
                 style={[
-                  s.segBtn,
+                  s.askYearPill,
                   {
                     backgroundColor: prefs.year === '' ? palette.ink : palette.panel,
                     borderColor: prefs.year === '' ? palette.ink : palette.line
@@ -1205,76 +1486,187 @@ function LibraryContent({
                 ]}
               >
                 <Text style={[s.segBtnText, { color: prefs.year === '' ? palette.inkText : palette.muted }]}>
-                  Ask
+                  {prefs.year === '' ? '✓ Ask year when browsing' : 'Ask year every time in Browse'}
                 </Text>
               </Pressable>
             </View>
 
-            <Text style={[s.fieldLabel, { color: palette.faint, marginTop: 12 }]}>APPEARANCE</Text>
-            <View style={s.segRow}>
-              {(['light', 'dark'] as const).map((mode) => {
-                const active = prefs.theme === mode;
-                return (
-                  <Pressable
-                    key={mode}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    onPress={() => onUpdatePref('theme', mode)}
-                    style={[
-                      s.segBtn,
-                      {
-                        backgroundColor: active ? palette.ink : palette.panel,
-                        borderColor: active ? palette.ink : palette.line
-                      }
-                    ]}
-                  >
-                    <Text style={[s.segBtnText, { color: active ? palette.inkText : palette.muted }]}>
-                      {mode === 'light' ? 'Light' : 'Dark'}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+            <View style={s.formField}>
+              <DropdownField
+                label="Branch"
+                value={prefs.branch}
+                options={BRANCH_OPTIONS.map((item) => ({ value: item.value, label: item.label }))}
+                palette={palette}
+                onSelect={(value) => onUpdatePref('branch', value)}
+              />
             </View>
 
-            <Text style={[s.muted, { color: palette.muted, marginTop: 8 }]}>
-              {prefs.year
-                ? `Year sets your Home greeting and default semester range (${YEAR_SEMESTER_RANGE[prefs.year]}).`
-                : 'No default year selected — Browse will ask you to choose a year after picking an educator.'}
+            <View style={s.formField}>
+              <DropdownField
+                label="Preferred Semester"
+                value={prefs.semester === null ? '' : String(prefs.semester)}
+                options={profileSemesterOptions}
+                palette={palette}
+                onSelect={(value) => onUpdatePref('semester', value ? Number(value) : null)}
+              />
+            </View>
+
+            <View style={s.formField}>
+              <DropdownField
+                label="Preferred Educator"
+                value={prefs.preferredSource}
+                options={profileEducatorOptions}
+                palette={palette}
+                onSelect={(value) => onUpdatePref('preferredSource', value)}
+              />
+            </View>
+
+            <View style={s.formField}>
+              <DropdownField
+                label="Preferred Study Focus"
+                value={prefs.preferredType}
+                options={typeOptions.map((opt) =>
+                  opt.value === '' ? { ...opt, value: 'all', label: 'All study materials' } : opt
+                )}
+                palette={palette}
+                onSelect={(value) => onUpdatePref('preferredType', (value || 'all') as PreferredMaterialType)}
+              />
+            </View>
+
+            <View style={s.formField}>
+              <Text style={[s.fieldLabel, { color: palette.faint }]}>APPEARANCE</Text>
+              <View style={s.segRow}>
+                {(['light', 'dark'] as const).map((mode) => {
+                  const active = prefs.theme === mode;
+                  return (
+                    <Pressable
+                      key={mode}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => onUpdatePref('theme', mode)}
+                      style={[
+                        s.segBtn,
+                        {
+                          backgroundColor: active ? palette.ink : palette.panel,
+                          borderColor: active ? palette.ink : palette.line
+                        }
+                      ]}
+                    >
+                      <Text style={[s.segBtnText, { color: active ? palette.inkText : palette.muted }]}>
+                        {mode === 'light' ? 'Light' : 'Dark'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <Text style={[s.muted, { color: palette.muted }]}>
+              Your year, semester, branch, and educator preferences customize the Relevant for You section on Home and prefill Browse filters.
             </Text>
           </View>
 
-          <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-            <Text style={[s.cardTitle, { color: palette.text }]}>
-              {owner ? accountName : 'Guest mode'}
-            </Text>
-            <Text style={[s.muted, { color: palette.muted }]}>
-              {!owner
-                ? 'Browse freely. Sign in with Google or email to read and save PDFs.'
-                : `${accountEmail ? `${accountEmail} · ` : ''}${online ? 'Online · Full catalogue access' : 'Offline · Saved PDFs only'}`}
-            </Text>
-            <Text style={[s.muted, { color: palette.muted }]}>
-              {local.length} downloaded {local.length === 1 ? 'document' : 'documents'} · {displaySize(totalSavedBytes)} stored privately
-            </Text>
-            <Action
-              label={owner ? 'Sign out' : 'Log in / Create account'}
-              secondary
-              theme={prefs.theme}
-              onPress={owner ? signOut : onSignIn}
+          <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <View style={s.setRow}>
+              <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
+                <UserIcon color={palette.text} size={20} />
+              </View>
+              <View style={s.grow}>
+                <Text style={[s.setRowTitle, { color: palette.text }]}>
+                  {owner ? accountName : 'Guest mode'}
+                </Text>
+                <Text style={[s.setRowCopy, { color: palette.muted }]}>
+                  {!owner
+                    ? 'Browsing free — Unit 1 notes of every subject are free as a guest; Unit 2+ needs an account.'
+                    : `${accountEmail ? `${accountEmail} · ` : ''}${online ? 'Online · Full catalogue access' : 'Offline · Saved PDFs only'}`}
+                </Text>
+              </View>
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => handleTabSelect('downloads')}
+              style={({ pressed }) => [
+                s.setRow,
+                { borderTopWidth: 1, borderTopColor: palette.lineSoft },
+                pressed && { opacity: 0.78 }
+              ]}
+            >
+              <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
+                <DownloadIcon color={palette.text} size={20} />
+              </View>
+              <View style={s.grow}>
+                <Text style={[s.setRowTitle, { color: palette.text }]}>Downloads</Text>
+                <Text style={[s.setRowCopy, { color: palette.muted }]}>
+                  {local.length} {local.length === 1 ? 'document' : 'documents'} · {displaySize(totalSavedBytes)} stored privately inside the app.
+                </Text>
+              </View>
+              <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
               disabled={busy}
-            />
+              onPress={owner ? signOut : onSignIn}
+              style={({ pressed }) => [
+                s.setRow,
+                { borderTopWidth: 1, borderTopColor: palette.lineSoft },
+                pressed && !busy && { opacity: 0.78 }
+              ]}
+            >
+              <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
+                <LockIcon color={palette.text} size={20} />
+              </View>
+              <View style={s.grow}>
+                <Text style={[s.setRowTitle, { color: palette.text }]}>
+                  {owner ? 'Sign out' : 'Sign in / Create account'}
+                </Text>
+                <Text style={[s.setRowCopy, { color: palette.muted }]}>
+                  {owner ? 'Removes local offline PDFs on this device.' : 'Google or email — unlocks Unit 2+ notes.'}
+                </Text>
+              </View>
+              <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
+            </Pressable>
           </View>
 
-          <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-            <Text style={[s.cardTitle, { color: palette.text }]}>Who made this app?</Text>
-            <Text style={[s.muted, { color: palette.muted }]}>
-              Two third-year B.Tech students. One shared study space.
-            </Text>
-            <Action
-              label="Meet Ansh & Aditya"
-              secondary
-              theme={prefs.theme}
+          <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={openRelevantInBrowse}
+              style={({ pressed }) => [s.setRow, pressed && { opacity: 0.78 }]}
+            >
+              <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
+                <CalendarIcon color={palette.text} size={20} />
+              </View>
+              <View style={s.grow}>
+                <Text style={[s.setRowTitle, { color: palette.text }]}>Relevant notes shortcut</Text>
+                <Text style={[s.setRowCopy, { color: palette.muted }]}>
+                  Open Browse filtered to {profileSummary}.
+                </Text>
+              </View>
+              <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
               onPress={() => openInfo('about')}
-            />
+              style={({ pressed }) => [
+                s.setRow,
+                { borderTopWidth: 1, borderTopColor: palette.lineSoft },
+                pressed && { opacity: 0.78 }
+              ]}
+            >
+              <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
+                <MoonIcon color={palette.text} size={20} />
+              </View>
+              <View style={s.grow}>
+                <Text style={[s.setRowTitle, { color: palette.text }]}>Who made this app?</Text>
+                <Text style={[s.setRowCopy, { color: palette.muted }]}>
+                  Two third-year B.Tech students (Ansh & Aditya). Tap to read About.
+                </Text>
+              </View>
+              <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
+            </Pressable>
           </View>
 
           <ProjectLinks theme={prefs.theme} />
@@ -1436,6 +1828,7 @@ function LibraryContent({
             return (
               <MaterialCard
                 material={material}
+                subjectName={subject?.name}
                 localDoc={localDoc}
                 stored={stored}
                 owner={owner}
@@ -1443,11 +1836,11 @@ function LibraryContent({
                 busy={busy}
                 showRemove={tab === 'downloads' && libTab === 'downloaded'}
                 showBookmarkStats={!!localDoc && libTab === 'saved'}
-                theme={prefs.theme}
                 palette={palette}
                 onOpen={open}
                 onSave={save}
                 onRemove={remove}
+                onInspect={setInspectedMaterial}
               />
             );
           }}
@@ -1456,6 +1849,51 @@ function LibraryContent({
 
         <GlassTabBar tabs={tabs} activeKey={tab} onSelect={handleTabSelect} theme={prefs.theme} />
       </SafeAreaView>
+
+      <Modal
+        visible={Boolean(inspectedMaterial)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setInspectedMaterial(null)}
+      >
+        <View style={s.inspectWrap}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close full file name popup"
+            onPress={() => setInspectedMaterial(null)}
+            style={[s.inspectBackdrop, { backgroundColor: palette.overlay }]}
+          />
+          {inspectedMaterial && (
+            <View style={[s.inspectCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+              <Text style={[s.fieldLabel, { color: palette.faint }]}>FULL FILE NAME</Text>
+              <Text selectable style={[s.inspectTitle, { color: palette.text }]}>
+                {formatFullMaterialName(inspectedMaterial)}
+              </Text>
+              <Text style={[s.muted, { color: palette.muted }]}>
+                Educator: {inspectedMaterial.source} · Sem {inspectedMaterial.semester} · {displaySize(inspectedMaterial.size)}
+                {inspectedMaterial.pageCount ? ` · ${formatPageCount(inspectedMaterial.pageCount)}` : ''}
+              </Text>
+              <View style={s.row}>
+                <Action
+                  label="Open PDF"
+                  theme={prefs.theme}
+                  onPress={() => {
+                    const target = inspectedMaterial;
+                    setInspectedMaterial(null);
+                    open(target);
+                  }}
+                />
+                <Action
+                  label="Close"
+                  secondary
+                  theme={prefs.theme}
+                  onPress={() => setInspectedMaterial(null)}
+                />
+              </View>
+            </View>
+          )}
+        </View>
+      </Modal>
 
       {reader && (
         <View style={s.readerOverlay}>
@@ -1598,6 +2036,7 @@ const SubjectCard = React.memo(function SubjectCard({
 
 const MaterialCard = React.memo(function MaterialCard({
   material,
+  subjectName,
   localDoc,
   stored,
   owner,
@@ -1605,13 +2044,14 @@ const MaterialCard = React.memo(function MaterialCard({
   busy,
   showRemove,
   showBookmarkStats,
-  theme,
   palette,
   onOpen,
   onSave,
-  onRemove
+  onRemove,
+  onInspect
 }: {
   material: Material;
+  subjectName?: string;
   localDoc: LocalDocument | null;
   stored: boolean;
   owner: string;
@@ -1619,11 +2059,11 @@ const MaterialCard = React.memo(function MaterialCard({
   busy: boolean;
   showRemove: boolean;
   showBookmarkStats: boolean;
-  theme: UserPreferences['theme'];
   palette: ThemePalette;
   onOpen: (material: Material) => void;
   onSave: (material: Material) => void;
   onRemove: (material: ReadableMaterial) => void;
+  onInspect: (material: Material) => void;
 }) {
   const freeForGuest = isGuestFreeMaterial(material);
   const badgeText = material.unit
@@ -1632,14 +2072,19 @@ const MaterialCard = React.memo(function MaterialCard({
       : `U${material.unit}`
     : material.type.slice(0, 4).toUpperCase();
   const locked = !owner && !freeForGuest;
+  const displayTitle = formatSimpleMaterialTitle(material, subjectName);
+  const pageLabel = formatPageCount(material.pageCount);
 
   return (
     <View style={[s.materialRowCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Open ${material.title}`}
+        accessibilityLabel={`Open ${displayTitle}`}
+        accessibilityHint="Hold to view the full file name"
         disabled={busy}
         onPress={() => onOpen(material)}
+        onLongPress={() => onInspect(material)}
+        delayLongPress={320}
         style={({ pressed }) => [s.materialTapArea, pressed && !busy && { opacity: 0.72 }]}
       >
         <View
@@ -1656,12 +2101,12 @@ const MaterialCard = React.memo(function MaterialCard({
         </View>
         <View style={s.grow}>
           <Text numberOfLines={2} style={[s.materialTitle, { color: palette.text }]}>
-            {material.title}
+            {displayTitle}
           </Text>
           <View style={s.materialMetaRow}>
             <Text numberOfLines={1} style={[s.materialMetaText, { color: palette.muted }]}>
-              {material.source} · {displaySize(material.size)}
-              {material.pageCount ? ` · ${material.pageCount}p` : ''}
+              {displaySize(material.size)}
+              {pageLabel ? ` · ${pageLabel}` : ''}
               {localDoc && showBookmarkStats
                 ? ` · P.${localDoc.page} · ${localDoc.bookmarkCount}★`
                 : ''}
@@ -1914,6 +2359,27 @@ const s = StyleSheet.create({
   emptyDashed: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 16, padding: 18 },
   emptyActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   flowList: { gap: 13 },
+  filterGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  formCard: { borderWidth: 1, borderRadius: 24, padding: 20, gap: 15 },
+  formField: { gap: 7 },
+  askYearPill: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    alignItems: 'center'
+  },
+  groupCard: { borderWidth: 1, borderRadius: 24, overflow: 'hidden' },
+  setRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 16, paddingHorizontal: 18 },
+  tile: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  setRowTitle: { fontSize: 15, fontWeight: '700' },
+  setRowCopy: { fontSize: 12.5, fontWeight: '500', lineHeight: 18, marginTop: 2 },
+  chevGlyph: { fontSize: 20, fontWeight: '700' },
+  inspectWrap: { flex: 1, justifyContent: 'center', paddingHorizontal: 22 },
+  inspectBackdrop: { ...StyleSheet.absoluteFillObject },
+  inspectCard: { borderWidth: 1, borderRadius: 22, padding: 20, gap: 12 },
+  inspectTitle: { fontSize: 16, fontWeight: '800', lineHeight: 23 },
   sourceDot: {
     width: 44,
     height: 44,

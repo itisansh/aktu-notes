@@ -1,19 +1,14 @@
 import * as SQLite from 'expo-sqlite';
-import type { AcademicYear, ThemeMode } from './theme';
+import {
+  BRANCH_OPTIONS,
+  DEFAULT_PREFERENCES,
+  parsePreferencesMap,
+  relevantMaterialQuery
+} from './preferences-model';
+import type { PreferredMaterialType, UserPreferences } from './preferences-model';
 
-export interface UserPreferences {
-  displayName: string;
-  rollNumber: string;
-  year: AcademicYear | '';
-  theme: ThemeMode;
-}
-
-export const DEFAULT_PREFERENCES: UserPreferences = {
-  displayName: '',
-  rollNumber: '',
-  year: '3',
-  theme: 'light'
-};
+export { BRANCH_OPTIONS, DEFAULT_PREFERENCES, parsePreferencesMap, relevantMaterialQuery };
+export type { PreferredMaterialType, UserPreferences };
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | undefined;
 
@@ -35,15 +30,7 @@ export async function loadPreferences(): Promise<UserPreferences> {
   try {
     const db = await getDb();
     const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM prefs');
-    const map = new Map(rows.map((r) => [r.key, r.value]));
-    const year = map.get('year');
-    const theme = map.get('theme');
-    return {
-      displayName: map.get('displayName') ?? '',
-      rollNumber: map.get('rollNumber') ?? '',
-      year: year === '' || year === '1' || year === '2' || year === '3' || year === '4' ? year : '3',
-      theme: theme === 'dark' ? 'dark' : 'light'
-    };
+    return parsePreferencesMap(new Map(rows.map((r) => [r.key, r.value])));
   } catch {
     return DEFAULT_PREFERENCES;
   }
@@ -55,9 +42,10 @@ export async function savePreference<K extends keyof UserPreferences>(
 ): Promise<void> {
   try {
     const db = await getDb();
+    const serialized = value === null || value === undefined ? '' : String(value);
     await db.runAsync(
       'INSERT INTO prefs(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
-      [key, String(value)]
+      [key, serialized]
     );
   } catch {
     // Non-fatal: UI keeps the in-memory preference even if SQLite write fails.

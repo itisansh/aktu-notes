@@ -59,6 +59,29 @@ export function LockIcon({ color = '#B45309', size = 16 }: { color?: string; siz
     </Svg>
   );
 }
+export function UserIcon({ color = '#0F1115', size = 20 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx={12} cy={8} r={4} />
+      <Path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+    </Svg>
+  );
+}
+export function CalendarIcon({ color = '#0F1115', size = 20 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Rect x={3} y={4} width={18} height={17} rx={2} />
+      <Path d="M3 9h18M8 2v4M16 2v4" />
+    </Svg>
+  );
+}
+export function MoonIcon({ color = '#0F1115', size = 20 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5Z" />
+    </Svg>
+  );
+}
 export function ReadingArtwork({ alternate }: { alternate: boolean }) {
   return <Svg width="100%" height="100%" viewBox="0 0 252 158" style={{ position: 'absolute', opacity: .55 }} fill="none" stroke="rgba(255,255,255,.4)" strokeWidth={1.2}>
     {alternate ? <><Path d="M28 30 8 52l20 22M84 30l20 22-20 22M62 24 50 82" /><Circle cx={196} cy={52} r={24} /><Path d="M196 40v12l9 7" /></> : <><Ellipse cx={66} cy={34} rx={34} ry={10} /><Path d="M32 34v40c0 6 15 10 34 10s34-4 34-10V34M32 54c0 6 15 10 34 10s34-4 34-10M150 22h76M150 40h58M150 58h66" /></>}
