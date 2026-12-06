@@ -1,9 +1,7 @@
 import React from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
-import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
 
 export const BAR_HORIZONTAL_PADDING = 6;
 export const COLLAPSE_WIDTH_RATIO = 0.72;
@@ -52,12 +50,11 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
     );
 
     const centerX = BAR_HORIZONTAL_PADDING + (indicatorPos.value + 0.5) * slotW;
-    const travelDist = Math.abs(indicatorPos.value - targetPos.value);
-    const liquid = Math.min(1, travelDist * 0.95 + dragSpeed.value * 0.65);
 
-    const pressScale = interpolate(pressProgress.value, [0, 1], [1, 1.24], Extrapolation.CLAMP);
-    const scaleX = pressScale * (1 + liquid * 0.25);
-    const scaleY = pressScale * (1 - liquid * 0.08);
+    // Removed the "liquid" scaleX/scaleY stretch: it re-computed
+    // on every drag frame and made the capsule wobble / lag.
+    // A plain spring on position is enough.
+    const pressScale = interpolate(pressProgress.value, [0, 1], [1, 1.12], Extrapolation.CLAMP);
 
     return {
       width: capsuleW,
@@ -65,8 +62,8 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
       borderRadius: capsuleH / 2,
       transform: [
         { translateX: centerX - capsuleW / 2 },
-        { scaleX },
-        { scaleY }
+        { scaleX: pressScale },
+        { scaleY: pressScale }
       ]
     };
   });
@@ -82,17 +79,9 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
   return (
     <Animated.View pointerEvents="none" style={[styles.capsule, containerStyle]}>
       <View style={styles.clip}>
-        {Platform.OS === 'ios' ? (
-          <BlurView intensity={38} tint="light" style={StyleSheet.absoluteFill} />
-        ) : null}
         <Animated.View style={[StyleSheet.absoluteFill, frostOverlayStyle]} />
         <Animated.View style={[StyleSheet.absoluteFill, rimStyle]}>
-          <LinearGradient
-            colors={['rgba(255,255,255,0.52)', 'rgba(255,235,205,0.16)', 'rgba(255,255,255,0.06)']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.rimBorder}
-          />
+          <View style={styles.rimBorder} />
           <View style={styles.topGlare} />
         </Animated.View>
       </View>
@@ -121,6 +110,7 @@ const styles = StyleSheet.create({
   },
   rimBorder: {
     ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(255,255,255,0.14)',
     opacity: 0.5
   },
   topGlare: {

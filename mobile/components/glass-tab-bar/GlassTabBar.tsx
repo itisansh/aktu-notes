@@ -4,14 +4,12 @@ import Animated, {
   Extrapolation,
   interpolate,
   runOnJS,
-  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withSpring
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -24,8 +22,6 @@ import {
 import { TabItem } from './TabItem';
 import type { GlassTabConfig } from './TabItem';
 import { useTabBarContext } from './TabBarContext';
-
-const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
 
 const INDICATOR_SPRING = { damping: 16, stiffness: 180, mass: 0.9 } as const;
 const PRESS_SPRING = { damping: 18, stiffness: 260, mass: 0.7 } as const;
@@ -150,7 +146,9 @@ export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, nav
       const nearest = Math.max(0, Math.min(count - 1, Math.round(pos)));
       if (nearest !== lastCrossedIndex.value) {
         lastCrossedIndex.value = nearest;
-        runOnJS(triggerHaptic)();
+        // No haptic while dragging: runOnJS on every index cross
+        // stalls the UI thread on low-end Android phones.
+        // Haptic still fires on tap / drag end (see below).
       }
       return nearest;
     };
@@ -260,10 +258,6 @@ export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, nav
     return { width: w, height: h, borderRadius: h / 2 };
   });
 
-  const blurProps = useAnimatedProps(() => ({
-    intensity: interpolate(collapseProgress.value, [0, 1], [46, 66], Extrapolation.CLAMP)
-  }));
-
   if (items.length === 0) return null;
 
   return (
@@ -272,7 +266,7 @@ export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, nav
         <Animated.View style={[styles.shell, shellStyle]}>
           <View pointerEvents="none" style={styles.glassClip}>
             {Platform.OS === 'ios' ? (
-              <AnimatedBlurView animatedProps={blurProps} tint="light" style={StyleSheet.absoluteFill} />
+              <BlurView intensity={50} tint="light" style={StyleSheet.absoluteFill} />
             ) : null}
             <View
               style={[
@@ -280,18 +274,7 @@ export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, nav
                 Platform.OS === 'ios' ? styles.iosOverlay : styles.androidFallback
               ]}
             />
-            <LinearGradient
-              colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0)']}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 0.45 }}
-              style={StyleSheet.absoluteFill}
-            />
-            <LinearGradient
-              colors={['rgba(255,255,255,0.35)', 'rgba(255,220,180,0.12)', 'rgba(255,255,255,0.05)']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.strokeRing}
-            />
+            <View style={[StyleSheet.absoluteFill, styles.strokeRing]} />
             <View style={styles.topEdgeHighlight} />
           </View>
 
@@ -356,6 +339,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     opacity: 0.35
   },
   topEdgeHighlight: {

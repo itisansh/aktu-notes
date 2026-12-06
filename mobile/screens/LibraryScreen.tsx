@@ -136,6 +136,13 @@ function LibraryContent({ owner, name, online, onSignIn, onSignOut }: { owner: s
         data={isDashboard ? [] : records}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
+        // Lag fix (low-end Android): don't keep off-screen cards mounted,
+        // and render in small batches instead of all 20 at once.
+        removeClippedSubviews
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        windowSize={5}
+        updateCellsBatchingPeriod={50}
         keyExtractor={item => 'material' in item ? `${item.material._id}:${item.material.contentHash}` : item._id}
         contentContainerStyle={s.list}
         ListHeaderComponent={isDashboard ? <View style={s.dashboard}><Text style={s.muted}>Your notes and AKTU previous year papers — sorted like folders, nothing else in the way.</Text><Text style={s.heading}>Continue Reading</Text>{recent.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false}>{recent.map(item => <Pressable key={item.material._id} accessibilityRole="button" onPress={() => open(item.material)} style={s.resume}><Text style={s.resumeTag}>{item.material.type.toUpperCase()}</Text><Text style={s.resumeTitle}>{item.material.title}</Text><Text style={s.resumeCopy}>Page {item.page} of {item.material.pageCount} · Continue →</Text></Pressable>)}</ScrollView> : <View style={s.card}><Text style={s.muted}>Your next study session starts here. Open a PDF and pick up where you left off.</Text></View>}<Text style={s.heading}>What are we studying today?</Text><View style={s.entries}>{([{ key: 'notes', title: 'Notes', icon: '▤', copy: 'Study material, organised by semester.' }, { key: 'pyq', title: 'AKTU PYQs', icon: '▧', copy: 'Previous year papers for exam practice.' }, { key: 'handwritten', title: 'Handwritten', icon: '✎', copy: 'Student notes, ready for revision.' }, { key: 'syllabus', title: 'Syllabus', icon: '≡', copy: 'Know what to study, subject by subject.' }] as const).map(entry => <Pressable key={entry.key} accessibilityRole="button" onPress={() => { setSection(entry.key); setSubject(null); setPage(1); setSearch(''); setQuery(''); }} style={s.entry}><Text style={s.entryIcon}>{entry.icon}</Text><Text style={s.cardTitle}>{entry.title}</Text><Text style={s.muted}>{entry.copy}</Text><Text style={s.entryLink}>Explore →</Text></Pressable>)}</View><Pressable accessibilityRole="button" onPress={() => openInfo('about')}><Text style={s.credit}>Made with love by Ansh Vishwakarma and Aditya Chaubey ♥</Text></Pressable><ProjectLinks /></View> : null}
