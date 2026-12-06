@@ -1,11 +1,42 @@
+# Dependencies
 node_modules/
+mobile/node_modules/
+
+# Environment & secrets
 .env
 .env.*
 !.env.example
+!mobile/.env.example
+
+# Local uploads & logs
 uploads/
 *.log
+
+# Expo & Metro build artifacts
 .expo/
+mobile/.expo/
 dist/
+mobile/dist/
+mobile/web-build/
+*.tsbuildinfo
+
+# Native generated projects & binaries
 mobile/android/
 mobile/ios/
+*.apk
+*.aab
+*.ipa
+
+# Signing credentials & keys
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+
+# Test & OS artifacts
+coverage/
+.nyc_output/
+.DS_Store
+Thumbs.db
 guides/

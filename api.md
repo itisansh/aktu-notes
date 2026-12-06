@@ -1,0 +1,248 @@
+# AKTU Notes API Reference
+
+REST API documentation for the AKTU Notes backend (`server.js` / `src/`).
+
+- **Production Base URL:** `https://api.aktunotes.itsansh.xyz`
+- **Local Development URL:** `http://localhost:3000`
+- **Authentication:** Cookie-based sessions powered by Better Auth (plus `@better-auth/expo` on mobile).
+- **Trusted Origins:** Configured `APP_URL` and `aktunotes://`.
+
+---
+
+## Error Format
+
+Application routes return JSON errors with the following status codes:
+
+```json
+{ "error": "Human-readable error message" }
+```
+
+| Status | Meaning |
+| --- | --- |
+| `400` | Validation error, unknown/invalid query filter, malformed ObjectId, or invalid JSON body |
+| `401` | Missing or expired session (`{ "error": "Sign in required" }`) |
+| `404` | Route or published resource not found (`{ "error": "Not found" }` or `{ "error": "PDF unavailable" }`) |
+| `413` | Request payload too large (`{ "error": "Request is too large" }`) |
+| `500` | Unexpected internal error (`{ "error": "Unable to complete request" }`) |
+| `503` | Database unavailable on `/health` |
+
+Better Auth routes under `/api/auth/*` return Better Auth JSON errors (`{ "message": "...", "code": "..." }`) and rate-limit responses (`429`).
+
+---
+
+## Health & App Metadata
+
+### `GET /`
+Returns basic service status.
+
+**Response `200`:**
+```json
+{
+  "name": "AKTU Notes",
+  "module": "Catalogue",
+  "status": "running"
+}
+```
+
+---
+
+### `GET /health`
+Pings MongoDB Atlas and reports database connectivity. Sets `Cache-Control: no-store`.
+
+**Response `200` (healthy):**
+```json
+{
+  "status": "ok",
+  "database": "connected"
+}
+```
+
+**Response `503` (unhealthy):**
+```json
+{
+  "status": "unavailable",
+  "database": "disconnected"
+}
+```
+
+---
+
+### `GET /api/app-version`
+Returns public Android APK update metadata from backend environment variables (`APP_LATEST_VERSION`, `APP_MIN_VERSION`, `APP_APK_URL`, `APP_RELEASE_NOTES`). Sets `Cache-Control: no-store`.
+
+- Returns `null` for all fields if `APP_LATEST_VERSION` or a valid `https:` `APP_APK_URL` is not configured.
+
+**Response `200`:**
+```json
+{
+  "latestVersion": "1.0.2",
+  "minSupportedVersion": "0.1.0",
+  "apkUrl": "https://github.com/itisansh/aktu-notes/releases/download/v1.0.2/AKTU-Notes-Free-v1.0.2.apk",
+  "releaseNotes": "Smaller APK, faster Browse tab, and 6-digit email verification."
+}
+```
+
+---
+
+## Authentication
+
+### `GET /api/auth-config`
+Returns which sign-in methods are currently enabled on the server.
+
+**Response `200`:**
+```json
+{
+  "email": true,
+  "google": true
+}
+```
+
+---
+
+### `GET /api/me` *(Auth required)*
+Returns the authenticated user from the active session. Sets `Cache-Control: no-store`.
+
+**Response `200`:**
+```json
+{
+  "user": {
+    "id": "675...",
+    "name": "Student Name",
+    "email": "student@example.com",
+    "emailVerified": true
+  }
+}
+```
+
+**Response `401`:**
+```json
+{ "error": "Sign in required" }
+```
+
+---
+
+### Better Auth Endpoints (`/api/auth/*`)
+
+All `/api/auth/*` endpoints are handled by Better Auth with database-backed rate limiting (global limit: 60 requests per 60s, plus stricter per-route rules below).
+
+| Method & Path | Rate Limit | Request Body / Notes |
+| --- | --- | --- |
+| `POST /api/auth/sign-up/email` | 5 / 60s | `{ name, email, password, callbackURL? }` — `password` must be **8–128 characters**. Sends a 6-digit verification OTP to `email` via Resend (10-minute expiry). |
+| `POST /api/auth/sign-in/email` | 5 / 60s | `{ email, password }` — Requires `emailVerified: true`; unverified accounts trigger a fresh 6-digit OTP (`403`). |
+| `POST /api/auth/email-otp/verify-email` | 5 / 60s | `{ email, otp }` — Verifies the 6-digit OTP (max 5 attempts) and automatically creates a session (`autoSignInAfterVerification: true`). |
+| `POST /api/auth/email-otp/send-verification-otp` | 5 / 60s | `{ email, type }` — `type` is `"email-verification"`, `"forget-password"`, or `"sign-in"`. |
+| `POST /api/auth/email-otp/request-password-reset` | 3 / 60s | `{ email }` — Sends a 6-digit reset OTP via Resend if the account exists. |
+| `POST /api/auth/email-otp/reset-password` | 5 / 60s | `{ email, otp, password }` — Updates password (`8–128` chars) and revokes existing sessions. |
+| `POST /api/auth/request-password-reset` | 3 / 60s | `{ email, redirectTo }` — Link-based password reset fallback. |
+| `POST /api/auth/reset-password` | — | `{ newPassword, token }` — Link-based password reset completion (`8–128` chars). |
+| `POST /api/auth/sign-in/social` | — | `{ provider: "google", callbackURL: "aktunotes://home" }` — Initiates Google OAuth flow. |
+| `GET /api/auth/callback/google` | — | Google OAuth redirect callback (`APP_URL + /api/auth/callback/google`). |
+| `GET /api/auth/get-session` | — | Returns `{ session, user }` or `null`. |
+| `POST /api/auth/sign-out` | — | Revokes the current session. |
+
+---
+
+## Catalogue & Study Materials
+
+### `GET /api/subjects`
+Lists subjects with optional curriculum filters and pagination. Unknown query keys return `400`.
+
+**Query Parameters:**
+| Param | Type / Constraints | Description |
+| --- | --- | --- |
+| `q` | string (1–120 chars) | Full-text search on `name` and `code` |
+| `branch` | string (1–100 chars) | Uppercased branch filter (e.g. `CSE`) |
+| `year` | integer `1–4` | Maps to semesters `[year*2 - 1, year*2]` |
+| `semester` | integer `1–8` | Must match `year` if both are supplied |
+| `syllabusVersion` | string (1–100 chars) | e.g. `2024-25` |
+| `page` | integer `1–1000` (default `1`) | Page number |
+| `limit` | integer `1–50` (default `20`) | Page size |
+
+**Response `200`:**
+```json
+{
+  "items": [
+    {
+      "_id": "675...",
+      "name": "Database Management System",
+      "code": "BCS501",
+      "branches": ["CSE"],
+      "semester": 5,
+      "syllabusVersion": "2024-25",
+      "university": "AKTU",
+      "programme": "B.Tech"
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "limit": 20
+}
+```
+
+---
+
+### `GET /api/subjects/:id`
+Fetches a single subject by 24-character hex MongoDB ObjectId.
+
+- Returns `400` for an invalid ID, `404` if not found.
+
+---
+
+### `GET /api/materials`
+Lists **published** study materials only (`draft` and `archived` items are always excluded). Private fields (`filePath`, `uploadedBy`) are never returned.
+
+**Query Parameters:**
+Supports all `GET /api/subjects` parameters plus:
+| Param | Type / Constraints | Description |
+| --- | --- | --- |
+| `subjectId` | 24-hex ObjectId | Filter materials belonging to a subject |
+| `type` | `notes` \| `handwritten` \| `pyq` \| `syllabus` | Filter by material category |
+
+**Response `200`:**
+```json
+{
+  "items": [
+    {
+      "_id": "675...",
+      "title": "DBMS Unit 1 Notes",
+      "subjectId": "675...",
+      "type": "notes",
+      "branches": ["CSE"],
+      "semester": 5,
+      "syllabusVersion": "2024-25",
+      "source": "Department Notes",
+      "unit": "1",
+      "createdAt": "2026-12-06T00:00:00.000Z",
+      "size": 1048576,
+      "pageCount": 24,
+      "contentHash": "e3b0c442..."
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "limit": 20
+}
+```
+
+---
+
+### `GET /api/materials/:id`
+Fetches metadata for a single **published** material by 24-hex ObjectId (`400` if invalid, `404` if missing or not published).
+
+---
+
+### `GET /api/materials/:id/file` *(Auth required)*
+Streams the PDF bytes for a **published** material stored on the server's private disk (`UPLOAD_DIR`). Supports HTTP byte ranges for streaming/in-app reading.
+
+**Response Headers (`200` / `206`):**
+- `Content-Type: application/pdf`
+- `Content-Disposition: inline; filename="study-material.pdf"`
+- `X-Content-Type-Options: nosniff`
+- `Cache-Control: no-store`
+- `Content-Security-Policy: sandbox`
+- `ETag: "<sha256>"` (when `contentHash` is present)
+
+**Error Responses:**
+- `401` if not signed in
+- `400` if `:id` is invalid
+- `404` (`{ "error": "PDF unavailable" }`) if unpublished or missing on disk
