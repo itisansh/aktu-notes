@@ -314,7 +314,7 @@ export default function PhonePreview() {
                   </p>
                 </div>
 
-                <div className="mt-3.5 mb-4 flex flex-wrap gap-2">
+                <div className="mb-3 flex flex-wrap gap-2">
                   <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${darkTheme ? 'bg-[#34363D]' : 'bg-[#0F1115]'} text-white`}>
                     {YEAR_LABEL[profileYear]}
                   </span>
@@ -372,51 +372,10 @@ export default function PhonePreview() {
                   </div>
                 )}
 
-                <h4 className="mt-5 mb-3 text-[15.5px] font-extrabold">Continue Reading</h4>
-                <div className="no-scrollbar -mx-[18px] flex gap-3 overflow-x-auto px-[18px] pb-2">
-                  {[
-                    {
-                      title: 'DBMS',
-                      sub: 'Normalization — 1NF to BCNF',
-                      unit: 'UNIT 3',
-                      badge: '24 pages left',
-                      pct: '43%',
-                      bg: 'from-[#3B2F14] to-[#171204]',
-                      onClick: () => (!signedIn ? setLockOpen(true) : openReader('DBMS — Unit 3: Normalization', 'Multi Atmos', 'home')),
-                    },
-                    {
-                      title: 'Web Technology',
-                      sub: 'HTML, CSS & the DOM',
-                      unit: 'UNIT 1',
-                      badge: '36 pages left',
-                      pct: '18%',
-                      bg: 'from-[#123B2A] to-[#06170F]',
-                      onClick: () => openReader('Web Technology — Unit 1: HTML & DOM', 'Multi Atmos', 'home'),
-                    },
-                  ].map((c) => (
-                    <button
-                      key={c.title}
-                      type="button"
-                      onClick={c.onClick}
-                      className={`relative h-[148px] w-[234px] shrink-0 cursor-pointer overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br ${c.bg} p-0 text-left text-white`}
-                    >
-                      <span className="absolute top-2.5 right-2.5 z-10 rounded-md border border-white/15 bg-black/70 px-2 py-0.5 text-[11px] font-bold">
-                        {c.badge}
-                      </span>
-                      <span className="absolute inset-0 bg-gradient-to-b from-black/5 via-black/40 to-black/85" />
-                      <span className="absolute inset-x-3.5 bottom-3 z-10">
-                        <small className="mb-0.5 block text-[11px] font-bold tracking-wider text-white/80">{c.unit}</small>
-                        <h4 className="m-0 text-[17px] font-extrabold leading-tight">{c.title}</h4>
-                        <p className="m-0 mt-0.5 text-[13px] font-semibold text-white/85">{c.sub}</p>
-                      </span>
-                      <span className="absolute inset-x-3.5 bottom-0 z-10 h-1 overflow-hidden rounded-full bg-white/20">
-                        <i className="block h-full rounded-full bg-white" style={{ width: c.pct }} />
-                      </span>
-                    </button>
-                  ))}
+                <div className="mt-4 mb-2.5 flex items-center justify-between">
+                  <h4 className="m-0 text-[15.5px] font-extrabold">Browse Library</h4>
+                  <span className={`text-xs font-bold ${theme.muted}`}>{YEAR_LABEL[profileYear]}</span>
                 </div>
-
-                <h4 className="mt-5 mb-3 text-[15.5px] font-extrabold">Your {YEAR_LABEL[profileYear]}</h4>
                 <div className="grid auto-rows-fr grid-cols-2 gap-3">
                   {[
                     {
@@ -466,6 +425,50 @@ export default function PhonePreview() {
                       <p className={`m-0 text-[13px] font-semibold leading-[1.45] ${theme.muted}`}>{card.desc}</p>
                       <span className={`mt-auto block pt-3 text-[11.5px] font-bold ${card.tagColor}`}>
                         {YEAR_LABEL[profileYear].toUpperCase()} · {YEAR_SEM[profileYear].toUpperCase()} →
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                <h4 className="mt-5 mb-3 text-[15.5px] font-extrabold">Continue Reading</h4>
+                <div className="no-scrollbar -mx-[18px] flex gap-3 overflow-x-auto px-[18px] pb-2">
+                  {[
+                    {
+                      title: 'DBMS',
+                      sub: 'Normalization — 1NF to BCNF',
+                      unit: 'UNIT 3',
+                      badge: '24 pages left',
+                      pct: '43%',
+                      bg: 'from-[#3B2F14] to-[#171204]',
+                      onClick: () => (!signedIn ? setLockOpen(true) : openReader('DBMS — Unit 3: Normalization', 'Multi Atmos', 'home')),
+                    },
+                    {
+                      title: 'Web Technology',
+                      sub: 'HTML, CSS & the DOM',
+                      unit: 'UNIT 1',
+                      badge: '36 pages left',
+                      pct: '18%',
+                      bg: 'from-[#123B2A] to-[#06170F]',
+                      onClick: () => openReader('Web Technology — Unit 1: HTML & DOM', 'Multi Atmos', 'home'),
+                    },
+                  ].map((c) => (
+                    <button
+                      key={c.title}
+                      type="button"
+                      onClick={c.onClick}
+                      className={`relative h-[148px] w-[234px] shrink-0 cursor-pointer overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br ${c.bg} p-0 text-left text-white`}
+                    >
+                      <span className="absolute top-2.5 right-2.5 z-10 rounded-md border border-white/15 bg-black/70 px-2 py-0.5 text-[11px] font-bold">
+                        {c.badge}
+                      </span>
+                      <span className="absolute inset-0 bg-gradient-to-b from-black/5 via-black/40 to-black/85" />
+                      <span className="absolute inset-x-3.5 bottom-3 z-10">
+                        <small className="mb-0.5 block text-[11px] font-bold tracking-wider text-white/80">{c.unit}</small>
+                        <h4 className="m-0 text-[17px] font-extrabold leading-tight">{c.title}</h4>
+                        <p className="m-0 mt-0.5 text-[13px] font-semibold text-white/85">{c.sub}</p>
+                      </span>
+                      <span className="absolute inset-x-3.5 bottom-0 z-10 h-1 overflow-hidden rounded-full bg-white/20">
+                        <i className="block h-full rounded-full bg-white" style={{ width: c.pct }} />
                       </span>
                     </button>
                   ))}
@@ -813,7 +816,7 @@ export default function PhonePreview() {
                     />
                   </div>
                   <div className="mb-3.5">
-                    <span className={`mb-1.5 block text-[11px] font-extrabold tracking-wider uppercase ${theme.faint}`}>Your year — updates Home</span>
+                    <span className={`mb-1.5 block text-[11px] font-extrabold tracking-wider uppercase ${theme.faint}`}>Academic year — updates Home</span>
                     <div className="grid grid-cols-4 gap-1.5">
                       {[['1', '1st'], ['2', '2nd'], ['3', '3rd'], ['4', '4th']].map(([y, lbl]) => (
                         <button

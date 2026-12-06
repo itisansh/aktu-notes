@@ -69,10 +69,10 @@ const SECTION_META: Record<
   MaterialSection,
   { title: string; icon: string; colorKey: 'accent' | 'green' | 'blue' | 'purple'; copy: string }
 > = {
-  notes: { title: 'Notes', icon: '▤', colorKey: 'accent', copy: 'Organised by year and semester.' },
-  pyq: { title: 'AKTU PYQs', icon: '?', colorKey: 'green', copy: 'Previous year papers for exam practice.' },
-  handwritten: { title: 'Handwritten', icon: '✎', colorKey: 'blue', copy: 'Student notes, ready for revision.' },
-  syllabus: { title: 'Syllabus', icon: '≡', colorKey: 'purple', copy: 'Know what to study, subject by subject.' }
+  notes: { title: 'Notes', icon: '▤', colorKey: 'accent', copy: 'By educator & subject' },
+  pyq: { title: 'AKTU PYQs', icon: '?', colorKey: 'green', copy: 'Previous year papers' },
+  handwritten: { title: 'Handwritten', icon: '✎', colorKey: 'blue', copy: 'Student revision notes' },
+  syllabus: { title: 'Syllabus', icon: '≡', colorKey: 'purple', copy: 'Subject-wise syllabus' }
 };
 
 export default function LibraryScreen(props: {
@@ -800,53 +800,48 @@ function LibraryContent({
 
   const renderDashboardHeader = () => (
     <View style={s.dashboard}>
-      <View>
-        <Text style={[s.greetSub, { color: palette.muted }]}>
-          Your notes and AKTU previous year papers — sorted like folders, nothing else in the way.
-        </Text>
-        <View style={s.ctxRow}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setTab('profile')}
-            style={[s.ctxChip, { backgroundColor: palette.ink }]}
-          >
-            <Text style={[s.ctxChipText, { color: palette.inkText }]}>
-              {prefs.year ? YEAR_LABELS[prefs.year] : 'All Years'}
-            </Text>
-          </Pressable>
+      <View style={s.ctxRow}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setTab('profile')}
+          style={[s.ctxChip, { backgroundColor: palette.ink }]}
+        >
+          <Text style={[s.ctxChipText, { color: palette.inkText }]}>
+            {prefs.year ? YEAR_LABELS[prefs.year] : 'All Years'}
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setTab('profile')}
+          style={[s.ctxChip, { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.line }]}
+        >
+          <Text style={[s.ctxChipText, { color: palette.text }]}>
+            {prefs.semester
+              ? `Sem ${prefs.semester}`
+              : prefs.year
+                ? YEAR_SEMESTER_RANGE[prefs.year]
+                : 'All sems'}
+            {prefs.branch && prefs.branch !== 'ALL' ? ` · ${prefs.branch}` : ''}
+          </Text>
+        </Pressable>
+        {!!prefs.preferredSource && (
           <Pressable
             accessibilityRole="button"
             onPress={() => setTab('profile')}
             style={[s.ctxChip, { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.line }]}
           >
-            <Text style={[s.ctxChipText, { color: palette.text }]}>
-              {prefs.semester
-                ? `Sem ${prefs.semester}`
-                : prefs.year
-                  ? YEAR_SEMESTER_RANGE[prefs.year]
-                  : 'All sems'}
-              {prefs.branch && prefs.branch !== 'ALL' ? ` · ${prefs.branch}` : ''}
-            </Text>
+            <Text style={[s.ctxChipText, { color: palette.text }]}>{prefs.preferredSource}</Text>
           </Pressable>
-          {!!prefs.preferredSource && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setTab('profile')}
-              style={[s.ctxChip, { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.line }]}
-            >
-              <Text style={[s.ctxChipText, { color: palette.text }]}>{prefs.preferredSource}</Text>
-            </Pressable>
-          )}
-          {!owner && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={onSignIn}
-              style={[s.ctxChip, { backgroundColor: palette.bannerBg, borderWidth: 1, borderColor: palette.bannerBorder }]}
-            >
-              <Text style={[s.ctxChipText, { color: palette.bannerText }]}>Guest · Tap to log in</Text>
-            </Pressable>
-          )}
-        </View>
+        )}
+        {!owner && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onSignIn}
+            style={[s.ctxChip, { backgroundColor: palette.bannerBg, borderWidth: 1, borderColor: palette.bannerBorder }]}
+          >
+            <Text style={[s.ctxChipText, { color: palette.bannerText }]}>Guest · Log in</Text>
+          </Pressable>
+        )}
       </View>
 
       <View style={[s.homeSearchBox, { backgroundColor: palette.card, borderColor: palette.line }]}>
@@ -897,7 +892,7 @@ function LibraryContent({
             <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line }]}>
               <Text style={[s.cardTitle, { color: palette.text }]}>No matches for “{homeQuery.trim()}”</Text>
               <Text style={[s.muted, { color: palette.muted }]}>
-                Try a full keyword like “database”, “network”, or browse by year below.
+                Try a keyword like “database”, “network”, or browse by category below.
               </Text>
             </View>
           ) : (
@@ -996,54 +991,12 @@ function LibraryContent({
         </View>
       )}
 
-      <Text style={[s.heading, { color: palette.text }]}>Continue Reading</Text>
-      {recent.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {recent.map((item, idx) => {
-            const pagesLeft = Math.max(0, item.material.pageCount - item.page);
-            const pct = Math.max(4, Math.min(100, Math.round((item.page / Math.max(1, item.material.pageCount)) * 100)));
-            const cardBg = idx % 2 === 0 ? '#2E2410' : '#0F2E21';
-            return (
-              <Pressable
-                key={`${item.material._id}:${item.material.contentHash}`}
-                accessibilityRole="button"
-                onPress={() => open(item.material)}
-                onLongPress={() => setInspectedMaterial(item.material)}
-                delayLongPress={320}
-                style={[s.resume, { backgroundColor: cardBg }]}
-              >
-                <View style={s.resumeTop}>
-                  <Text style={s.resumeTag}>{item.material.type.toUpperCase()}</Text>
-                  <View style={s.resumeBadge}>
-                    <Text style={s.resumeBadgeText}>
-                      {pagesLeft === 0 ? 'Finished' : `${formatPageCount(pagesLeft)} left`}
-                    </Text>
-                  </View>
-                </View>
-                <Text numberOfLines={2} style={s.resumeTitle}>
-                  {formatSimpleMaterialTitle(item.material)}
-                </Text>
-                <Text style={s.resumeCopy}>
-                  Page {item.page} of {item.material.pageCount} · Continue →
-                </Text>
-                <View style={s.resumeBarTrack}>
-                  <View style={[s.resumeBarFill, { width: `${pct}%` }]} />
-                </View>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      ) : (
-        <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-          <Text style={[s.muted, { color: palette.muted }]}>
-            Your next study session starts here. Open a PDF and pick up where you left off.
-          </Text>
-        </View>
-      )}
-
-      <Text style={[s.heading, { color: palette.text }]}>
-        {prefs.year ? `Your ${YEAR_LABELS[prefs.year]}` : 'Study Materials'}
-      </Text>
+      <View style={s.sectionHeaderRow}>
+        <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>Browse Library</Text>
+        <Text style={[s.entryMetaTag, { color: palette.muted }]}>
+          {prefs.year ? YEAR_LABELS[prefs.year] : 'All Years'}
+        </Text>
+      </View>
       <View style={s.entries}>
         {(['notes', 'pyq', 'handwritten', 'syllabus'] as const).map((key) => {
           const meta = SECTION_META[key];
@@ -1059,20 +1012,65 @@ function LibraryContent({
                 pressed && { opacity: 0.86 }
               ]}
             >
-              <View style={[s.entryIconBox, { backgroundColor: iconBg }]}>
-                <Text style={s.entryIconText}>{meta.icon}</Text>
+              <View style={s.entryHead}>
+                <View style={[s.entryIconBox, { backgroundColor: iconBg }]}>
+                  <Text style={s.entryIconText}>{meta.icon}</Text>
+                </View>
+                <Text style={[s.entryArrow, { color: key === 'pyq' ? palette.greenInk : palette.accentStrong }]}>
+                  →
+                </Text>
               </View>
-              <Text style={[s.cardTitle, { color: palette.text }]}>{meta.title}</Text>
-              <Text style={[s.muted, { color: palette.muted }]}>{meta.copy}</Text>
-              <Text style={[s.entryLink, { color: key === 'pyq' ? palette.greenInk : palette.accentStrong }]}>
-                {prefs.year
-                  ? `${YEAR_LABELS[prefs.year].toUpperCase()} · ${YEAR_SEMESTER_RANGE[prefs.year].toUpperCase()} →`
-                  : 'CHOOSE YEAR IN BROWSE →'}
+              <Text style={[s.cardTitle, { color: palette.text }]} numberOfLines={1}>
+                {meta.title}
+              </Text>
+              <Text style={[s.entryCopy, { color: palette.muted }]} numberOfLines={2}>
+                {meta.copy}
               </Text>
             </Pressable>
           );
         })}
       </View>
+
+      {recent.length > 0 && (
+        <>
+          <Text style={[s.heading, { color: palette.text }]}>Continue Reading</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {recent.map((item, idx) => {
+              const pagesLeft = Math.max(0, item.material.pageCount - item.page);
+              const pct = Math.max(4, Math.min(100, Math.round((item.page / Math.max(1, item.material.pageCount)) * 100)));
+              const cardBg = idx % 2 === 0 ? '#2E2410' : '#0F2E21';
+              return (
+                <Pressable
+                  key={`${item.material._id}:${item.material.contentHash}`}
+                  accessibilityRole="button"
+                  onPress={() => open(item.material)}
+                  onLongPress={() => setInspectedMaterial(item.material)}
+                  delayLongPress={320}
+                  style={[s.resume, { backgroundColor: cardBg }]}
+                >
+                  <View style={s.resumeTop}>
+                    <Text style={s.resumeTag}>{item.material.type.toUpperCase()}</Text>
+                    <View style={s.resumeBadge}>
+                      <Text style={s.resumeBadgeText}>
+                        {pagesLeft === 0 ? 'Finished' : `${formatPageCount(pagesLeft)} left`}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text numberOfLines={2} style={s.resumeTitle}>
+                    {formatSimpleMaterialTitle(item.material)}
+                  </Text>
+                  <Text style={s.resumeCopy}>
+                    Page {item.page} of {item.material.pageCount} · Continue →
+                  </Text>
+                  <View style={s.resumeBarTrack}>
+                    <View style={[s.resumeBarFill, { width: `${pct}%` }]} />
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </>
+      )}
 
       <View style={s.sectionHeaderRow}>
         <View style={s.grow}>
@@ -1471,9 +1469,9 @@ function LibraryContent({
         >
           <View style={[s.formCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <View style={s.formField}>
-              <Text style={[s.fieldLabel, { color: palette.faint }]}>YOUR NAME</Text>
+              <Text style={[s.fieldLabel, { color: palette.faint }]}>NAME</Text>
               <TextInput
-                accessibilityLabel="Your name"
+                accessibilityLabel="Name"
                 placeholder="Your name"
                 placeholderTextColor={palette.faint}
                 value={owner ? accountName : prefs.displayName}
@@ -1503,7 +1501,7 @@ function LibraryContent({
             </View>
 
             <View style={s.formField}>
-              <Text style={[s.fieldLabel, { color: palette.faint }]}>YOUR YEAR — MAIN FILTER</Text>
+              <Text style={[s.fieldLabel, { color: palette.faint }]}>ACADEMIC YEAR</Text>
               <View style={s.segRow}>
                 {(['1', '2', '3', '4'] as const).map((yr) => {
                   const active = prefs.year === yr;
@@ -1627,7 +1625,7 @@ function LibraryContent({
             </View>
 
             <Text style={[s.muted, { color: palette.muted }]}>
-              Your year, semester, branch, and educator preferences customize the Relevant for You section on Home and prefill Browse filters.
+              Academic year, semester, branch, and educator preferences customize the Relevant for You section on Home and prefill Browse filters.
             </Text>
           </View>
 
@@ -1784,8 +1782,8 @@ function LibraryContent({
               <View style={s.flowList}>
                 <Text style={[s.muted, { color: palette.muted }]}>
                   {selectedSource
-                    ? `Choose your year for ${selectedSource}.`
-                    : `Choose your year for ${section ? SECTION_META[section].title : 'subjects'}.`}
+                    ? `Select academic year for ${selectedSource}.`
+                    : `Select academic year for ${section ? SECTION_META[section].title : 'subjects'}.`}
                 </Text>
                 {(['1', '2', '3', '4'] as const).map((yr) => {
                   const yearStats = selectedEducatorInfo?.years[yr];
@@ -2275,9 +2273,8 @@ const s = StyleSheet.create({
   updateTitle: { fontSize: 14, fontWeight: '800' },
   updateBody: { fontSize: 12.5, fontWeight: '600', marginTop: 2, lineHeight: 18 },
   updateActions: { flexDirection: 'row', gap: 8 },
-  greetSub: { fontSize: 13.5, fontWeight: '600', lineHeight: 20 },
-  ctxRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  ctxChip: { borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7 },
+  ctxRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  ctxChip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   ctxChipText: { fontSize: 12, fontWeight: '700' },
   homeSearchBox: {
     flexDirection: 'row',
@@ -2328,27 +2325,35 @@ const s = StyleSheet.create({
   pillTabs: { flexDirection: 'row', gap: 8 },
   pillTab: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
   pillTabText: { fontSize: 13, fontWeight: '700' },
-  list: { padding: 20, paddingBottom: 112, gap: 13 },
+  list: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 112, gap: 12 },
   profileBody: { padding: 20, paddingBottom: 112, gap: 14 },
-  dashboard: { gap: 18 },
-  entries: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  dashboard: { gap: 13 },
+  entries: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   entry: {
     flexGrow: 1,
-    flexBasis: 145,
+    flexBasis: 142,
     borderWidth: 1,
-    borderRadius: 20,
-    padding: 18,
-    gap: 9
+    borderRadius: 18,
+    padding: 14,
+    gap: 6
+  },
+  entryHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2
   },
   entryIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  entryIconText: { color: '#FFFFFF', fontSize: 20, fontWeight: '800' },
-  entryLink: { fontSize: 11, fontWeight: '800', marginTop: 2 },
+  entryIconText: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
+  entryArrow: { fontSize: 15, fontWeight: '800' },
+  entryCopy: { fontSize: 12.5, lineHeight: 17, fontWeight: '500' },
+  entryMetaTag: { fontSize: 12, fontWeight: '700' },
   credit: { textAlign: 'center', lineHeight: 22, padding: 8, fontSize: 13 },
   resume: {
     width: 252,
