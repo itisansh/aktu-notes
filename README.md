@@ -119,4 +119,11 @@ About and Privacy & materials are available on the dashboard and Profile. A crea
 
 Syllabus is a new `materials.type` value, backed by the existing MongoDB collection and indexes. Register a syllabus PDF with the usual material manifest, `type: "syllabus"`, a verified subject/semester/syllabusVersion and `status: "published"`. It uses `/api/materials?type=syllabus`, the same authenticated file endpoint, and existing private downloads and reader. No additional database or dependency is needed; no production records were inserted. Subject-level syllabi are supported; do not label a multi-subject syllabus as a single subject without reviewing its metadata.
 
-The dashboard entry cards wrap on narrow layouts. About/privacy content scrolls, authentication supports keyboard avoidance, and the existing floating tab bar expands/collapses with scrolling. Native visual/device verification remains necessary: these changes bring the presentation closer to the reference but do not establish pixel-identical parity. The reference's source → year navigation, persistent academic-year profile and bundled Manrope/JetBrains Mono typography remain follow-up work.
+The dashboard entry cards wrap on narrow layouts. About/privacy content scrolls, authentication supports keyboard avoidance, and the existing floating tab bar expands/collapses with scrolling. Native visual/device verification remains necessary: these changes bring the presentation closer to the reference but do not establish pixel-identical parity. The reference's source → year navigation remains follow-up work; the saved academic-year preference and bundled typography are described below.
+
+
+### Artifact visual alignment
+
+Dashboard/auth now bundle Manrope 400–800 and JetBrains Mono Bold for offline use. The dashboard has adjustable year/semester chips, reference-sized reading cards with SVG artwork, gradients, pages-left badges and progress bars, and two primary library entry cards. Handwritten/Syllabus remain secondary entries. Year defaults to the reference third-year view and can be changed from its chip; preferences are device/account scoped. The API now accepts year=1..4 and rejects conflicting semester selections. Deploy backend and mobile changes together.
+
+Auth sheets use the reference 92 px offset above navigation (plus the safe-area inset), compact field/tab spacing and the Google mark; keyboard opening reduces the lower offset. Native rebuild is required for font/SVG modules. Screenshot/device verification remains pending, so pixel-identical rendering is not yet certified.

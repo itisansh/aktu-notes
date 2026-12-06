@@ -22,7 +22,7 @@ export function objectId(value) {
  * Parses and validates catalogue list query parameters into a MongoDB filter and pagination options.
  */
 export function catalogueQuery(query, materials = false) {
-  const allowed = ['q', 'branch', 'semester', 'syllabusVersion', 'page', 'limit', ...(materials ? ['subjectId', 'type'] : [])];
+  const allowed = ['q', 'branch', 'year', 'semester', 'syllabusVersion', 'page', 'limit', ...(materials ? ['subjectId', 'type'] : [])];
   for (const key of Object.keys(query)) {
     if (!allowed.includes(key)) throw new InputError('Unknown filter');
   }
@@ -38,6 +38,12 @@ export function catalogueQuery(query, materials = false) {
   const filter = materials ? { status: 'published' } : {};
   if (query.branch !== undefined) filter.branches = text(query.branch).toUpperCase();
   if (query.semester !== undefined) filter.semester = number(query.semester, 1, 8);
+  if (query.year !== undefined) {
+    const year = number(query.year, 1, 4);
+    const semesters = [year * 2 - 1, year * 2];
+    if (filter.semester && !semesters.includes(filter.semester)) throw new InputError('Semester does not belong to selected year');
+    if (!filter.semester) filter.semester = { $in: semesters };
+  }
   if (query.syllabusVersion !== undefined) filter.syllabusVersion = text(query.syllabusVersion);
   if (query.q !== undefined) filter.$text = { $search: text(query.q, 120) };
   if (query.subjectId !== undefined) filter.subjectId = objectId(query.subjectId);
