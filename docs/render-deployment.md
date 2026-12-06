@@ -16,7 +16,7 @@ For an existing service, apply the settings below instead of creating a second s
 | --- | --- |
 | Service type | Web Service, Node runtime, paid instance |
 | Root Directory | Repository root containing package.json and server.js |
-| Build | npm ci --omit=dev && npm test |
+| Build | npm ci --omit=dev && npm run test:backend |
 | Pre-deploy | npm run check:render && npm run setup:catalogue |
 | Start | npm run start:render |
 | Health check | /health |
@@ -24,6 +24,8 @@ For an existing service, apply the settings below instead of creating a second s
 | Auto-deploy | Off initially |
 
 Use New → Blueprint with render.yaml, or enter those settings in a Web Service manually. Leave PORT managed by Render; the server already reads it and binds to 0.0.0.0.
+
+`render.yaml` also defines the `aktu-notes-web` static site (`rootDir: website`, `buildCommand: pnpm install && pnpm build`, `staticPublishPath: dist`, manual deploys); see [website/README.md](../website/README.md) for static-site details.
 
 ## 3. Persistent disk
 
@@ -51,21 +53,26 @@ Enter secrets privately in Render Environment; do not put them in Git or chat.
 | MONGODB_DB | aktu-notes-app |
 | BETTER_AUTH_SECRET | Stable random secret, at least 32 characters; Blueprint can generate it |
 | BETTER_AUTH_URL | Actual HTTPS API origin, e.g. `https://api.aktunotes.itsansh.xyz` |
-| APP_URL | Same HTTPS API origin as `BETTER_AUTH_URL` (kept in sync for scripts) |
+| APP_URL | Optional legacy fallback for scripts (defaults to `BETTER_AUTH_URL` when unset) |
 | WEB_URL | Web frontend origin, e.g. `https://aktunotes.itsansh.xyz` |
+| BETTER_AUTH_TRUSTED_ORIGINS | Optional comma-separated extra trusted origins for Better Auth |
 | TRUST_PROXY | Reverse-proxy hop count for `X-Forwarded-For` IP resolution (default `1`) |
+| TRUSTED_PROXIES | Optional comma-separated trusted proxy CIDR/IP list for Better Auth |
 | GOOGLE_CLIENT_ID | Google Web OAuth client ID |
 | GOOGLE_CLIENT_SECRET | Google OAuth client secret |
 | RESEND_API_KEY | Sending API key |
 | EMAIL_FROM | Verified sender address, e.g. noreply@aktunotes.itsansh.xyz |
 | UPLOAD_DIR | /var/data/notes |
 | PERSISTENT_DISK_PATH | /var/data |
+| RESULT_NODOB_PROVIDER_URL | Optional HTTPS URL for pluggable No-DOB AKTU result provider |
+| RESULT_NODOB_PROVIDER_METHOD | Optional provider HTTP method: `POST` (default) or `GET` |
+| RESULT_NODOB_PROVIDER_TIMEOUT_MS | Optional provider timeout in ms (`1000`–`30000`, default `15000`) |
 | APP_LATEST_VERSION | Optional: latest mobile release semver (e.g. `1.0.2`) |
 | APP_MIN_VERSION | Optional: minimum supported semver before blocking update modal |
 | APP_APK_URL | Optional: HTTPS GitHub Release `.apk` asset URL |
 | APP_RELEASE_NOTES | Optional: short release summary shown in the in-app update prompt |
 
-Render supplies RENDER=true. Do not enable it on your Windows development machine. Do not rotate BETTER_AUTH_SECRET on every deploy; doing so disrupts sessions.
+Render supplies RENDER=true. Do not enable it on your local development machine. Do not rotate BETTER_AUTH_SECRET on every deploy; doing so disrupts sessions.
 
 Both Google and Resend configuration are currently required by production startup. Credentials being present does not prove provider configuration or delivery.
 
@@ -77,7 +84,7 @@ In Google Cloud, configure this exact authorized redirect URI:
 
 https://YOUR-SERVICE.onrender.com/api/auth/callback/google
 
-When switching to api.aktunotes.itsansh.xyz, first bind the domain and wait for HTTPS, then update APP_URL, the Google callback and the mobile API URL together. Verify the sending domain and disable authentication-email tracking in Resend.
+When switching to api.aktunotes.itsansh.xyz, first bind the domain and wait for HTTPS, then update `BETTER_AUTH_URL`, the Google callback and the mobile API URL together. Verify the sending domain and disable authentication-email tracking in Resend.
 
 ## 5. After the first deploy
 
@@ -87,7 +94,7 @@ Open the service Shell and run:
 npm run check:render -- --runtime
 ```
 
-It checks production configuration, mounted writable PDF storage, database connectivity and text indexes. It creates/removes only its storage probe; it does not insert database records. If index checks fail, run npm run setup:catalogue and retry. That command creates missing collections/indexes and can fail if existing data conflicts with an index; inspect the failure before changing data.
+It checks production configuration (including HTTPS `RESULT_NODOB_PROVIDER_URL` if set), mounted writable PDF storage, database connectivity and text indexes. It creates/removes only its storage probe; it does not insert database records. If index checks fail, run npm run setup:catalogue and retry. That command creates missing collections/indexes and can fail if existing data conflicts with an index; inspect the failure before changing data.
 
 Check the public API:
 
@@ -108,9 +115,9 @@ mkdir -p /var/data/notes/subject-code
 
 From your computer, replace USER and SSH_HOST with the service connection values:
 
-```powershell
-scp "C:\path\unit-1.pdf" USER@SSH_HOST:/var/data/notes/subject-code/unit-1.pdf
-scp "C:\path\materials.json" USER@SSH_HOST:/var/data/materials.json
+```sh
+scp ./unit-1.pdf USER@SSH_HOST:/var/data/notes/subject-code/unit-1.pdf
+scp ./materials.json USER@SSH_HOST:/var/data/materials.json
 ```
 
 Use artifacts/materials.example.json as the manifest shape. The file field must be relative to UPLOAD_DIR: subject-code/unit-1.pdf. Fill in actual subject/code, uppercase branch values, semester, syllabusVersion, source and title. Valid types are notes, handwritten, pyq and syllabus. Start with status draft.

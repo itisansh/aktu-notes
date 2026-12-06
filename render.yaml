@@ -31,8 +31,6 @@ services:
         generateValue: true
       - key: BETTER_AUTH_URL
         sync: false
-      - key: APP_URL
-        sync: false
       - key: WEB_URL
         value: https://aktunotes.itsansh.xyz
       - key: TRUST_PROXY
@@ -45,6 +43,10 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
+      # Optional runtime env vars (configure in Render Dashboard when needed):
+      # TRUSTED_PROXIES, BETTER_AUTH_TRUSTED_ORIGINS,
+      # RESULT_NODOB_PROVIDER_URL (HTTPS in prod), RESULT_NODOB_PROVIDER_METHOD, RESULT_NODOB_PROVIDER_TIMEOUT_MS,
+      # APP_LATEST_VERSION, APP_MIN_VERSION, APP_APK_URL, APP_RELEASE_NOTES
 
   - type: web
     name: aktu-notes-web
