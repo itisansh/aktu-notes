@@ -52,7 +52,7 @@ export async function importMaterials(connection, entries, { env = process.env, 
       delete materialData.createdAt;
       delete materialData.subjectId;
       for (const key of OPTIONAL_MATERIAL_FIELDS) if (materialData[key] === undefined) delete materialData[key];
-      prepared.push({ subjectData, materialData });
+      prepared.push({ subjectKey, subjectData, materialData });
     } catch (error) {
       const message = error instanceof InputError || error.status === 404 ? error.message : 'Check the subject/material fields and PDF access';
       throw new InputError(`Entry ${index + 1}: ${message}`);
@@ -62,21 +62,34 @@ export async function importMaterials(connection, entries, { env = process.env, 
 
   // Each subject/material pair is atomic. Re-running the manifest updates the same paths.
   // Short transactions also work for large libraries without a long-running batch transaction.
+  // Cache each upserted subjectKey after its transaction commits so repeated entries skip redundant Subject upserts
+  // while keeping single-entry subject+material rollback intact if the first material write fails.
+  const upsertedSubjectIds = new Map();
   const results = [];
-  for (const { subjectData, materialData } of prepared) {
+  for (const { subjectKey, subjectData, materialData } of prepared) {
+    const cachedSubjectId = upsertedSubjectIds.get(subjectKey);
+    let resolvedSubjectId = cachedSubjectId;
     const result = await connection.transaction(async session => {
-      const subject = await Subject.findOneAndUpdate({
-        university: 'AKTU', programme: 'B.Tech', code: subjectData.code,
-        semester: subjectData.semester, syllabusVersion: subjectData.syllabusVersion
-      }, { $set: subjectData }, { returnDocument: 'after', upsert: true, runValidators: true, setDefaultsOnInsert: true, session }).lean();
+      let subjectId = cachedSubjectId;
+      if (!subjectId) {
+        const subject = await Subject.findOneAndUpdate({
+          university: 'AKTU', programme: 'B.Tech', code: subjectData.code,
+          semester: subjectData.semester, syllabusVersion: subjectData.syllabusVersion
+        }, { $set: subjectData }, { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true, session }).lean();
+        subjectId = subject._id;
+        resolvedSubjectId = subjectId;
+      }
       const unset = {};
       for (const key of OPTIONAL_MATERIAL_FIELDS) if (materialData[key] === undefined) unset[key] = '';
       const material = await Material.findOneAndUpdate({ filePath: materialData.filePath }, {
-        $set: { ...materialData, subjectId: subject._id },
+        $set: { ...materialData, subjectId },
         ...(Object.keys(unset).length ? { $unset: unset } : {})
-      }, { returnDocument: 'after', upsert: true, runValidators: true, setDefaultsOnInsert: true, session }).lean();
+      }, { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true, session }).lean();
       return { id: material._id.toString(), title: material.title, status: material.status, pageCount: material.pageCount };
     });
+    if (!cachedSubjectId && resolvedSubjectId) {
+      upsertedSubjectIds.set(subjectKey, resolvedSubjectId);
+    }
     results.push(result);
   }
   return results;

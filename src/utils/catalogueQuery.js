@@ -32,6 +32,20 @@ const positiveInt = (value, max, fallback) => {
   return parsed;
 };
 
+function assertPlainQuery(query) {
+  if (!query || typeof query !== 'object' || Array.isArray(query)) {
+    throw new InputError('Invalid filter value');
+  }
+  return query;
+}
+
+function assertAllowedKeys(query, allowed) {
+  assertPlainQuery(query);
+  for (const key of Object.keys(query)) {
+    if (!allowed.has(key)) throw new InputError('Unknown filter');
+  }
+}
+
 function applyCurriculumFilters(query, filter) {
   if (query.branch !== undefined) filter.branches = text(query.branch).toUpperCase();
   if (query.semester !== undefined) filter.semester = positiveInt(query.semester, 8);
@@ -59,11 +73,8 @@ export function objectId(value) {
 /**
  * Parses and validates catalogue list query parameters into a MongoDB filter and pagination options.
  */
-export function catalogueQuery(query, materials = false) {
-  const allowed = materials ? MATERIAL_QUERY_KEYS : SUBJECT_QUERY_KEYS;
-  for (const key of Object.keys(query)) {
-    if (!allowed.has(key)) throw new InputError('Unknown filter');
-  }
+export function catalogueQuery(query = {}, materials = false) {
+  assertAllowedKeys(query, materials ? MATERIAL_QUERY_KEYS : SUBJECT_QUERY_KEYS);
 
   const filter = materials ? { status: 'published' } : {};
   applyCurriculumFilters(query, filter);
@@ -88,7 +99,8 @@ export function catalogueQuery(query, materials = false) {
 /**
  * Extracts a published Material filter when subject queries are scoped by material type or educator.
  */
-export function subjectMaterialScope(query) {
+export function subjectMaterialScope(query = {}) {
+  assertPlainQuery(query);
   if (query.type === undefined && query.source === undefined) return null;
   const filter = { status: 'published' };
   applyCurriculumFilters(query, filter);
@@ -101,9 +113,7 @@ export function subjectMaterialScope(query) {
  * Parses and validates /api/sources query parameters into a published Material filter.
  */
 export function sourcesQuery(query = {}) {
-  for (const key of Object.keys(query)) {
-    if (!SOURCE_QUERY_KEYS.has(key)) throw new InputError('Unknown filter');
-  }
+  assertAllowedKeys(query, SOURCE_QUERY_KEYS);
   const filter = { status: 'published' };
   applyCurriculumFilters(query, filter);
   if (query.type !== undefined) filter.type = materialType(query.type);

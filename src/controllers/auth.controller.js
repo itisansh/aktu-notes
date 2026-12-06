@@ -18,6 +18,7 @@ export function createAuthController(auth, providers = {}) {
     },
     getCurrentUser: (req, res) => {
       res.set('Cache-Control', 'no-store');
+      if (!req.user) return res.status(401).json({ error: 'Sign in required' });
       const { id, name, email, emailVerified } = req.user;
       res.json({ user: { id, name, email, emailVerified } });
     }

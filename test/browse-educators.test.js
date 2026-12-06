@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { createApp } from '../src/app.js';
+import { getMaterialModel } from '../src/models/material.model.js';
 import { importMaterials } from '../src/services/material-import.service.js';
 import { testConnection } from './helpers/models.js';
 import { catalogueQuery, sourcesQuery, subjectMaterialScope } from '../src/utils/catalogueQuery.js';
@@ -127,10 +128,26 @@ test('educator sources, subject folders, and materials never mix educators', asy
   await new Promise(resolveListen => server.once('listening', resolveListen));
   const origin = `http://127.0.0.1:${server.address().port}`;
 
+  const Material = getMaterialModel(connection);
+  let aggregateCount = 0;
+  let materialFindCount = 0;
+  const origAggregate = Material.aggregate;
+  const origMaterialFind = Material.find;
+  Material.aggregate = async pipeline => {
+    aggregateCount += 1;
+    return origAggregate(pipeline);
+  };
+  Material.find = filter => {
+    materialFindCount += 1;
+    return origMaterialFind(filter);
+  };
+
   try {
     // 1. /api/sources lists only published educators with accurate per-year counts.
     const sourcesRes = await fetch(`${origin}/api/sources?type=notes`);
     assert.equal(sourcesRes.status, 200);
+    assert.equal(aggregateCount, 1);
+    assert.equal(materialFindCount, 0);
     const sourcesJson = await sourcesRes.json();
     assert.deepEqual(
       sourcesJson.items.map(item => ({

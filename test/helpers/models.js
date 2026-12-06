@@ -33,6 +33,96 @@ export function testConnection() {
     delete copy.uploadedBy;
     return copy;
   };
+  const getPath = (doc, path) => path.split('.').reduce((acc, part) => (acc == null ? undefined : acc[part]), doc);
+  const resolveExpr = (doc, expr) => {
+    if (typeof expr === 'string' && expr.startsWith('$')) return getPath(doc, expr.slice(1));
+    if (expr && typeof expr === 'object' && !Array.isArray(expr)) {
+      return Object.fromEntries(Object.entries(expr).map(([k, v]) => [k, resolveExpr(doc, v)]));
+    }
+    return expr;
+  };
+  const keyForValue = value => {
+    if (value === null) return 'null';
+    if (value === undefined) return 'undefined';
+    if (value instanceof mongoose.Types.ObjectId) return `oid:${value.toString()}`;
+    if (typeof value === 'object') {
+      const entries = Object.entries(value).sort(([a], [b]) => a.localeCompare(b));
+      return `obj:{${entries.map(([k, v]) => `${JSON.stringify(k)}:${keyForValue(v)}`).join(',')}}`;
+    }
+    return `${typeof value}:${String(value)}`;
+  };
+  const compareValues = (a, b) => {
+    if (a === b) return 0;
+    if (a == null) return -1;
+    if (b == null) return 1;
+    if (typeof a === 'number' && typeof b === 'number') return a - b;
+    return String(a).localeCompare(String(b));
+  };
+  const runAggregate = (items, pipeline) => {
+    let docs = items.map(item => ({ ...item }));
+    for (const stage of pipeline) {
+      if (stage.$match) {
+        docs = docs.filter(item => matches(item, stage.$match));
+      } else if (stage.$group) {
+        const { _id: idSpec, ...accumulators } = stage.$group;
+        const groups = new Map();
+        for (const doc of docs) {
+          const groupId = idSpec === null ? null : resolveExpr(doc, idSpec);
+          const groupKey = keyForValue(groupId);
+          let entry = groups.get(groupKey);
+          if (!entry) {
+            entry = { doc: { _id: groupId }, sets: new Map() };
+            for (const [field, spec] of Object.entries(accumulators)) {
+              if (spec && typeof spec === 'object') {
+                if ('$sum' in spec) entry.doc[field] = 0;
+                else if ('$addToSet' in spec) {
+                  entry.sets.set(field, new Map());
+                  entry.doc[field] = [];
+                }
+              }
+            }
+            groups.set(groupKey, entry);
+          }
+          for (const [field, spec] of Object.entries(accumulators)) {
+            if (!spec || typeof spec !== 'object') continue;
+            if ('$sum' in spec) {
+              const inc = typeof spec.$sum === 'number' ? spec.$sum : Number(resolveExpr(doc, spec.$sum) || 0);
+              entry.doc[field] += inc;
+            } else if ('$addToSet' in spec) {
+              const val = resolveExpr(doc, spec.$addToSet);
+              if (val !== undefined) {
+                const seen = entry.sets.get(field);
+                const valKey = keyForValue(val);
+                if (!seen.has(valKey)) {
+                  seen.set(valKey, val);
+                  entry.doc[field].push(val);
+                }
+              }
+            }
+          }
+        }
+        docs = Array.from(groups.values(), entry => entry.doc);
+      } else if (stage.$sort) {
+        const order = Object.entries(stage.$sort);
+        docs = docs.toSorted((a, b) => {
+          for (const [field, dir] of order) {
+            const cmp = compareValues(getPath(a, field), getPath(b, field));
+            if (cmp !== 0) return cmp * dir;
+          }
+          return 0;
+        });
+      } else if (stage.$skip !== undefined) {
+        docs = docs.slice(stage.$skip);
+      } else if (stage.$limit !== undefined) {
+        docs = docs.slice(0, stage.$limit);
+      } else if (stage.$project) {
+        docs = docs.map(doc => project(doc, stage.$project));
+      } else {
+        throw new Error(`Unsupported test aggregate stage: ${Object.keys(stage).join(', ')}`);
+      }
+    }
+    return docs;
+  };
   for (const [name, Model] of [['subjects', getSubjectModel(connection)], ['materials', getMaterialModel(connection)]]) {
     const query = (items, single = false) => {
       let selection; let offset = 0; let limit = items.length;
@@ -49,6 +139,7 @@ export function testConnection() {
     Model.findOne = filter => query(records[name].filter(item => matches(item, filter)), true);
     Model.findById = id => Model.findOne({ _id: id });
     Model.countDocuments = async filter => records[name].filter(item => matches(item, filter)).length;
+    Model.aggregate = async pipeline => runAggregate(records[name], pipeline);
     Model.create = async data => {
       if (name === 'materials' && connection.failInsert) throw Error('Private database diagnostic');
       const document = new Model(data);

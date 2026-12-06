@@ -5,7 +5,7 @@ import { connectDatabase } from '../database/db.js';
 import { createAuth } from '../services/auth.service.js';
 import { createApp } from '../app.js';
 import { verifyPassword } from 'better-auth/crypto';
-import { Schema } from 'mongoose';
+import { Schema, Types } from 'mongoose';
 import { resetVerifiedAccount } from '../services/operator-account.service.js';
 
 const { connection } = await connectDatabase();
@@ -16,8 +16,8 @@ const testConnection = connection.useDb(testDatabaseName, { useCache: true });
 // Better Auth owns the complete authentication schemas.
 const cleanupOptions = { autoCreate: false, autoIndex: false, versionKey: false };
 const User = testConnection.model('AuthCheckUser', new Schema({ email: String }, cleanupOptions), 'user');
-const Session = testConnection.model('AuthCheckSession', new Schema({ userId: Schema.Types.ObjectId }, cleanupOptions), 'session');
-const Account = testConnection.model('AuthCheckAccount', new Schema({ userId: Schema.Types.ObjectId }, cleanupOptions), 'account');
+const Session = testConnection.model('AuthCheckSession', new Schema({ userId: Schema.Types.Mixed }, cleanupOptions), 'session');
+const Account = testConnection.model('AuthCheckAccount', new Schema({ userId: Schema.Types.Mixed }, cleanupOptions), 'account');
 const mails = [];
 const email = `check-${randomUUID()}@example.invalid`;
 const server = createServer();
@@ -83,11 +83,16 @@ try {
 } finally {
   await new Promise(resolve => server.close(resolve));
   // Delete only this run's synthetic account and its associated sessions/accounts.
-  userId ||= (await User.findOne({ email }).lean())?._id?.toString();
-  if (userId) {
-    await Session.deleteMany({ userId });
-    await Account.deleteMany({ userId });
-    await User.deleteOne({ _id: userId, email });
+  const rawUser = await User.findOne({ email }).lean();
+  const resolvedId = userId || rawUser?._id?.toString();
+  if (resolvedId) {
+    const userIds = [
+      resolvedId,
+      ...(rawUser?._id ? [rawUser._id] : Types.ObjectId.isValid(resolvedId) ? [new Types.ObjectId(resolvedId)] : [])
+    ];
+    await Session.deleteMany({ userId: { $in: userIds } });
+    await Account.deleteMany({ userId: { $in: userIds } });
+    await User.deleteOne({ _id: rawUser?._id ?? resolvedId, email });
   }
   if (testConnection.name !== testDatabaseName || !testDatabaseName.startsWith('aktu_auth_test_')) throw Error('Unexpected test database');
   await testConnection.dropDatabase();

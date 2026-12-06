@@ -37,7 +37,6 @@ export function createCatalogueController(connection, options = {}) {
         'Content-Type': 'application/pdf',
         'Content-Disposition': 'inline; filename="study-material.pdf"',
         'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'no-store',
         'Content-Security-Policy': 'sandbox'
       });
       if (/^[a-f\d]{64}$/.test(material.contentHash || '')) res.set('ETag', `"${material.contentHash}"`);

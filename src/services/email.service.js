@@ -16,9 +16,13 @@ export function emailSettings(env = process.env) {
   return { ready: Boolean(env.RESEND_API_KEY?.trim() && from), from, domain: domain?.toLowerCase() };
 }
 
+function resendClient(env, client) {
+  return client || new Resend(env.RESEND_API_KEY.trim());
+}
+
 export function createEmailSender(env = process.env, client) {
   const settings = emailSettings(env);
-  const mailer = client || (settings.ready ? new Resend(env.RESEND_API_KEY) : null);
+  const mailer = settings.ready ? resendClient(env, client) : null;
   return async ({ to, subject, text }) => {
     if (!settings.ready) throw new Error('Email delivery is not configured.');
     try {
@@ -41,7 +45,7 @@ export function createEmailSender(env = process.env, client) {
 export async function inspectEmailDomain(env = process.env, client) {
   const settings = emailSettings(env);
   if (!settings.ready) throw new Error('Set RESEND_API_KEY and EMAIL_FROM before checking email.');
-  const mailer = client || new Resend(env.RESEND_API_KEY);
+  const mailer = resendClient(env, client);
   let after;
   let match;
   for (let page = 0; page < 20; page++) {
@@ -51,7 +55,7 @@ export async function inspectEmailDomain(env = process.env, client) {
     if (response.error || !response.data) {
       throw new Error('Cannot read Resend domains. A sending-only key cannot run this check; use the Resend dashboard instead.');
     }
-    const domains = response.data.data;
+    const domains = Array.isArray(response.data.data) ? response.data.data : [];
     match = domains.find(domain => domain.name.toLowerCase() === settings.domain);
     if (match || !response.data.has_more) break;
     const cursor = domains.at(-1)?.id;

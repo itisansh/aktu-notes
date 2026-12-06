@@ -6,7 +6,12 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { createApp } from '../src/app.js';
 import { importMaterials } from '../src/services/material-import.service.js';
+import { formatImportError } from '../src/scripts/import-materials.js';
+import { checkCatalogueValidators, detectValidatorDrift } from '../src/scripts/setup-catalogue.js';
 import { MAX_PDF_BYTES, materialDirectory } from '../src/services/material-files.service.js';
+import { getMaterialModel } from '../src/models/material.model.js';
+import { getSubjectModel } from '../src/models/subject.model.js';
+import { InputError } from '../src/utils/errors.js';
 import { testConnection } from './helpers/models.js';
 
 test('production PDF storage requires an absolute disk directory', () => {
@@ -119,4 +124,137 @@ test('direct file registration and authenticated PDF delivery', async t => {
     await rm(directory, { recursive: true, force: true });
     await connection.close();
   }
+});
+
+test('importMaterials caches unique subjectKey upserts and skips duplicate runValidators', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'aktu-import-cache-'));
+  const connection = testConnection();
+  const env = { UPLOAD_DIR: directory };
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  const bytes = await pdf.save();
+  await writeFile(join(directory, 'u1.pdf'), bytes);
+  await writeFile(join(directory, 'u2.pdf'), bytes);
+  await writeFile(join(directory, 'u3.pdf'), bytes);
+
+  const Subject = getSubjectModel(connection);
+  const Material = getMaterialModel(connection);
+  let subjectUpserts = 0;
+  let materialUpserts = 0;
+  const runValidatorsFlags = [];
+  const origSubjectUpsert = Subject.findOneAndUpdate;
+  const origMaterialUpsert = Material.findOneAndUpdate;
+  Subject.findOneAndUpdate = (filter, update, options = {}) => {
+    subjectUpserts += 1;
+    runValidatorsFlags.push(options.runValidators);
+    return origSubjectUpsert(filter, update, options);
+  };
+  Material.findOneAndUpdate = (filter, update, options = {}) => {
+    materialUpserts += 1;
+    runValidatorsFlags.push(options.runValidators);
+    return origMaterialUpsert(filter, update, options);
+  };
+
+  const sharedSubject = { name: 'Operating Systems', code: 'BCS401', branches: ['CSE'], semester: 4, syllabusVersion: '2024-25' };
+  try {
+    const results = await importMaterials(connection, [
+      { file: 'u1.pdf', title: 'Unit 1', type: 'notes', source: 'Educator A', unit: '1', subject: sharedSubject },
+      { file: 'u2.pdf', title: 'Unit 2', type: 'notes', source: 'Educator A', unit: '2', subject: sharedSubject },
+      { file: 'u3.pdf', title: 'Unit 3', type: 'notes', source: 'Educator A', unit: '3', subject: sharedSubject }
+    ], { env });
+    assert.equal(results.length, 3);
+    assert.equal(subjectUpserts, 1);
+    assert.equal(materialUpserts, 3);
+    assert.ok(runValidatorsFlags.every(flag => flag === undefined));
+    assert.equal(connection.records.subjects.length, 1);
+    assert.equal(connection.records.materials.length, 3);
+    assert.ok(connection.records.materials.every(m => String(m.subjectId) === String(connection.records.subjects[0]._id)));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+    await connection.close();
+  }
+});
+
+test('formatImportError surfaces safe MongoDB validation and duplicate-key diagnostics', () => {
+  assert.equal(formatImportError(new InputError('Entry 1: bad PDF')), 'Entry 1: bad PDF');
+
+  const schemaErr = Object.assign(new Error('mongodb+srv://user:secret@cluster.example/db failed'), {
+    code: 121,
+    errInfo: {
+      details: {
+        schemaRulesNotSatisfied: [
+          { propertiesNotSatisfied: [{ propertyName: 'type', details: [{ operatorName: 'enum' }] }] }
+        ]
+      }
+    }
+  });
+  const formatted121 = formatImportError(schemaErr);
+  assert.match(formatted121, /code 121/);
+  assert.match(formatted121, /type \(enum\)/);
+  assert.doesNotMatch(formatted121, /secret|mongodb\+srv/);
+
+  const dupErr = Object.assign(new Error('E11000 duplicate key'), {
+    code: 11000,
+    keyPattern: { filePath: 1 }
+  });
+  const formatted11000 = formatImportError(dupErr);
+  assert.match(formatted11000, /code 11000/);
+  assert.match(formatted11000, /filePath/);
+
+  const networkErr = Object.assign(new Error('connection timed out to mongodb+srv://secret'), {
+    name: 'MongoServerSelectionError'
+  });
+  const formattedNet = formatImportError(networkErr);
+  assert.match(formattedNet, /MongoServerSelectionError/);
+  assert.doesNotMatch(formattedNet, /secret/);
+});
+
+test('setup-catalogue detects Atlas $jsonSchema enum drift without modifying data', async () => {
+  const drifted = [
+    {
+      name: 'materials',
+      options: {
+        validator: {
+          $jsonSchema: {
+            properties: {
+              type: { enum: ['notes', 'handwritten', 'pyq'] },
+              status: { enum: ['draft', 'published', 'archived'] }
+            }
+          }
+        }
+      }
+    }
+  ];
+  const warnings = detectValidatorDrift(drifted);
+  assert.equal(warnings.length, 1);
+  assert.deepEqual(warnings[0].missingEnums, ['syllabus']);
+  assert.equal(warnings[0].collection, 'materials');
+  assert.equal(warnings[0].field, 'type');
+
+  const logged = [];
+  const fakeDb = {
+    listCollections: () => ({ toArray: async () => drifted })
+  };
+  const checked = await checkCatalogueValidators(fakeDb, msg => logged.push(msg));
+  assert.equal(checked.length, 1);
+  assert.equal(logged.length, 1);
+  assert.match(logged[0], /syllabus/);
+  assert.match(logged[0], /untouched/);
+
+  const aligned = [
+    {
+      name: 'materials',
+      options: {
+        validator: {
+          $jsonSchema: {
+            properties: {
+              type: { enum: ['notes', 'handwritten', 'pyq', 'syllabus'] },
+              status: { enum: ['draft', 'published', 'archived'] }
+            }
+          }
+        }
+      }
+    }
+  ];
+  assert.deepEqual(detectValidatorDrift(aligned), []);
 });

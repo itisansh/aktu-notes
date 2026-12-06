@@ -48,3 +48,10 @@ test('domain check handles pagination and requires verification, sending and dis
 test('a domain-read permission failure is distinguished from delivery readiness', async () => {
   await assert.rejects(inspectEmailDomain(env, { domains: { list: async () => ({ error: { message: 'private response' } }) } }), /sending-only key/);
 });
+
+test('inspectEmailDomain guards missing domains array cleanly', async () => {
+  await assert.rejects(
+    inspectEmailDomain(env, { domains: { list: async () => ({ data: { has_more: false } }) } }),
+    /domain was not found/
+  );
+});

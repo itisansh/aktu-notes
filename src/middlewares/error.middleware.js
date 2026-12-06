@@ -11,13 +11,16 @@ export function notFoundHandler(_req, res) {
 /**
  * Central Express error handler mapping validation errors to 400 and unexpected errors to 500.
  */
-export function errorHandler(error, _req, res, _next) {
-  const isInputError = error instanceof InputError;
+export function errorHandler(error, _req, res, next) {
+  if (res.headersSent) return next(error);
   if (error instanceof mongoose.Error.ValidationError || error instanceof mongoose.Error.CastError || error instanceof mongoose.Error.StrictModeError) {
     return res.status(400).json({ error: 'Invalid subject or study material data' });
   }
-  const status = error instanceof HttpError ? error.status : isInputError || error.type === 'entity.parse.failed' ? 400 : error.status === 413 ? 413 : 500;
-  res.status(status).json({
-    error: error instanceof HttpError || isInputError ? error.message : status === 400 ? 'Invalid JSON body' : status === 413 ? 'Request is too large' : 'Unable to complete request'
-  });
+  if (error instanceof HttpError) {
+    return res.status(error.status).json({ error: error.message });
+  }
+  if (error instanceof InputError) {
+    return res.status(400).json({ error: error.message });
+  }
+  res.status(500).json({ error: 'Unable to complete request' });
 }

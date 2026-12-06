@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { databaseConfig } from '../src/database/db.js';
+import { errorHandler } from '../src/middlewares/error.middleware.js';
+import { createAuthController } from '../src/controllers/auth.controller.js';
 import { Subject, SUBJECT_COLLECTION, getSubjectModel } from '../src/models/subject.model.js';
 import { Material, MATERIAL_COLLECTION, getMaterialModel } from '../src/models/material.model.js';
 import { testConnection } from './helpers/models.js';
@@ -75,4 +77,38 @@ test('routes enforce validation errors, 404 fallback, and auth middleware', asyn
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+test('errorHandler handles non-object errors and headersSent safely, and getCurrentUser guards missing user', () => {
+  let nextErr = null;
+  const sentRes = { headersSent: true, status() { throw new Error('should not write'); } };
+  errorHandler(new Error('late'), {}, sentRes, err => { nextErr = err; });
+  assert.equal(nextErr?.message, 'late');
+
+  let statusCode;
+  let body;
+  const jsonRes = {
+    headersSent: false,
+    status(code) { statusCode = code; return this; },
+    json(payload) { body = payload; }
+  };
+  errorHandler(null, {}, jsonRes, () => {});
+  assert.equal(statusCode, 500);
+  assert.deepEqual(body, { error: 'Unable to complete request' });
+
+  const ctrl = createAuthController({ handler: () => {} });
+  const headers = {};
+  let meStatus;
+  let meBody;
+  ctrl.getCurrentUser(
+    {},
+    {
+      set(k, v) { headers[k] = v; },
+      status(code) { meStatus = code; return this; },
+      json(payload) { meBody = payload; }
+    }
+  );
+  assert.equal(headers['Cache-Control'], 'no-store');
+  assert.equal(meStatus, 401);
+  assert.deepEqual(meBody, { error: 'Sign in required' });
 });
