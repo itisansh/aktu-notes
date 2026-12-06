@@ -4,14 +4,14 @@ Deploy this folder as a static site, independently of the API. It requires no No
 
 ## Preview
 
-From the repository root, use any static file server with `landing` as its document root. Opening `landing/index.html` directly also works in browsers that permit local iframes.
+From the repository root, use any static file server with `website` as its document root. Opening `website/index.html` directly also works in browsers that permit local iframes.
 
 ## Render Static Site
 
 Create a **Static Site** from `itisansh/aktu-notes` alongside the existing API service:
 
 - Branch: the branch containing this folder (normally `main` after review/push).
-- Root Directory: `landing`
+- Root Directory: `website`
 - Build Command: `echo "Static files ready"` (or leave empty if allowed).
 - Publish Directory: `.`
 - Optional custom domain: `aktunotes.itsansh.xyz`.
