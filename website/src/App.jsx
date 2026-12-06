@@ -1,0 +1,603 @@
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import BrandLogo from './components/BrandLogo.jsx';
+import Footer from './components/Footer.jsx';
+import Header from './components/Header.jsx';
+import PhonePreview from './components/PhonePreview.jsx';
+import { APK_URL, CONTRIBUTORS } from './data/siteData.js';
+
+const PrivacyPage = lazy(() => import('./components/PrivacyPage.jsx'));
+
+const eyebrowClass = 'inline-flex items-center gap-2 text-[13px] font-extrabold tracking-[0.1em] uppercase text-[#b45309]';
+const sectionClass = 'cv-auto mx-auto w-full max-w-[1080px] px-4 pt-18 sm:px-7 md:pt-24';
+const sectionTitleClass =
+  'mt-3 font-serif text-[clamp(1.9rem,7vw,2.25rem)] font-bold leading-[1.13] tracking-[-0.02em] sm:text-[clamp(2rem,3.3vw,2.75rem)]';
+const featureCardClass =
+  'group flex h-full flex-col rounded-[22px] border border-black/10 bg-white p-6 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-black/20 hover:shadow-[0_4px_10px_rgba(15,17,21,0.04),0_18px_38px_rgba(15,17,21,0.07)] sm:p-[30px]';
+const inlineLinkClass =
+  'font-semibold text-[#0f1115] underline decoration-black/30 underline-offset-4 hover:text-[#b45309] hover:decoration-[#b45309]';
+const primaryBtnClass =
+  'group inline-flex items-center justify-center gap-2.5 rounded-[14px] border border-white/10 bg-[#0f1115] px-6 py-3 text-base font-bold tracking-[-0.01em] text-white shadow-[0_6px_18px_rgba(15,17,21,0.14)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#232730] hover:shadow-[0_10px_24px_rgba(15,17,21,0.2)]';
+
+const FOLDER_ROWS = [
+  { label: 'Notes', offset: '', shift: 'group-hover:translate-x-1' },
+  { label: 'Previous year papers', offset: 'ml-2.5', shift: 'group-hover:translate-x-[7px]' },
+  { label: 'Syllabus', offset: 'ml-5', shift: 'group-hover:translate-x-2.5' },
+];
+
+const TRUST_ITEMS = [
+  {
+    title: 'Google or email sign-in',
+    desc: 'Sign in with Google OAuth or email. Passwords are hashed and your Google password is never shared.',
+    icon: (
+      <>
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 20c1.8-3.5 5-5 8-5s6.2 1.5 8 5" />
+      </>
+    ),
+  },
+  {
+    title: 'Private local downloads',
+    desc: 'Offline PDFs stay in app-private storage tied to your session. Signing out clears local files.',
+    icon: (
+      <>
+        <rect x="4" y="11" width="16" height="10" rx="2" />
+        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+      </>
+    ),
+  },
+  {
+    title: 'Open to a closer look',
+    desc: 'Explore the mobile and server code, verify how data is handled, or contribute improvements.',
+    icon: (
+      <>
+        <path d="m8 17-5-5 5-5" />
+        <path d="m16 7 5 5-5 5" />
+        <path d="m14 4-4 16" />
+      </>
+    ),
+  },
+];
+
+function useInView(ref) {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -30px 0px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+
+  return visible;
+}
+
+function Reveal({ children, className = '', delay = 0 }) {
+  const ref = useRef(null);
+  const visible = useInView(ref);
+  return (
+    <div
+      ref={ref}
+      style={{ transitionDelay: `${delay}ms` }}
+      className={`transition-all duration-500 ease-out ${visible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'} ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+const SECTION_IDS = new Set(['demo', 'features', 'trust', 'contribute', 'download']);
+
+const parseRoute = () => {
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  const hash = window.location.hash.replace(/^#\/?/, '');
+  if (path === '/privacy' || hash === 'privacy') return { page: 'privacy', section: null };
+  const seg = path.slice(1);
+  if (SECTION_IDS.has(seg)) return { page: 'home', section: seg };
+  if (SECTION_IDS.has(hash)) return { page: 'home', section: hash };
+  return { page: 'home', section: null };
+};
+
+export default function App() {
+  const [route, setRoute] = useState(parseRoute);
+  const featuresRef = useRef(null);
+  const featuresVisible = useInView(featuresRef);
+
+  useEffect(() => {
+    const onPopState = () => setRoute(parseRoute());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (route.page === 'home' && route.section) {
+      requestAnimationFrame(() => {
+        document.getElementById(route.section)?.scrollIntoView({ behavior: 'smooth' });
+      });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [route]);
+
+  const navigate = (to, e) => {
+    if (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+    }
+    if (window.location.pathname !== to || window.location.hash) {
+      window.history.pushState({}, '', to);
+    }
+    setRoute(parseRoute());
+  };
+
+  const contributorRows = useMemo(
+    () =>
+      CONTRIBUTORS.filter(
+        (p) => p?.name?.trim() && Number.isInteger(p.notes) && p.notes >= 0 && Number.isInteger(p.corrections) && p.corrections >= 0 && p.notes + p.corrections > 0
+      )
+        .map((p) => ({ ...p, points: p.notes * 10 + p.corrections * 5 }))
+        .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
+        .slice(0, 3),
+    []
+  );
+
+  const features = [
+    {
+      num: '01 / FIND',
+      title: 'Find what you need in two taps.',
+      desc: 'Filter notes, handwritten material, previous year papers, and syllabuses by year, semester, and subject.',
+      className: 'md:col-span-2 lg:col-span-1',
+      icon: (
+        <>
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </>
+      ),
+      visual: (
+        <div aria-hidden="true" className="mt-auto grid gap-2.5 pt-6">
+          {FOLDER_ROWS.map((row) => (
+            <div
+              key={row.label}
+              className={`flex items-center gap-3 rounded-xl border border-black/10 bg-[#f5f5f2] px-3.5 py-2.5 text-[14.5px] font-bold transition-all duration-200 group-hover:border-amber-600/35 group-hover:bg-[#fffcf7] sm:text-[15px] ${row.offset} ${row.shift}`}
+            >
+              <span className="text-sm text-[#d97706]">▣</span>
+              <span>{row.label}</span>
+              <span className="ml-auto text-[#6e7582]">↗</span>
+            </div>
+          ))}
+        </div>
+      ),
+    },
+    {
+      num: '02 / READ',
+      title: 'Pick up where you left off.',
+      desc: 'Continuous PDF scrolling, zoom, bookmarks, and automatically saved reading positions.',
+      icon: (
+        <>
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z" />
+          <path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" />
+        </>
+      ),
+      visual: (
+        <div aria-hidden="true" className="mt-auto pt-6">
+          <div className="rounded-[14px] border border-[#eadbc5] bg-gradient-to-br from-[#fdf6eb] to-[#faf8f4] p-4.5">
+            <span className="block text-[11.5px] font-extrabold tracking-[0.08em] text-[#b45309]">CONTINUE READING</span>
+            <strong className="mt-1.5 mb-3 block text-[16.5px] font-extrabold tracking-[-0.02em]">DBMS — Unit 3</strong>
+            <div className="mb-2.5 h-2 overflow-hidden rounded-full bg-[#e9decd]">
+              <div className="h-full rounded-full bg-[#d97706] transition-[width] duration-900 ease-out" style={{ width: featuresVisible ? '68%' : '12%' }} />
+            </div>
+            <small className="block text-[13.5px] font-semibold text-[#525965]">Page 18 of 26 · Remembered</small>
+          </div>
+        </div>
+      ),
+    },
+    {
+      num: '03 / KEEP',
+      title: 'Good notes, even offline.',
+      desc: 'Download PDFs inside the app and read offline — stored privately in your account.',
+      icon: (
+        <>
+          <path d="M12 3v12" />
+          <path d="m7 10 5 5 5-5" />
+          <path d="M5 21h14" />
+        </>
+      ),
+      visual: (
+        <div aria-hidden="true" className="mt-auto pt-6">
+          <div className="flex items-center gap-3.5 rounded-[14px] border border-[#d4e7d8] bg-[#f3f8f4] p-4.5">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#e7f4eb] text-base font-extrabold text-[#15803d] transition-transform duration-200 group-hover:scale-105 group-hover:bg-[#d5eedc]">
+              ✓
+            </span>
+            <div>
+              <strong className="block text-[16px] font-bold">Saved offline</strong>
+              <small className="mt-0.5 block text-[13.5px] text-[#525965]">Ready when Wi-Fi isn’t</small>
+            </div>
+          </div>
+        </div>
+      ),
+    },
+  ];
+
+  const faqs = [
+    {
+      q: 'Is AKTU Notes free?',
+      a: 'Yes. It’s a free student side project — browse study material and download available PDFs after signing in at zero cost.',
+    },
+    {
+      q: 'Can I download the Android APK yet?',
+      a: APK_URL ? (
+        'Yes. Use the Download Android APK button below to get the app from our official GitHub release.'
+      ) : (
+        <>
+          The Android APK is coming soon via{' '}
+          <a className={inlineLinkClass} href="https://github.com/itisansh/aktu-notes/releases">
+            GitHub Releases
+          </a>
+          . The phone above is an interactive sample preview.
+        </>
+      ),
+    },
+    {
+      q: 'What data does the app store?',
+      a: (
+        <>
+          Only account info (name, email, session records) needed for sign-in and PDF access. No ads and no data selling.{' '}
+          <a
+            className={inlineLinkClass}
+            href="/privacy"
+            onClick={(e) => navigate('/privacy', e)}
+          >
+            Read the privacy policy
+          </a>
+          .
+        </>
+      ),
+    },
+    {
+      q: 'Is this an official AKTU app?',
+      a: (
+        <>
+          No — it’s an independent student project. Materials belong to their respective owners. For takedowns or questions, email{' '}
+          <a className={inlineLinkClass} href="mailto:hnkhbno@gmail.com">
+            hnkhbno@gmail.com
+          </a>
+          .
+        </>
+      ),
+    },
+  ];
+
+  return (
+    <div className="min-h-screen text-[#0f1115]">
+      <a href="#main" className="fixed -top-20 left-5 z-50 rounded-xl bg-[#0f1115] px-4 py-3 text-sm font-bold text-white focus:top-4">
+        Skip to content
+      </a>
+
+      <Header isPrivacy={route.page === 'privacy'} onNavigate={navigate} />
+
+      {route.page === 'privacy' ? (
+        <Suspense fallback={<div className="mx-auto max-w-[780px] px-7 py-20 text-base text-[#525965]">Loading…</div>}>
+          <PrivacyPage />
+        </Suspense>
+      ) : (
+        <main id="main">
+          {/* Hero */}
+          <section
+            aria-labelledby="hero-title"
+            className="mx-auto grid w-full max-w-[1080px] grid-cols-1 items-start gap-12 px-4 pt-5 pb-12 sm:px-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-center lg:gap-12 lg:pt-6 lg:pb-14"
+          >
+            <div className="min-w-0 pb-2 lg:pb-6">
+              <div className="inline-flex items-center gap-2 text-[12px] font-extrabold tracking-[0.08em] uppercase text-[#b45309] sm:gap-2.5 sm:text-[13px] sm:tracking-[0.1em]">
+                <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#15803d] shadow-[0_0_0_4px_rgba(21,128,61,0.14)]" />
+                FREE &amp; OPEN-SOURCE PROJECT
+              </div>
+
+              <h1
+                id="hero-title"
+                className="mt-5 mb-6 font-serif text-[clamp(2.65rem,11.2vw,3.25rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#0f1115] sm:mt-4 sm:text-[clamp(3rem,4.8vw,4.25rem)]"
+              >
+                Less searching.
+                <br />
+                More{' '}
+                <span className="relative inline-block pb-1 text-[#b45309]">
+                  studying.
+                  <svg className="pointer-events-none absolute -bottom-1.5 -left-[2%] h-4 w-[104%] overflow-visible" viewBox="0 0 260 22" preserveAspectRatio="none" aria-hidden="true">
+                    <path className="underline-line-main" fill="none" stroke="#d97706" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" d="M4 14 C 68 4, 178 4, 256 13" />
+                    <path className="underline-line-echo" fill="none" stroke="rgba(217, 119, 6, 0.45)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" d="M22 19 C 95 12, 182 11, 240 16" />
+                  </svg>
+                </span>
+              </h1>
+
+              <p className="mb-7 max-w-[44ch] text-[16px] leading-[1.68] text-[#525965] sm:mb-8 sm:text-[18px]">
+                Notes, previous year papers, and syllabuses for AKTU B.Tech — sorted by year and subject in one calm app.
+              </p>
+
+              <div className="flex flex-col items-start gap-4.5 sm:flex-row sm:items-center sm:gap-5">
+                <a href="/demo" onClick={(e) => navigate('/demo', e)} className={`${primaryBtnClass} min-h-[48px] px-5.5 text-[15px] sm:min-h-[50px] sm:px-6 sm:text-base`}>
+                  Try the preview
+                  <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5">→</span>
+                </a>
+                <a
+                  href="/download"
+                  onClick={(e) => navigate('/download', e)}
+                  className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[15px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309] sm:text-[15.5px]"
+                >
+                  {APK_URL ? 'Download Android APK' : 'Android APK coming soon'}
+                  <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-y-0.5">↓</span>
+                </a>
+              </div>
+
+              <ul aria-label="Highlights" className="mt-7 mb-1 flex list-none flex-wrap gap-x-4 gap-y-2.5 p-0 sm:gap-x-5">
+                {['Free PDFs', 'Offline reader', 'Open source'].map((item) => (
+                  <li key={item} className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-[#525965] sm:text-[15px]">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-4 w-4 shrink-0 text-[#15803d]">
+                      <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                    </svg>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-6 inline-flex max-w-full items-center gap-2.5 rounded-2xl border border-black/10 bg-white/85 px-4 py-2.5 shadow-sm sm:mt-8 sm:rounded-full sm:px-4.5">
+                <span aria-hidden="true" className="shrink-0 text-[15px] leading-none text-[#d97706]">✦</span>
+                <p className="m-0 text-[14px] leading-snug text-[#525965] sm:text-[15px]">
+                  Built by <strong className="font-bold text-[#0f1115]">Ansh Vishwakarma &amp; Aditya Chaubey</strong> · 3rd-year B.Tech, BBDITM
+                </p>
+              </div>
+            </div>
+
+            <div id="demo" className="relative flex w-full min-w-0 scroll-mt-24 flex-col items-center">
+              <div className="mb-4">
+                <span className={eyebrowClass}>
+                  <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#d97706] shadow-[0_0_0_4px_rgba(217,119,6,0.15)]" />
+                  INTERACTIVE PREVIEW
+                </span>
+              </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-7 -z-10 h-[580px] w-full max-w-[460px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(217,119,6,0.14)_0%,rgba(255,255,255,0.65)_48%,transparent_72%)]"
+              />
+              <PhonePreview />
+              <p className="mt-3 mb-0 text-center text-sm font-semibold text-[#525965]">
+                <span aria-hidden="true" className="mr-1 text-[#b45309]">↕</span>
+                Tap tabs and scroll inside — placeholder sample data only.
+              </p>
+            </div>
+          </section>
+
+          {/* Principles strip */}
+          <Reveal className="mx-auto flex w-full max-w-[1080px] flex-col items-start justify-between gap-2.5 border-y border-black/10 px-4 py-5.5 sm:px-7 md:flex-row md:items-center md:gap-5">
+            <span className="whitespace-nowrap text-[13px] font-extrabold tracking-[0.1em] text-[#6e7582]">FOR THE WAY YOU STUDY</span>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+              <p className="m-0 text-[17px] font-bold tracking-[-0.01em]">Find it fast</p>
+              <span aria-hidden="true" className="text-base text-black/20">/</span>
+              <p className="m-0 text-[17px] font-bold tracking-[-0.01em]">Read without clutter</p>
+              <span aria-hidden="true" className="text-base text-black/20">/</span>
+              <p className="m-0 text-[17px] font-bold tracking-[-0.01em]">Save offline</p>
+            </div>
+          </Reveal>
+
+          {/* Features */}
+          <section id="features" aria-labelledby="features-title" className={sectionClass}>
+            <Reveal className="mb-7 md:mb-9 md:flex md:items-end md:justify-between md:gap-8">
+              <div>
+                <span className={eyebrowClass}>THE APP</span>
+                <h2 id="features-title" className={sectionTitleClass}>
+                  Your study material.<br />Finally in one place.
+                </h2>
+              </div>
+              <p className="mt-4 max-w-[38ch] text-[16.5px] leading-[1.68] text-[#525965] sm:text-[17px] md:mt-0">
+                From Unit 1 lectures to night-before-exam PYQs — less folder hunting, more focus.
+              </p>
+            </Reveal>
+
+            <div ref={featuresRef} className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {features.map((f) => (
+                <article key={f.num} className={`${featureCardClass} ${f.className || ''}`}>
+                  <div className="mb-5 flex items-center justify-between sm:mb-6">
+                    <span className="text-[13px] font-extrabold tracking-[0.08em] text-[#6e7582]">{f.num}</span>
+                    <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-xl border border-black/10 bg-[#f5f5f2] text-[#0f1115] transition-colors duration-200 group-hover:border-[#0f1115] group-hover:bg-[#0f1115] group-hover:text-white">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                        {f.icon}
+                      </svg>
+                    </span>
+                  </div>
+                  <h3 className="m-0 mb-3 font-serif text-[23px] font-bold leading-[1.24] tracking-[-0.015em] sm:text-[24px]">{f.title}</h3>
+                  <p className="m-0 text-[15.5px] leading-[1.65] text-[#525965] sm:text-[16px]">{f.desc}</p>
+                  {f.visual}
+                </article>
+              ))}
+            </div>
+          </section>
+
+          {/* Trust */}
+          <section id="trust" aria-labelledby="trust-title" className={sectionClass}>
+            <Reveal className="grid grid-cols-1 gap-8 rounded-[24px] border border-black/10 bg-[#eceee9] p-6 sm:rounded-[26px] sm:p-9 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)] lg:gap-14 lg:p-12">
+              <div>
+                <span className={eyebrowClass}>PRIVACY &amp; OPEN CODE</span>
+                <h2 id="trust-title" className={sectionTitleClass}>Education should be free.</h2>
+                <p className="mt-4.5 mb-6 max-w-[38ch] text-[16.5px] leading-[1.68] text-[#525965] sm:text-[17px]">
+                  No ads, no trackers, and no black box. Inspect how everything works right on GitHub.
+                </p>
+                <a href="https://github.com/itisansh/aktu-notes" className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[15.5px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309]">
+                  View source on GitHub
+                  <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
+                </a>
+                <div className="mt-7 flex items-center gap-2.5 text-[13px] font-extrabold tracking-[0.08em] text-[#525965]">
+                  <span aria-hidden="true" className="rounded-lg border border-black/10 bg-white px-2.5 py-1 text-sm font-extrabold text-[#0f1115]">&lt;/&gt;</span>
+                  PUBLIC APP &amp; BACKEND CODE
+                </div>
+              </div>
+
+              <div className="grid auto-rows-fr gap-4">
+                {TRUST_ITEMS.map((item) => (
+                  <article key={item.title} className="flex h-full items-start gap-4 rounded-[18px] border border-black/[0.06] bg-white/80 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-black/10 hover:bg-white sm:p-5.5">
+                    <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-black/10 bg-white text-[#0f1115]">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                        {item.icon}
+                      </svg>
+                    </span>
+                    <div>
+                      <h3 className="m-0 mb-1.5 text-[17.5px] font-extrabold tracking-[-0.015em] sm:text-[18px]">{item.title}</h3>
+                      <p className="m-0 text-[15px] leading-[1.6] text-[#525965] sm:text-[15.5px]">{item.desc}</p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </Reveal>
+          </section>
+
+          {/* Community */}
+          <section id="contribute" aria-labelledby="community-title" className={`${sectionClass} grid grid-cols-1 items-center gap-9 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14`}>
+            <Reveal>
+              <span className={eyebrowClass}>PASS IT ON</span>
+              <h2 id="community-title" className={sectionTitleClass}>Your notes could save someone’s semester.</h2>
+              <p className="mt-4.5 mb-4 max-w-[44ch] text-[16.5px] leading-[1.68] text-[#525965] sm:text-[17.5px]">
+                Share original notes you created — or material you have permission to share — and earn public credit.
+              </p>
+              <p className="mt-0 mb-6.5 text-[15px] leading-[1.65] text-[#6e7582] sm:text-[15.5px]">
+                Original or authorized material only. Buying someone else’s notes does not grant redistribution rights.
+              </p>
+              <a
+                href="mailto:hnkhbno@gmail.com?subject=AKTU%20Notes%20contribution&body=Name%3A%0ASubject%20and%20semester%3A%0AMaterial%20link%3A%0AAuthor%20and%20sharing%20permission%20or%20licence%3A%0APreferred%20public%20credit%20name%20(optional)%3A%0A"
+                className="group inline-flex min-h-[50px] items-center justify-center gap-2.5 rounded-[14px] border border-black/20 bg-white px-6 py-3 text-base font-bold tracking-[-0.01em] text-[#0f1115] shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0f1115] hover:shadow-[0_4px_10px_rgba(15,17,21,0.04),0_18px_38px_rgba(15,17,21,0.07)]"
+              >
+                Share your notes
+                <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
+              </a>
+            </Reveal>
+
+            <Reveal delay={80}>
+              <aside aria-labelledby="contributors-title" className="rounded-[22px] border border-black/10 bg-white p-6 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] sm:p-7">
+                <div className="mb-5 flex items-center gap-3.5">
+                  <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#fbf3e6] text-xl text-[#b45309]">✳</span>
+                  <div>
+                    <h3 id="contributors-title" className="m-0 mb-0.5 text-[19.5px] font-extrabold tracking-[-0.02em] sm:text-[20px]">Contributors</h3>
+                    <p className="m-0 text-[14.5px] text-[#525965]">Reviewed student helpers</p>
+                  </div>
+                </div>
+
+                <div aria-hidden="true" className="flex justify-between border-b border-black/10 pb-2.5 text-[12px] font-extrabold tracking-[0.08em] text-[#6e7582]">
+                  <span>CONTRIBUTOR</span>
+                  <span>POINTS</span>
+                </div>
+
+                <ol className="m-0 list-none p-0">
+                  {contributorRows.length === 0 ? (
+                    <li className="flex items-center gap-3.5 border-b border-black/10 py-3.5">
+                      <span className="text-[14px] font-extrabold tabular-nums text-[#6e7582]">01</span>
+                      <div>
+                        <strong className="block text-[15.5px] font-bold sm:text-[16px]">Your name could be first.</strong>
+                        <small className="mt-0.5 block text-[13.5px] text-[#525965] sm:text-[14px]">Scores start once contributions are reviewed.</small>
+                      </div>
+                      <span className="ml-auto text-[15.5px] font-extrabold tabular-nums text-[#0f1115] sm:text-[16px]">—</span>
+                    </li>
+                  ) : (
+                    contributorRows.map((person, index) => (
+                      <li key={person.name} className="flex items-center gap-3.5 border-b border-black/10 py-3.5">
+                        <span className="text-[14px] font-extrabold tabular-nums text-[#6e7582]">{String(index + 1).padStart(2, '0')}</span>
+                        <div>
+                          <strong className="block text-[15.5px] font-bold sm:text-[16px]">{person.name}</strong>
+                          <small className="mt-0.5 block text-[13.5px] text-[#525965] sm:text-[14px]">
+                            {person.notes} notes sets · {person.corrections} corrections
+                          </small>
+                        </div>
+                        <span className="ml-auto whitespace-nowrap text-[15.5px] font-extrabold tabular-nums text-[#0f1115] sm:text-[16px]">{person.points} pts</span>
+                      </li>
+                    ))
+                  )}
+                </ol>
+
+                <p className="mt-3.5 mb-0 text-[14px] text-[#525965]">
+                  {contributorRows.length ? 'Thank you for helping fellow students. Updated after review.' : 'No scores published yet.'}
+                </p>
+
+                <details className="group mt-2.5">
+                  <summary className="relative cursor-pointer list-none py-2 pr-6 text-[15px] font-bold text-[#0f1115] marker:hidden sm:text-[15.5px]">
+                    How points work
+                    <span aria-hidden="true" className="absolute top-1.5 right-0 text-lg font-medium text-[#525965] group-open:hidden">+</span>
+                    <span aria-hidden="true" className="absolute top-1.5 right-0 hidden text-lg font-medium text-[#0f1115] group-open:inline">−</span>
+                  </summary>
+                  <p className="mt-1 mb-1 text-[14px] leading-[1.6] text-[#525965] sm:text-[14.5px]">
+                    10 points per accepted original notes set; 5 per accepted correction. No points for duplicates or unauthorized material.
+                  </p>
+                </details>
+              </aside>
+            </Reveal>
+          </section>
+
+          {/* FAQ */}
+          <section aria-labelledby="faq-title" className={`${sectionClass} grid grid-cols-1 items-start gap-9 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-14`}>
+            <Reveal>
+              <span className={eyebrowClass}>GOOD TO KNOW</span>
+              <h2 id="faq-title" className={sectionTitleClass}>Quick answers.</h2>
+              <p className="mt-4.5 max-w-[34ch] text-base leading-[1.65] text-[#525965]">
+                Built by <strong className="font-bold text-[#0f1115]">Ansh Vishwakarma</strong> &amp;{' '}
+                <strong className="font-bold text-[#0f1115]">Aditya Chaubey</strong>, 3rd-year B.Tech students at BBDITM.
+              </p>
+            </Reveal>
+
+            <Reveal delay={80} className="border-t border-black/10">
+              {faqs.map((item) => (
+                <details key={item.q} className="group border-b border-black/10">
+                  <summary className="relative cursor-pointer list-none py-5 pr-8 text-[18.5px] font-bold tracking-[-0.015em] transition-colors hover:text-[#b45309] marker:hidden">
+                    {item.q}
+                    <span aria-hidden="true" className="absolute top-4 right-0.5 text-[22px] font-medium leading-none text-[#525965] group-open:hidden">+</span>
+                    <span aria-hidden="true" className="absolute top-4 right-0.5 hidden text-[22px] font-medium leading-none text-[#0f1115] group-open:inline">−</span>
+                  </summary>
+                  <p className="mt-0 mr-7 mb-5.5 text-[16.5px] leading-[1.68] text-[#525965]">{item.a}</p>
+                </details>
+              ))}
+            </Reveal>
+          </section>
+
+          {/* Download CTA */}
+          <section id="download" aria-labelledby="download-title" className={`${sectionClass} pb-14 md:pb-20`}>
+            <Reveal className="group relative flex flex-col items-start justify-between gap-9 overflow-hidden rounded-[24px] border border-[#e2d5be] bg-gradient-to-br from-[#f3e9d8] to-[#efe9df] p-6 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] sm:rounded-[26px] sm:p-10 md:flex-row md:items-center lg:p-13">
+              <div className="max-w-[540px]">
+                <span className={eyebrowClass}>ANDROID RELEASE</span>
+                <h2 id="download-title" className="mt-3 font-serif text-[clamp(2.1rem,3.6vw,2.85rem)] font-bold leading-[1.12] tracking-[-0.02em]">
+                  Next semester,<br />come prepared.
+                </h2>
+                <p className="mt-4.5 mb-7 text-[17px] leading-[1.65] text-[#574e42] sm:text-[18px]">
+                  {APK_URL
+                    ? 'AKTU Notes for Android is ready. Download the APK from our official GitHub release.'
+                    : 'AKTU Notes for Android is almost ready. Grab the APK from GitHub Releases when it drops.'}
+                </p>
+                <div className="flex flex-wrap items-center gap-4.5">
+                  <a id="apk-link" href={APK_URL || 'https://github.com/itisansh/aktu-notes/releases'} className={`${primaryBtnClass} min-h-[50px]`}>
+                    {APK_URL ? 'Download Android APK ↓' : 'Check GitHub Releases'}
+                    {!APK_URL && (
+                      <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
+                    )}
+                  </a>
+                  <span id="release-status" className="text-[13px] font-extrabold tracking-[0.08em] text-[#6a5b45]">
+                    {APK_URL ? 'ANDROID APK · FREE DOWNLOAD' : 'ANDROID APK · COMING SOON'}
+                  </span>
+                </div>
+              </div>
+
+              <span aria-hidden="true" className="hidden h-[168px] w-[168px] shrink-0 -rotate-10 overflow-hidden rounded-[38px] shadow-[16px_22px_36px_rgba(15,17,21,0.14)] transition-transform duration-300 group-hover:-rotate-5 group-hover:-translate-y-1 md:block">
+                <BrandLogo className="h-full w-full" />
+              </span>
+            </Reveal>
+          </section>
+        </main>
+      )}
+
+      <Footer onNavigate={navigate} />
+    </div>
+  );
+}

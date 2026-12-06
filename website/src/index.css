@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: Manrope;
+  src: url("/fonts/Manrope_400Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Manrope;
+  src: url("/fonts/Manrope_600SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Manrope;
+  src: url("/fonts/Manrope_700Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Manrope;
+  src: url("/fonts/Manrope_800ExtraBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Source Serif 4", "Charter", "Georgia", "Times New Roman", serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 92px;
+    overflow-x: clip;
+    font-family: var(--font-sans);
+    background-color: #f5f5f2;
+    color: #0f1115;
+  }
+
+  body {
+    margin: 0;
+    overflow-x: clip;
+    background:
+      radial-gradient(920px 520px at 84% 0%, rgba(255, 255, 255, 0.85), transparent 62%),
+      radial-gradient(640px 420px at 8% 14%, rgba(217, 119, 6, 0.05), transparent 60%),
+      #f5f5f2;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible {
+    outline: 2.5px solid #d97706;
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+}
+
+@keyframes draw-underline {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.underline-line-main {
+  stroke-dasharray: 300;
+  stroke-dashoffset: 300;
+  animation: draw-underline 0.8s 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.underline-line-echo {
+  stroke-dasharray: 300;
+  stroke-dashoffset: 300;
+  animation: draw-underline 0.7s 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 480px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .underline-line-main,
+  .underline-line-echo {
+    stroke-dashoffset: 0 !important;
+  }
+}
