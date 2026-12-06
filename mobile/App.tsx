@@ -185,7 +185,7 @@ function AccountApp({
 
   useEffect(() => {
     if (network.isConnected === false || network.isInternetReachable === false) return;
-    const currentVersion = Constants.expoConfig?.version ?? '0.1.0';
+    const currentVersion = Constants.expoConfig?.version ?? '1.0.0';
     const controller = new AbortController();
     fetchAppUpdate(apiURL!, currentVersion, controller.signal)
       .then((next) => {

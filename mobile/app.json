@@ -3,7 +3,7 @@
     "name": "AKTU Notes",
     "slug": "aktu-notes",
     "scheme": "aktunotes",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
@@ -24,6 +24,7 @@
     },
     "android": {
       "package": "xyz.itsansh.aktunotes",
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0F1115"

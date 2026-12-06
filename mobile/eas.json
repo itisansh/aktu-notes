@@ -23,7 +23,7 @@
     "production": {
       "autoIncrement": false,
       "android": {
-        "buildType": "app-bundle"
+        "buildType": "apk"
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.aktunotes.itsansh.xyz"
