@@ -4,11 +4,14 @@ import { createServer } from 'node:http';
 import { connectDatabase } from '../database/db.js';
 import { createAuth } from '../services/auth.service.js';
 import { createApp } from '../app.js';
+import { verifyPassword } from 'better-auth/crypto';
 import { Schema } from 'mongoose';
+import { resetVerifiedAccount } from '../services/operator-account.service.js';
 
 const { connection } = await connectDatabase();
 // Dedicated test-only database; never touches student accounts or sends mail.
-const testConnection = connection.useDb(`${connection.name}_auth_test`, { useCache: true });
+const testDatabaseName = `aktu_auth_test_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+const testConnection = connection.useDb(testDatabaseName, { useCache: true });
 // These small models are only for cleaning up synthetic test accounts.
 // Better Auth owns the complete authentication schemas.
 const cleanupOptions = { autoCreate: false, autoIndex: false, versionKey: false };
@@ -64,6 +67,16 @@ try {
   const newCookie = response.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
   assert.equal((await request('/sign-out', {}, newCookie)).status, 200);
   assert.equal(await (await request('/get-session', null, newCookie)).json(), null);
+  response = await request('/sign-in/email', { email, password: 'Updated-test-password-482!' });
+  assert.equal(response.status, 200);
+  const operatorCookie = response.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
+  const operatorUser = await testConnection.db.collection('user').findOne({ email });
+  await resetVerifiedAccount(testConnection, operatorUser, { name: 'Auth check', password: 'Operator-updated-password-482!' });
+  assert.equal(await (await request('/get-session', null, operatorCookie)).json(), null);
+  const changedCredential = await testConnection.db.collection('account').findOne({ userId: operatorUser._id, providerId: 'credential' });
+  assert.equal(await verifyPassword({ hash: changedCredential.password, password: 'Updated-test-password-482!' }), false);
+  assert.equal((await request('/sign-in/email', { email, password: 'Operator-updated-password-482!' })).status, 200);
+  console.log('PASS: operator reset rejects the previous password and revokes existing sessions.');
   console.log('PASS: Express auth routes, signup, verification deep link, verified login, /api/me, reset deep link, token replay rejection, session revocation and logout. No email sent.');
 } finally {
   await new Promise(resolve => server.close(resolve));
@@ -74,5 +87,7 @@ try {
     await Account.deleteMany({ userId });
     await User.deleteOne({ _id: userId, email });
   }
+  if (testConnection.name !== testDatabaseName || !testDatabaseName.startsWith('aktu_auth_test_')) throw Error('Unexpected test database');
+  await testConnection.dropDatabase();
   await connection.close();
 }

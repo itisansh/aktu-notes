@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { hashPassword } from 'better-auth/crypto';
+import { resetVerifiedAccount } from '../services/operator-account.service.js';
 import { connectDatabase } from '../database/db.js';
 import { createAuth } from '../services/auth.service.js';
 
@@ -25,7 +25,6 @@ const { connection } = await connectDatabase();
 try {
   const db = connection.db;
   const users = db.collection('user');
-  const accounts = db.collection('account');
   const existing = await users.findOne({ email: rawEmail });
 
   if (!existing) {
@@ -45,23 +44,7 @@ try {
     await users.updateOne({ email: rawEmail }, { $set: { emailVerified: true, updatedAt: new Date() } });
     console.log(`Created verified account for ${rawEmail} in ${db.databaseName}.`);
   } else {
-    const passwordHash = await hashPassword(password);
-    const now = new Date();
-    await users.updateOne({ _id: existing._id }, { $set: { name, emailVerified: true, updatedAt: now } });
-    const credential = await accounts.findOne({ userId: existing._id, providerId: 'credential' });
-    if (credential) {
-      await accounts.updateOne({ _id: credential._id }, { $set: { password: passwordHash, updatedAt: now } });
-    } else {
-      await accounts.insertOne({
-        id: randomUUID(),
-        accountId: existing.id || existing._id.toString(),
-        providerId: 'credential',
-        userId: existing._id,
-        password: passwordHash,
-        createdAt: now,
-        updatedAt: now
-      });
-    }
+    await resetVerifiedAccount(connection, existing, { name, password });
     console.log(`Updated verified account credentials for ${rawEmail} in ${db.databaseName}.`);
   }
 } finally {

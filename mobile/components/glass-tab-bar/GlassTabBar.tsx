@@ -203,14 +203,15 @@ export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, nav
         dragSpeed.value = Math.min(1, Math.abs(event.velocityX) / 1400);
         updateFromX(event.x);
       })
-      .onFinalize(() => {
+      .onFinalize((_, success) => {
         'worklet';
         const nearest = Math.max(0, Math.min(count - 1, Math.round(indicatorPos.value)));
         pressProgress.value = withSpring(0, PRESS_SPRING);
         dragSpeed.value = withSpring(0, PRESS_SPRING);
         targetPos.value = nearest;
         indicatorPos.value = withSpring(nearest, INDICATOR_SPRING);
-        runOnJS(triggerSelection)(nearest);
+        if (success) runOnJS(triggerSelection)(nearest);
+        else { targetPos.value = activeIndex; indicatorPos.value = withSpring(activeIndex, INDICATOR_SPRING); }
       });
 
     const hold = Gesture.Pan()
@@ -229,18 +230,19 @@ export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, nav
         dragSpeed.value = Math.min(1, Math.abs(event.velocityX) / 1400);
         updateFromX(event.x);
       })
-      .onFinalize(() => {
+      .onFinalize((_, success) => {
         'worklet';
         const nearest = Math.max(0, Math.min(count - 1, Math.round(indicatorPos.value)));
         pressProgress.value = withSpring(0, PRESS_SPRING);
         dragSpeed.value = withSpring(0, PRESS_SPRING);
         targetPos.value = nearest;
         indicatorPos.value = withSpring(nearest, INDICATOR_SPRING);
-        runOnJS(triggerSelection)(nearest);
+        if (success) runOnJS(triggerSelection)(nearest);
+        else { targetPos.value = activeIndex; indicatorPos.value = withSpring(activeIndex, INDICATOR_SPRING); }
       });
 
     return Gesture.Exclusive(drag, hold, tap);
-  }, [count, collapseProgress, expandedInnerWidth, indicatorPos, targetPos, pressProgress, dragSpeed, lastCrossedIndex, expand, triggerHaptic, triggerSelection]);
+  }, [activeIndex, count, collapseProgress, expandedInnerWidth, indicatorPos, targetPos, pressProgress, dragSpeed, lastCrossedIndex, expand, triggerHaptic, triggerSelection]);
 
   const shellStyle = useAnimatedStyle(() => {
     const w = interpolate(
@@ -293,6 +295,7 @@ export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, nav
               <TabItem
                 key={item.key}
                 item={item}
+                onActivate={() => { expand(); triggerSelection(idx); }}
                 index={idx}
                 active={idx === activeIndex}
                 indicatorPos={indicatorPos}

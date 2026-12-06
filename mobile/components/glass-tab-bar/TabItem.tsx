@@ -17,6 +17,7 @@ export interface GlassTabConfig {
 }
 
 interface TabItemProps {
+  onActivate: () => void;
   item: GlassTabConfig;
   index: number;
   active: boolean;
@@ -57,6 +58,7 @@ function TabVector({ name, color, active }: { name: BuiltinTabIcon; color: strin
 
 export const TabItem = React.memo(function TabItem({
   item,
+  onActivate,
   index,
   active,
   indicatorPos,
@@ -92,6 +94,9 @@ export const TabItem = React.memo(function TabItem({
   return (
     <View
       accessible
+      onAccessibilityTap={onActivate}
+      accessibilityActions={[{ name: 'activate', label: item.label }]}
+      onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'activate') onActivate(); }}
       accessibilityRole="tab"
       accessibilityLabel={item.accessibilityLabel ?? item.label}
       accessibilityState={{ selected: active }}
