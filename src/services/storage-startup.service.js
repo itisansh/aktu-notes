@@ -1,15 +1,10 @@
 import { mkdir, open, readFile, realpath, unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
-import { materialDirectory } from './material-files.service.js';
-
-function contained(root, path) {
-  const part = relative(root, path);
-  return part !== '..' && !part.startsWith(`..${sep}`) && !isAbsolute(part);
-}
+import { isAbsolute, resolve } from 'node:path';
+import { isPathInside, materialDirectory } from './material-files.service.js';
 
 export function assertDiskMount(mount, directory, mountInfo) {
-  if (!isAbsolute(mount) || !contained(resolve(mount), directory)) {
+  if (!isAbsolute(mount) || !isPathInside(resolve(mount), directory, { allowEqual: true })) {
     throw new Error('UPLOAD_DIR must be inside PERSISTENT_DISK_PATH.');
   }
   const mounted = mountInfo.split('\n').some(line => {
@@ -28,7 +23,7 @@ export async function prepareMaterialStorage(env = process.env) {
     assertDiskMount(mount, directory, await readFile('/proc/self/mountinfo', 'utf8'));
   }
   await mkdir(directory, { recursive: true });
-  if (render && !contained(await realpath(mount), await realpath(directory))) {
+  if (render && !isPathInside(await realpath(mount), await realpath(directory), { allowEqual: true })) {
     throw new Error('PDF directory resolves outside the persistent disk.');
   }
   const probe = resolve(directory, `.startup-${randomUUID()}`);

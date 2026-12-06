@@ -10,7 +10,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 
 let stage = 'authentication configuration';
 try {
-  authSettings();
+  const settings = authSettings();
   stage = 'PDF storage (check the persistent disk mount and UPLOAD_DIR)';
   await prepareMaterialStorage();
   stage = 'database connection';
@@ -19,8 +19,7 @@ try {
   try {
     stage = 'application initialization';
     const auth = createAuth(connection);
-    const { emailReady, googleReady } = authSettings();
-    app = createApp(connection, auth, { email: emailReady, google: googleReady });
+    app = createApp(connection, auth, { email: settings.emailReady, google: settings.googleReady });
   } catch (error) {
     await connection.close();
     throw error;

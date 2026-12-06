@@ -29,8 +29,14 @@ services:
         sync: false
       - key: BETTER_AUTH_SECRET
         generateValue: true
+      - key: BETTER_AUTH_URL
+        sync: false
       - key: APP_URL
         sync: false
+      - key: WEB_URL
+        value: https://aktunotes.itsansh.xyz
+      - key: TRUST_PROXY
+        value: "1"
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
@@ -44,5 +50,6 @@ services:
     name: aktu-notes-web
     runtime: static
     rootDir: website
-    staticPublishPath: .
+    buildCommand: pnpm install && pnpm build
+    staticPublishPath: dist
     autoDeployTrigger: "off"

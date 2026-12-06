@@ -3,8 +3,12 @@ import { getMaterialModel } from '../models/material.model.js';
 import { inspectMaterialFile, materialDirectory } from './material-files.service.js';
 import { InputError } from '../utils/errors.js';
 
+const ENTRY_FIELDS = new Set(['file', 'title', 'type', 'source', 'unit', 'examSession', 'status', 'subject']);
+const SUBJECT_FIELDS = new Set(['name', 'code', 'branches', 'semester', 'syllabusVersion']);
+const OPTIONAL_MATERIAL_FIELDS = ['unit', 'examSession'];
+
 function allowedFields(value, allowed) {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !allowed.includes(key))) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !allowed.has(key))) {
     throw new InputError('Unsupported fields in the material manifest');
   }
 }
@@ -20,8 +24,8 @@ export async function importMaterials(connection, entries, { env = process.env, 
   // Validate every entry/file before making any database changes.
   for (const [index, entry] of entries.entries()) {
     try {
-      allowedFields(entry, ['file', 'title', 'type', 'source', 'unit', 'examSession', 'status', 'subject']);
-      allowedFields(entry.subject, ['name', 'code', 'branches', 'semester', 'syllabusVersion']);
+      allowedFields(entry, ENTRY_FIELDS);
+      allowedFields(entry.subject, SUBJECT_FIELDS);
       if (typeof entry.file !== 'string' || entry.file.split('/').some(part => part === '.' || part === '..' || part === '') || files.has(entry.file)) throw new InputError('Use a unique relative PDF path for each entry');
       files.add(entry.file);
       const subject = new Subject({
@@ -47,7 +51,7 @@ export async function importMaterials(connection, entries, { env = process.env, 
       delete materialData._id;
       delete materialData.createdAt;
       delete materialData.subjectId;
-      for (const key of ['unit', 'examSession']) if (materialData[key] === undefined) delete materialData[key];
+      for (const key of OPTIONAL_MATERIAL_FIELDS) if (materialData[key] === undefined) delete materialData[key];
       prepared.push({ subjectData, materialData });
     } catch (error) {
       const message = error instanceof InputError || error.status === 404 ? error.message : 'Check the subject/material fields and PDF access';
@@ -66,7 +70,7 @@ export async function importMaterials(connection, entries, { env = process.env, 
         semester: subjectData.semester, syllabusVersion: subjectData.syllabusVersion
       }, { $set: subjectData }, { returnDocument: 'after', upsert: true, runValidators: true, setDefaultsOnInsert: true, session }).lean();
       const unset = {};
-      for (const key of ['unit', 'examSession']) if (materialData[key] === undefined) unset[key] = '';
+      for (const key of OPTIONAL_MATERIAL_FIELDS) if (materialData[key] === undefined) unset[key] = '';
       const material = await Material.findOneAndUpdate({ filePath: materialData.filePath }, {
         $set: { ...materialData, subjectId: subject._id },
         ...(Object.keys(unset).length ? { $unset: unset } : {})

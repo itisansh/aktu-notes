@@ -36,7 +36,8 @@ try {
           process.env.BETTER_AUTH_SECRET && process.env.BETTER_AUTH_SECRET.length >= 32
             ? process.env.BETTER_AUTH_SECRET
             : randomUUID() + randomUUID(),
-        APP_URL: process.env.APP_URL || 'http://localhost:3000'
+        BETTER_AUTH_URL: process.env.BETTER_AUTH_URL || process.env.APP_URL || 'http://localhost:3000',
+        APP_URL: process.env.APP_URL || process.env.BETTER_AUTH_URL || 'http://localhost:3000'
       },
       async () => {}
     );

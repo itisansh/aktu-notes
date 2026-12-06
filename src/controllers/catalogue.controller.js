@@ -39,7 +39,7 @@ export function createCatalogueController(connection, options = {}) {
       res.sendFile(path, { dotfiles: 'deny' }, error => {
         if (!error) return;
         if (res.headersSent) { res.destroy(); return; }
-        next(error.status === 404 ? new HttpError(404, 'PDF unavailable') : error);
+        next(error.status === 404 || error.status === 403 ? new HttpError(404, 'PDF unavailable') : error);
       });
     }
   };

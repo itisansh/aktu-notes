@@ -40,3 +40,5 @@ coverage/
 .DS_Store
 Thumbs.db
 guides/
+remaining-tasks.md
+notes-sync/

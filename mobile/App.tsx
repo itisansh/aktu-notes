@@ -286,7 +286,7 @@ function AccountApp({
           setMode('verify');
         }
         return result;
-      }, `We sent a 6-digit verification code to ${email.trim()}. Enter it below.`);
+      }, `We sent a 6-digit verification code to ${email.trim()}. Enter it below (valid for 10 minutes).`);
     } else if (mode === 'verify') {
       void run(async () => {
         const result = await authClient.emailOtp.verifyEmail({
@@ -591,12 +591,15 @@ function AccountApp({
                       return;
                     }
                     void run(
-                      () =>
-                        authClient.emailOtp.sendVerificationOtp({
+                      async () => {
+                        const result = await authClient.emailOtp.sendVerificationOtp({
                           email: email.trim(),
                           type: 'email-verification'
-                        }),
-                      `Sent a fresh 6-digit code to ${email.trim()}.`
+                        });
+                        if (!result.error) setOtp('');
+                        return result;
+                      },
+                      `Sent a new 6-digit verification code to ${email.trim()} (valid for 10 minutes).`
                     );
                   },
                   true,

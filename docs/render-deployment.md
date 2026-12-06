@@ -50,7 +50,10 @@ Enter secrets privately in Render Environment; do not put them in Git or chat.
 | MONGODB_URI | Your Atlas application connection string |
 | MONGODB_DB | aktu-notes-app |
 | BETTER_AUTH_SECRET | Stable random secret, at least 32 characters; Blueprint can generate it |
-| APP_URL | Actual HTTPS API origin, e.g. https://YOUR-SERVICE.onrender.com |
+| BETTER_AUTH_URL | Actual HTTPS API origin, e.g. `https://api.aktunotes.itsansh.xyz` |
+| APP_URL | Same HTTPS API origin as `BETTER_AUTH_URL` (kept in sync for scripts) |
+| WEB_URL | Web frontend origin, e.g. `https://aktunotes.itsansh.xyz` |
+| TRUST_PROXY | Reverse-proxy hop count for `X-Forwarded-For` IP resolution (default `1`) |
 | GOOGLE_CLIENT_ID | Google Web OAuth client ID |
 | GOOGLE_CLIENT_SECRET | Google OAuth client secret |
 | RESEND_API_KEY | Sending API key |

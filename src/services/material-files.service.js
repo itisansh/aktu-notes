@@ -13,9 +13,10 @@ export function materialDirectory(env = process.env) {
   return resolve(env.UPLOAD_DIR || 'uploads');
 }
 
-function inside(root, path) {
-  const part = relative(root, path);
-  return part !== '' && part !== '..' && !part.startsWith(`..${sep}`) && !isAbsolute(part);
+export function isPathInside(root, target, { allowEqual = false } = {}) {
+  const part = relative(root, target);
+  if (!allowEqual && part === '') return false;
+  return part !== '..' && !part.startsWith(`..${sep}`) && !isAbsolute(part);
 }
 
 export async function resolveMaterialFile(directory, filename) {
@@ -23,11 +24,10 @@ export async function resolveMaterialFile(directory, filename) {
     throw new HttpError(404, 'PDF unavailable');
   }
   const path = resolve(directory, filename);
-  if (!inside(directory, path)) throw new HttpError(404, 'PDF unavailable');
+  if (!isPathInside(directory, path)) throw new HttpError(404, 'PDF unavailable');
   try {
-    const stat = await lstat(path);
-    const [root, canonical] = await Promise.all([realpath(directory), realpath(path)]);
-    if (!stat.isFile() || stat.isSymbolicLink() || !inside(root, canonical)) throw new HttpError(404, 'PDF unavailable');
+    const [stat, root, canonical] = await Promise.all([lstat(path), realpath(directory), realpath(path)]);
+    if (!stat.isFile() || stat.isSymbolicLink() || !isPathInside(root, canonical)) throw new HttpError(404, 'PDF unavailable');
     return { path: canonical, size: stat.size };
   } catch (error) {
     if (error instanceof HttpError || ['ENOENT', 'ENOTDIR'].includes(error.code)) throw new HttpError(404, 'PDF unavailable');

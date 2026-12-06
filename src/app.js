@@ -5,12 +5,23 @@ import { createCatalogueRouter } from './routes/catalogue.routes.js';
 import { createAppMetaRouter } from './routes/app.routes.js';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware.js';
 
+function parseTrustProxy(value) {
+  if (value === undefined || value === null || value === '') return 1;
+  const normalized = String(value).trim().toLowerCase();
+  if (normalized === 'true') return true;
+  if (normalized === 'false') return false;
+  const hops = Number(normalized);
+  if (Number.isInteger(hops) && hops >= 0) return hops;
+  return String(value).trim();
+}
+
 /**
  * Creates and configures the Express application instance.
  */
 export function createApp(connection, auth, providers = {}, options = {}) {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', parseTrustProxy(options.env?.TRUST_PROXY ?? process.env.TRUST_PROXY));
 
   if (auth) {
     app.use('/api', createAuthRouter(auth, providers));
