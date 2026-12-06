@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './Typography';
+import { BrandMark } from './BrandMark';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
@@ -190,7 +191,10 @@ export default function ProjectInfo({
             <Pressable accessibilityRole="button" onPress={() => setPage(null)} style={s.backBtn}>
               <Text style={[s.linkText, { color: palette.muted }]}>← Back</Text>
             </Pressable>
-            <Text style={[s.kicker, { color: palette.accentStrong }]}>AKTU NOTES · ALWAYS FREE</Text>
+            <View style={s.modalBrandRow}>
+              <BrandMark size={52} theme={theme} />
+              <Text style={[s.kicker, { color: palette.accentStrong }]}>ALWAYS FREE · STUDENT PROJECT</Text>
+            </View>
             <Text style={[s.title, { color: palette.text }]}>
               {page === 'about' ? 'A little about us.' : 'Privacy & materials'}
             </Text>
@@ -217,6 +221,7 @@ const s = StyleSheet.create({
   root: { flex: 1 },
   body: { padding: 20, gap: 18, width: '100%', maxWidth: 680, alignSelf: 'center' },
   backBtn: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
+  modalBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { fontSize: 34, fontWeight: '800' },
   subtitle: { fontSize: 15, lineHeight: 24, marginBottom: 6 },
   kicker: { fontSize: 10, fontWeight: '800', letterSpacing: 1.5 },

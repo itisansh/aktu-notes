@@ -19,6 +19,7 @@ import { useNetworkState } from 'expo-network';
 import { authClient, apiURL } from './auth-client';
 import LibraryScreen from './screens/LibraryScreen';
 import ProjectInfo, { ProjectLinks } from './components/ProjectInfo';
+import { BrandMark } from './components/BrandMark';
 import { loadAuthProviders, signOutAccount } from './services/account-recovery';
 import { downloads } from './services/downloads';
 import { DEFAULT_PREFERENCES, loadPreferences, savePreference } from './services/preferences';
@@ -60,7 +61,8 @@ export default function App() {
 
   if (!fontsReady && !fontError) {
     return (
-      <View style={{ flex: 1, backgroundColor: palette.panel, justifyContent: 'center' }}>
+      <View style={{ flex: 1, backgroundColor: palette.panel, justifyContent: 'center', alignItems: 'center', gap: 16 }}>
+        <BrandMark size={84} fallback theme={prefs.theme} />
         <ActivityIndicator color={palette.accent} />
       </View>
     );

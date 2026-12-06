@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="116" fill="#FFFFFF"/>
+  <path d="M155 200 L184 268 H170 L155 232 L140 268 H126 Z" fill="#0F1115"/>
+  <path d="M161 214 L170 232 H156 Z" fill="#F4F5F7"/>
+  <rect x="131" y="250" width="48" height="9" fill="#D97706"/>
+  <text x="192" y="268" font-family="Manrope, sans-serif" font-size="90" font-weight="800" fill="#0F1115">KTU</text>
+  <text x="262" y="340" text-anchor="middle" font-family="Manrope, sans-serif" font-size="50" font-weight="800" letter-spacing="13" fill="#D97706">NOTES</text>
+</svg>

@@ -13,6 +13,7 @@ import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProjectLinks, useProjectInfo } from '../components/ProjectInfo';
 import Action from '../components/Action';
+import { BrandMark } from '../components/BrandMark';
 import { GlassTabBar, TabBarProvider, useTabBarScroll } from '../components/glass-tab-bar';
 import type { GlassTabConfig } from '../components/glass-tab-bar';
 import ReaderScreen from './ReaderScreen';
@@ -663,9 +664,9 @@ function LibraryContent({
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[s.root, { backgroundColor: palette.panel }]}>
       <View style={s.header}>
+        <BrandMark size={46} theme={prefs.theme} />
         <View style={s.grow}>
-          <Text style={[s.brand, { color: palette.accentStrong }]}>AKTU NOTES</Text>
-          <Text style={[s.title, { color: palette.text }]}>
+          <Text style={[s.title, { color: palette.text }]} numberOfLines={1}>
             {tab === 'home'
               ? isDashboard
                 ? `Namaste, ${firstName}`
@@ -1186,8 +1187,7 @@ const s = StyleSheet.create({
   root: { flex: 1 },
   header: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 8 },
   grow: { flex: 1, minWidth: 0 },
-  brand: { fontSize: 11, fontWeight: '800', letterSpacing: 2 },
-  title: { fontSize: 26, fontWeight: '800', marginTop: 4 },
+  title: { fontSize: 24, fontWeight: '800' },
   banner: { paddingHorizontal: 20, paddingVertical: 10, fontWeight: '600', fontSize: 13 },
   greetSub: { fontSize: 13.5, fontWeight: '600', lineHeight: 20 },
   ctxRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
