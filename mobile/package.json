@@ -23,6 +23,7 @@
     "better-auth": "1.7.29",
     "expo": "~55.0.0",
     "expo-blur": "~55.0.18",
+    "expo-build-properties": "~55.0.18",
     "expo-constants": "~55.0.17",
     "expo-dev-client": "~55.0.41",
     "expo-font": "~55.0.8",

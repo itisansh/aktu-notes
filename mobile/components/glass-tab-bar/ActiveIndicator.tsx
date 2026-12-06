@@ -71,17 +71,14 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
     opacity: interpolate(pressProgress.value, [0, 1], [0.45, 1], Extrapolation.CLAMP)
   }));
 
-  const frostOverlayStyle = useAnimatedStyle(() => {
-    const alpha = interpolate(
+  const frostOverlayStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
       pressProgress.value,
       [0, 1],
       [isDark ? 0.18 : 0.85, isDark ? 0.28 : 0.96],
       Extrapolation.CLAMP
-    ).toFixed(3);
-    return {
-      backgroundColor: isDark ? `rgba(255, 255, 255, ${alpha})` : `rgba(232, 234, 237, ${alpha})`
-    };
-  });
+    )
+  }));
 
   return (
     <Animated.View pointerEvents="none" style={[styles.capsule, containerStyle]}>
@@ -91,7 +88,13 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
           { borderColor: isDark ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.9)' }
         ]}
       >
-        <Animated.View style={[StyleSheet.absoluteFill, frostOverlayStyle]} />
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: isDark ? '#FFFFFF' : '#E8EAED' },
+            frostOverlayStyle
+          ]}
+        />
         <Animated.View style={[StyleSheet.absoluteFill, rimStyle]}>
           <View
             style={[

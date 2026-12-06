@@ -4,7 +4,7 @@ import { Text } from './Typography';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
 
-export default function Action({
+const Action = React.memo(function Action({
   label,
   onPress,
   disabled = false,
@@ -34,7 +34,9 @@ export default function Action({
       <Text style={[s.label, { color: secondary ? palette.text : palette.inkText }]}>{label}</Text>
     </Pressable>
   );
-}
+});
+
+export default Action;
 
 const s = StyleSheet.create({
   button: {

@@ -39,7 +39,7 @@ const PALETTES = {
   }
 } as const;
 
-export function BrandMark({
+export const BrandMark = React.memo(function BrandMark({
   size = 46,
   theme = 'light',
   variant = 'auto',
@@ -101,4 +101,4 @@ export function BrandMark({
       )}
     </Svg>
   );
-}
+});

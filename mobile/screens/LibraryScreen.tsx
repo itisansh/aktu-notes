@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   BackHandler,
+  InteractionManager,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -115,8 +116,19 @@ function LibraryContent({
   const [notice, setNotice] = useState('');
   const [reader, setReader] = useState<{ material: ReadableMaterial; path: string } | null>(null);
   const alive = useRef(true);
-  const searchInputRef = useRef<import('react-native').TextInput>(null);
+  const catalogueCache = useRef(new Map<string, { items: (Subject | Material)[]; total: number }>());
+  const lastHandledRevision = useRef(0);
   const { scrollHandler, expand } = useTabBarScroll();
+
+  const cacheResult = useCallback((key: string, value: { items: (Subject | Material)[]; total: number }) => {
+    const cache = catalogueCache.current;
+    if (cache.has(key)) cache.delete(key);
+    else if (cache.size >= 30) {
+      const oldest = cache.keys().next().value;
+      if (oldest !== undefined) cache.delete(oldest);
+    }
+    cache.set(key, value);
+  }, []);
 
   const isBrowseTab = tab === 'home' || tab === 'search';
   const materialsView = !!subject || !!section;
@@ -196,9 +208,53 @@ function LibraryContent({
     };
   }, [homeQuery, isDashboard, online]);
 
-  // Browse / Section catalogue fetch (supports year-scoped dual semesters)
+  // Background prefetch default Browse subjects so first Home -> Browse switch is instant
+  useEffect(() => {
+    if (!online) return;
+    const defaultScope = `subjects:null:${prefs.year}:null::1`;
+    if (catalogueCache.current.has(defaultScope)) return;
+    const controller = new AbortController();
+    let active = true;
+    const task = InteractionManager.runAfterInteractions(() => {
+      const [semA, semB] = yearSemesters(prefs.year);
+      Promise.all([
+        apiGet<CataloguePage<Subject>>(`/api/subjects?page=1&limit=20&semester=${semA}`, controller.signal),
+        apiGet<CataloguePage<Subject>>(`/api/subjects?page=1&limit=20&semester=${semB}`, controller.signal)
+      ])
+        .then(([resA, resB]) => {
+          if (!active) return;
+          const seen = new Set<string>();
+          const merged = [...resA.items, ...resB.items].filter((item) => {
+            if (seen.has(item._id)) return false;
+            seen.add(item._id);
+            return true;
+          });
+          cacheResult(defaultScope, { items: merged, total: Math.max(resA.total, resB.total) });
+        })
+        .catch(() => {});
+    });
+    return () => {
+      active = false;
+      task.cancel();
+      controller.abort();
+    };
+  }, [online, prefs.year, cacheResult]);
+
+  // Browse / Section catalogue fetch (supports year-scoped dual semesters + in-memory cache)
   useEffect(() => {
     if (!isBrowseTab || isDashboard || !online) return;
+    const forceRefresh = revision !== lastHandledRevision.current;
+    if (!forceRefresh) {
+      const cached = catalogueCache.current.get(scope);
+      if (cached) {
+        setRemote({ scope, items: cached.items, total: cached.total });
+        setLoading(false);
+        setNotice('');
+        return;
+      }
+    }
+    lastHandledRevision.current = revision;
+
     const controller = new AbortController();
     let active = true;
     setLoading(true);
@@ -235,7 +291,10 @@ function LibraryContent({
 
     load()
       .then((data) => {
-        if (active) setRemote({ scope, items: data.items, total: data.total });
+        if (!active) return;
+        const entry = { items: data.items, total: data.total };
+        cacheResult(scope, entry);
+        setRemote({ scope, ...entry });
       })
       .catch(() => {
         if (active) {
@@ -251,7 +310,7 @@ function LibraryContent({
       active = false;
       controller.abort();
     };
-  }, [isBrowseTab, isDashboard, subject, online, page, search, revision, scope, section, browseYear, semester, materialsView]);
+  }, [isBrowseTab, isDashboard, subject, online, page, search, revision, scope, section, browseYear, semester, materialsView, cacheResult]);
 
   useEffect(() => {
     if (!online && isBrowseTab) setTab('downloads');
@@ -295,34 +354,40 @@ function LibraryContent({
       const next = nextKey as TabKey;
       expand();
       if (!online && (next === 'home' || next === 'search')) {
-        setTab('downloads');
+        startTransition(() => {
+          setTab('downloads');
+        });
         setNotice('You are offline. Showing your Library.');
         return;
       }
-      setTab(next);
-      if (next === 'home') {
-        setSubject(null);
-        setSection(null);
-        setSearch('');
-        setQuery('');
-        setPage(1);
-      } else if (next === 'search') {
-        setSubject(null);
-        setSection(null);
-        setBrowseYear(prefs.year);
-        setSemester(null);
-        setSearch('');
-        setQuery('');
-        setPage(1);
-        setTimeout(() => searchInputRef.current?.focus(), 140);
-      } else if (next === 'downloads') {
-        void refresh().catch(() => setNotice('Could not refresh Library.'));
-      }
+      startTransition(() => {
+        setTab(next);
+        if (next === 'home') {
+          setSubject(null);
+          setSection(null);
+          setSearch('');
+          setQuery('');
+          setPage(1);
+        } else if (next === 'search') {
+          const targetScope = `subjects:null:${prefs.year}:null::1`;
+          const cached = catalogueCache.current.get(targetScope);
+          if (cached) setRemote({ scope: targetScope, ...cached });
+          setSubject(null);
+          setSection(null);
+          setBrowseYear(prefs.year);
+          setSemester(null);
+          setSearch('');
+          setQuery('');
+          setPage(1);
+        } else if (next === 'downloads') {
+          void refresh().catch(() => setNotice('Could not refresh Library.'));
+        }
+      });
     },
     [online, expand, refresh, prefs.year]
   );
 
-  async function run(action: () => Promise<void>) {
+  const run = useCallback(async (action: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
     setFraction(0);
@@ -340,9 +405,9 @@ function LibraryContent({
     } finally {
       if (alive.current) setBusy(false);
     }
-  }
+  }, [busy]);
 
-  function open(input: Material) {
+  const open = useCallback((input: Material) => {
     if (!owner) {
       onSignIn();
       return;
@@ -354,8 +419,9 @@ function LibraryContent({
       });
       if (alive.current) setReader({ material, path });
     });
-  }
-  const save = (input: Material) => {
+  }, [owner, onSignIn, run, online]);
+
+  const save = useCallback((input: Material) => {
     if (!owner) {
       onSignIn();
       return;
@@ -367,9 +433,9 @@ function LibraryContent({
       await refresh();
       if (alive.current) setNotice('Saved in Library → Downloaded. You can read it offline.');
     });
-  };
+  }, [owner, onSignIn, run, refresh]);
 
-  const remove = (material: ReadableMaterial) =>
+  const remove = useCallback((material: ReadableMaterial) =>
     Alert.alert('Remove download?', 'You can download it again when online.', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -381,7 +447,7 @@ function LibraryContent({
             await refresh();
           })
       }
-    ]);
+    ]), [owner, run, refresh]);
 
   function signOut() {
     Alert.alert('Sign out?', 'Your offline PDFs and saved reading data on this phone will be removed.', [
@@ -411,7 +477,21 @@ function LibraryContent({
   const libraryRecords = libTab === 'saved' ? savedDocs : local;
   const records: (Subject | Material | LocalDocument)[] =
     tab === 'downloads' ? libraryRecords : remote.scope === scope ? remote.items : [];
-  const totalSavedBytes = local.reduce((sum, item) => sum + item.material.size, 0);
+  const isFetchingScope = isBrowseTab && !isDashboard && online && (loading || remote.scope !== scope);
+  const storedKeys = useMemo(
+    () => new Set(local.map((value) => `${value.material._id}:${value.material.contentHash}`)),
+    [local]
+  );
+  const handleSelectSubject = useCallback((value: Subject) => {
+    setSubject(value);
+    setQuery('');
+    setSearch('');
+    setPage(1);
+  }, []);
+  const totalSavedBytes = useMemo(
+    () => local.reduce((sum, item) => sum + item.material.size, 0),
+    [local]
+  );
   const firstName = accountName.trim().split(' ')[0] || 'Student';
   const activeSems = browseYear === 'all' ? [1, 2, 3, 4, 5, 6, 7, 8] : yearSemesters(browseYear);
 
@@ -715,7 +795,6 @@ function LibraryContent({
           </View>
 
           <TextInput
-            ref={searchInputRef}
             accessibilityLabel={materialsView ? 'Search material titles' : 'Search subjects'}
             placeholder={materialsView ? 'Search material titles' : 'Search subjects by name or code'}
             placeholderTextColor={palette.faint}
@@ -1001,26 +1080,37 @@ function LibraryContent({
 
           <ProjectLinks theme={prefs.theme} />
         </Animated.ScrollView>
-      ) : (
+      ) : null}
+
+      <Animated.ScrollView
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
+        contentContainerStyle={s.list}
+        style={{ flex: 1, display: isDashboard ? 'flex' : 'none' }}
+      >
+        {renderDashboardHeader()}
+      </Animated.ScrollView>
+
+      {tab !== 'profile' && (
         <Animated.FlatList<Subject | Material | LocalDocument>
           data={isDashboard ? [] : records}
           onScroll={scrollHandler}
           scrollEventThrottle={16}
           removeClippedSubviews
-          initialNumToRender={10}
-          maxToRenderPerBatch={10}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
           windowSize={5}
           updateCellsBatchingPeriod={50}
           keyExtractor={(item) =>
             'material' in item ? `${item.material._id}:${item.material.contentHash}` : item._id
           }
           contentContainerStyle={s.list}
-          ListHeaderComponent={isDashboard ? renderDashboardHeader() : null}
+          style={{ flex: 1, display: isDashboard ? 'none' : 'flex' }}
           ListEmptyComponent={
             isDashboard ? null : (
               <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line }]}>
                 <Text style={[s.muted, { color: palette.muted, textAlign: 'center' }]}>
-                  {loading
+                  {isFetchingScope
                     ? 'Loading…'
                     : tab === 'downloads'
                       ? libTab === 'saved'
@@ -1062,89 +1152,34 @@ function LibraryContent({
           }
           renderItem={({ item }) => {
             if (isBrowseTab && !materialsView) {
-              const value = item as Subject;
               return (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setSubject(value);
-                    setQuery('');
-                    setSearch('');
-                    setPage(1);
-                  }}
-                  style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
-                >
-                  <View style={s.itemRow}>
-                    <View style={[s.thumbBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
-                      <Text style={[s.thumbText, { color: palette.accentStrong }]}>SEM {value.semester}</Text>
-                    </View>
-                    <View style={s.grow}>
-                      <Text style={[s.cardTitle, { color: palette.text }]}>{value.name}</Text>
-                      <Text style={[s.muted, { color: palette.muted }]}>
-                        {value.code} · {value.syllabusVersion}
-                      </Text>
-                    </View>
-                    <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
-                  </View>
-                </Pressable>
+                <SubjectCard
+                  value={item as Subject}
+                  palette={palette}
+                  onSelect={handleSelectSubject}
+                />
               );
             }
 
             const localDoc = 'material' in item ? item : null;
             const material = localDoc ? localDoc.material : (item as Material);
-            const stored = local.some(
-              (value) =>
-                value.material._id === material._id && value.material.contentHash === material.contentHash
-            );
-            const badgeText = material.unit
-              ? `U${material.unit}`
-              : material.type.slice(0, 4).toUpperCase();
-
+            const stored = storedKeys.has(`${material._id}:${material.contentHash}`);
             return (
-              <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-                <View style={s.itemRow}>
-                  <View style={[s.thumbBadge, { backgroundColor: palette.cardAlt, borderColor: palette.line }]}>
-                    <Text style={[s.thumbText, { color: palette.muted }]}>{badgeText}</Text>
-                  </View>
-                  <View style={s.grow}>
-                    <Text style={[s.cardTitle, { color: palette.text }]}>{material.title}</Text>
-                    <Text style={[s.muted, { color: palette.muted }]}>
-                      {material.source} · {material.type} · {displaySize(material.size)}
-                      {material.pageCount ? ` · ${material.pageCount} pages` : ''}
-                      {localDoc && libTab === 'saved'
-                        ? ` · Page ${localDoc.page} · ${localDoc.bookmarkCount} ${localDoc.bookmarkCount === 1 ? 'mark' : 'marks'}`
-                        : ''}
-                    </Text>
-                  </View>
-                  {!owner && <Text style={{ fontSize: 15 }}>🔒</Text>}
-                </View>
-
-                <View style={s.row}>
-                  <Action
-                    label={owner ? 'Read PDF' : 'Log in to read'}
-                    theme={prefs.theme}
-                    disabled={busy}
-                    onPress={() => open(material)}
-                  />
-                  {tab === 'downloads' && libTab === 'downloaded' ? (
-                    <Action
-                      label="Remove"
-                      secondary
-                      theme={prefs.theme}
-                      disabled={busy}
-                      onPress={() => remove(readableMaterial(material))}
-                    />
-                  ) : (
-                    <Action
-                      label={stored ? 'Downloaded' : 'Download'}
-                      secondary
-                      theme={prefs.theme}
-                      disabled={busy || stored || !online}
-                      onPress={() => save(material)}
-                    />
-                  )}
-                </View>
-              </View>
+              <MaterialCard
+                material={material}
+                localDoc={localDoc}
+                stored={stored}
+                owner={owner}
+                online={online}
+                busy={busy}
+                showRemove={tab === 'downloads' && libTab === 'downloaded'}
+                showBookmarkStats={!!localDoc && libTab === 'saved'}
+                theme={prefs.theme}
+                palette={palette}
+                onOpen={open}
+                onSave={save}
+                onRemove={remove}
+              />
             );
           }}
         />
@@ -1154,7 +1189,119 @@ function LibraryContent({
     </SafeAreaView>
   );
 }
-function Chip({
+const SubjectCard = React.memo(function SubjectCard({
+  value,
+  palette,
+  onSelect
+}: {
+  value: Subject;
+  palette: ThemePalette;
+  onSelect: (value: Subject) => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => onSelect(value)}
+      style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
+    >
+      <View style={s.itemRow}>
+        <View style={[s.thumbBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+          <Text style={[s.thumbText, { color: palette.accentStrong }]}>SEM {value.semester}</Text>
+        </View>
+        <View style={s.grow}>
+          <Text style={[s.cardTitle, { color: palette.text }]}>{value.name}</Text>
+          <Text style={[s.muted, { color: palette.muted }]}>
+            {value.code} · {value.syllabusVersion}
+          </Text>
+        </View>
+        <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+      </View>
+    </Pressable>
+  );
+});
+
+const MaterialCard = React.memo(function MaterialCard({
+  material,
+  localDoc,
+  stored,
+  owner,
+  online,
+  busy,
+  showRemove,
+  showBookmarkStats,
+  theme,
+  palette,
+  onOpen,
+  onSave,
+  onRemove
+}: {
+  material: Material;
+  localDoc: LocalDocument | null;
+  stored: boolean;
+  owner: string;
+  online: boolean;
+  busy: boolean;
+  showRemove: boolean;
+  showBookmarkStats: boolean;
+  theme: UserPreferences['theme'];
+  palette: ThemePalette;
+  onOpen: (material: Material) => void;
+  onSave: (material: Material) => void;
+  onRemove: (material: ReadableMaterial) => void;
+}) {
+  const badgeText = material.unit
+    ? `U${material.unit}`
+    : material.type.slice(0, 4).toUpperCase();
+
+  return (
+    <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+      <View style={s.itemRow}>
+        <View style={[s.thumbBadge, { backgroundColor: palette.cardAlt, borderColor: palette.line }]}>
+          <Text style={[s.thumbText, { color: palette.muted }]}>{badgeText}</Text>
+        </View>
+        <View style={s.grow}>
+          <Text style={[s.cardTitle, { color: palette.text }]}>{material.title}</Text>
+          <Text style={[s.muted, { color: palette.muted }]}>
+            {material.source} · {material.type} · {displaySize(material.size)}
+            {material.pageCount ? ` · ${material.pageCount} pages` : ''}
+            {localDoc && showBookmarkStats
+              ? ` · Page ${localDoc.page} · ${localDoc.bookmarkCount} ${localDoc.bookmarkCount === 1 ? 'mark' : 'marks'}`
+              : ''}
+          </Text>
+        </View>
+        {!owner && <Text style={{ fontSize: 15 }}>🔒</Text>}
+      </View>
+
+      <View style={s.row}>
+        <Action
+          label={owner ? 'Read PDF' : 'Log in to read'}
+          theme={theme}
+          disabled={busy}
+          onPress={() => onOpen(material)}
+        />
+        {showRemove ? (
+          <Action
+            label="Remove"
+            secondary
+            theme={theme}
+            disabled={busy}
+            onPress={() => onRemove(readableMaterial(material))}
+          />
+        ) : (
+          <Action
+            label={stored ? 'Downloaded' : 'Download'}
+            secondary
+            theme={theme}
+            disabled={busy || stored || !online}
+            onPress={() => onSave(material)}
+          />
+        )}
+      </View>
+    </View>
+  );
+});
+
+const Chip = React.memo(function Chip({
   label,
   active,
   palette,
@@ -1181,7 +1328,7 @@ function Chip({
       <Text style={[s.chipText, { color: active ? palette.inkText : palette.muted }]}>{label}</Text>
     </Pressable>
   );
-}
+});
 
 const s = StyleSheet.create({
   root: { flex: 1 },
