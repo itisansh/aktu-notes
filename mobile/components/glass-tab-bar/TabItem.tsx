@@ -1,19 +1,18 @@
 import React from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '../Typography';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
+import type { ThemeMode } from '../../services/theme';
 
 export type BuiltinTabIcon = 'home' | 'search' | 'library' | 'profile';
 
 export interface GlassTabConfig {
   key: string;
   label: string;
-  icon?: BuiltinTabIcon;
+  icon: BuiltinTabIcon;
   avatarText?: string;
-  avatarUri?: string;
   accessibilityLabel?: string;
-  renderIcon?: (props: { active: boolean; color: string; size: number }) => React.ReactNode;
 }
 
 interface TabItemProps {
@@ -25,15 +24,16 @@ interface TabItemProps {
   targetPos: SharedValue<number>;
   pressProgress: SharedValue<number>;
   collapseProgress: SharedValue<number>;
+  theme: ThemeMode;
 }
 
-function TabVector({ name, color, active }: { name: BuiltinTabIcon; color: string; active: boolean }) {
+function TabVector({ name, color, active, cutout }: { name: BuiltinTabIcon; color: string; active: boolean; cutout: string }) {
   if (name === 'home') {
     return (
       <View style={iconStyles.box}>
         <View style={[iconStyles.roof, { borderBottomColor: color }]} />
         <View style={[iconStyles.houseBody, { backgroundColor: active ? color : 'transparent', borderColor: color }]}>
-          <View style={[iconStyles.door, { backgroundColor: active ? '#FFFFFF' : color }]} />
+          <View style={[iconStyles.door, { backgroundColor: active ? cutout : color }]} />
         </View>
       </View>
     );
@@ -50,7 +50,7 @@ function TabVector({ name, color, active }: { name: BuiltinTabIcon; color: strin
     <View style={iconStyles.box}>
       <View style={[iconStyles.bookTop, { borderColor: color }]} />
       <View style={[iconStyles.bookMain, { backgroundColor: active ? color : 'transparent', borderColor: color }]}>
-        <View style={[iconStyles.bookLine, { backgroundColor: active ? '#FFFFFF' : color }]} />
+        <View style={[iconStyles.bookLine, { backgroundColor: active ? cutout : color }]} />
       </View>
     </View>
   );
@@ -64,8 +64,11 @@ export const TabItem = React.memo(function TabItem({
   indicatorPos,
   targetPos,
   pressProgress,
-  collapseProgress
+  collapseProgress,
+  theme
 }: TabItemProps) {
+  const isDark = theme === 'dark';
+
   const containerStyle = useAnimatedStyle(() => {
     const dist = Math.abs(indicatorPos.value - index);
     const proximity = Math.max(0, Math.min(1, 1 - dist / 0.8));
@@ -77,7 +80,7 @@ export const TabItem = React.memo(function TabItem({
     const holdLens = 1 + proximity * 0.25 * pressProgress.value;
 
     return {
-      opacity: interpolate(proximity + (active ? 0.5 : 0) + pressProgress.value * proximity, [0, 1], [0.6, 1], Extrapolation.CLAMP),
+      opacity: interpolate(proximity + (active ? 0.55 : 0) + pressProgress.value * proximity, [0, 1], [0.68, 1], Extrapolation.CLAMP),
       transform: [{ scale: collapseIconScale * activeLift * travelLens * holdLens }]
     };
   });
@@ -89,7 +92,13 @@ export const TabItem = React.memo(function TabItem({
     return { opacity, maxHeight, transform: [{ translateY }] };
   });
 
-  const color = active ? '#17191C' : '#6B7280';
+  const iconColor = active
+    ? (isDark ? '#FFFFFF' : '#0F1115')
+    : (isDark ? 'rgba(255, 255, 255, 0.62)' : '#5B6470');
+  const labelColor = active
+    ? (isDark ? '#FFFFFF' : '#0F1115')
+    : (isDark ? 'rgba(255, 255, 255, 0.62)' : '#5B6470');
+  const cutoutColor = isDark ? '#1B1C20' : '#E8EAED';
 
   return (
     <View
@@ -103,20 +112,22 @@ export const TabItem = React.memo(function TabItem({
       style={styles.slot}
     >
       <Animated.View style={[styles.content, containerStyle]}>
-        {item.avatarUri ? (
-          <Image source={{ uri: item.avatarUri }} style={[styles.avatarImg, active && styles.avatarActive]} />
-        ) : item.avatarText || item.icon === 'profile' ? (
-          <View style={[styles.avatarCircle, active && styles.avatarActive]}>
-            <Text style={styles.avatarText}>{(item.avatarText || item.label[0] || 'U').toUpperCase()}</Text>
+        {item.icon === 'profile' ? (
+          <View style={[styles.avatarCircle, active && (isDark ? styles.avatarActiveDark : styles.avatarActiveLight)]}>
+            <Text style={styles.avatarText}>{(item.avatarText || item.label[0] || 'A').toUpperCase()}</Text>
           </View>
-        ) : item.renderIcon ? (
-          item.renderIcon({ active, color, size: 24 })
         ) : (
-          <TabVector name={item.icon ?? 'home'} color={color} active={active} />
+          <TabVector name={item.icon} color={iconColor} active={active} cutout={cutoutColor} />
         )}
 
         <Animated.View style={[styles.labelWrap, labelStyle]}>
-          <Text numberOfLines={1} style={[styles.label, active ? styles.labelActive : styles.labelInactive]}>
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.label,
+              { color: labelColor, fontWeight: active ? '700' : '500' }
+            ]}
+          >
             {item.label}
           </Text>
         </Animated.View>
@@ -142,16 +153,8 @@ const styles = StyleSheet.create({
     alignItems: 'center'
   },
   label: {
-    fontSize: 12,
+    fontSize: 11.5,
     lineHeight: 15
-  },
-  labelInactive: {
-    color: '#D1D5DB',
-    fontWeight: '400'
-  },
-  labelActive: {
-    color: '#FFFFFF',
-    fontWeight: '700'
   },
   avatarCircle: {
     width: 24,
@@ -163,14 +166,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  avatarImg: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.75)'
+  avatarActiveLight: {
+    borderColor: '#0F1115',
+    borderWidth: 2
   },
-  avatarActive: {
+  avatarActiveDark: {
     borderColor: '#FFFFFF',
     borderWidth: 2
   },

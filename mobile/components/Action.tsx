@@ -1,8 +1,55 @@
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { Text } from './Typography';
+import { getTheme } from '../services/theme';
+import type { ThemeMode } from '../services/theme';
 
-export default function Action({ label, onPress, disabled = false, secondary = false }: { label: string; onPress: () => void; disabled?: boolean; secondary?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[s.button, secondary && s.secondary, disabled && s.disabled]}><Text style={[s.label, secondary && s.dark]}>{label}</Text></Pressable>;
+export default function Action({
+  label,
+  onPress,
+  disabled = false,
+  secondary = false,
+  theme = 'light'
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  secondary?: boolean;
+  theme?: ThemeMode;
+}) {
+  const palette = getTheme(theme);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.button,
+        { backgroundColor: secondary ? palette.cardAlt : palette.ink },
+        secondary && { borderWidth: 1, borderColor: palette.lineSoft },
+        pressed && !disabled && { opacity: 0.78 },
+        disabled && s.disabled
+      ]}
+    >
+      <Text style={[s.label, { color: secondary ? palette.text : palette.inkText }]}>{label}</Text>
+    </Pressable>
+  );
 }
-const s = StyleSheet.create({ button: { backgroundColor: '#17191C', minHeight: 44, paddingHorizontal: 15, paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }, secondary: { backgroundColor: '#E8EBEF' }, disabled: { opacity: .45 }, label: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 }, dark: { color: '#17191C' } });
+
+const s = StyleSheet.create({
+  button: {
+    minHeight: 44,
+    paddingHorizontal: 15,
+    paddingVertical: 11,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  disabled: {
+    opacity: 0.45
+  },
+  label: {
+    fontWeight: '700',
+    fontSize: 14
+  }
+});

@@ -44,5 +44,5 @@ export function useTabBarScroll() {
     }
   });
 
-  return { scrollHandler, scrollY, collapseProgress, expand };
+  return { scrollHandler, expand };
 }

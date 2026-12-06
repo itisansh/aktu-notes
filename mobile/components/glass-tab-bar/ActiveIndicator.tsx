@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
+import type { ThemeMode } from '../../services/theme';
 
 export const BAR_HORIZONTAL_PADDING = 6;
 export const COLLAPSE_WIDTH_RATIO = 0.72;
@@ -12,21 +13,21 @@ interface ActiveIndicatorProps {
   tabCount: number;
   expandedInnerWidth: SharedValue<number>;
   indicatorPos: SharedValue<number>;
-  targetPos: SharedValue<number>;
   pressProgress: SharedValue<number>;
   collapseProgress: SharedValue<number>;
-  dragSpeed: SharedValue<number>;
+  theme: ThemeMode;
 }
 
 export const ActiveIndicator = React.memo(function ActiveIndicator({
   tabCount,
   expandedInnerWidth,
   indicatorPos,
-  targetPos,
   pressProgress,
   collapseProgress,
-  dragSpeed
+  theme
 }: ActiveIndicatorProps) {
+  const isDark = theme === 'dark';
+
   const containerStyle = useAnimatedStyle(() => {
     const barInnerW = interpolate(
       collapseProgress.value,
@@ -50,11 +51,8 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
     );
 
     const centerX = BAR_HORIZONTAL_PADDING + (indicatorPos.value + 0.5) * slotW;
-
-    // Removed the "liquid" scaleX/scaleY stretch: it re-computed
-    // on every drag frame and made the capsule wobble / lag.
-    // A plain spring on position is enough.
-    const pressScale = interpolate(pressProgress.value, [0, 1], [1, 1.12], Extrapolation.CLAMP);
+    const pressScale = interpolate(pressProgress.value, [0, 1], [1, 1.16], Extrapolation.CLAMP);
+    const liftY = interpolate(pressProgress.value, [0, 1], [0, -4], Extrapolation.CLAMP);
 
     return {
       width: capsuleW,
@@ -62,6 +60,7 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
       borderRadius: capsuleH / 2,
       transform: [
         { translateX: centerX - capsuleW / 2 },
+        { translateY: liftY },
         { scaleX: pressScale },
         { scaleY: pressScale }
       ]
@@ -72,17 +71,40 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
     opacity: interpolate(pressProgress.value, [0, 1], [0.45, 1], Extrapolation.CLAMP)
   }));
 
-  const frostOverlayStyle = useAnimatedStyle(() => ({
-    backgroundColor: `rgba(255, 255, 255, ${interpolate(pressProgress.value, [0, 1], [0.18, 0.28], Extrapolation.CLAMP).toFixed(3)})`
-  }));
+  const frostOverlayStyle = useAnimatedStyle(() => {
+    const alpha = interpolate(
+      pressProgress.value,
+      [0, 1],
+      [isDark ? 0.18 : 0.85, isDark ? 0.28 : 0.96],
+      Extrapolation.CLAMP
+    ).toFixed(3);
+    return {
+      backgroundColor: isDark ? `rgba(255, 255, 255, ${alpha})` : `rgba(232, 234, 237, ${alpha})`
+    };
+  });
 
   return (
     <Animated.View pointerEvents="none" style={[styles.capsule, containerStyle]}>
-      <View style={styles.clip}>
+      <View
+        style={[
+          styles.clip,
+          { borderColor: isDark ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.9)' }
+        ]}
+      >
         <Animated.View style={[StyleSheet.absoluteFill, frostOverlayStyle]} />
         <Animated.View style={[StyleSheet.absoluteFill, rimStyle]}>
-          <View style={styles.rimBorder} />
-          <View style={styles.topGlare} />
+          <View
+            style={[
+              styles.rimBorder,
+              { backgroundColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,17,21,0.03)' }
+            ]}
+          />
+          <View
+            style={[
+              styles.topGlare,
+              { backgroundColor: isDark ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.95)' }
+            ]}
+          />
         </Animated.View>
       </View>
     </Animated.View>
@@ -95,22 +117,20 @@ const styles = StyleSheet.create({
     left: 0,
     top: 6,
     zIndex: 0,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.24,
-    shadowRadius: 12,
-    elevation: 6
+    shadowColor: '#0F1115',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 4
   },
   clip: {
     flex: 1,
     borderRadius: 999,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)'
+    borderWidth: 1
   },
   rimBorder: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255,255,255,0.14)',
     opacity: 0.5
   },
   topGlare: {
@@ -119,7 +139,6 @@ const styles = StyleSheet.create({
     left: 10,
     right: 10,
     height: 1.5,
-    borderRadius: 1,
-    backgroundColor: 'rgba(255,255,255,0.55)'
+    borderRadius: 1
   }
 });

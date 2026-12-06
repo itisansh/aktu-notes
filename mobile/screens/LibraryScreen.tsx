@@ -1,5 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  BackHandler,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View
+} from 'react-native';
 import { Text, TextInput } from '../components/Typography';
 import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,13 +21,40 @@ import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
 import { displaySize, LibraryError, readableMaterial } from '../services/types';
 import type { CataloguePage, LocalDocument, Material, ReadableMaterial, Subject } from '../services/types';
-
-import StudyDashboard from '../components/StudyDashboard';
-import * as SecureStore from 'expo-secure-store';
+import type { UserPreferences } from '../services/preferences';
+import { getTheme, YEAR_LABELS, YEAR_SEMESTER_RANGE, yearSemesters } from '../services/theme';
+import type { AcademicYear, ThemePalette } from '../services/theme';
 
 type TabKey = 'home' | 'search' | 'downloads' | 'profile';
+type LibraryViewTab = 'saved' | 'downloaded';
+type MaterialSection = 'notes' | 'handwritten' | 'pyq' | 'syllabus';
 
-export default function LibraryScreen(props: { owner: string; name: string; online: boolean; onSignIn: () => void; onSignOut: () => Promise<void> }) {
+type HomeSearchHit =
+  | { kind: 'subject'; item: Subject }
+  | { kind: 'material'; item: Material };
+
+const SECTION_META: Record<
+  MaterialSection,
+  { title: string; icon: string; colorKey: 'accent' | 'green' | 'blue' | 'purple'; copy: string }
+> = {
+  notes: { title: 'Notes', icon: '▤', colorKey: 'accent', copy: 'Organised by year and semester.' },
+  pyq: { title: 'AKTU PYQs', icon: '?', colorKey: 'green', copy: 'Previous year papers for exam practice.' },
+  handwritten: { title: 'Handwritten', icon: '✎', colorKey: 'blue', copy: 'Student notes, ready for revision.' },
+  syllabus: { title: 'Syllabus', icon: '≡', colorKey: 'purple', copy: 'Know what to study, subject by subject.' }
+};
+
+export default function LibraryScreen(props: {
+  owner: string;
+  accountName: string;
+  accountEmail: string;
+  online: boolean;
+  prefs: UserPreferences;
+  onUpdatePref: <K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => void;
+  externalNotice: string;
+  onClearExternalNotice: () => void;
+  onSignIn: () => void;
+  onSignOut: () => Promise<void>;
+}) {
   return (
     <TabBarProvider>
       <LibraryContent {...props} />
@@ -27,151 +62,1247 @@ export default function LibraryScreen(props: { owner: string; name: string; onli
   );
 }
 
-function LibraryContent({ owner, name, online, onSignIn, onSignOut }: { owner: string; name: string; online: boolean; onSignIn: () => void; onSignOut: () => Promise<void> }) {
-  const [tab, setTab] = useState<TabKey>(online ? 'home' : 'downloads');
+function LibraryContent({
+  owner,
+  accountName,
+  accountEmail,
+  online,
+  prefs,
+  onUpdatePref,
+  externalNotice,
+  onClearExternalNotice,
+  onSignIn,
+  onSignOut
+}: {
+  owner: string;
+  accountName: string;
+  accountEmail: string;
+  online: boolean;
+  prefs: UserPreferences;
+  onUpdatePref: <K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => void;
+  externalNotice: string;
+  onClearExternalNotice: () => void;
+  onSignIn: () => void;
+  onSignOut: () => Promise<void>;
+}) {
+  const palette = getTheme(prefs.theme);
   const openInfo = useProjectInfo();
-  const [section, setSection] = useState<'notes' | 'handwritten' | 'pyq' | 'syllabus' | null>(null);
-  const [year, setYear] = useState(3);
-  const yearSelectionRevision = useRef(0);
-  const yearKey = `aktu-year-${owner || 'guest'}`;
-  useEffect(() => { let active = true; const revision = yearSelectionRevision.current; void SecureStore.getItemAsync(yearKey).then(value => { if (active && revision === yearSelectionRevision.current && value && /^[1-4]$/.test(value)) setYear(Number(value)); }).catch(() => {}); return () => { active = false; }; }, [yearKey]);
-  const chooseYear = (value: number) => { yearSelectionRevision.current += 1; setYear(value); setSemester(null); setPage(1); void SecureStore.setItemAsync(yearKey, String(value)).catch(() => setNotice('Year changed for this session. Could not save your preference.')); };
+  const [tab, setTab] = useState<TabKey>(online ? 'home' : 'downloads');
+  const [libTab, setLibTab] = useState<LibraryViewTab>('downloaded');
+  const [section, setSection] = useState<MaterialSection | null>(null);
+  const [browseYear, setBrowseYear] = useState<AcademicYear | 'all'>(prefs.year);
   const [semester, setSemester] = useState<number | null>(null);
   const [subject, setSubject] = useState<Subject | null>(null);
-  const [query, setQuery] = useState(''); const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1); const [revision, setRevision] = useState(0);
-  const [remote, setRemote] = useState<{ scope: string; items: (Subject | Material)[]; total: number }>({ scope: '', items: [], total: 0 });
+  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState('');
+  const [homeQuery, setHomeQuery] = useState('');
+  const [homeHits, setHomeHits] = useState<HomeSearchHit[]>([]);
+  const [homeSearching, setHomeSearching] = useState(false);
+  const [page, setPage] = useState(1);
+  const [revision, setRevision] = useState(0);
+  const [remote, setRemote] = useState<{ scope: string; items: (Subject | Material)[]; total: number }>({
+    scope: '',
+    items: [],
+    total: 0
+  });
   const [recent, setRecent] = useState<LocalDocument[]>([]);
   const [local, setLocal] = useState<LocalDocument[]>([]);
-  const [busy, setBusy] = useState(false); const [loading, setLoading] = useState(false);
-  const [fraction, setFraction] = useState(0); const [notice, setNotice] = useState('');
+  const [savedDocs, setSavedDocs] = useState<LocalDocument[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [fraction, setFraction] = useState(0);
+  const [notice, setNotice] = useState('');
   const [reader, setReader] = useState<{ material: ReadableMaterial; path: string } | null>(null);
   const alive = useRef(true);
   const searchInputRef = useRef<import('react-native').TextInput>(null);
   const { scrollHandler, expand } = useTabBarScroll();
+
   const isBrowseTab = tab === 'home' || tab === 'search';
   const materialsView = !!subject || !!section;
   const isDashboard = tab === 'home' && !section && !subject && !search;
-  const scope = `${subject?._id || 'subjects'}:${section}:${year}:${semester}:${search}:${page}`;
-  const refresh = useCallback(async () => { const [items, history] = owner ? await Promise.all([(await downloads()).list(owner), (await libraryStore()).list(owner)]) : [[], []]; if (alive.current) { setLocal(items); setRecent(history.filter(item => item.lastRead > 0).slice(0, 6)); } }, [owner]);
-  useEffect(() => { alive.current = true; void refresh().catch(() => setNotice('Could not load Downloads. Please try again.')); return () => { alive.current = false; if (owner) void downloads().then(manager => manager.cancel(owner)).catch(() => {}); }; }, [owner, refresh]);
+  const scope = `${subject?._id || 'subjects'}:${section}:${browseYear}:${semester}:${search}:${page}`;
+
   useEffect(() => {
-    if (!isBrowseTab || !online) return;
-    const controller = new AbortController(); let active = true; setLoading(true); setNotice('');
-    const params = new URLSearchParams({ page: String(page), limit: '20' });
-    if (subject) params.set('subjectId', subject._id);
-    if (search) params.set('q', search);
-    if (section) params.set('type', section);
-    if (semester) params.set('semester', String(semester));
-    if (!subject) params.set('year', String(year));
-    apiGet<CataloguePage<Subject | Material>>(`/api/${materialsView ? 'materials' : 'subjects'}?${params}`, controller.signal)
-      .then(data => { if (active) setRemote({ scope, items: data.items, total: data.total }); })
-      .catch(() => { if (active) { setRemote({ scope, items: [], total: 0 }); setNotice('Could not reach the library. Your Downloads still work offline.'); } })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; controller.abort(); };
-  }, [isBrowseTab, subject, online, page, search, revision, scope, section, semester, year, materialsView]);
-  useEffect(() => { if (!online && isBrowseTab) setTab('downloads'); }, [online, isBrowseTab]);
+    if (externalNotice) {
+      setNotice(externalNotice);
+      onClearExternalNotice();
+    }
+  }, [externalNotice, onClearExternalNotice]);
+
+  const refresh = useCallback(async () => {
+    const [downloaded, saved, history] = owner
+      ? await Promise.all([
+          (await downloads()).list(owner),
+          (await libraryStore()).list(owner, 'saved'),
+          (await libraryStore()).list(owner)
+        ])
+      : [[], [], []];
+    if (alive.current) {
+      setLocal(downloaded);
+      setSavedDocs(saved);
+      setRecent(history.filter((item) => item.lastRead > 0).slice(0, 6));
+    }
+  }, [owner]);
   useEffect(() => {
-    const listener = BackHandler.addEventListener('hardwareBackPress', () => { if (reader) return false; if (isBrowseTab && (subject || section)) { setSubject(null); setSection(null); setPage(1); setSearch(''); setQuery(''); return true; } return false; });
-    return () => listener.remove();
-  }, [reader, isBrowseTab, subject, section]);
-  const tabs: GlassTabConfig[] = useMemo(() => [
-    { key: 'home', label: 'Home', icon: 'home' },
-    { key: 'search', label: 'Browse', icon: 'search' },
-    { key: 'downloads', label: 'Library', icon: 'library' },
-    { key: 'profile', label: 'Profile', icon: 'profile', avatarText: name.trim()[0] || 'A' }
-  ], [name]);
-  const handleTabSelect = useCallback((nextKey: string) => {
-    const next = nextKey as TabKey;
-    expand();
-    if (!online && (next === 'home' || next === 'search')) {
-      setTab('downloads');
-      setNotice('You are offline. Showing your saved Downloads.');
+    alive.current = true;
+    void refresh().catch(() => setNotice('Could not load Library. Please try again.'));
+    return () => {
+      alive.current = false;
+      if (owner) {
+        void downloads()
+          .then((manager) => manager.cancel(owner))
+          .catch(() => {});
+      }
+    };
+  }, [owner, refresh]);
+
+  // Live Home search across subjects and materials
+  useEffect(() => {
+    const trimmed = homeQuery.trim();
+    if (!isDashboard || !online || !trimmed) {
+      setHomeHits([]);
+      setHomeSearching(false);
       return;
     }
-    setTab(next);
-    if (next === 'home') { setSubject(null); setSection(null); setSearch(''); setQuery(''); setPage(1); }
-    if (next === 'downloads') {
-      void refresh().catch(() => setNotice('Could not refresh Downloads.'));
-    } else if (next === 'search') {
-      setTimeout(() => searchInputRef.current?.focus(), 120);
-    }
-  }, [online, expand, refresh]);
+    const controller = new AbortController();
+    let active = true;
+    setHomeSearching(true);
+    const timer = setTimeout(() => {
+      const q = new URLSearchParams({ q: trimmed, limit: '4' });
+      Promise.all([
+        apiGet<CataloguePage<Subject>>(`/api/subjects?${q}`, controller.signal),
+        apiGet<CataloguePage<Material>>(`/api/materials?${q}`, controller.signal)
+      ])
+        .then(([subjRes, matRes]) => {
+          if (!active) return;
+          const hits: HomeSearchHit[] = [
+            ...subjRes.items.map((item) => ({ kind: 'subject' as const, item })),
+            ...matRes.items.map((item) => ({ kind: 'material' as const, item }))
+          ].slice(0, 6);
+          setHomeHits(hits);
+        })
+        .catch(() => {
+          if (active) setHomeHits([]);
+        })
+        .finally(() => {
+          if (active) setHomeSearching(false);
+        });
+    }, 240);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [homeQuery, isDashboard, online]);
+
+  // Browse / Section catalogue fetch (supports year-scoped dual semesters)
+  useEffect(() => {
+    if (!isBrowseTab || isDashboard || !online) return;
+    const controller = new AbortController();
+    let active = true;
+    setLoading(true);
+    setNotice('');
+
+    const resource = materialsView ? 'materials' : 'subjects';
+    const buildParams = (semValue?: number) => {
+      const params = new URLSearchParams({ page: String(page), limit: '20' });
+      if (subject) params.set('subjectId', subject._id);
+      if (search) params.set('q', search);
+      if (section) params.set('type', section);
+      if (semValue !== undefined) params.set('semester', String(semValue));
+      return params;
+    };
+
+    const load = async () => {
+      if (subject || semester !== null || browseYear === 'all') {
+        const semArg = subject ? undefined : semester ?? undefined;
+        return apiGet<CataloguePage<Subject | Material>>(`/api/${resource}?${buildParams(semArg)}`, controller.signal);
+      }
+      const [semA, semB] = yearSemesters(browseYear);
+      const [resA, resB] = await Promise.all([
+        apiGet<CataloguePage<Subject | Material>>(`/api/${resource}?${buildParams(semA)}`, controller.signal),
+        apiGet<CataloguePage<Subject | Material>>(`/api/${resource}?${buildParams(semB)}`, controller.signal)
+      ]);
+      const seen = new Set<string>();
+      const merged = [...resA.items, ...resB.items].filter((item) => {
+        if (seen.has(item._id)) return false;
+        seen.add(item._id);
+        return true;
+      });
+      return { items: merged, total: Math.max(resA.total, resB.total), page, limit: 20 };
+    };
+
+    load()
+      .then((data) => {
+        if (active) setRemote({ scope, items: data.items, total: data.total });
+      })
+      .catch(() => {
+        if (active) {
+          setRemote({ scope, items: [], total: 0 });
+          setNotice('Could not reach the library. Your downloaded PDFs still work offline.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [isBrowseTab, isDashboard, subject, online, page, search, revision, scope, section, browseYear, semester, materialsView]);
+
+  useEffect(() => {
+    if (!online && isBrowseTab) setTab('downloads');
+  }, [online, isBrowseTab]);
+
+  // Step-by-step Android hardware back navigation
+  useEffect(() => {
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (reader) return false;
+      if (isBrowseTab && subject) {
+        setSubject(null);
+        setPage(1);
+        setSearch('');
+        setQuery('');
+        return true;
+      }
+      if (isBrowseTab && section) {
+        setSection(null);
+        setPage(1);
+        setSearch('');
+        setQuery('');
+        return true;
+      }
+      return false;
+    });
+    return () => listener.remove();
+  }, [reader, isBrowseTab, subject, section]);
+
+  const tabs: GlassTabConfig[] = useMemo(
+    () => [
+      { key: 'home', label: 'Home', icon: 'home' },
+      { key: 'search', label: 'Browse', icon: 'search' },
+      { key: 'downloads', label: 'Library', icon: 'library' },
+      { key: 'profile', label: 'Profile', icon: 'profile', avatarText: accountName.trim()[0] || 'A' }
+    ],
+    [accountName]
+  );
+
+  const handleTabSelect = useCallback(
+    (nextKey: string) => {
+      const next = nextKey as TabKey;
+      expand();
+      if (!online && (next === 'home' || next === 'search')) {
+        setTab('downloads');
+        setNotice('You are offline. Showing your Library.');
+        return;
+      }
+      setTab(next);
+      if (next === 'home') {
+        setSubject(null);
+        setSection(null);
+        setSearch('');
+        setQuery('');
+        setPage(1);
+      } else if (next === 'search') {
+        setSubject(null);
+        setSection(null);
+        setBrowseYear(prefs.year);
+        setSemester(null);
+        setSearch('');
+        setQuery('');
+        setPage(1);
+        setTimeout(() => searchInputRef.current?.focus(), 140);
+      } else if (next === 'downloads') {
+        void refresh().catch(() => setNotice('Could not refresh Library.'));
+      }
+    },
+    [online, expand, refresh, prefs.year]
+  );
+
   async function run(action: () => Promise<void>) {
-    if (busy) return; setBusy(true); setFraction(0); setNotice('');
-    try { await action(); }
-    catch (error) { if (alive.current) setNotice(error instanceof ApiError || error instanceof LibraryError ? error.message : 'Something went wrong. Please try again.'); }
-    finally { if (alive.current) setBusy(false); }
+    if (busy) return;
+    setBusy(true);
+    setFraction(0);
+    setNotice('');
+    try {
+      await action();
+    } catch (error) {
+      if (alive.current) {
+        setNotice(
+          error instanceof ApiError || error instanceof LibraryError
+            ? error.message
+            : 'Something went wrong. Please try again.'
+        );
+      }
+    } finally {
+      if (alive.current) setBusy(false);
+    }
   }
+
   function open(input: Material) {
-    if (!owner) { onSignIn(); return; }
+    if (!owner) {
+      onSignIn();
+      return;
+    }
     void run(async () => {
       const material = readableMaterial(input);
-      const path = await (await downloads()).readable(owner, material, online, value => { if (alive.current) setFraction(value); });
+      const path = await (await downloads()).readable(owner, material, online, (value) => {
+        if (alive.current) setFraction(value);
+      });
       if (alive.current) setReader({ material, path });
     });
   }
-  const save = (input: Material) => { if (!owner) { onSignIn(); return; } void run(async () => { await (await downloads()).save(owner, readableMaterial(input), value => { if (alive.current) setFraction(value); }); await refresh(); if (alive.current) setNotice('Saved in Downloads. You can read it offline.'); }); };
-  const remove = (material: ReadableMaterial) => Alert.alert('Remove download?', 'You can download it again when online.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => void run(async () => { await (await downloads()).remove(owner, material); await refresh(); }) }]);
-  function signOut() { Alert.alert('Sign out?', 'Your offline PDFs and saved reading data on this phone will be removed.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out', onPress: () => void run(onSignOut) }]); }
-  const closeReader = useCallback(() => { setReader(null); void refresh().catch(() => {}); }, [refresh]);
-  if (reader) return <ReaderScreen owner={owner} material={reader.material} path={reader.path} online={online} onClose={closeReader} />;
-  const records: (Subject | Material | LocalDocument)[] = tab === 'downloads' ? local : remote.scope === scope ? remote.items : [];
-  const totalSavedBytes = local.reduce((sum, item) => sum + item.material.size, 0);
-  return <SafeAreaView edges={['top', 'left', 'right']} style={s.root}>
-    {!isDashboard && <View style={s.header}><View style={s.grow}><Text style={s.brand}>AKTU NOTES</Text><Text style={s.title}>{tab === 'home' ? `Namaste, ${name.split(' ')[0]}` : tab === 'profile' ? 'Profile' : tab === 'downloads' ? 'Library' : 'Browse'}</Text></View><Action label={owner ? "About" : "Log in"} secondary onPress={owner ? () => openInfo('about') : onSignIn} disabled={busy} /></View>}
-    {!online && <Text style={s.banner}>You’re offline. Downloaded PDFs are available in Library.</Text>}
-    {isBrowseTab && !isDashboard && <View style={s.searchBox}>
-      {(subject || section) && <Action label="Back to home" secondary disabled={busy} onPress={() => { setSubject(null); setSection(null); setTab('home'); setPage(1); setSearch(''); setQuery(''); }} />}
-      <Text style={s.heading}>{subject?.name || (section === 'pyq' ? 'AKTU PYQs' : section === 'syllabus' ? 'Syllabus' : section === 'handwritten' ? 'Handwritten notes' : section === 'notes' ? 'Notes' : tab === 'search' ? 'Search Library' : 'Your study space. Always free.')}</Text>
-      <TextInput ref={searchInputRef} accessibilityLabel={materialsView ? 'Search material titles' : 'Search subjects'} placeholder={materialsView ? 'Search material titles' : 'Search subjects by name or code'} value={query} onChangeText={setQuery} style={s.input} editable={!busy} returnKeyType="search" onSubmitEditing={() => { setPage(1); setSearch(query.trim()); }} />
-      {!isDashboard && <ScrollView horizontal showsHorizontalScrollIndicator={false}><View style={s.row}>{[null, year * 2 - 1, year * 2].map(value => <Action key={String(value)} label={value ? `Sem ${value}` : 'All semesters'} secondary={semester !== value} onPress={() => { setSemester(value); setPage(1); }} />)}</View></ScrollView>}
-      <View style={s.row}><Action label="Search" secondary disabled={busy || loading} onPress={() => { setPage(1); setSearch(query.trim()); setRevision(value => value + 1); }} /><Action label="Refresh" secondary disabled={busy || loading} onPress={() => setRevision(value => value + 1)} /></View>
-    </View>}
-    {busy && <View style={s.status}><ActivityIndicator /><Text style={s.muted}>{fraction > 0 ? `${Math.round(fraction * 100)}%` : 'Please wait…'}</Text><Action label="Cancel download" secondary onPress={() => void downloads().then(manager => manager.cancel(owner))} /></View>}
-    {!!notice && <Text accessibilityLiveRegion="polite" style={s.notice}>{notice}</Text>}
-    {loading && isBrowseTab && !isDashboard && <ActivityIndicator accessibilityLabel="Loading study materials" />}
-    {tab === 'profile' ? (
-      <Animated.ScrollView onScroll={scrollHandler} scrollEventThrottle={16} contentContainerStyle={s.profileBody}>
-        <View style={s.card}>
-          <Text style={s.cardTitle}>{owner ? name : 'Welcome, student'}</Text>
-          <Text style={s.muted}>{!owner ? 'Browse freely. Sign in to read and save PDFs.' : online ? 'Online · Full catalogue access' : 'Offline · Saved PDFs only'}</Text>
-          <Text style={s.muted}>{local.length} saved {local.length === 1 ? 'document' : 'documents'} · {displaySize(totalSavedBytes)} stored privately</Text>
-          <Action label={owner ? "Sign out" : "Log in / Create account"} secondary onPress={owner ? signOut : onSignIn} disabled={busy} />
-        </View>
-        <View style={s.card}><Text style={s.cardTitle}>Who made this app?</Text><Text style={s.muted}>Two third-year B.Tech students. One shared study space.</Text><Action label="Meet Ansh & Aditya" secondary onPress={() => openInfo('about')} /></View><ProjectLinks />
-      </Animated.ScrollView>
-    ) : (
-      <Animated.FlatList<Subject | Material | LocalDocument>
-        data={isDashboard ? [] : records}
-        onScroll={scrollHandler}
-        scrollEventThrottle={16}
-        // Lag fix (low-end Android): don't keep off-screen cards mounted,
-        // and render in small batches instead of all 20 at once.
-        removeClippedSubviews
-        initialNumToRender={10}
-        maxToRenderPerBatch={10}
-        windowSize={5}
-        updateCellsBatchingPeriod={50}
-        keyExtractor={item => 'material' in item ? `${item.material._id}:${item.material.contentHash}` : item._id}
-        contentContainerStyle={s.list}
-        ListHeaderComponent={isDashboard ? <StudyDashboard name={name} year={year} onYear={chooseYear} recent={recent} query={query} onQuery={setQuery} onSearch={() => { setPage(1); setSearch(query.trim()); }} onOpen={open} onSection={value => { setSection(value); setSubject(null); setPage(1); setSearch(''); setQuery(''); }} /> : null}
-        ListEmptyComponent={isDashboard ? null : <Text style={s.empty}>{loading ? 'Loading…' : tab === 'downloads' ? 'No downloads yet. Browse materials and tap Download to save them inside the app.' : 'No matching materials yet. Try another search or check back after notes are added.'}</Text>}
-        ListFooterComponent={isDashboard ? null : tab === 'downloads' ? <Text style={s.privateNote}>{displaySize(totalSavedBytes)} saved · Only inside this app</Text> : <View style={s.pagination}><Action label="Previous" secondary disabled={busy || loading || page === 1} onPress={() => setPage(value => value - 1)} /><Text style={s.muted}>Page {page}</Text><Action label="Next" secondary disabled={busy || loading || page * 20 >= remote.total} onPress={() => setPage(value => value + 1)} /></View>}
-        renderItem={({ item }) => {
-          if (isBrowseTab && !materialsView) {
-            const value = item as Subject;
-            return <View style={s.card}><Text style={s.cardTitle}>{value.name}</Text><Text style={s.muted}>{value.code} · Sem {value.semester} · {value.branches.join(', ')} · {value.syllabusVersion}</Text><Action label="View materials" disabled={busy} onPress={() => { setSubject(value); setQuery(''); setSearch(''); setPage(1); }} /></View>;
-          }
-          const material = 'material' in item ? item.material : item as Material;
-          const stored = local.some(value => value.material._id === material._id && value.material.contentHash === material.contentHash);
-          return <View style={s.card}><Text style={s.cardTitle}>{material.title}</Text><Text style={s.muted}>{material.source} · {material.type} · {displaySize(material.size)}{material.pageCount ? ` · ${material.pageCount} pages` : ''}</Text><View style={s.row}>
-            <Action label="Read PDF" disabled={busy} onPress={() => open(material)} /><Action label={tab === 'downloads' ? 'Remove download' : stored ? 'Downloaded' : 'Download'} secondary disabled={busy || (isBrowseTab && (stored || !online))} onPress={() => tab === 'downloads' ? remove(readableMaterial(material)) : save(material)} />
-          </View></View>;
-        }}
+  const save = (input: Material) => {
+    if (!owner) {
+      onSignIn();
+      return;
+    }
+    void run(async () => {
+      await (await downloads()).save(owner, readableMaterial(input), (value) => {
+        if (alive.current) setFraction(value);
+      });
+      await refresh();
+      if (alive.current) setNotice('Saved in Library → Downloaded. You can read it offline.');
+    });
+  };
+
+  const remove = (material: ReadableMaterial) =>
+    Alert.alert('Remove download?', 'You can download it again when online.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () =>
+          void run(async () => {
+            await (await downloads()).remove(owner, material);
+            await refresh();
+          })
+      }
+    ]);
+
+  function signOut() {
+    Alert.alert('Sign out?', 'Your offline PDFs and saved reading data on this phone will be removed.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', onPress: () => void run(onSignOut) }
+    ]);
+  }
+
+  const closeReader = useCallback(() => {
+    setReader(null);
+    void refresh().catch(() => {});
+  }, [refresh]);
+
+  if (reader) {
+    return (
+      <ReaderScreen
+        owner={owner}
+        material={reader.material}
+        path={reader.path}
+        online={online}
+        appTheme={prefs.theme}
+        onClose={closeReader}
       />
-    )}
-    <GlassTabBar tabs={tabs} activeKey={tab} onSelect={handleTabSelect} />
-  </SafeAreaView>;
+    );
+  }
+
+  const libraryRecords = libTab === 'saved' ? savedDocs : local;
+  const records: (Subject | Material | LocalDocument)[] =
+    tab === 'downloads' ? libraryRecords : remote.scope === scope ? remote.items : [];
+  const totalSavedBytes = local.reduce((sum, item) => sum + item.material.size, 0);
+  const firstName = accountName.trim().split(' ')[0] || 'Student';
+  const activeSems = browseYear === 'all' ? [1, 2, 3, 4, 5, 6, 7, 8] : yearSemesters(browseYear);
+
+  const openSection = (nextSection: MaterialSection) => {
+    setSection(nextSection);
+    setSubject(null);
+    setBrowseYear(prefs.year);
+    setSemester(null);
+    setPage(1);
+    setSearch('');
+    setQuery('');
+  };
+
+  const stepBack = () => {
+    if (subject) {
+      setSubject(null);
+      setPage(1);
+      setSearch('');
+      setQuery('');
+    } else if (section) {
+      setSection(null);
+      setPage(1);
+      setSearch('');
+      setQuery('');
+    }
+  };
+
+  const breadcrumbText = (() => {
+    const parts: string[] = [];
+    if (section) parts.push(SECTION_META[section].title);
+    else if (tab === 'search') parts.push('Browse');
+    if (browseYear !== 'all') parts.push(YEAR_LABELS[browseYear]);
+    if (subject) parts.push(subject.name);
+    return parts.join(' › ');
+  })();
+
+  const renderDashboardHeader = () => (
+    <View style={s.dashboard}>
+      <View>
+        <Text style={[s.greetSub, { color: palette.muted }]}>
+          Your notes and AKTU previous year papers — sorted like folders, nothing else in the way.
+        </Text>
+        <View style={s.ctxRow}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setTab('profile')}
+            style={[s.ctxChip, { backgroundColor: palette.ink }]}
+          >
+            <Text style={[s.ctxChipText, { color: palette.inkText }]}>{YEAR_LABELS[prefs.year]}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setTab('profile')}
+            style={[s.ctxChip, { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.line }]}
+          >
+            <Text style={[s.ctxChipText, { color: palette.text }]}>{YEAR_SEMESTER_RANGE[prefs.year]}</Text>
+          </Pressable>
+          {!owner && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onSignIn}
+              style={[s.ctxChip, { backgroundColor: palette.bannerBg, borderWidth: 1, borderColor: palette.bannerBorder }]}
+            >
+              <Text style={[s.ctxChipText, { color: palette.bannerText }]}>Guest · Tap to log in</Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+
+      <View style={[s.homeSearchBox, { backgroundColor: palette.card, borderColor: palette.line }]}>
+        <Text style={[s.searchGlyph, { color: palette.faint }]}>⌕</Text>
+        <TextInput
+          accessibilityLabel="Search subjects, notes, and PYQs"
+          placeholder="Search subjects, notes, PYQs…"
+          placeholderTextColor={palette.faint}
+          value={homeQuery}
+          onChangeText={setHomeQuery}
+          style={[s.homeSearchInput, { color: palette.text }]}
+          returnKeyType="search"
+          onSubmitEditing={() => {
+            if (!homeQuery.trim()) return;
+            setTab('search');
+            setSubject(null);
+            setSection(null);
+            setBrowseYear('all');
+            setSemester(null);
+            setQuery(homeQuery.trim());
+            setSearch(homeQuery.trim());
+            setPage(1);
+          }}
+        />
+        {homeQuery.length > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            onPress={() => setHomeQuery('')}
+            style={s.clearBtn}
+          >
+            <Text style={{ color: palette.muted, fontWeight: '700' }}>×</Text>
+          </Pressable>
+        )}
+      </View>
+
+      {homeQuery.trim().length > 0 && (
+        <View style={s.searchHitsWrap}>
+          {homeSearching ? (
+            <ActivityIndicator color={palette.accent} style={{ paddingVertical: 12 }} />
+          ) : homeHits.length === 0 ? (
+            <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line }]}>
+              <Text style={[s.cardTitle, { color: palette.text }]}>No matches for “{homeQuery.trim()}”</Text>
+              <Text style={[s.muted, { color: palette.muted }]}>
+                Try a full keyword like “database”, “network”, or browse by year below.
+              </Text>
+            </View>
+          ) : (
+            homeHits.map((hit) =>
+              hit.kind === 'subject' ? (
+                <Pressable
+                  key={`subj-${hit.item._id}`}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setSubject(hit.item);
+                    setSection(null);
+                    setPage(1);
+                    setSearch('');
+                    setQuery('');
+                  }}
+                  style={[s.hitRow, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
+                >
+                  <View style={[s.thumbBadge, { backgroundColor: palette.cardAlt, borderColor: palette.line }]}>
+                    <Text style={[s.thumbText, { color: palette.muted }]}>SUBJ</Text>
+                  </View>
+                  <View style={s.grow}>
+                    <Text style={[s.hitTitle, { color: palette.text }]}>{hit.item.name}</Text>
+                    <Text style={[s.hitMeta, { color: palette.muted }]}>
+                      {hit.item.code} · Sem {hit.item.semester} · {hit.item.syllabusVersion}
+                    </Text>
+                  </View>
+                  <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  key={`mat-${hit.item._id}`}
+                  accessibilityRole="button"
+                  onPress={() => open(hit.item)}
+                  style={[s.hitRow, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
+                >
+                  <View style={[s.thumbBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+                    <Text style={[s.thumbText, { color: palette.accentStrong }]}>
+                      {hit.item.type.slice(0, 4).toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={s.grow}>
+                    <Text style={[s.hitTitle, { color: palette.text }]}>{hit.item.title}</Text>
+                    <Text style={[s.hitMeta, { color: palette.muted }]}>
+                      {hit.item.source} · Sem {hit.item.semester} · {displaySize(hit.item.size)}
+                    </Text>
+                  </View>
+                  <Text style={{ color: owner ? palette.faint : palette.accentStrong, fontWeight: '700' }}>
+                    {owner ? '›' : '🔒'}
+                  </Text>
+                </Pressable>
+              )
+            )
+          )}
+        </View>
+      )}
+
+      <Text style={[s.heading, { color: palette.text }]}>Continue Reading</Text>
+      {recent.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          {recent.map((item, idx) => {
+            const pagesLeft = Math.max(0, item.material.pageCount - item.page);
+            const pct = Math.max(4, Math.min(100, Math.round((item.page / Math.max(1, item.material.pageCount)) * 100)));
+            const cardBg = idx % 2 === 0 ? '#2E2410' : '#0F2E21';
+            return (
+              <Pressable
+                key={`${item.material._id}:${item.material.contentHash}`}
+                accessibilityRole="button"
+                onPress={() => open(item.material)}
+                style={[s.resume, { backgroundColor: cardBg }]}
+              >
+                <View style={s.resumeTop}>
+                  <Text style={s.resumeTag}>{item.material.type.toUpperCase()}</Text>
+                  <View style={s.resumeBadge}>
+                    <Text style={s.resumeBadgeText}>
+                      {pagesLeft === 0 ? 'Finished' : `${pagesLeft} pages left`}
+                    </Text>
+                  </View>
+                </View>
+                <Text numberOfLines={2} style={s.resumeTitle}>
+                  {item.material.title}
+                </Text>
+                <Text style={s.resumeCopy}>
+                  Page {item.page} of {item.material.pageCount} · Continue →
+                </Text>
+                <View style={s.resumeBarTrack}>
+                  <View style={[s.resumeBarFill, { width: `${pct}%` }]} />
+                </View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : (
+        <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+          <Text style={[s.muted, { color: palette.muted }]}>
+            Your next study session starts here. Open a PDF and pick up where you left off.
+          </Text>
+        </View>
+      )}
+
+      <Text style={[s.heading, { color: palette.text }]}>Your {YEAR_LABELS[prefs.year]}</Text>
+      <View style={s.entries}>
+        {(['notes', 'pyq', 'handwritten', 'syllabus'] as const).map((key) => {
+          const meta = SECTION_META[key];
+          const iconBg = palette[meta.colorKey];
+          return (
+            <Pressable
+              key={key}
+              accessibilityRole="button"
+              onPress={() => openSection(key)}
+              style={({ pressed }) => [
+                s.entry,
+                { backgroundColor: palette.card, borderColor: palette.lineSoft },
+                pressed && { opacity: 0.86 }
+              ]}
+            >
+              <View style={[s.entryIconBox, { backgroundColor: iconBg }]}>
+                <Text style={s.entryIconText}>{meta.icon}</Text>
+              </View>
+              <Text style={[s.cardTitle, { color: palette.text }]}>{meta.title}</Text>
+              <Text style={[s.muted, { color: palette.muted }]}>{meta.copy}</Text>
+              <Text style={[s.entryLink, { color: key === 'pyq' ? palette.greenInk : palette.accentStrong }]}>
+                {YEAR_LABELS[prefs.year].toUpperCase()} · {YEAR_SEMESTER_RANGE[prefs.year].toUpperCase()} →
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Pressable accessibilityRole="button" onPress={() => openInfo('about')}>
+        <Text style={[s.credit, { color: palette.muted }]}>
+          Made with love by Ansh Vishwakarma and Aditya Chaubey ♥
+        </Text>
+      </Pressable>
+      <ProjectLinks theme={prefs.theme} />
+    </View>
+  );
+
+  return (
+    <SafeAreaView edges={['top', 'left', 'right']} style={[s.root, { backgroundColor: palette.panel }]}>
+      <View style={s.header}>
+        <View style={s.grow}>
+          <Text style={[s.brand, { color: palette.accentStrong }]}>AKTU NOTES</Text>
+          <Text style={[s.title, { color: palette.text }]}>
+            {tab === 'home'
+              ? isDashboard
+                ? `Namaste, ${firstName}`
+                : subject?.name || (section ? SECTION_META[section].title : 'Library')
+              : tab === 'profile'
+                ? 'Profile'
+                : tab === 'downloads'
+                  ? 'Library'
+                  : subject?.name || 'Browse'}
+          </Text>
+        </View>
+        <Action
+          label={owner ? 'About' : 'Log in'}
+          secondary
+          theme={prefs.theme}
+          onPress={owner ? () => openInfo('about') : onSignIn}
+          disabled={busy}
+        />
+      </View>
+
+      {!online && (
+        <Text style={[s.banner, { backgroundColor: palette.bannerBg, color: palette.bannerText }]}>
+          You’re offline. Downloaded PDFs are available in Library.
+        </Text>
+      )}
+
+      {isBrowseTab && !isDashboard && (
+        <View style={s.searchBox}>
+          <View style={s.navRow}>
+            {(subject || section) && (
+              <Action
+                label={subject ? '← Back to list' : '← Home'}
+                secondary
+                theme={prefs.theme}
+                disabled={busy}
+                onPress={stepBack}
+              />
+            )}
+            {!!breadcrumbText && (
+              <View style={[s.crumb, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+                <Text numberOfLines={1} style={[s.crumbText, { color: palette.muted }]}>
+                  {breadcrumbText}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <TextInput
+            ref={searchInputRef}
+            accessibilityLabel={materialsView ? 'Search material titles' : 'Search subjects'}
+            placeholder={materialsView ? 'Search material titles' : 'Search subjects by name or code'}
+            placeholderTextColor={palette.faint}
+            value={query}
+            onChangeText={setQuery}
+            style={[s.input, { backgroundColor: palette.card, borderColor: palette.line, color: palette.text }]}
+            editable={!busy}
+            returnKeyType="search"
+            onSubmitEditing={() => {
+              setPage(1);
+              setSearch(query.trim());
+            }}
+          />
+
+          {!subject && (
+            <>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View style={s.chipRow}>
+                  {tab === 'search' && (
+                    <Chip
+                      label="All years"
+                      active={browseYear === 'all'}
+                      palette={palette}
+                      onPress={() => {
+                        setBrowseYear('all');
+                        setSemester(null);
+                        setPage(1);
+                      }}
+                    />
+                  )}
+                  {(['1', '2', '3', '4'] as const).map((yr) => (
+                    <Chip
+                      key={yr}
+                      label={`${YEAR_LABELS[yr]}${yr === prefs.year ? ' · yours' : ''}`}
+                      active={browseYear === yr}
+                      palette={palette}
+                      onPress={() => {
+                        setBrowseYear(yr);
+                        setSemester(null);
+                        setPage(1);
+                      }}
+                    />
+                  ))}
+                </View>
+              </ScrollView>
+
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View style={s.chipRow}>
+                  <Chip
+                    label="All sems"
+                    active={semester === null}
+                    palette={palette}
+                    onPress={() => {
+                      setSemester(null);
+                      setPage(1);
+                    }}
+                  />
+                  {activeSems.map((value) => (
+                    <Chip
+                      key={value}
+                      label={`Sem ${value}`}
+                      active={semester === value}
+                      palette={palette}
+                      onPress={() => {
+                        setSemester(value);
+                        setPage(1);
+                      }}
+                    />
+                  ))}
+                </View>
+              </ScrollView>
+            </>
+          )}
+
+          <View style={s.row}>
+            <Action
+              label="Search"
+              secondary
+              theme={prefs.theme}
+              disabled={busy || loading}
+              onPress={() => {
+                setPage(1);
+                setSearch(query.trim());
+                setRevision((v) => v + 1);
+              }}
+            />
+            <Action
+              label="Refresh"
+              secondary
+              theme={prefs.theme}
+              disabled={busy || loading}
+              onPress={() => setRevision((v) => v + 1)}
+            />
+          </View>
+        </View>
+      )}
+
+      {tab === 'downloads' && (
+        <View style={s.libTabsWrap}>
+          <View style={s.pillTabs}>
+            {(['saved', 'downloaded'] as const).map((key) => {
+              const active = libTab === key;
+              return (
+                <Pressable
+                  key={key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setLibTab(key)}
+                  style={[
+                    s.pillTab,
+                    {
+                      backgroundColor: active ? palette.ink : palette.card,
+                      borderColor: active ? palette.ink : palette.lineSoft
+                    }
+                  ]}
+                >
+                  <Text style={[s.pillTabText, { color: active ? palette.inkText : palette.muted }]}>
+                    {key === 'saved' ? `Saved (${savedDocs.length})` : `Downloaded (${local.length})`}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
+      {busy && (
+        <View style={s.status}>
+          <ActivityIndicator color={palette.accent} />
+          <Text style={[s.muted, { color: palette.muted }]}>
+            {fraction > 0 ? `${Math.round(fraction * 100)}%` : 'Please wait…'}
+          </Text>
+          <Action
+            label="Cancel download"
+            secondary
+            theme={prefs.theme}
+            onPress={() =>
+              void downloads().then((manager) => manager.cancel(owner))
+            }
+          />
+        </View>
+      )}
+
+      {!!notice && (
+        <Text accessibilityLiveRegion="polite" style={[s.notice, { color: palette.bannerText }]}>
+          {notice}
+        </Text>
+      )}
+
+      {loading && isBrowseTab && !isDashboard && (
+        <ActivityIndicator accessibilityLabel="Loading study materials" color={palette.accent} style={{ marginTop: 8 }} />
+      )}
+
+      {tab === 'profile' ? (
+        <Animated.ScrollView
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
+          contentContainerStyle={s.profileBody}
+        >
+          <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <Text style={[s.fieldLabel, { color: palette.faint }]}>YOUR NAME</Text>
+            <TextInput
+              accessibilityLabel="Your name"
+              placeholder="Your name"
+              placeholderTextColor={palette.faint}
+              value={owner ? accountName : prefs.displayName}
+              editable={!owner}
+              onChangeText={(value) => onUpdatePref('displayName', value)}
+              style={[
+                s.input,
+                {
+                  backgroundColor: palette.panel,
+                  borderColor: palette.line,
+                  color: owner ? palette.muted : palette.text
+                }
+              ]}
+            />
+
+            <Text style={[s.fieldLabel, { color: palette.faint }]}>ROLL NUMBER — OPTIONAL</Text>
+            <TextInput
+              accessibilityLabel="Roll number"
+              placeholder="Optional — add it if you want it on your profile"
+              placeholderTextColor={palette.faint}
+              value={prefs.rollNumber}
+              onChangeText={(value) => onUpdatePref('rollNumber', value)}
+              style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+            />
+
+            <Text style={[s.fieldLabel, { color: palette.faint }]}>YOUR YEAR — MAIN FILTER</Text>
+            <View style={s.segRow}>
+              {(['1', '2', '3', '4'] as const).map((yr) => {
+                const active = prefs.year === yr;
+                return (
+                  <Pressable
+                    key={yr}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => {
+                      onUpdatePref('year', yr);
+                      setBrowseYear(yr);
+                      setSemester(null);
+                    }}
+                    style={[
+                      s.segBtn,
+                      {
+                        backgroundColor: active ? palette.ink : palette.panel,
+                        borderColor: active ? palette.ink : palette.line
+                      }
+                    ]}
+                  >
+                    <Text style={[s.segBtnText, { color: active ? palette.inkText : palette.muted }]}>
+                      {YEAR_LABELS[yr]}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={[s.fieldLabel, { color: palette.faint, marginTop: 12 }]}>APPEARANCE</Text>
+            <View style={s.segRow}>
+              {(['light', 'dark'] as const).map((mode) => {
+                const active = prefs.theme === mode;
+                return (
+                  <Pressable
+                    key={mode}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => onUpdatePref('theme', mode)}
+                    style={[
+                      s.segBtn,
+                      {
+                        backgroundColor: active ? palette.ink : palette.panel,
+                        borderColor: active ? palette.ink : palette.line
+                      }
+                    ]}
+                  >
+                    <Text style={[s.segBtnText, { color: active ? palette.inkText : palette.muted }]}>
+                      {mode === 'light' ? 'Light' : 'Dark'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={[s.muted, { color: palette.muted, marginTop: 8 }]}>
+              Year sets your Home greeting and default semester range ({YEAR_SEMESTER_RANGE[prefs.year]}).
+            </Text>
+          </View>
+
+          <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <Text style={[s.cardTitle, { color: palette.text }]}>
+              {owner ? accountName : 'Guest mode'}
+            </Text>
+            <Text style={[s.muted, { color: palette.muted }]}>
+              {!owner
+                ? 'Browse freely. Sign in with Google or email to read and save PDFs.'
+                : `${accountEmail ? `${accountEmail} · ` : ''}${online ? 'Online · Full catalogue access' : 'Offline · Saved PDFs only'}`}
+            </Text>
+            <Text style={[s.muted, { color: palette.muted }]}>
+              {local.length} downloaded {local.length === 1 ? 'document' : 'documents'} · {displaySize(totalSavedBytes)} stored privately
+            </Text>
+            <Action
+              label={owner ? 'Sign out' : 'Log in / Create account'}
+              secondary
+              theme={prefs.theme}
+              onPress={owner ? signOut : onSignIn}
+              disabled={busy}
+            />
+          </View>
+
+          <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <Text style={[s.cardTitle, { color: palette.text }]}>Who made this app?</Text>
+            <Text style={[s.muted, { color: palette.muted }]}>
+              Two third-year B.Tech students. One shared study space.
+            </Text>
+            <Action
+              label="Meet Ansh & Aditya"
+              secondary
+              theme={prefs.theme}
+              onPress={() => openInfo('about')}
+            />
+          </View>
+
+          <ProjectLinks theme={prefs.theme} />
+        </Animated.ScrollView>
+      ) : (
+        <Animated.FlatList<Subject | Material | LocalDocument>
+          data={isDashboard ? [] : records}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
+          removeClippedSubviews
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={5}
+          updateCellsBatchingPeriod={50}
+          keyExtractor={(item) =>
+            'material' in item ? `${item.material._id}:${item.material.contentHash}` : item._id
+          }
+          contentContainerStyle={s.list}
+          ListHeaderComponent={isDashboard ? renderDashboardHeader() : null}
+          ListEmptyComponent={
+            isDashboard ? null : (
+              <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line }]}>
+                <Text style={[s.muted, { color: palette.muted, textAlign: 'center' }]}>
+                  {loading
+                    ? 'Loading…'
+                    : tab === 'downloads'
+                      ? libTab === 'saved'
+                        ? owner
+                          ? 'No bookmarked pages yet. Bookmark a page inside the reader and it will appear here.'
+                          : 'Sign in to bookmark pages and save PDFs inside the app.'
+                        : owner
+                          ? 'No downloaded PDFs yet. Browse materials and tap Download to read offline.'
+                          : 'Sign in to download PDFs for offline reading.'
+                      : 'No matching subjects or materials yet. Try another year/semester or search query.'}
+                </Text>
+              </View>
+            )
+          }
+          ListFooterComponent={
+            isDashboard ? null : tab === 'downloads' ? (
+              <Text style={[s.privateNote, { color: palette.muted }]}>
+                {displaySize(totalSavedBytes)} stored offline · Only inside this app
+              </Text>
+            ) : records.length > 0 || page > 1 ? (
+              <View style={s.pagination}>
+                <Action
+                  label="Previous"
+                  secondary
+                  theme={prefs.theme}
+                  disabled={busy || loading || page === 1}
+                  onPress={() => setPage((value) => value - 1)}
+                />
+                <Text style={[s.muted, { color: palette.muted }]}>Page {page}</Text>
+                <Action
+                  label="Next"
+                  secondary
+                  theme={prefs.theme}
+                  disabled={busy || loading || page * 20 >= remote.total}
+                  onPress={() => setPage((value) => value + 1)}
+                />
+              </View>
+            ) : null
+          }
+          renderItem={({ item }) => {
+            if (isBrowseTab && !materialsView) {
+              const value = item as Subject;
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setSubject(value);
+                    setQuery('');
+                    setSearch('');
+                    setPage(1);
+                  }}
+                  style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
+                >
+                  <View style={s.itemRow}>
+                    <View style={[s.thumbBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+                      <Text style={[s.thumbText, { color: palette.accentStrong }]}>SEM {value.semester}</Text>
+                    </View>
+                    <View style={s.grow}>
+                      <Text style={[s.cardTitle, { color: palette.text }]}>{value.name}</Text>
+                      <Text style={[s.muted, { color: palette.muted }]}>
+                        {value.code} · {value.syllabusVersion}
+                      </Text>
+                    </View>
+                    <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+                  </View>
+                </Pressable>
+              );
+            }
+
+            const localDoc = 'material' in item ? item : null;
+            const material = localDoc ? localDoc.material : (item as Material);
+            const stored = local.some(
+              (value) =>
+                value.material._id === material._id && value.material.contentHash === material.contentHash
+            );
+            const badgeText = material.unit
+              ? `U${material.unit}`
+              : material.type.slice(0, 4).toUpperCase();
+
+            return (
+              <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+                <View style={s.itemRow}>
+                  <View style={[s.thumbBadge, { backgroundColor: palette.cardAlt, borderColor: palette.line }]}>
+                    <Text style={[s.thumbText, { color: palette.muted }]}>{badgeText}</Text>
+                  </View>
+                  <View style={s.grow}>
+                    <Text style={[s.cardTitle, { color: palette.text }]}>{material.title}</Text>
+                    <Text style={[s.muted, { color: palette.muted }]}>
+                      {material.source} · {material.type} · {displaySize(material.size)}
+                      {material.pageCount ? ` · ${material.pageCount} pages` : ''}
+                      {localDoc && libTab === 'saved'
+                        ? ` · Page ${localDoc.page} · ${localDoc.bookmarkCount} ${localDoc.bookmarkCount === 1 ? 'mark' : 'marks'}`
+                        : ''}
+                    </Text>
+                  </View>
+                  {!owner && <Text style={{ fontSize: 15 }}>🔒</Text>}
+                </View>
+
+                <View style={s.row}>
+                  <Action
+                    label={owner ? 'Read PDF' : 'Log in to read'}
+                    theme={prefs.theme}
+                    disabled={busy}
+                    onPress={() => open(material)}
+                  />
+                  {tab === 'downloads' && libTab === 'downloaded' ? (
+                    <Action
+                      label="Remove"
+                      secondary
+                      theme={prefs.theme}
+                      disabled={busy}
+                      onPress={() => remove(readableMaterial(material))}
+                    />
+                  ) : (
+                    <Action
+                      label={stored ? 'Downloaded' : 'Download'}
+                      secondary
+                      theme={prefs.theme}
+                      disabled={busy || stored || !online}
+                      onPress={() => save(material)}
+                    />
+                  )}
+                </View>
+              </View>
+            );
+          }}
+        />
+      )}
+
+      <GlassTabBar tabs={tabs} activeKey={tab} onSelect={handleTabSelect} theme={prefs.theme} />
+    </SafeAreaView>
+  );
 }
-const s = StyleSheet.create({ root: { flex: 1, backgroundColor: '#F4F5F7' }, header: { flexDirection: 'row', gap: 12, alignItems: 'center', padding: 20, paddingBottom: 10 }, grow: { flex: 1 }, brand: { color: '#B45309', fontSize: 11, fontWeight: '800', letterSpacing: 2 }, title: { color: '#17191C', fontSize: 25, fontWeight: '800', marginTop: 6 }, banner: { backgroundColor: '#FFF7ED', padding: 12, color: '#9A4A08' }, searchBox: { paddingHorizontal: 20, gap: 10 }, heading: { color: '#17191C', fontSize: 19, fontWeight: '700', marginTop: 4 }, input: { backgroundColor: 'white', borderRadius: 12, borderWidth: 1, borderColor: '#D9DDE3', padding: 13, color: '#17191C' }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }, list: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 112, gap: 14 }, profileBody: { padding: 20, paddingBottom: 112, gap: 14 }, dashboard: { gap: 20 }, entries: { flexDirection: 'row', flexWrap: 'wrap', gap: 13 }, entry: { flexGrow: 1, flexBasis: 145, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E8EBEF', borderRadius: 20, padding: 18, gap: 10 }, entryIcon: { width: 42, height: 42, textAlign: 'center', textAlignVertical: 'center', backgroundColor: '#17191C', color: '#FFFFFF', borderRadius: 13, fontSize: 24 }, entryLink: { color: '#B45309', fontSize: 12, fontWeight: '700' }, credit: { color: '#5B6470', textAlign: 'center', lineHeight: 22, padding: 12 }, resume: { width: 252, minHeight: 158, marginRight: 14, backgroundColor: '#302715', borderRadius: 16, padding: 18, justifyContent: 'flex-end', gap: 10 }, resumeTitle: { color: '#FFFFFF', fontWeight: '800', fontSize: 18 }, resumeTag: { color: '#FBBF24', fontSize: 11, fontWeight: '700' }, resumeCopy: { color: '#FFFFFF', fontSize: 12 }, card: { backgroundColor: 'white', borderRadius: 24, padding: 18, gap: 9 }, cardTitle: { color: '#17191C', fontSize: 17, fontWeight: '700' }, muted: { color: '#5B6470', lineHeight: 20 }, empty: { color: '#5B6470', lineHeight: 24, paddingTop: 20 }, status: { padding: 12, gap: 8, alignItems: 'center' }, notice: { color: '#9A4A08', paddingHorizontal: 20, lineHeight: 20, marginTop: 6 }, privateNote: { color: '#5B6470', textAlign: 'center', padding: 12 }, pagination: { padding: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' } });
+function Chip({
+  label,
+  active,
+  palette,
+  onPress
+}: {
+  label: string;
+  active: boolean;
+  palette: ThemePalette;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={[
+        s.chip,
+        {
+          backgroundColor: active ? palette.ink : palette.card,
+          borderColor: active ? palette.ink : palette.line
+        }
+      ]}
+    >
+      <Text style={[s.chipText, { color: active ? palette.inkText : palette.muted }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const s = StyleSheet.create({
+  root: { flex: 1 },
+  header: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 8 },
+  grow: { flex: 1, minWidth: 0 },
+  brand: { fontSize: 11, fontWeight: '800', letterSpacing: 2 },
+  title: { fontSize: 26, fontWeight: '800', marginTop: 4 },
+  banner: { paddingHorizontal: 20, paddingVertical: 10, fontWeight: '600', fontSize: 13 },
+  greetSub: { fontSize: 13.5, fontWeight: '600', lineHeight: 20 },
+  ctxRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  ctxChip: { borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7 },
+  ctxChipText: { fontSize: 12, fontWeight: '700' },
+  homeSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 48,
+    gap: 8
+  },
+  searchGlyph: { fontSize: 17, fontWeight: '700' },
+  homeSearchInput: { flex: 1, fontSize: 14, fontWeight: '600' },
+  clearBtn: { padding: 6 },
+  searchHitsWrap: { gap: 8 },
+  hitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 13
+  },
+  hitTitle: { fontSize: 14, fontWeight: '700' },
+  hitMeta: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  thumbBadge: {
+    width: 44,
+    height: 50,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4
+  },
+  thumbText: { fontSize: 10.5, fontWeight: '800', textAlign: 'center' },
+  searchBox: { paddingHorizontal: 20, gap: 10, paddingBottom: 4 },
+  navRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  crumb: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },
+  crumbText: { fontSize: 12, fontWeight: '700' },
+  heading: { fontSize: 17.5, fontWeight: '800', marginTop: 4 },
+  input: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 13, paddingVertical: 12, fontSize: 14.5 },
+  chipRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 },
+  chipText: { fontSize: 12.5, fontWeight: '700' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  libTabsWrap: { paddingHorizontal: 20, paddingVertical: 6 },
+  pillTabs: { flexDirection: 'row', gap: 8 },
+  pillTab: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
+  pillTabText: { fontSize: 13, fontWeight: '700' },
+  list: { padding: 20, paddingBottom: 112, gap: 13 },
+  profileBody: { padding: 20, paddingBottom: 112, gap: 14 },
+  dashboard: { gap: 18 },
+  entries: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  entry: {
+    flexGrow: 1,
+    flexBasis: 145,
+    borderWidth: 1,
+    borderRadius: 20,
+    padding: 18,
+    gap: 9
+  },
+  entryIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  entryIconText: { color: '#FFFFFF', fontSize: 20, fontWeight: '800' },
+  entryLink: { fontSize: 11, fontWeight: '800', marginTop: 2 },
+  credit: { textAlign: 'center', lineHeight: 22, padding: 8, fontSize: 13 },
+  resume: {
+    width: 252,
+    minHeight: 156,
+    marginRight: 13,
+    borderRadius: 16,
+    padding: 16,
+    justifyContent: 'space-between',
+    gap: 8,
+    overflow: 'hidden'
+  },
+  resumeTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  resumeTag: { color: '#FBBF24', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 },
+  resumeBadge: {
+    backgroundColor: 'rgba(10, 10, 12, 0.65)',
+    borderRadius: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 4
+  },
+  resumeBadgeText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '700' },
+  resumeTitle: { color: '#FFFFFF', fontWeight: '800', fontSize: 17 },
+  resumeCopy: { color: 'rgba(255, 255, 255, 0.82)', fontSize: 12, fontWeight: '600' },
+  resumeBarTrack: { height: 4, borderRadius: 99, backgroundColor: 'rgba(255, 255, 255, 0.22)', overflow: 'hidden' },
+  resumeBarFill: { height: '100%', backgroundColor: '#FFFFFF', borderRadius: 99 },
+  card: { borderWidth: 1, borderRadius: 22, padding: 18, gap: 10 },
+  itemRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cardTitle: { fontSize: 16, fontWeight: '700' },
+  muted: { lineHeight: 20, fontSize: 13 },
+  fieldLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
+  segRow: { flexDirection: 'row', gap: 8 },
+  segBtn: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  segBtnText: { fontSize: 12.5, fontWeight: '700' },
+  emptyDashed: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 16, padding: 18 },
+  status: { padding: 12, gap: 8, alignItems: 'center' },
+  notice: { paddingHorizontal: 20, lineHeight: 20, marginTop: 6, fontWeight: '600', fontSize: 13 },
+  privateNote: { textAlign: 'center', padding: 12, fontSize: 12.5 },
+  pagination: { padding: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }
+});

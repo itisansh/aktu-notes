@@ -22,65 +22,35 @@ import {
 import { TabItem } from './TabItem';
 import type { GlassTabConfig } from './TabItem';
 import { useTabBarContext } from './TabBarContext';
+import type { ThemeMode } from '../../services/theme';
 
 const INDICATOR_SPRING = { damping: 16, stiffness: 180, mass: 0.9 } as const;
 const PRESS_SPRING = { damping: 18, stiffness: 260, mass: 0.7 } as const;
 
-export interface ReactNavigationLikeProps {
-  state: { index: number; routes: { key: string; name: string }[] };
-  descriptors?: Record<string, { options?: { title?: string; tabBarLabel?: string; tabBarAccessibilityLabel?: string } }>;
-  navigation: { emit: (arg: { type: 'tabPress'; target: string; canPreventDefault: true }) => { defaultPrevented: boolean }; navigate: (name: string) => void };
-}
-
 export interface GlassTabBarProps {
-  tabs?: GlassTabConfig[];
-  activeKey?: string;
-  onSelect?: (key: string) => void;
-  state?: ReactNavigationLikeProps['state'];
-  descriptors?: ReactNavigationLikeProps['descriptors'];
-  navigation?: ReactNavigationLikeProps['navigation'];
+  tabs: GlassTabConfig[];
+  activeKey: string;
+  onSelect: (key: string) => void;
+  theme?: ThemeMode;
 }
 
-export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, navigation }: GlassTabBarProps) {
+export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: GlassTabBarProps) {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const { collapseProgress, expand } = useTabBarContext();
-
-  const items: GlassTabConfig[] = useMemo(() => {
-    if (tabs && tabs.length > 0) return tabs;
-    if (!state) return [];
-    return state.routes.map((route) => {
-      const opts = descriptors?.[route.key]?.options;
-      const lower = route.name.toLowerCase();
-      const icon = lower.includes('search') || lower.includes('browse')
-        ? 'search'
-        : lower.includes('library') || lower.includes('download')
-          ? 'library'
-          : lower.includes('profile') || lower.includes('account')
-            ? 'profile'
-            : 'home';
-      return {
-        key: route.key,
-        label: typeof opts?.tabBarLabel === 'string' ? opts.tabBarLabel : opts?.title || route.name,
-        icon,
-        accessibilityLabel: opts?.tabBarAccessibilityLabel
-      };
-    });
-  }, [tabs, state, descriptors]);
+  const isDark = theme === 'dark';
 
   const activeIndex = useMemo(() => {
-    if (state) return Math.max(0, state.index);
-    const idx = items.findIndex((item) => item.key === activeKey);
+    const idx = tabs.findIndex((item) => item.key === activeKey);
     return idx >= 0 ? idx : 0;
-  }, [state, items, activeKey]);
+  }, [tabs, activeKey]);
 
-  const count = Math.max(1, items.length);
-  const fullBarWidth = Math.max(240, screenWidth - 32);
+  const count = Math.max(1, tabs.length);
+  const fullBarWidth = Math.max(240, Math.min(screenWidth - 32, 520));
   const expandedInnerWidth = useSharedValue(fullBarWidth - BAR_HORIZONTAL_PADDING * 2);
   const indicatorPos = useSharedValue(activeIndex);
   const targetPos = useSharedValue(activeIndex);
   const pressProgress = useSharedValue(0);
-  const dragSpeed = useSharedValue(0);
   const lastCrossedIndex = useSharedValue(activeIndex);
 
   useEffect(() => {
@@ -93,33 +63,11 @@ export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, nav
     lastCrossedIndex.value = activeIndex;
   }, [activeIndex, indicatorPos, targetPos, lastCrossedIndex]);
 
-  const selectIndexRef = useRef((idx: number) => {
-    const clamped = Math.max(0, Math.min(items.length - 1, idx));
-    const chosen = items[clamped];
-    if (!chosen) return;
-    if (state && navigation) {
-      const route = state.routes[clamped];
-      const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-      if (!event.defaultPrevented && state.index !== clamped) {
-        navigation.navigate(route.name);
-      }
-      return;
-    }
-    onSelect?.(chosen.key);
-  });
+  const selectIndexRef = useRef((_idx: number) => {});
   selectIndexRef.current = (idx: number) => {
-    const clamped = Math.max(0, Math.min(items.length - 1, idx));
-    const chosen = items[clamped];
-    if (!chosen) return;
-    if (state && navigation) {
-      const route = state.routes[clamped];
-      const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-      if (!event.defaultPrevented && state.index !== clamped) {
-        navigation.navigate(route.name);
-      }
-      return;
-    }
-    onSelect?.(chosen.key);
+    const clamped = Math.max(0, Math.min(tabs.length - 1, idx));
+    const chosen = tabs[clamped];
+    if (chosen) onSelect(chosen.key);
   };
 
   const triggerSelection = useCallback((idx: number) => {
@@ -146,11 +94,53 @@ export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, nav
       const nearest = Math.max(0, Math.min(count - 1, Math.round(pos)));
       if (nearest !== lastCrossedIndex.value) {
         lastCrossedIndex.value = nearest;
-        // No haptic while dragging: runOnJS on every index cross
-        // stalls the UI thread on low-end Android phones.
-        // Haptic still fires on tap / drag end (see below).
       }
       return nearest;
+    };
+
+    const createPan = (longPressMs?: number) => {
+      const pan = Gesture.Pan();
+      if (longPressMs) pan.activateAfterLongPress(longPressMs);
+      else pan.minDistance(6);
+
+      return pan
+        .onTouchesDown(() => {
+          'worklet';
+          if (!longPressMs && collapseProgress.value <= 0.45) {
+            pressProgress.value = withSpring(1, PRESS_SPRING);
+          }
+        })
+        .onTouchesCancelled(() => {
+          'worklet';
+          pressProgress.value = withSpring(0, PRESS_SPRING);
+        })
+        .onStart((event) => {
+          'worklet';
+          if (collapseProgress.value > 0.45) {
+            runOnJS(expand)();
+          }
+          pressProgress.value = withSpring(1, PRESS_SPRING);
+          updateFromX(event.x);
+          if (longPressMs) runOnJS(triggerHaptic)();
+        })
+        .onUpdate((event) => {
+          'worklet';
+          updateFromX(event.x);
+        })
+        .onFinalize((_, success) => {
+          'worklet';
+          pressProgress.value = withSpring(0, PRESS_SPRING);
+          if (!success) {
+            targetPos.value = activeIndex;
+            indicatorPos.value = withSpring(activeIndex, INDICATOR_SPRING);
+            return;
+          }
+          const nearest = Math.max(0, Math.min(count - 1, Math.round(indicatorPos.value)));
+          targetPos.value = nearest;
+          indicatorPos.value = withSpring(nearest, INDICATOR_SPRING);
+          if (!longPressMs) runOnJS(triggerHaptic)();
+          runOnJS(triggerSelection)(nearest);
+        });
     };
 
     const tap = Gesture.Tap()
@@ -178,71 +168,8 @@ export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, nav
         runOnJS(triggerSelection)(idx);
       });
 
-    const drag = Gesture.Pan()
-      .minDistance(6)
-      .onTouchesDown(() => {
-        'worklet';
-        if (collapseProgress.value <= 0.45) {
-          pressProgress.value = withSpring(1, PRESS_SPRING);
-        }
-      })
-      .onTouchesCancelled(() => {
-        'worklet';
-        pressProgress.value = withSpring(0, PRESS_SPRING);
-      })
-      .onStart((event) => {
-        'worklet';
-        if (collapseProgress.value > 0.45) {
-          runOnJS(expand)();
-        }
-        pressProgress.value = withSpring(1, PRESS_SPRING);
-        updateFromX(event.x);
-      })
-      .onUpdate((event) => {
-        'worklet';
-        dragSpeed.value = Math.min(1, Math.abs(event.velocityX) / 1400);
-        updateFromX(event.x);
-      })
-      .onFinalize((_, success) => {
-        'worklet';
-        const nearest = Math.max(0, Math.min(count - 1, Math.round(indicatorPos.value)));
-        pressProgress.value = withSpring(0, PRESS_SPRING);
-        dragSpeed.value = withSpring(0, PRESS_SPRING);
-        targetPos.value = nearest;
-        indicatorPos.value = withSpring(nearest, INDICATOR_SPRING);
-        if (success) runOnJS(triggerSelection)(nearest);
-        else { targetPos.value = activeIndex; indicatorPos.value = withSpring(activeIndex, INDICATOR_SPRING); }
-      });
-
-    const hold = Gesture.Pan()
-      .activateAfterLongPress(130)
-      .onStart((event) => {
-        'worklet';
-        if (collapseProgress.value > 0.45) {
-          runOnJS(expand)();
-        }
-        pressProgress.value = withSpring(1, PRESS_SPRING);
-        updateFromX(event.x);
-        runOnJS(triggerHaptic)();
-      })
-      .onUpdate((event) => {
-        'worklet';
-        dragSpeed.value = Math.min(1, Math.abs(event.velocityX) / 1400);
-        updateFromX(event.x);
-      })
-      .onFinalize((_, success) => {
-        'worklet';
-        const nearest = Math.max(0, Math.min(count - 1, Math.round(indicatorPos.value)));
-        pressProgress.value = withSpring(0, PRESS_SPRING);
-        dragSpeed.value = withSpring(0, PRESS_SPRING);
-        targetPos.value = nearest;
-        indicatorPos.value = withSpring(nearest, INDICATOR_SPRING);
-        if (success) runOnJS(triggerSelection)(nearest);
-        else { targetPos.value = activeIndex; indicatorPos.value = withSpring(activeIndex, INDICATOR_SPRING); }
-      });
-
-    return Gesture.Exclusive(drag, hold, tap);
-  }, [activeIndex, count, collapseProgress, expandedInnerWidth, indicatorPos, targetPos, pressProgress, dragSpeed, lastCrossedIndex, expand, triggerHaptic, triggerSelection]);
+    return Gesture.Exclusive(createPan(), createPan(130), tap);
+  }, [activeIndex, count, collapseProgress, expandedInnerWidth, indicatorPos, targetPos, pressProgress, lastCrossedIndex, expand, triggerHaptic, triggerSelection]);
 
   const shellStyle = useAnimatedStyle(() => {
     const w = interpolate(
@@ -260,7 +187,7 @@ export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, nav
     return { width: w, height: h, borderRadius: h / 2 };
   });
 
-  if (items.length === 0) return null;
+  if (tabs.length === 0) return null;
 
   return (
     <View pointerEvents="box-none" style={[styles.anchor, { bottom: Math.max(insets.bottom, 0) + 12 }]}>
@@ -268,30 +195,45 @@ export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, nav
         <Animated.View style={[styles.shell, shellStyle]}>
           <View pointerEvents="none" style={styles.glassClip}>
             {Platform.OS === 'ios' ? (
-              <BlurView intensity={50} tint="light" style={StyleSheet.absoluteFill} />
+              <BlurView intensity={50} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
             ) : null}
             <View
               style={[
                 StyleSheet.absoluteFill,
-                Platform.OS === 'ios' ? styles.iosOverlay : styles.androidFallback
+                isDark
+                  ? (Platform.OS === 'ios' ? styles.darkIosOverlay : styles.darkAndroidFallback)
+                  : (Platform.OS === 'ios' ? styles.lightIosOverlay : styles.lightAndroidFallback)
               ]}
             />
-            <View style={[StyleSheet.absoluteFill, styles.strokeRing]} />
-            <View style={styles.topEdgeHighlight} />
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                styles.strokeRing,
+                {
+                  borderColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(15,17,21,0.08)',
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.06)'
+                }
+              ]}
+            />
+            <View
+              style={[
+                styles.topEdgeHighlight,
+                { backgroundColor: isDark ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.9)' }
+              ]}
+            />
           </View>
 
           <ActiveIndicator
             tabCount={count}
             expandedInnerWidth={expandedInnerWidth}
             indicatorPos={indicatorPos}
-            targetPos={targetPos}
             pressProgress={pressProgress}
             collapseProgress={collapseProgress}
-            dragSpeed={dragSpeed}
+            theme={theme}
           />
 
           <View style={styles.row}>
-            {items.map((item, idx) => (
+            {tabs.map((item, idx) => (
               <TabItem
                 key={item.key}
                 item={item}
@@ -302,6 +244,7 @@ export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, nav
                 targetPos={targetPos}
                 pressProgress={pressProgress}
                 collapseProgress={collapseProgress}
+                theme={theme}
               />
             ))}
           </View>
@@ -320,38 +263,40 @@ const styles = StyleSheet.create({
     zIndex: 50
   },
   shell: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.28,
+    shadowColor: '#0F1115',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.16,
     shadowRadius: 24,
-    elevation: 14
+    elevation: 12
   },
   glassClip: {
     ...StyleSheet.absoluteFillObject,
     borderRadius: 999,
     overflow: 'hidden'
   },
-  iosOverlay: {
-    backgroundColor: 'rgba(255, 255, 255, 0.72)'
+  lightIosOverlay: {
+    backgroundColor: 'rgba(255, 255, 255, 0.78)'
   },
-  androidFallback: {
-    backgroundColor: 'rgba(245, 246, 248, 0.96)'
+  lightAndroidFallback: {
+    backgroundColor: 'rgba(255, 255, 255, 0.96)'
+  },
+  darkIosOverlay: {
+    backgroundColor: 'rgba(28, 29, 34, 0.74)'
+  },
+  darkAndroidFallback: {
+    backgroundColor: 'rgba(27, 28, 32, 0.95)'
   },
   strokeRing: {
     ...StyleSheet.absoluteFillObject,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    opacity: 0.35
+    borderWidth: 1
   },
   topEdgeHighlight: {
     position: 'absolute',
     top: 0,
     left: 22,
     right: 22,
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.38)'
+    height: 1
   },
   row: {
     flex: 1,

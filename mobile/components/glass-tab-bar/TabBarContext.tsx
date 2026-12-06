@@ -8,7 +8,6 @@ export interface TabBarContextValue {
   scrollY: SharedValue<number>;
   collapseProgress: SharedValue<number>;
   expand: () => void;
-  collapse: () => void;
 }
 
 const TabBarContext = createContext<TabBarContextValue | null>(null);
@@ -21,13 +20,9 @@ export function TabBarProvider({ children }: { children: React.ReactNode }) {
     collapseProgress.value = withSpring(0, COLLAPSE_SPRING);
   }, [collapseProgress]);
 
-  const collapse = useCallback(() => {
-    collapseProgress.value = withSpring(1, COLLAPSE_SPRING);
-  }, [collapseProgress]);
-
   const value = useMemo(
-    () => ({ scrollY, collapseProgress, expand, collapse }),
-    [scrollY, collapseProgress, expand, collapse]
+    () => ({ scrollY, collapseProgress, expand }),
+    [scrollY, collapseProgress, expand]
   );
 
   return <TabBarContext.Provider value={value}>{children}</TabBarContext.Provider>;

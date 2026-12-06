@@ -2,52 +2,248 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AccessibilityInfo, Animated, AppState, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './Typography';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getTheme } from '../services/theme';
+import type { ThemeMode } from '../services/theme';
 
 type Page = 'about' | 'privacy';
+
 const InfoContext = createContext<(page: Page) => void>(() => {});
 export const useProjectInfo = () => useContext(InfoContext);
-export function ProjectLinks() {
+
+export function ProjectLinks({ theme = 'light' }: { theme?: ThemeMode }) {
   const open = useProjectInfo();
-  return <View style={s.links}><Pressable accessibilityRole="button" onPress={() => open('about')} style={s.link}><Text style={s.linkText}>About us</Text></Pressable><Pressable accessibilityRole="button" onPress={() => open('privacy')} style={s.link}><Text style={s.linkText}>Privacy & materials</Text></Pressable></View>;
+  const palette = getTheme(theme);
+  return (
+    <View style={s.links}>
+      <Pressable accessibilityRole="button" onPress={() => open('about')} style={s.link}>
+        <Text style={[s.linkText, { color: palette.muted }]}>About us</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => open('privacy')} style={s.link}>
+        <Text style={[s.linkText, { color: palette.muted }]}>Privacy & materials</Text>
+      </Pressable>
+    </View>
+  );
 }
+
 const about = [
-  ['Who made this app?', 'Ansh Kumar Vishwakarma and Aditya Kumar Chaubey. We are two third-year B.Tech students collaborating to make studying a little easier for our fellow students.'],
-  ['Why did we make it?', 'Useful study material often gets scattered across chats and folders. We wanted one calm, organised place to find notes, previous year papers and syllabi, and return to the material you need. This is our free student side project. We do not earn money from it.'],
-  ['How did we make it?', 'We built AKTU Notes together: a React Native app with an Express backend and a MongoDB catalogue. PDFs are stored separately, with in-app reading and private offline downloads. We keep improving the app as we learn.'],
-  ['A special thank you', 'Special thanks to Anshika Bajpai for providing essential notes and study material, and for helping us build our study-material collection. Her contribution helped bring this library together.'],
-  ['Made for learning', 'We built the app, but we do not claim ownership of the third-party files it makes available. Credit and rights belong to their respective authors and owners.']
-];
+  [
+    'Who made this app?',
+    'Ansh Kumar Vishwakarma and Aditya Kumar Chaubey. We are two third-year B.Tech students collaborating to make studying a little easier for our fellow students.'
+  ],
+  [
+    'Why did we make it?',
+    'Useful study material often gets scattered across chats and folders. We wanted one calm, organised place to find notes, previous year papers and syllabi, and return to the material you need. This is our free student side project. We do not earn money from it.'
+  ],
+  [
+    'How did we make it?',
+    'We built AKTU Notes together: a React Native app with an Express backend and a MongoDB catalogue. PDFs are stored separately, with in-app reading and private offline downloads. We keep improving the app as we learn.'
+  ],
+  [
+    'A special thank you',
+    'Special thanks to Anshika Bajpai for providing essential notes and study material, and for helping us build our study-material collection. Her contribution helped bring this library together.'
+  ],
+  [
+    'Made for learning',
+    'We built the app, but we do not claim ownership of the third-party files it makes available. Credit and rights belong to their respective authors and owners.'
+  ]
+] as const;
+
 const privacy = [
-  ['A free student side project', 'AKTU Notes is made by Ansh Kumar Vishwakarma and Aditya Kumar Chaubey. We do not earn money from this project or charge for access to study material. This policy describes the current app. Updated 6 December 2026.'],
-  ['Account information', 'When you create an account, the service stores your name, email address, authentication records and sessions. Email passwords are stored as hashes. If you choose Google sign-in, Google provides account information needed to sign you in. Verification and password-reset emails are delivered through Resend.'],
-  ['How information is used', 'Account information is used to sign you in, verify your email, secure sessions and provide access to PDFs. Authentication may record technical information such as IP address and user agent. The app does not include advertising or sell personal information. Hosting and authentication providers process information needed to operate the service.'],
-  ['Downloads and reading history', 'Downloaded PDFs, reading positions and bookmarks are stored in app-private storage on your device, scoped to your account. Signing out removes that account’s local PDFs and saved reading data. Signing out does not delete your server account. Removing a download deletes its offline PDF; reading positions and bookmarks remain until you sign out.'],
-  ['Storage and retention', 'The backend uses MongoDB for account and catalogue records; PDF files are stored separately on the server. Account records remain on the server unless removed. Sessions and verification records have expiry rules. To request account deletion or ask about your data, email hnkhbno@gmail.com from your account email address. There is currently no in-app account-deletion control.'],
-  ['Study materials and ownership', 'We do not own all notes, papers or other third-party files available through the app. Rights remain with their respective authors and owners. Free educational access and non-commercial intent do not replace permission from a rights holder. The app is an independent student project, not an official AKTU service.'],
-  ['Questions and corrections', 'For privacy questions, account-deletion requests, or corrections and removal of study material, email hnkhbno@gmail.com. For material concerns, include the title, your relationship to the rights holder, and the requested correction or removal.'],
-  ['Future changes', 'If the app’s data practices change, this policy should be updated with a new date. Review this page for the current description of how the app works.']
-];
-export default function ProjectInfo({ children }: { children: React.ReactNode }) {
+  [
+    'A free student side project',
+    'AKTU Notes is made by Ansh Kumar Vishwakarma and Aditya Kumar Chaubey. We do not earn money from this project or charge for access to study material. This policy describes the current app. Updated 6 December 2026.'
+  ],
+  [
+    'Account information',
+    'When you create an account, the service stores your name, email address, authentication records and sessions. Email passwords are stored as hashes. If you choose Google sign-in, Google provides account information needed to sign you in. Verification and password-reset emails are delivered through Resend.'
+  ],
+  [
+    'How information is used',
+    'Account information is used to sign you in, verify your email, secure sessions and provide access to PDFs. Authentication may record technical information such as IP address and user agent. The app does not include advertising or sell personal information. Hosting and authentication providers process information needed to operate the service.'
+  ],
+  [
+    'Downloads and reading history',
+    'Downloaded PDFs, reading positions and bookmarks are stored in app-private storage on your device, scoped to your account. Signing out removes that account’s local PDFs and saved reading data. Signing out does not delete your server account. Removing a download deletes its offline PDF; reading positions and bookmarks remain until you sign out.'
+  ],
+  [
+    'Storage and retention',
+    'The backend uses MongoDB for account and catalogue records; PDF files are stored separately on the server. Account records remain on the server unless removed. Sessions and verification records have expiry rules. To request account deletion or ask about your data, email hnkhbno@gmail.com from your account email address. There is currently no in-app account-deletion control.'
+  ],
+  [
+    'Study materials and ownership',
+    'We do not own all notes, papers or other third-party files available through the app. Rights remain with their respective authors and owners. Free educational access and non-commercial intent do not replace permission from a rights holder. The app is an independent student project, not an official AKTU service.'
+  ],
+  [
+    'Questions and corrections',
+    'For privacy questions, account-deletion requests, or corrections and removal of study material, email hnkhbno@gmail.com. For material concerns, include the title, your relationship to the rights holder, and the requested correction or removal.'
+  ],
+  [
+    'Future changes',
+    'If the app’s data practices change, this policy should be updated with a new date. Review this page for the current description of how the app works.'
+  ]
+] as const;
+
+export default function ProjectInfo({
+  children,
+  theme = 'light'
+}: {
+  children: React.ReactNode;
+  theme?: ThemeMode;
+}) {
   const [page, setPage] = useState<Page | null>(null);
   const [visible, setVisible] = useState(true);
   const position = useRef(new Animated.ValueXY({ x: 0, y: -24 })).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const insets = useSafeAreaInsets();
-  const dismiss = useCallback(() => { clearTimeout(timer.current); setVisible(false); }, []);
+  const palette = getTheme(theme);
+
+  const dismiss = useCallback(() => {
+    clearTimeout(timer.current);
+    setVisible(false);
+  }, []);
+
   const show = useCallback(() => {
-    clearTimeout(timer.current); position.setValue({ x: 0, y: -24 }); opacity.setValue(0); setVisible(true);
-    void AccessibilityInfo.isReduceMotionEnabled().then(reduced => {
-      Animated.parallel([Animated.timing(position, { toValue: { x: 0, y: 0 }, duration: reduced ? 0 : 260, useNativeDriver: true }), Animated.timing(opacity, { toValue: 1, duration: reduced ? 0 : 260, useNativeDriver: true })]).start();
+    clearTimeout(timer.current);
+    position.setValue({ x: 0, y: -24 });
+    opacity.setValue(0);
+    setVisible(true);
+    void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
+      Animated.parallel([
+        Animated.timing(position, { toValue: { x: 0, y: 0 }, duration: reduced ? 0 : 260, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1, duration: reduced ? 0 : 260, useNativeDriver: true })
+      ]).start();
     });
     timer.current = setTimeout(dismiss, 5000);
   }, [dismiss, opacity, position]);
-  useEffect(() => { show(); let previous = AppState.currentState; const listener = AppState.addEventListener('change', next => { if (previous !== 'active' && next === 'active') show(); previous = next; }); return () => { clearTimeout(timer.current); listener.remove(); }; }, [show]);
-  const swipe = useRef(PanResponder.create({ onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy), onPanResponderMove: (_, g) => position.setValue({ x: g.dx, y: 0 }), onPanResponderRelease: (_, g) => { if (Math.abs(g.dx) > 55 || Math.abs(g.vx) > .5) dismiss(); else Animated.spring(position, { toValue: { x: 0, y: 0 }, useNativeDriver: true }).start(); }, onPanResponderTerminate: () => position.setValue({ x: 0, y: 0 }) })).current;
-  const open = (next: Page) => { dismiss(); setPage(next); };
-  return <InfoContext.Provider value={open}>{children}
-    {visible && !page && <Animated.View {...swipe.panHandlers} style={[s.toast, { top: insets.top + 8, opacity, transform: position.getTranslateTransform() }]}><Pressable accessibilityRole="button" accessibilityHint="Opens About us. Swipe left or right to dismiss." style={{ flex: 1 }} onPress={() => open('about')}><Text style={s.kicker}>MADE WITH LOVE ♥</Text><Text style={s.toastName}>Ansh Vishwakarma & Aditya Chaubey</Text><Text style={s.small}>Two students. One shared study space. →</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Dismiss creator message" style={s.link} onPress={dismiss}><Text style={s.linkText}>×</Text></Pressable></Animated.View>}
-    <Modal visible={page !== null} animationType="slide" onRequestClose={() => setPage(null)}><SafeAreaView style={s.root}><ScrollView contentContainerStyle={s.body}><Pressable accessibilityRole="button" onPress={() => setPage(null)} style={s.link}><Text style={s.linkText}>← Back</Text></Pressable><Text style={s.kicker}>AKTU NOTES · ALWAYS FREE</Text><Text style={s.title}>{page === 'about' ? 'A little about us.' : 'Privacy & materials'}</Text><Text style={s.subtitle}>{page === 'about' ? 'Made with love by Ansh Vishwakarma and Aditya Chaubey.' : 'Your study space, explained clearly.'}</Text>{(page === 'about' ? about : privacy).map(([title, body]) => <View key={title} style={s.card}><Text style={s.heading}>{title}</Text><Text style={s.copy}>{body}</Text></View>)}<ProjectLinks /></ScrollView></SafeAreaView></Modal>
-  </InfoContext.Provider>;
+
+  useEffect(() => {
+    show();
+    let previous = AppState.currentState;
+    const listener = AppState.addEventListener('change', (next) => {
+      if (previous !== 'active' && next === 'active') show();
+      previous = next;
+    });
+    return () => {
+      clearTimeout(timer.current);
+      listener.remove();
+    };
+  }, [show]);
+
+  const swipe = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderMove: (_, g) => position.setValue({ x: g.dx, y: 0 }),
+      onPanResponderRelease: (_, g) => {
+        if (Math.abs(g.dx) > 55 || Math.abs(g.vx) > 0.5) dismiss();
+        else Animated.spring(position, { toValue: { x: 0, y: 0 }, useNativeDriver: true }).start();
+      },
+      onPanResponderTerminate: () => position.setValue({ x: 0, y: 0 })
+    })
+  ).current;
+
+  const open = useCallback((next: Page) => {
+    dismiss();
+    setPage(next);
+  }, [dismiss]);
+
+  return (
+    <InfoContext.Provider value={open}>
+      {children}
+      {visible && !page && (
+        <Animated.View
+          {...swipe.panHandlers}
+          style={[
+            s.toast,
+            {
+              top: insets.top + 8,
+              opacity,
+              transform: position.getTranslateTransform(),
+              backgroundColor: palette.card,
+              borderColor: palette.lineSoft
+            }
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Opens About us. Swipe left or right to dismiss."
+            style={{ flex: 1 }}
+            onPress={() => open('about')}
+          >
+            <Text style={[s.kicker, { color: palette.accentStrong }]}>MADE WITH LOVE ♥</Text>
+            <Text style={[s.toastName, { color: palette.text }]}>Ansh Vishwakarma & Aditya Chaubey</Text>
+            <Text style={[s.small, { color: palette.muted }]}>Two students. One shared study space. →</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss creator message"
+            style={s.link}
+            onPress={dismiss}
+          >
+            <Text style={[s.linkText, { color: palette.muted }]}>×</Text>
+          </Pressable>
+        </Animated.View>
+      )}
+      <Modal visible={page !== null} animationType="slide" onRequestClose={() => setPage(null)}>
+        <SafeAreaView style={[s.root, { backgroundColor: palette.panel }]}>
+          <ScrollView contentContainerStyle={s.body}>
+            <Pressable accessibilityRole="button" onPress={() => setPage(null)} style={s.backBtn}>
+              <Text style={[s.linkText, { color: palette.muted }]}>← Back</Text>
+            </Pressable>
+            <Text style={[s.kicker, { color: palette.accentStrong }]}>AKTU NOTES · ALWAYS FREE</Text>
+            <Text style={[s.title, { color: palette.text }]}>
+              {page === 'about' ? 'A little about us.' : 'Privacy & materials'}
+            </Text>
+            <Text style={[s.subtitle, { color: palette.muted }]}>
+              {page === 'about'
+                ? 'Made with love by Ansh Vishwakarma and Aditya Chaubey.'
+                : 'Your study space, explained clearly.'}
+            </Text>
+            {(page === 'about' ? about : privacy).map(([title, body]) => (
+              <View key={title} style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+                <Text style={[s.heading, { color: palette.text }]}>{title}</Text>
+                <Text style={[s.copy, { color: palette.muted }]}>{body}</Text>
+              </View>
+            ))}
+            <ProjectLinks theme={theme} />
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+    </InfoContext.Provider>
+  );
 }
-const s = StyleSheet.create({ root: { flex: 1, backgroundColor: '#F4F5F7' }, body: { padding: 20, gap: 18, width: '100%', maxWidth: 680, alignSelf: 'center' }, title: { fontSize: 34, fontWeight: '800', color: '#17191C' }, subtitle: { fontSize: 15, lineHeight: 24, color: '#5B6470', marginBottom: 6 }, kicker: { color: '#B45309', fontSize: 10, fontWeight: '800', letterSpacing: 1.5 }, card: { padding: 22, borderRadius: 24, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E8EBEF', gap: 10 }, heading: { fontSize: 18, fontWeight: '800', color: '#17191C' }, copy: { fontSize: 15, lineHeight: 25, color: '#5B6470' }, links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }, link: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', padding: 8 }, linkText: { color: '#5B6470', fontWeight: '700', fontSize: 14 }, toast: { position: 'absolute', left: 16, right: 16, maxWidth: 640, alignSelf: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E8EBEF', borderRadius: 20, padding: 16, flexDirection: 'row', alignItems: 'center', elevation: 12, shadowColor: '#17191C', shadowOpacity: .12, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, zIndex: 100 }, toastName: { color: '#17191C', fontSize: 14, fontWeight: '800', marginTop: 5 }, small: { color: '#5B6470', fontSize: 12, marginTop: 4 } });
+
+const s = StyleSheet.create({
+  root: { flex: 1 },
+  body: { padding: 20, gap: 18, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  backBtn: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
+  title: { fontSize: 34, fontWeight: '800' },
+  subtitle: { fontSize: 15, lineHeight: 24, marginBottom: 6 },
+  kicker: { fontSize: 10, fontWeight: '800', letterSpacing: 1.5 },
+  card: { padding: 22, borderRadius: 24, borderWidth: 1, gap: 10 },
+  heading: { fontSize: 18, fontWeight: '800' },
+  copy: { fontSize: 15, lineHeight: 25 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 },
+  link: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', padding: 8 },
+  linkText: { fontWeight: '700', fontSize: 14 },
+  toast: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    maxWidth: 640,
+    alignSelf: 'center',
+    borderWidth: 1,
+    borderRadius: 20,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    elevation: 12,
+    shadowColor: '#0F1115',
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    zIndex: 100
+  },
+  toastName: { fontSize: 14, fontWeight: '800', marginTop: 5 },
+  small: { fontSize: 12, marginTop: 4 }
+});

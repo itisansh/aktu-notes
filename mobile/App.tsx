@@ -1,5 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Keyboard, useWindowDimensions, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View
+} from 'react-native';
 import { Text, TextInput } from './components/Typography';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -10,6 +21,9 @@ import LibraryScreen from './screens/LibraryScreen';
 import ProjectInfo, { ProjectLinks } from './components/ProjectInfo';
 import { loadAuthProviders, signOutAccount } from './services/account-recovery';
 import { downloads } from './services/downloads';
+import { DEFAULT_PREFERENCES, loadPreferences, savePreference } from './services/preferences';
+import type { UserPreferences } from './services/preferences';
+import { getTheme } from './services/theme';
 
 import { useFonts } from 'expo-font';
 import { Manrope_400Regular } from '@expo-google-fonts/manrope/400Regular';
@@ -21,39 +35,116 @@ import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono/700Bold
 import { GoogleMark } from './components/StudyArtwork';
 
 type Mode = 'login' | 'signup' | 'forgot' | 'reset';
+
 export default function App() {
-  const [fontsReady, fontError] = useFonts({ Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold, JetBrainsMono_700Bold });
-  if (!fontsReady && !fontError) return <View style={{ flex: 1, backgroundColor: '#F4F5F7', justifyContent: 'center' }}><ActivityIndicator /></View>;
-  if (fontError) return <View style={{ flex: 1, padding: 32, justifyContent: 'center' }}><Text>Could not load app fonts. Please restart the app.</Text></View>;
-  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><ProjectInfo><AccountApp /></ProjectInfo></SafeAreaProvider></GestureHandlerRootView>;
+  const [fontsReady, fontError] = useFonts({
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    Manrope_800ExtraBold,
+    JetBrainsMono_700Bold
+  });
+  const [prefs, setPrefs] = useState<UserPreferences>(DEFAULT_PREFERENCES);
+
+  useEffect(() => {
+    void loadPreferences().then(setPrefs);
+  }, []);
+
+  const updatePref = useCallback(<K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => {
+    setPrefs((prev) => ({ ...prev, [key]: value }));
+    void savePreference(key, value);
+  }, []);
+
+  const palette = getTheme(prefs.theme);
+
+  if (!fontsReady && !fontError) {
+    return (
+      <View style={{ flex: 1, backgroundColor: palette.panel, justifyContent: 'center' }}>
+        <ActivityIndicator color={palette.accent} />
+      </View>
+    );
+  }
+  if (fontError) {
+    return (
+      <View style={{ flex: 1, backgroundColor: palette.panel, padding: 32, justifyContent: 'center' }}>
+        <Text style={{ color: palette.text }}>Could not load app fonts. Please restart the app.</Text>
+      </View>
+    );
+  }
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <ProjectInfo theme={prefs.theme}>
+          <AccountApp prefs={prefs} onUpdatePref={updatePref} />
+        </ProjectInfo>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
 }
-function AccountApp() {
+
+function AccountApp({
+  prefs,
+  onUpdatePref
+}: {
+  prefs: UserPreferences;
+  onUpdatePref: <K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => void;
+}) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
-    return () => { show.remove(); hide.remove(); };
+    return () => {
+      show.remove();
+      hide.remove();
+    };
   }, []);
+
   const [authOpen, setAuthOpen] = useState(false);
   const [mode, setMode] = useState<Mode>('login');
-  const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState(''); const [name, setName] = useState('');
-  const [token, setToken] = useState(''); const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false); const [providers, setProviders] = useState({ email: false, google: false });
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [name, setName] = useState('');
+  const [token, setToken] = useState('');
+  const [message, setMessage] = useState('');
+  const [screenNotice, setScreenNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [providers, setProviders] = useState({ email: false, google: false });
   const [providerRevision, setProviderRevision] = useState(0);
   const [providerState, setProviderState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [locallySignedOut, setLocallySignedOut] = useState(false);
   const { data: session } = authClient.useSession();
   const network = useNetworkState();
   const [now, setNow] = useState(Date.now());
-  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer); }, []);
+  const palette = getTheme(prefs.theme);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
   const link = Linking.useURL();
   useEffect(() => {
     const controller = new AbortController();
     setProviderState('loading');
-    loadAuthProviders(apiURL!, controller.signal).then(value => { if (!controller.signal.aborted) { setProviders(value); setProviderState('ready'); } }).catch(() => { if (!controller.signal.aborted) { setProviders({ email: false, google: false }); setProviderState('error'); } });
+    loadAuthProviders(apiURL!, controller.signal)
+      .then((value) => {
+        if (!controller.signal.aborted) {
+          setProviders(value);
+          setProviderState('ready');
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setProviders({ email: false, google: false });
+          setProviderState('error');
+        }
+      });
     return () => controller.abort();
   }, [providerRevision, network.isConnected, network.isInternetReachable]);
 
@@ -64,63 +155,444 @@ function AccountApp() {
     if (route === 'reset-password') {
       setAuthOpen(true);
       const value = parsed.queryParams?.token;
-      if (typeof value === 'string' && value.length) { setToken(value); setMode('reset'); setMessage('Choose your new password.'); }
-      else { setMode('forgot'); setMessage('This reset link is invalid or expired. Request another.'); }
+      if (typeof value === 'string' && value.length) {
+        setToken(value);
+        setMode('reset');
+        setMessage('Choose your new password.');
+      } else {
+        setMode('forgot');
+        setMessage('This reset link is invalid or expired. Request another.');
+      }
+    } else if (route === 'verified') {
+      setAuthOpen(true);
+      setMode('login');
+      setMessage(parsed.queryParams?.error ? 'Verification failed. Request a new email.' : 'Email verified. You can sign in.');
+    } else if (route === 'home') {
+      setLocallySignedOut(false);
+      setAuthOpen(false);
+      setMessage('');
     }
-    if (route === 'home') setLocallySignedOut(false);
-    if (route === 'verified') { setAuthOpen(true); setMode('login'); setMessage(parsed.queryParams?.error ? 'Verification failed. Request a new email.' : 'Email verified. You can sign in.'); }
   }, [link]);
-  const change = (next: Mode) => { setMode(next); setPassword(''); setConfirm(''); setToken(''); setMessage(''); };
+
+  const change = (next: Mode) => {
+    setMode(next);
+    setPassword('');
+    setConfirm('');
+    setToken('');
+    setMessage('');
+  };
+
   async function run(action: () => Promise<{ error?: { message?: string } | null }>, success = '') {
     if (busy) return;
-    setBusy(true); setMessage('');
-    try { const result = await action(); setMessage(result.error ? result.error.message || 'Please try again.' : success); if (!result.error) { setPassword(''); setConfirm(''); } }
-    catch { setMessage('Could not connect. Please try again.'); }
-    finally { setBusy(false); }
+    setBusy(true);
+    setMessage('');
+    try {
+      const result = await action();
+      setMessage(result.error ? result.error.message || 'Please try again.' : success);
+      if (!result.error) {
+        setPassword('');
+        setConfirm('');
+      }
+    } catch {
+      setMessage('Could not connect. Please try again.');
+    } finally {
+      setBusy(false);
+    }
   }
   function submit() {
-    if (mode !== 'reset' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setMessage('Enter a valid email address.');
-    if (['signup', 'reset'].includes(mode) && (password.length < 12 || password.length > 128)) return setMessage('Use a password of 12–128 characters.');
-    if (mode === 'signup' && !name.trim()) return setMessage('Enter your name.');
-    if (mode === 'reset' && password !== confirm) return setMessage('Passwords do not match.');
-    if (mode === 'login') void run(() => authClient.signIn.email({ email: email.trim(), password }).then(result => { if (!result.error) setLocallySignedOut(false); return result; }));
-    if (mode === 'signup') void run(() => authClient.signUp.email({ name: name.trim(), email: email.trim(), password, callbackURL: 'aktunotes://verified' }), 'Check your inbox to verify your email.');
-    if (mode === 'forgot') void run(() => authClient.requestPasswordReset({ email: email.trim(), redirectTo: 'aktunotes://reset-password' }), 'If this account exists, a reset link is on its way.');
-    if (mode === 'reset') void run(async () => { const result = await authClient.resetPassword({ newPassword: password, token }); if (!result.error) { await authClient.signOut({ fetchOptions: { timeout: 10000 } }).catch(() => {}); setToken(''); setMode('login'); } return result; }, 'Password updated. Sign in again.');
+    if (mode !== 'reset' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setMessage('Enter a valid email address.');
+      return;
+    }
+    if (['signup', 'reset'].includes(mode) && (password.length < 12 || password.length > 128)) {
+      setMessage('Use a password of 12–128 characters.');
+      return;
+    }
+    if (mode === 'signup' && !name.trim()) {
+      setMessage('Enter your name.');
+      return;
+    }
+    if (mode === 'reset' && password !== confirm) {
+      setMessage('Passwords do not match.');
+      return;
+    }
+    if (mode === 'login') {
+      void run(() =>
+        authClient.signIn.email({ email: email.trim(), password }).then((result) => {
+          if (!result.error) setLocallySignedOut(false);
+          return result;
+        })
+      );
+    } else if (mode === 'signup') {
+      void run(
+        () =>
+          authClient.signUp.email({
+            name: name.trim(),
+            email: email.trim(),
+            password,
+            callbackURL: 'aktunotes://verified'
+          }),
+        'Check your inbox to verify your email.'
+      );
+    } else if (mode === 'forgot') {
+      void run(
+        () => authClient.requestPasswordReset({ email: email.trim(), redirectTo: 'aktunotes://reset-password' }),
+        'If this account exists, a reset link is on its way.'
+      );
+    } else if (mode === 'reset') {
+      void run(async () => {
+        const result = await authClient.resetPassword({ newPassword: password, token });
+        if (!result.error) {
+          await authClient.signOut({ fetchOptions: { timeout: 10000 } }).catch(() => {});
+          setToken('');
+          setMode('login');
+        }
+        return result;
+      }, 'Password updated. Sign in again.');
+    }
   }
-  const button = (label: string, action: () => void, secondary = false, disabled = false) => <Pressable accessibilityRole="button" disabled={busy || disabled} onPress={action} style={[s.button, secondary && s.secondary, (busy || disabled) && { opacity: .45 }]}>{label === 'Sign in with Google' && <GoogleMark />}<Text style={[s.buttonText, secondary && { color: '#17191C' }]}>{label}</Text></Pressable>;
-  const signedIn = !locallySignedOut && !!session && new Date(String(session.session.expiresAt)).getTime() > now;
-  useEffect(() => { if (signedIn && mode !== 'reset') setAuthOpen(false); }, [signedIn, mode]);
-  return <View style={s.root}>
-    <LibraryScreen key={signedIn ? session!.user.id : 'guest'} owner={signedIn ? session!.user.id : ''} name={signedIn ? session!.user.name : 'friend'} online={network.isConnected !== false && network.isInternetReachable !== false} onSignIn={() => { change('login'); setAuthOpen(true); }} onSignOut={async () => {
-      if (!session) return;
-      const result = await signOutAccount(async () => (await downloads()).clearAccount(session.user.id), () => authClient.signOut({ fetchOptions: { timeout: 10000 } }));
-      setLocallySignedOut(true);
-      setAuthOpen(true);
-      setMessage(result.cleanupFailed ? 'Signed out locally, but some saved files could not be removed. Retry cleanup before sharing this phone.' : result.revocationFailed ? 'Signed out locally. Server session revocation could not be confirmed.' : 'Signed out on this phone.');
-    }} />
-    <Modal visible={authOpen} transparent animationType="slide" onRequestClose={() => setAuthOpen(false)}>
-    <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><View style={[s.sheet, { marginBottom: insets.bottom + (keyboardOpen ? 12 : 92), maxHeight: Math.max(200, height - insets.top - insets.bottom - 120) }]}><View style={s.handle} /><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
 
-    <>
-      {(mode === 'login' || mode === 'signup') && <View style={s.tabs}>{(['login', 'signup'] as const).map(value => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: mode === value }} onPress={() => change(value)} style={[s.tab, mode === value && s.selectedTab]}><Text style={[s.tabText, mode === value && { color: '#17191C' }]}>{value === 'login' ? 'Log in' : 'Create account'}</Text></Pressable>)}</View>}
-      {mode !== 'login' && mode !== 'signup' && <Text style={s.title}>{{ login: 'Welcome back', signup: 'Create account', forgot: 'Forgot password?', reset: 'New password' }[mode]}</Text>}
-      <View style={s.card}>
-        {(mode === 'login' || mode === 'signup') && <>{button('Sign in with Google', () => { void run(() => authClient.signIn.social({ provider: 'google', callbackURL: 'aktunotes://home' })); }, true, !providers.google)}<View style={s.dividerRow}><View style={s.dividerLine} /><Text style={s.divider}>or with email</Text><View style={s.dividerLine} /></View></>}
-        {mode === 'signup' && <><Text style={s.label}>Your name</Text><TextInput accessibilityLabel="Your name" style={s.input} value={name} onChangeText={setName} autoComplete="name" /></>}
-        {mode !== 'reset' && <><Text style={s.label}>Email</Text><TextInput accessibilityLabel="Email" placeholder="you@example.com" placeholderTextColor="#8A919E" style={s.input} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" /></>}
-        {mode !== 'forgot' && <><Text style={s.label}>Password</Text><TextInput accessibilityLabel="Password" placeholder="Your password" placeholderTextColor="#8A919E" style={s.input} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></>}
-        {mode === 'reset' && <><Text style={s.label}>Confirm password</Text><TextInput accessibilityLabel="Confirm password" style={s.input} value={confirm} onChangeText={setConfirm} secureTextEntry autoComplete="new-password" /></>}
-        {button({ login: 'Log in', signup: 'Create account', forgot: 'Send reset link', reset: 'Update password' }[mode], submit, false, !providers.email)}
-      </View>
-      {mode === 'login' ? <>{button('Forgot password?', () => change('forgot'), true)}</> : button('Back to sign in', () => change('login'), true)}
-      {(mode === 'login' || mode === 'signup') && button('Resend verification email', () => { if (!email.trim()) { setMessage('Enter your email first.'); return; } void run(() => authClient.sendVerificationEmail({ email: email.trim(), callbackURL: 'aktunotes://verified' }), 'If verification is needed, check your inbox.'); }, true, !providers.email)}
-      {providerState === 'loading' && <ActivityIndicator accessibilityLabel="Checking sign-in availability" />}
-      {providerState === 'error' && <><Text style={s.text}>Cannot reach sign-in services. Check your connection.</Text>{button('Retry connection', () => setProviderRevision(value => value + 1), true)}</>}
-      {providerState === 'ready' && (!providers.email || !providers.google) && <Text style={s.text}>Some sign-in methods are not available yet.</Text>}
-    </>
-    {busy && <ActivityIndicator />}{!!message && <Text accessibilityLiveRegion="polite" style={s.message}>{message}</Text>}
-    <ProjectLinks />{button('Close', () => setAuthOpen(false), true)}
-  </ScrollView></View></KeyboardAvoidingView></Modal></View>;
+  const signedIn = !locallySignedOut && !!session && new Date(String(session.session.expiresAt)).getTime() > now;
+
+  useEffect(() => {
+    if (signedIn && mode !== 'reset') {
+      setAuthOpen(false);
+      setScreenNotice('');
+    }
+  }, [signedIn, mode]);
+
+  const accountName = signedIn ? session!.user.name : (prefs.displayName.trim() || 'Student');
+
+  const button = (label: string, action: () => void, secondary = false, disabled = false) => (
+    <Pressable
+      accessibilityRole="button"
+      disabled={busy || disabled}
+      onPress={action}
+      style={({ pressed }) => [
+        s.button,
+        { backgroundColor: secondary ? palette.card : palette.ink },
+        secondary && { borderWidth: 1, borderColor: palette.line },
+        pressed && !(busy || disabled) && { opacity: 0.78 },
+        (busy || disabled) && { opacity: 0.45 }
+      ]}
+    >
+      <Text style={[s.buttonText, { color: secondary ? palette.text : palette.inkText }]}>{label}</Text>
+    </Pressable>
+  );
+
+  return (
+    <View style={[s.root, { backgroundColor: palette.panel }]}>
+      <LibraryScreen
+        key={signedIn ? session!.user.id : 'guest'}
+        owner={signedIn ? session!.user.id : ''}
+        accountName={accountName}
+        accountEmail={signedIn ? session!.user.email : ''}
+        online={network.isConnected !== false && network.isInternetReachable !== false}
+        prefs={prefs}
+        onUpdatePref={onUpdatePref}
+        externalNotice={screenNotice}
+        onClearExternalNotice={() => setScreenNotice('')}
+        onSignIn={() => {
+          change('login');
+          setAuthOpen(true);
+        }}
+        onSignOut={async () => {
+          if (!session) return;
+          const result = await signOutAccount(
+            async () => (await downloads()).clearAccount(session.user.id),
+            () => authClient.signOut({ fetchOptions: { timeout: 10000 } })
+          );
+          setLocallySignedOut(true);
+          setAuthOpen(true);
+          const signOutMsg = result.cleanupFailed
+            ? 'Signed out locally, but some saved files could not be removed. Retry cleanup before sharing this phone.'
+            : result.revocationFailed
+              ? 'Signed out locally. Server session revocation could not be confirmed.'
+              : 'Signed out on this phone.';
+          setMessage(signOutMsg);
+          setScreenNotice(signOutMsg);
+        }}
+      />
+
+      <Modal visible={authOpen} transparent animationType="slide" onRequestClose={() => setAuthOpen(false)}>
+        <KeyboardAvoidingView
+          style={[s.overlay, { backgroundColor: palette.overlay }]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View
+            style={[
+              s.sheet,
+              {
+                backgroundColor: palette.card,
+                borderColor: palette.line,
+                marginBottom: insets.bottom + (keyboardOpen ? 12 : 92),
+                maxHeight: Math.max(200, height - insets.top - insets.bottom - 120)
+              }
+            ]}
+          >
+            <View style={[s.handle, { backgroundColor: palette.line }]} />
+            <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+              {(mode === 'login' || mode === 'signup') && (
+                <View style={[s.tabs, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+                  {(['login', 'signup'] as const).map((value) => (
+                    <Pressable
+                      key={value}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: mode === value }}
+                      onPress={() => change(value)}
+                      style={[s.tab, mode === value && [s.selectedTab, { backgroundColor: palette.card }]]}
+                    >
+                      <Text style={[s.tabText, { color: mode === value ? palette.text : palette.muted }]}>
+                        {value === 'login' ? 'Log in' : 'Create account'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+
+              {mode !== 'login' && mode !== 'signup' && (
+                <Text style={[s.title, { color: palette.text }]}>
+                  {mode === 'forgot' ? 'Reset password' : 'New password'}
+                </Text>
+              )}
+
+              {(mode === 'login' || mode === 'signup') && (
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={busy || !providers.google}
+                    onPress={() =>
+                      void run(() => authClient.signIn.social({ provider: 'google', callbackURL: 'aktunotes://home' }))
+                    }
+                    style={({ pressed }) => [
+                      s.googleBtn,
+                      { backgroundColor: palette.card, borderColor: palette.line },
+                      pressed && !(busy || !providers.google) && { opacity: 0.78 },
+                      (busy || !providers.google) && { opacity: 0.45 }
+                    ]}
+                  >
+                    <GoogleMark />
+                    <Text style={[s.buttonText, { color: palette.text }]}>Sign in with Google</Text>
+                  </Pressable>
+
+                  <View style={s.orRow}>
+                    <View style={[s.orLine, { backgroundColor: palette.line }]} />
+                    <Text style={[s.orText, { color: palette.faint }]}>or with email</Text>
+                    <View style={[s.orLine, { backgroundColor: palette.line }]} />
+                  </View>
+                </>
+              )}
+
+              {mode === 'signup' && (
+                <>
+                  <Text style={[s.label, { color: palette.faint }]}>YOUR NAME</Text>
+                  <TextInput
+                    accessibilityLabel="Your name"
+                    placeholder="Ansh Vishwakarma"
+                    placeholderTextColor={palette.faint}
+                    style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+                    value={name}
+                    onChangeText={setName}
+                    autoComplete="name"
+                  />
+                </>
+              )}
+
+              {mode !== 'reset' && (
+                <>
+                  <Text style={[s.label, { color: palette.faint }]}>EMAIL</Text>
+                  <TextInput
+                    accessibilityLabel="Email"
+                    placeholder="you@example.com"
+                    placeholderTextColor={palette.faint}
+                    style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+                    value={email}
+                    onChangeText={setEmail}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    autoComplete="email"
+                  />
+                </>
+              )}
+
+              {mode !== 'forgot' && (
+                <>
+                  <Text style={[s.label, { color: palette.faint }]}>PASSWORD</Text>
+                  <TextInput
+                    accessibilityLabel="Password"
+                    placeholder={mode === 'login' ? 'Your password' : '12–128 characters'}
+                    placeholderTextColor={palette.faint}
+                    style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry
+                    autoCapitalize="none"
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  />
+                </>
+              )}
+
+              {mode === 'reset' && (
+                <>
+                  <Text style={[s.label, { color: palette.faint }]}>CONFIRM PASSWORD</Text>
+                  <TextInput
+                    accessibilityLabel="Confirm password"
+                    placeholder="Repeat your new password"
+                    placeholderTextColor={palette.faint}
+                    style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+                    value={confirm}
+                    onChangeText={setConfirm}
+                    secureTextEntry
+                    autoComplete="new-password"
+                  />
+                </>
+              )}
+
+              {button(
+                {
+                  login: 'Log in',
+                  signup: 'Create account',
+                  forgot: 'Send reset link',
+                  reset: 'Update password'
+                }[mode],
+                submit,
+                false,
+                !providers.email
+              )}
+
+              {mode === 'login' ? (
+                <Pressable accessibilityRole="button" onPress={() => change('forgot')} style={s.linkBtn}>
+                  <Text style={[s.linkBtnText, { color: palette.accentStrong }]}>Forgot password?</Text>
+                </Pressable>
+              ) : (
+                button('Back to sign in', () => change('login'), true)
+              )}
+
+              {(mode === 'login' || mode === 'signup') &&
+                button(
+                  'Resend verification email',
+                  () => {
+                    if (!email.trim()) {
+                      setMessage('Enter your email first.');
+                      return;
+                    }
+                    void run(
+                      () =>
+                        authClient.sendVerificationEmail({
+                          email: email.trim(),
+                          callbackURL: 'aktunotes://verified'
+                        }),
+                      'If verification is needed, check your inbox.'
+                    );
+                  },
+                  true,
+                  !providers.email
+                )}
+
+              {providerState === 'loading' && (
+                <ActivityIndicator
+                  accessibilityLabel="Checking sign-in availability"
+                  style={{ marginTop: 12 }}
+                  color={palette.accent}
+                />
+              )}
+              {providerState === 'error' && (
+                <>
+                  <Text style={[s.text, { color: palette.muted }]}>
+                    Cannot reach sign-in services. Check your connection.
+                  </Text>
+                  {button('Retry connection', () => setProviderRevision((value) => value + 1), true)}
+                </>
+              )}
+              {providerState === 'ready' && (!providers.email || !providers.google) && (
+                <Text style={[s.text, { color: palette.muted }]}>Some sign-in methods are not available yet.</Text>
+              )}
+
+              {busy && <ActivityIndicator style={{ marginTop: 12 }} color={palette.accent} />}
+              {!!message && (
+                <Text accessibilityLiveRegion="polite" style={[s.message, { color: palette.bannerText }]}>
+                  {message}
+                </Text>
+              )}
+
+              <ProjectLinks theme={prefs.theme} />
+              {button('Close', () => setAuthOpen(false), true)}
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </View>
+  );
 }
-const s = StyleSheet.create({ root: { flex: 1, backgroundColor: '#F4F5F7' }, center: { flex: 1, justifyContent: 'center' }, overlay: { paddingHorizontal: 12, flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,17,21,.35)' }, sheet: { borderWidth: 1, borderColor: 'rgba(15,17,21,.12)', flexShrink: 1, maxHeight: '80%', width: '100%', maxWidth: 576, alignSelf: 'center', backgroundColor: '#FFFFFF', borderRadius: 22, marginHorizontal: 12 }, handle: { alignSelf: 'center', width: 38, height: 4, borderRadius: 3, backgroundColor: '#D9DDE3', marginTop: 12 }, content: { padding: 16, paddingTop: 12, paddingBottom: 16 }, tabs: { flexDirection: 'row', gap: 6, borderWidth: 1, borderColor: 'rgba(15,17,21,.12)', backgroundColor: '#EDEFF1', borderRadius: 12, padding: 4, marginBottom: 14 }, tab: { flex: 1, padding: 9, borderRadius: 9, alignItems: 'center' }, selectedTab: { backgroundColor: '#FFFFFF' }, tabText: { color: '#5B6470', fontWeight: '700' }, dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2, marginBottom: 12 }, dividerLine: { flex: 1, height: 1, backgroundColor: 'rgba(15,17,21,.12)' }, divider: { color: '#8A919E', fontSize: 11, fontWeight: '700', letterSpacing: .88, textTransform: 'uppercase' }, brand: { color: '#B45309', fontSize: 13, fontWeight: '800', letterSpacing: 2 }, tag: { color: '#5B6470', marginTop: 8 }, title: { fontSize: 32, fontWeight: '800', color: '#17191C', marginVertical: 28 }, card: { backgroundColor: 'white' }, label: { color: '#8A919E', fontSize: 11, fontWeight: '800', letterSpacing: .88, textTransform: 'uppercase', marginBottom: 8 }, input: { borderWidth: 1, borderColor: '#D9DDE3', borderRadius: 11, paddingVertical: 11, paddingHorizontal: 12, marginBottom: 10, color: '#0F1115', fontSize: 14 }, button: { flexDirection: 'row', justifyContent: 'center', gap: 8, backgroundColor: '#0F1115', borderRadius: 12, padding: 11, marginBottom: 8, minHeight: 44, alignItems: 'center' }, secondary: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E8EBEF' }, buttonText: { color: 'white', fontWeight: '800', fontSize: 14 }, text: { color: '#5B6470', lineHeight: 22, marginTop: 14 }, message: { marginTop: 20, lineHeight: 23, color: '#9A4A08' } });
+
+const s = StyleSheet.create({
+  root: { flex: 1 },
+  overlay: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {
+    width: '94%',
+    maxWidth: 600,
+    alignSelf: 'center',
+    borderRadius: 22,
+    borderWidth: 1
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 38,
+    height: 4,
+    borderRadius: 3,
+    marginTop: 12
+  },
+  content: { padding: 18, paddingBottom: 22 },
+  tabs: {
+    flexDirection: 'row',
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 4,
+    marginBottom: 16
+  },
+  tab: { flex: 1, padding: 10, borderRadius: 9, alignItems: 'center' },
+  selectedTab: {
+    shadowColor: '#0F1115',
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2
+  },
+  tabText: { fontWeight: '800', fontSize: 13.5 },
+  title: { fontSize: 22, fontWeight: '800', marginBottom: 16 },
+  googleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 13,
+    minHeight: 48
+  },
+  orRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 14 },
+  orLine: { flex: 1, height: 1 },
+  orText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
+  label: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, marginBottom: 6 },
+  input: {
+    borderWidth: 1,
+    borderRadius: 11,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    marginBottom: 12,
+    fontSize: 15
+  },
+  button: {
+    borderRadius: 12,
+    padding: 14,
+    marginTop: 8,
+    minHeight: 46,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  buttonText: { fontWeight: '800', fontSize: 14.5 },
+  linkBtn: { paddingVertical: 10, alignItems: 'center', marginTop: 4 },
+  linkBtnText: { fontWeight: '700', fontSize: 13.5 },
+  text: { lineHeight: 20, marginTop: 12, fontSize: 13 },
+  message: { marginTop: 14, lineHeight: 21, fontWeight: '600', fontSize: 13.5 }
+});
