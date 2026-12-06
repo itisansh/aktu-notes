@@ -21,11 +21,20 @@ import { GlassTabBar, TabBarProvider, useTabBarScroll } from '../components/glas
 import type { GlassTabConfig } from '../components/glass-tab-bar';
 import ReaderScreen from './ReaderScreen';
 import ResultsScreen from './ResultsScreen';
-import { ApiError, fetchMaterials, fetchSubjects } from '../services/api';
+import { ApiError, fetchMaterials, fetchSources, fetchSubjects } from '../services/api';
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
+import {
+  enterBrowseSection,
+  mergeEducatorSources,
+  sectionHasEducator,
+  selectBrowseYear,
+  selectEducatorSource,
+  stepBackBrowseFlow
+} from '../services/browse-flow';
+import type { BrowseFlowState, EducatorCardItem, MaterialSection } from '../services/browse-flow';
 import { displaySize, GUEST_ACCOUNT_ID, isGuestFreeMaterial, LibraryError, readableMaterial } from '../services/types';
-import type { CataloguePage, LocalDocument, Material, ReadableMaterial, Subject } from '../services/types';
+import type { CataloguePage, LocalDocument, Material, ReadableMaterial, SourceSummary, Subject } from '../services/types';
 import type { UserPreferences } from '../services/preferences';
 import type { AppUpdateState } from '../services/app-update';
 import { getTheme, YEAR_LABELS, YEAR_SEMESTER_RANGE, yearSemesters } from '../services/theme';
@@ -33,7 +42,6 @@ import type { AcademicYear, ThemePalette } from '../services/theme';
 
 type TabKey = 'home' | 'search' | 'downloads' | 'profile';
 type LibraryViewTab = 'saved' | 'downloaded';
-type MaterialSection = 'notes' | 'handwritten' | 'pyq' | 'syllabus';
 
 type HomeSearchHit =
   | { kind: 'subject'; item: Subject }
@@ -104,10 +112,17 @@ function LibraryContent({
   const openInfo = useProjectInfo();
   const [tab, setTab] = useState<TabKey>(online ? 'home' : 'downloads');
   const [libTab, setLibTab] = useState<LibraryViewTab>('downloaded');
-  const [section, setSection] = useState<MaterialSection | null>(null);
-  const [browseYear, setBrowseYear] = useState<AcademicYear | 'all'>(prefs.year);
-  const [semester, setSemester] = useState<number | null>(null);
-  const [subject, setSubject] = useState<Subject | null>(null);
+  const [browse, setBrowse] = useState<BrowseFlowState>(() => ({
+    section: null,
+    step: 'sources',
+    selectedSource: null,
+    browseYear: prefs.year || null,
+    enteredViaYearList: false,
+    semester: null,
+    subject: null
+  }));
+  const [sourcesBySection, setSourcesBySection] = useState<Record<string, SourceSummary[]>>({});
+  const [sourcesLoading, setSourcesLoading] = useState(false);
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const [homeQuery, setHomeQuery] = useState('');
@@ -131,6 +146,7 @@ function LibraryContent({
   const [showResults, setShowResults] = useState(false);
   const alive = useRef(true);
   const catalogueCache = useRef(new Map<string, { items: (Subject | Material)[]; total: number }>());
+  const sourceCache = useRef(new Map<string, SourceSummary[]>());
   const lastHandledRevision = useRef(0);
   const { scrollHandler, expand } = useTabBarScroll();
 
@@ -144,11 +160,12 @@ function LibraryContent({
     cache.set(key, value);
   }, []);
 
+  const { section, step: browseStep, selectedSource, browseYear, semester, subject } = browse;
   const isBrowseTab = tab === 'home' || tab === 'search';
-  const materialsView = !!subject || !!section;
+  const materialsView = browseStep === 'materials' && !!subject;
   const isDashboard = tab === 'home' && !section && !subject && !search;
   const readerOwner = owner || GUEST_ACCOUNT_ID;
-  const scope = `${subject?._id || 'subjects'}:${section}:${browseYear}:${semester}:${search}:${page}`;
+  const scope = `${browseStep}:${section || 'all'}:${selectedSource || 'all'}:${subject?._id || 'subjects'}:${browseYear || 'none'}:${semester ?? 'all'}:${search}:${page}`;
 
   useEffect(() => {
     if (externalNotice) {
@@ -220,18 +237,18 @@ function LibraryContent({
     };
   }, [homeQuery, isDashboard, online]);
 
-  // Background prefetch default Browse subjects so first Home -> Browse switch is instant
+  // Background prefetch Notes educator counts so first Home -> Notes or Browse switch is instant
   useEffect(() => {
     if (!online) return;
-    const defaultScope = `subjects:null:${prefs.year}:null::1`;
-    if (catalogueCache.current.has(defaultScope)) return;
+    if (sourceCache.current.has('notes')) return;
     const controller = new AbortController();
     let active = true;
     const task = InteractionManager.runAfterInteractions(() => {
-      fetchSubjects({ page: 1, limit: 20, year: Number(prefs.year) }, controller.signal)
+      fetchSources({ type: 'notes' }, controller.signal)
         .then((res) => {
           if (!active) return;
-          cacheResult(defaultScope, { items: res.items, total: res.total });
+          sourceCache.current.set('notes', res.items);
+          setSourcesBySection((prev) => ({ ...prev, notes: res.items }));
         })
         .catch(() => {});
     });
@@ -240,12 +257,46 @@ function LibraryContent({
       task.cancel();
       controller.abort();
     };
-  }, [online, prefs.year, cacheResult]);
+  }, [online]);
 
-  // Browse / Section catalogue fetch (single year/semester query + in-memory cache)
+  // Browse / Section catalogue fetch (sources, subjects, or materials + in-memory cache)
   useEffect(() => {
     if (!isBrowseTab || isDashboard || !online) return;
     const forceRefresh = revision !== lastHandledRevision.current;
+
+    if (browseStep === 'sources' || browseStep === 'years') {
+      const sourceSection = section || 'notes';
+      if (!sectionHasEducator(sourceSection) && browseStep === 'sources') return;
+      if (!forceRefresh && sourceCache.current.has(sourceSection)) {
+        const cachedSources = sourceCache.current.get(sourceSection)!;
+        setSourcesBySection((prev) => (prev[sourceSection] ? prev : { ...prev, [sourceSection]: cachedSources }));
+        setSourcesLoading(false);
+        setNotice('');
+        return;
+      }
+      lastHandledRevision.current = revision;
+      const controller = new AbortController();
+      let active = true;
+      setSourcesLoading(true);
+      setNotice('');
+      fetchSources({ type: sourceSection }, controller.signal)
+        .then((data) => {
+          if (!active) return;
+          sourceCache.current.set(sourceSection, data.items);
+          setSourcesBySection((prev) => ({ ...prev, [sourceSection]: data.items }));
+        })
+        .catch(() => {
+          if (active) setNotice('Could not reach the library. Your downloaded PDFs still work offline.');
+        })
+        .finally(() => {
+          if (active) setSourcesLoading(false);
+        });
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
+
     if (!forceRefresh) {
       const cached = catalogueCache.current.get(scope);
       if (cached) {
@@ -262,7 +313,8 @@ function LibraryContent({
     setLoading(true);
     setNotice('');
 
-    const yearArg = !subject && semester === null && browseYear !== 'all' ? Number(browseYear) : undefined;
+    const yearArg =
+      !subject && semester === null && browseYear && browseYear !== 'all' ? Number(browseYear) : undefined;
     const semesterArg = !subject && semester !== null ? semester : undefined;
 
     const load = async (): Promise<CataloguePage<Subject | Material>> => {
@@ -274,6 +326,7 @@ function LibraryContent({
             subjectId: subject?._id,
             q: search || undefined,
             type: section ?? undefined,
+            source: selectedSource ?? undefined,
             year: yearArg,
             semester: semesterArg
           },
@@ -285,6 +338,8 @@ function LibraryContent({
           page,
           limit: 20,
           q: search || undefined,
+          type: section ?? undefined,
+          source: selectedSource ?? undefined,
           year: yearArg,
           semester: semesterArg
         },
@@ -313,7 +368,23 @@ function LibraryContent({
       active = false;
       controller.abort();
     };
-  }, [isBrowseTab, isDashboard, subject, online, page, search, revision, scope, section, browseYear, semester, materialsView, cacheResult]);
+  }, [
+    isBrowseTab,
+    isDashboard,
+    online,
+    revision,
+    browseStep,
+    section,
+    selectedSource,
+    subject,
+    browseYear,
+    semester,
+    search,
+    page,
+    scope,
+    materialsView,
+    cacheResult
+  ]);
 
   useEffect(() => {
     if (!online && isBrowseTab) setTab('downloads');
@@ -323,15 +394,26 @@ function LibraryContent({
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (reader) return false;
-      if (isBrowseTab && subject) {
-        setSubject(null);
+      if (!isBrowseTab || isDashboard) return false;
+      const previous = stepBackBrowseFlow(browse);
+      if (previous) {
+        setBrowse(previous);
         setPage(1);
         setSearch('');
         setQuery('');
         return true;
       }
-      if (isBrowseTab && section) {
-        setSection(null);
+      if (tab === 'home') {
+        setBrowse({
+          section: null,
+          step: 'sources',
+          selectedSource: null,
+          browseYear: prefs.year || null,
+          enteredViaYearList: false,
+          fromDashboardHit: false,
+          semester: null,
+          subject: null
+        });
         setPage(1);
         setSearch('');
         setQuery('');
@@ -340,7 +422,7 @@ function LibraryContent({
       return false;
     });
     return () => listener.remove();
-  }, [reader, isBrowseTab, subject, section]);
+  }, [reader, isBrowseTab, isDashboard, browse, tab, prefs.year]);
 
   const tabs: GlassTabConfig[] = useMemo(
     () => [
@@ -366,19 +448,21 @@ function LibraryContent({
       startTransition(() => {
         setTab(next);
         if (next === 'home') {
-          setSubject(null);
-          setSection(null);
+          setBrowse({
+            section: null,
+            step: 'sources',
+            selectedSource: null,
+            browseYear: prefs.year || null,
+            enteredViaYearList: false,
+            fromDashboardHit: false,
+            semester: null,
+            subject: null
+          });
           setSearch('');
           setQuery('');
           setPage(1);
         } else if (next === 'search') {
-          const targetScope = `subjects:null:${prefs.year}:null::1`;
-          const cached = catalogueCache.current.get(targetScope);
-          if (cached) setRemote({ scope: targetScope, ...cached });
-          setSubject(null);
-          setSection(null);
-          setBrowseYear(prefs.year);
-          setSemester(null);
+          setBrowse(enterBrowseSection('notes', prefs.year));
           setSearch('');
           setQuery('');
           setPage(1);
@@ -469,7 +553,11 @@ function LibraryContent({
     [local]
   );
   const handleSelectSubject = useCallback((value: Subject) => {
-    setSubject(value);
+    setBrowse((prev) => ({
+      ...prev,
+      subject: value,
+      step: 'materials'
+    }));
     setQuery('');
     setSearch('');
     setPage(1);
@@ -492,40 +580,72 @@ function LibraryContent({
 
   const libraryRecords = libTab === 'saved' ? savedDocs : local;
   const records: (Subject | Material | LocalDocument)[] =
-    tab === 'downloads' ? libraryRecords : remote.scope === scope ? remote.items : [];
-  const isFetchingScope = isBrowseTab && !isDashboard && online && (loading || remote.scope !== scope);
+    tab === 'downloads'
+      ? libraryRecords
+      : browseStep === 'subjects' || browseStep === 'materials'
+        ? remote.scope === scope
+          ? remote.items
+          : []
+        : [];
+  const isFetchingScope =
+    isBrowseTab &&
+    !isDashboard &&
+    online &&
+    (browseStep === 'sources' || browseStep === 'years'
+      ? sourcesLoading
+      : loading || remote.scope !== scope);
   const firstName = accountName.trim().split(' ')[0] || 'Student';
-  const activeSems = browseYear === 'all' ? [1, 2, 3, 4, 5, 6, 7, 8] : yearSemesters(browseYear);
+  const activeSems = !browseYear || browseYear === 'all' ? [1, 2, 3, 4, 5, 6, 7, 8] : yearSemesters(browseYear);
+  const educatorCards = useMemo(
+    () => (sectionHasEducator(section) ? mergeEducatorSources(section, sourcesBySection[section!] || []) : []),
+    [section, sourcesBySection]
+  );
+  const selectedEducatorInfo = useMemo(
+    () => educatorCards.find((item) => item.source === selectedSource) || null,
+    [educatorCards, selectedSource]
+  );
 
   const openSection = (nextSection: MaterialSection) => {
-    setSection(nextSection);
-    setSubject(null);
-    setBrowseYear(prefs.year);
-    setSemester(null);
+    setBrowse(enterBrowseSection(nextSection, prefs.year));
     setPage(1);
     setSearch('');
     setQuery('');
   };
 
   const stepBack = () => {
-    if (subject) {
-      setSubject(null);
+    const previous = stepBackBrowseFlow(browse);
+    if (previous) {
+      setBrowse(previous);
       setPage(1);
       setSearch('');
       setQuery('');
-    } else if (section) {
-      setSection(null);
-      setPage(1);
-      setSearch('');
-      setQuery('');
+      return;
     }
+    if (tab === 'home') {
+      setBrowse({
+        section: null,
+        step: 'sources',
+        selectedSource: null,
+        browseYear: prefs.year || null,
+        enteredViaYearList: false,
+        fromDashboardHit: false,
+        semester: null,
+        subject: null
+      });
+    } else {
+      handleTabSelect('home');
+    }
+    setPage(1);
+    setSearch('');
+    setQuery('');
   };
 
   const breadcrumbText = (() => {
     const parts: string[] = [];
     if (section) parts.push(SECTION_META[section].title);
     else if (tab === 'search') parts.push('Browse');
-    if (browseYear !== 'all') parts.push(YEAR_LABELS[browseYear]);
+    if (selectedSource) parts.push(selectedSource);
+    if (browseYear && browseYear !== 'all') parts.push(YEAR_LABELS[browseYear]);
     if (subject) parts.push(subject.name);
     return parts.join(' › ');
   })();
@@ -542,14 +662,18 @@ function LibraryContent({
             onPress={() => setTab('profile')}
             style={[s.ctxChip, { backgroundColor: palette.ink }]}
           >
-            <Text style={[s.ctxChipText, { color: palette.inkText }]}>{YEAR_LABELS[prefs.year]}</Text>
+            <Text style={[s.ctxChipText, { color: palette.inkText }]}>
+              {prefs.year ? YEAR_LABELS[prefs.year] : 'All Years'}
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             onPress={() => setTab('profile')}
             style={[s.ctxChip, { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.line }]}
           >
-            <Text style={[s.ctxChipText, { color: palette.text }]}>{YEAR_SEMESTER_RANGE[prefs.year]}</Text>
+            <Text style={[s.ctxChipText, { color: palette.text }]}>
+              {prefs.year ? YEAR_SEMESTER_RANGE[prefs.year] : 'Choose year in Browse'}
+            </Text>
           </Pressable>
           {!owner && (
             <Pressable
@@ -576,10 +700,16 @@ function LibraryContent({
           onSubmitEditing={() => {
             if (!homeQuery.trim()) return;
             setTab('search');
-            setSubject(null);
-            setSection(null);
-            setBrowseYear('all');
-            setSemester(null);
+            setBrowse({
+              section: null,
+              step: 'subjects',
+              selectedSource: null,
+              browseYear: 'all',
+              enteredViaYearList: false,
+              fromDashboardHit: false,
+              semester: null,
+              subject: null
+            });
             setQuery(homeQuery.trim());
             setSearch(homeQuery.trim());
             setPage(1);
@@ -615,8 +745,16 @@ function LibraryContent({
                   key={`subj-${hit.item._id}`}
                   accessibilityRole="button"
                   onPress={() => {
-                    setSubject(hit.item);
-                    setSection(null);
+                    setBrowse({
+                      section: null,
+                      step: 'materials',
+                      selectedSource: null,
+                      browseYear: prefs.year || null,
+                      enteredViaYearList: false,
+                      fromDashboardHit: true,
+                      semester: null,
+                      subject: hit.item
+                    });
                     setPage(1);
                     setSearch('');
                     setQuery('');
@@ -711,7 +849,9 @@ function LibraryContent({
         </View>
       )}
 
-      <Text style={[s.heading, { color: palette.text }]}>Your {YEAR_LABELS[prefs.year]}</Text>
+      <Text style={[s.heading, { color: palette.text }]}>
+        {prefs.year ? `Your ${YEAR_LABELS[prefs.year]}` : 'Study Materials'}
+      </Text>
       <View style={s.entries}>
         {(['notes', 'pyq', 'handwritten', 'syllabus'] as const).map((key) => {
           const meta = SECTION_META[key];
@@ -733,7 +873,9 @@ function LibraryContent({
               <Text style={[s.cardTitle, { color: palette.text }]}>{meta.title}</Text>
               <Text style={[s.muted, { color: palette.muted }]}>{meta.copy}</Text>
               <Text style={[s.entryLink, { color: key === 'pyq' ? palette.greenInk : palette.accentStrong }]}>
-                {YEAR_LABELS[prefs.year].toUpperCase()} · {YEAR_SEMESTER_RANGE[prefs.year].toUpperCase()} →
+                {prefs.year
+                  ? `${YEAR_LABELS[prefs.year].toUpperCase()} · ${YEAR_SEMESTER_RANGE[prefs.year].toUpperCase()} →`
+                  : 'CHOOSE YEAR IN BROWSE →'}
               </Text>
             </Pressable>
           );
@@ -784,12 +926,12 @@ function LibraryContent({
             {tab === 'home'
               ? isDashboard
                 ? `Namaste, ${firstName}`
-                : subject?.name || (section ? SECTION_META[section].title : 'Library')
+                : subject?.name || selectedSource || (section ? SECTION_META[section].title : 'Library')
               : tab === 'profile'
                 ? 'Profile'
                 : tab === 'downloads'
                   ? 'Library'
-                  : subject?.name || 'Browse'}
+                  : subject?.name || selectedSource || (section ? SECTION_META[section].title : 'Browse')}
           </Text>
         </View>
         <Action
@@ -827,15 +969,13 @@ function LibraryContent({
       {isBrowseTab && !isDashboard && (
         <View style={s.searchBox}>
           <View style={s.navRow}>
-            {(subject || section) && (
-              <Action
-                label={subject ? '← Back to list' : '← Home'}
-                secondary
-                theme={prefs.theme}
-                disabled={busy}
-                onPress={stepBack}
-              />
-            )}
+            <Action
+              label={browseStep === 'sources' && tab === 'home' ? '← Home' : '← Back'}
+              secondary
+              theme={prefs.theme}
+              disabled={busy}
+              onPress={stepBack}
+            />
             {!!breadcrumbText && (
               <View style={[s.crumb, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
                 <Text numberOfLines={1} style={[s.crumbText, { color: palette.muted }]}>
@@ -845,101 +985,131 @@ function LibraryContent({
             )}
           </View>
 
-          <TextInput
-            accessibilityLabel={materialsView ? 'Search material titles' : 'Search subjects'}
-            placeholder={materialsView ? 'Search material titles' : 'Search subjects by name or code'}
-            placeholderTextColor={palette.faint}
-            value={query}
-            onChangeText={setQuery}
-            style={[s.input, { backgroundColor: palette.card, borderColor: palette.line, color: palette.text }]}
-            editable={!busy}
-            returnKeyType="search"
-            onSubmitEditing={() => {
-              setPage(1);
-              setSearch(query.trim());
-            }}
-          />
-
-          {!subject && (
-            <>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View style={s.chipRow}>
-                  {tab === 'search' && (
-                    <Chip
-                      label="All years"
-                      active={browseYear === 'all'}
-                      palette={palette}
-                      onPress={() => {
-                        setBrowseYear('all');
-                        setSemester(null);
-                        setPage(1);
-                      }}
-                    />
-                  )}
-                  {(['1', '2', '3', '4'] as const).map((yr) => (
-                    <Chip
-                      key={yr}
-                      label={`${YEAR_LABELS[yr]}${yr === prefs.year ? ' · yours' : ''}`}
-                      active={browseYear === yr}
-                      palette={palette}
-                      onPress={() => {
-                        setBrowseYear(yr);
-                        setSemester(null);
-                        setPage(1);
-                      }}
-                    />
-                  ))}
-                </View>
-              </ScrollView>
-
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View style={s.chipRow}>
+          {tab === 'search' && selectedSource === null && subject === null && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={s.chipRow}>
+                {(['notes', 'handwritten', 'pyq', 'syllabus'] as const).map((sec) => (
                   <Chip
-                    label="All sems"
-                    active={semester === null}
+                    key={sec}
+                    label={SECTION_META[sec].title}
+                    active={section === sec}
                     palette={palette}
-                    onPress={() => {
-                      setSemester(null);
-                      setPage(1);
-                    }}
+                    onPress={() => openSection(sec)}
                   />
-                  {activeSems.map((value) => (
-                    <Chip
-                      key={value}
-                      label={`Sem ${value}`}
-                      active={semester === value}
-                      palette={palette}
-                      onPress={() => {
-                        setSemester(value);
-                        setPage(1);
-                      }}
-                    />
-                  ))}
-                </View>
-              </ScrollView>
-            </>
+                ))}
+              </View>
+            </ScrollView>
           )}
 
-          <View style={s.row}>
-            <Action
-              label="Search"
-              secondary
-              theme={prefs.theme}
-              disabled={busy || loading}
-              onPress={() => {
-                setPage(1);
-                setSearch(query.trim());
-                setRevision((v) => v + 1);
-              }}
-            />
-            <Action
-              label="Refresh"
-              secondary
-              theme={prefs.theme}
-              disabled={busy || loading}
-              onPress={() => setRevision((v) => v + 1)}
-            />
-          </View>
+          {(browseStep === 'subjects' || browseStep === 'materials') && (
+            <>
+              <TextInput
+                accessibilityLabel={materialsView ? 'Search material titles' : 'Search subjects'}
+                placeholder={materialsView ? 'Search material titles' : 'Search subjects by name or code'}
+                placeholderTextColor={palette.faint}
+                value={query}
+                onChangeText={setQuery}
+                style={[s.input, { backgroundColor: palette.card, borderColor: palette.line, color: palette.text }]}
+                editable={!busy}
+                returnKeyType="search"
+                onSubmitEditing={() => {
+                  setPage(1);
+                  setSearch(query.trim());
+                }}
+              />
+
+              {!subject && (
+                <>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View style={s.chipRow}>
+                      <Chip
+                        label="Choose year"
+                        active={false}
+                        palette={palette}
+                        onPress={() => {
+                          setBrowse((prev) => ({
+                            ...prev,
+                            step: 'years',
+                            enteredViaYearList: true,
+                            semester: null
+                          }));
+                          setPage(1);
+                        }}
+                      />
+                      <Chip
+                        label="All years"
+                        active={browseYear === 'all'}
+                        palette={palette}
+                        onPress={() => {
+                          setBrowse((prev) => ({ ...prev, browseYear: 'all', semester: null }));
+                          setPage(1);
+                        }}
+                      />
+                      {(['1', '2', '3', '4'] as const).map((yr) => (
+                        <Chip
+                          key={yr}
+                          label={`${YEAR_LABELS[yr]}${yr === prefs.year ? ' · yours' : ''}`}
+                          active={browseYear === yr}
+                          palette={palette}
+                          onPress={() => {
+                            setBrowse((prev) => ({ ...prev, browseYear: yr, semester: null }));
+                            setPage(1);
+                          }}
+                        />
+                      ))}
+                    </View>
+                  </ScrollView>
+
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View style={s.chipRow}>
+                      <Chip
+                        label="All sems"
+                        active={semester === null}
+                        palette={palette}
+                        onPress={() => {
+                          setBrowse((prev) => ({ ...prev, semester: null }));
+                          setPage(1);
+                        }}
+                      />
+                      {activeSems.map((value) => (
+                        <Chip
+                          key={value}
+                          label={`Sem ${value}`}
+                          active={semester === value}
+                          palette={palette}
+                          onPress={() => {
+                            setBrowse((prev) => ({ ...prev, semester: value }));
+                            setPage(1);
+                          }}
+                        />
+                      ))}
+                    </View>
+                  </ScrollView>
+                </>
+              )}
+
+              <View style={s.row}>
+                <Action
+                  label="Search"
+                  secondary
+                  theme={prefs.theme}
+                  disabled={busy || loading}
+                  onPress={() => {
+                    setPage(1);
+                    setSearch(query.trim());
+                    setRevision((v) => v + 1);
+                  }}
+                />
+                <Action
+                  label="Refresh"
+                  secondary
+                  theme={prefs.theme}
+                  disabled={busy || loading}
+                  onPress={() => setRevision((v) => v + 1)}
+                />
+              </View>
+            </>
+          )}
         </View>
       )}
 
@@ -995,7 +1165,7 @@ function LibraryContent({
         </Text>
       )}
 
-      {loading && isBrowseTab && !isDashboard && (
+      {(loading || sourcesLoading) && isBrowseTab && !isDashboard && (
         <ActivityIndicator accessibilityLabel="Loading study materials" color={palette.accent} style={{ marginTop: 8 }} />
       )}
 
@@ -1045,8 +1215,7 @@ function LibraryContent({
                     accessibilityState={{ selected: active }}
                     onPress={() => {
                       onUpdatePref('year', yr);
-                      setBrowseYear(yr);
-                      setSemester(null);
+                      setBrowse((prev) => ({ ...prev, browseYear: yr, semester: null }));
                     }}
                     style={[
                       s.segBtn,
@@ -1062,6 +1231,25 @@ function LibraryContent({
                   </Pressable>
                 );
               })}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: prefs.year === '' }}
+                onPress={() => {
+                  onUpdatePref('year', '');
+                  setBrowse((prev) => ({ ...prev, browseYear: null, semester: null }));
+                }}
+                style={[
+                  s.segBtn,
+                  {
+                    backgroundColor: prefs.year === '' ? palette.ink : palette.panel,
+                    borderColor: prefs.year === '' ? palette.ink : palette.line
+                  }
+                ]}
+              >
+                <Text style={[s.segBtnText, { color: prefs.year === '' ? palette.inkText : palette.muted }]}>
+                  Ask
+                </Text>
+              </Pressable>
             </View>
 
             <Text style={[s.fieldLabel, { color: palette.faint, marginTop: 12 }]}>APPEARANCE</Text>
@@ -1091,7 +1279,9 @@ function LibraryContent({
             </View>
 
             <Text style={[s.muted, { color: palette.muted, marginTop: 8 }]}>
-              Year sets your Home greeting and default semester range ({YEAR_SEMESTER_RANGE[prefs.year]}).
+              {prefs.year
+                ? `Year sets your Home greeting and default semester range (${YEAR_SEMESTER_RANGE[prefs.year]}).`
+                : 'No default year selected — Browse will ask you to choose a year after picking an educator.'}
             </Text>
           </View>
 
@@ -1144,7 +1334,7 @@ function LibraryContent({
 
       {tab !== 'profile' && (
         <Animated.FlatList<Subject | Material | LocalDocument>
-          data={isDashboard ? [] : records}
+          data={isDashboard || (isBrowseTab && (browseStep === 'sources' || browseStep === 'years')) ? [] : records}
           onScroll={scrollHandler}
           scrollEventThrottle={16}
           removeClippedSubviews
@@ -1157,9 +1347,56 @@ function LibraryContent({
           }
           contentContainerStyle={s.list}
           style={{ flex: 1, display: isDashboard ? 'none' : 'flex' }}
+          ListHeaderComponent={
+            !isDashboard && isBrowseTab && browseStep === 'sources' ? (
+              <View style={s.flowList}>
+                <Text style={[s.muted, { color: palette.muted }]}>
+                  Choose an educator to open their {section ? SECTION_META[section].title.toLowerCase() : 'study materials'}.
+                </Text>
+                {educatorCards.map((item) => (
+                  <EducatorCard
+                    key={item.source}
+                    item={item}
+                    palette={palette}
+                    onSelect={(chosen) => {
+                      setBrowse((prev) => selectEducatorSource(prev, chosen.source, prefs.year));
+                      setPage(1);
+                      setSearch('');
+                      setQuery('');
+                    }}
+                  />
+                ))}
+              </View>
+            ) : !isDashboard && isBrowseTab && browseStep === 'years' ? (
+              <View style={s.flowList}>
+                <Text style={[s.muted, { color: palette.muted }]}>
+                  {selectedSource
+                    ? `Choose your year for ${selectedSource}.`
+                    : `Choose your year for ${section ? SECTION_META[section].title : 'subjects'}.`}
+                </Text>
+                {(['1', '2', '3', '4'] as const).map((yr) => {
+                  const yearStats = selectedEducatorInfo?.years[yr];
+                  return (
+                    <YearCard
+                      key={yr}
+                      year={yr}
+                      stats={yearStats}
+                      palette={palette}
+                      onSelect={(chosenYear) => {
+                        setBrowse((prev) => selectBrowseYear(prev, chosenYear));
+                        setPage(1);
+                        setSearch('');
+                        setQuery('');
+                      }}
+                    />
+                  );
+                })}
+              </View>
+            ) : null
+          }
           ListEmptyComponent={
-            isDashboard ? null : (
-              <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line }]}>
+            isDashboard || (isBrowseTab && (browseStep === 'sources' || browseStep === 'years')) ? null : (
+              <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line, gap: 10 }]}>
                 <Text style={[s.muted, { color: palette.muted, textAlign: 'center' }]}>
                   {isFetchingScope
                     ? 'Loading…'
@@ -1171,13 +1408,48 @@ function LibraryContent({
                         : owner
                           ? 'No downloaded PDFs yet. Browse materials and tap Download to read offline.'
                           : 'Sign in to download PDFs for offline reading.'
-                      : 'No matching subjects or materials yet. Try another year/semester or search query.'}
+                      : selectedSource
+                        ? `No ${section ? SECTION_META[section].title.toLowerCase() : 'materials'} found for ${selectedSource}${browseYear && browseYear !== 'all' ? ` in ${YEAR_LABELS[browseYear]}` : ''} yet.`
+                        : 'No matching subjects or materials yet. Try another year/semester or search query.'}
                 </Text>
+                {!isFetchingScope && isBrowseTab && browseStep === 'subjects' && selectedSource && (
+                  <View style={s.emptyActions}>
+                    <Action
+                      label="Choose year"
+                      secondary
+                      theme={prefs.theme}
+                      onPress={() => {
+                        setBrowse((prev) => ({
+                          ...prev,
+                          step: 'years',
+                          enteredViaYearList: true,
+                          semester: null
+                        }));
+                        setPage(1);
+                      }}
+                    />
+                    <Action
+                      label="Other educators"
+                      secondary
+                      theme={prefs.theme}
+                      onPress={() => {
+                        setBrowse((prev) => ({
+                          ...prev,
+                          step: 'sources',
+                          selectedSource: null,
+                          semester: null,
+                          subject: null
+                        }));
+                        setPage(1);
+                      }}
+                    />
+                  </View>
+                )}
               </View>
             )
           }
           ListFooterComponent={
-            isDashboard ? null : tab === 'downloads' ? (
+            isDashboard || (isBrowseTab && (browseStep === 'sources' || browseStep === 'years')) ? null : tab === 'downloads' ? (
               <Text style={[s.privateNote, { color: palette.muted }]}>
                 {displaySize(totalSavedBytes)} stored offline · Only inside this app
               </Text>
@@ -1259,6 +1531,91 @@ function LibraryContent({
     </>
   );
 }
+const EducatorCard = React.memo(function EducatorCard({
+  item,
+  palette,
+  onSelect
+}: {
+  item: EducatorCardItem;
+  palette: ThemePalette;
+  onSelect: (item: EducatorCardItem) => void;
+}) {
+  const initial = item.source.trim()[0]?.toUpperCase() || 'E';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => onSelect(item)}
+      style={({ pressed }) => [
+        s.card,
+        { backgroundColor: palette.card, borderColor: palette.lineSoft },
+        pressed && { opacity: 0.86 }
+      ]}
+    >
+      <View style={s.itemRow}>
+        <View style={[s.sourceDot, { backgroundColor: item.color }]}>
+          <Text style={s.sourceDotText}>{initial}</Text>
+        </View>
+        <View style={s.grow}>
+          <Text style={[s.cardTitle, { color: palette.text }]}>{item.source}</Text>
+          <Text style={[s.muted, { color: palette.muted }]}>
+            {item.subtitle} · {item.materialCount} {item.materialCount === 1 ? 'note' : 'notes'}
+            {item.subjectCount > 0 ? ` · ${item.subjectCount} ${item.subjectCount === 1 ? 'subject' : 'subjects'}` : ''}
+          </Text>
+        </View>
+        <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 18 }}>›</Text>
+      </View>
+    </Pressable>
+  );
+});
+
+const YearCard = React.memo(function YearCard({
+  year,
+  stats,
+  palette,
+  onSelect
+}: {
+  year: AcademicYear;
+  stats?: { materials: number; subjects: number };
+  palette: ThemePalette;
+  onSelect: (year: AcademicYear) => void;
+}) {
+  const suffix = year === '1' ? 'st' : year === '2' ? 'nd' : year === '3' ? 'rd' : 'th';
+  const countText =
+    stats && stats.materials > 0
+      ? `${stats.subjects} ${stats.subjects === 1 ? 'subject' : 'subjects'} · ${stats.materials} ${stats.materials === 1 ? 'file' : 'files'}`
+      : stats
+        ? 'No uploads yet'
+        : YEAR_SEMESTER_RANGE[year];
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => onSelect(year)}
+      style={({ pressed }) => [
+        s.card,
+        { backgroundColor: palette.card, borderColor: palette.lineSoft },
+        pressed && { opacity: 0.86 }
+      ]}
+    >
+      <View style={s.itemRow}>
+        <View style={[s.thumbBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+          <Text style={[s.thumbText, { color: palette.accentStrong }]}>
+            {year}
+            {suffix}
+          </Text>
+        </View>
+        <View style={s.grow}>
+          <Text style={[s.cardTitle, { color: palette.text }]}>{YEAR_LABELS[year]}</Text>
+          <Text style={[s.muted, { color: palette.muted }]}>
+            {YEAR_SEMESTER_RANGE[year]} · {countText}
+          </Text>
+        </View>
+        <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 18 }}>›</Text>
+      </View>
+    </Pressable>
+  );
+});
+
 const SubjectCard = React.memo(function SubjectCard({
   value,
   palette,
@@ -1282,6 +1639,9 @@ const SubjectCard = React.memo(function SubjectCard({
           <Text style={[s.cardTitle, { color: palette.text }]}>{value.name}</Text>
           <Text style={[s.muted, { color: palette.muted }]}>
             {value.code} · {value.syllabusVersion}
+            {typeof value.materialCount === 'number'
+              ? ` · ${value.materialCount} ${value.materialCount === 1 ? 'file' : 'files'}`
+              : ''}
           </Text>
         </View>
         <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
@@ -1606,6 +1966,16 @@ const s = StyleSheet.create({
   },
   segBtnText: { fontSize: 12.5, fontWeight: '700' },
   emptyDashed: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 16, padding: 18 },
+  emptyActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  flowList: { gap: 13 },
+  sourceDot: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  sourceDotText: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
   status: { padding: 12, gap: 8, alignItems: 'center' },
   notice: { paddingHorizontal: 20, lineHeight: 20, marginTop: 6, fontWeight: '600', fontSize: 13 },
   privateNote: { textAlign: 'center', padding: 12, fontSize: 12.5 },

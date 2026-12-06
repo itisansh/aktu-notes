@@ -1,5 +1,16 @@
 export type Subject = {
   _id: string; name: string; code: string; branches: string[]; semester: number; syllabusVersion: string;
+  materialCount?: number;
+};
+export type SourceYearStats = {
+  materials: number;
+  subjects: number;
+};
+export type SourceSummary = {
+  source: string;
+  materialCount: number;
+  subjectCount: number;
+  years: Record<'1' | '2' | '3' | '4', SourceYearStats>;
 };
 export type Material = {
   _id: string; title: string; subjectId: string; source: string;

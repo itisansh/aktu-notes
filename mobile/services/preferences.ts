@@ -4,7 +4,7 @@ import type { AcademicYear, ThemeMode } from './theme';
 export interface UserPreferences {
   displayName: string;
   rollNumber: string;
-  year: AcademicYear;
+  year: AcademicYear | '';
   theme: ThemeMode;
 }
 
@@ -41,7 +41,7 @@ export async function loadPreferences(): Promise<UserPreferences> {
     return {
       displayName: map.get('displayName') ?? '',
       rollNumber: map.get('rollNumber') ?? '',
-      year: year === '1' || year === '2' || year === '3' || year === '4' ? year : '3',
+      year: year === '' || year === '1' || year === '2' || year === '3' || year === '4' ? year : '3',
       theme: theme === 'dark' ? 'dark' : 'light'
     };
   } catch {

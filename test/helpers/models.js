@@ -14,7 +14,17 @@ export function testConnection() {
     try { return await action({}); }
     catch (error) { for (const name of Object.keys(records)) records[name] = snapshot[name]; throw error; }
   };
-  const matches = (item, filter) => Object.entries(filter).every(([key, value]) => String(item[key]) === String(value));
+  const matches = (item, filter) => Object.entries(filter).every(([key, value]) => {
+    if (key === '$text' && value && typeof value === 'object') {
+      const needle = String(value.$search || '').trim().toLowerCase();
+      if (!needle) return true;
+      return [item.name, item.code, item.title, item.source].some(field => String(field || '').toLowerCase().includes(needle));
+    }
+    if (value && typeof value === 'object' && Array.isArray(value.$in)) {
+      return value.$in.some(candidate => String(candidate) === String(item[key]));
+    }
+    return String(item[key]) === String(value);
+  });
   const project = (item, selection) => {
     if (!item) return null;
     if (selection && typeof selection === 'object') return Object.fromEntries(Object.entries(item).filter(([key]) => key === '_id' || selection[key]));

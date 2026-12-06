@@ -4,6 +4,7 @@ import type {
   CataloguePage,
   Material,
   ResultsStatus,
+  SourceSummary,
   Subject
 } from './types';
 
@@ -35,19 +36,30 @@ export type AppVersionResponse = {
   releaseNotes: string | null;
 };
 
+export type MaterialType = 'notes' | 'handwritten' | 'pyq' | 'syllabus';
+
+export type SourceQuery = {
+  type?: MaterialType;
+  branch?: string;
+  year?: number;
+  semester?: number;
+  syllabusVersion?: string;
+};
+
 export type SubjectQuery = {
   q?: string;
   branch?: string;
   year?: number;
   semester?: number;
   syllabusVersion?: string;
+  type?: MaterialType;
+  source?: string;
   page?: number;
   limit?: number;
 };
 
 export type MaterialQuery = SubjectQuery & {
   subjectId?: string;
-  type?: 'notes' | 'handwritten' | 'pyq' | 'syllabus';
 };
 
 export class ApiError extends Error {
@@ -144,6 +156,10 @@ export function fetchAppVersionMeta(signal?: AbortSignal): Promise<AppVersionRes
     signal,
     fallbackError: 'Could not check app updates.'
   });
+}
+
+export function fetchSources(query?: SourceQuery, signal?: AbortSignal): Promise<{ items: SourceSummary[] }> {
+  return apiRequest<{ items: SourceSummary[] }>(`/api/sources${buildQuery(query)}`, { signal });
 }
 
 export function fetchSubjects(query?: SubjectQuery, signal?: AbortSignal): Promise<CataloguePage<Subject>> {

@@ -147,6 +147,20 @@ All `/api/auth/*` endpoints are handled by Better Auth with database-backed rate
 
 ## Catalogue & Study Materials
 
+### `GET /api/sources`
+Lists published educators/sources with overall and per-year (`1`–`4`) material and subject counts. Unknown query keys return `400`.
+
+**Query Parameters:**
+| Param | Type / Constraints | Description |
+| --- | --- | --- |
+| `type` | `notes` \| `handwritten` \| `pyq` \| `syllabus` | Filter by material category |
+| `branch` | string (1–100 chars) | Uppercased branch filter |
+| `year` | integer `1–4` | Maps to semesters `[year*2 - 1, year*2]` |
+| `semester` | integer `1–8` | Must match `year` if both are supplied |
+| `syllabusVersion` | string (1–100 chars) | e.g. `2024-25` |
+
+---
+
 ### `GET /api/subjects`
 Lists subjects with optional curriculum filters and pagination. Unknown query keys return `400`.
 
@@ -158,6 +172,8 @@ Lists subjects with optional curriculum filters and pagination. Unknown query ke
 | `year` | integer `1–4` | Maps to semesters `[year*2 - 1, year*2]` |
 | `semester` | integer `1–8` | Must match `year` if both are supplied |
 | `syllabusVersion` | string (1–100 chars) | e.g. `2024-25` |
+| `type` | `notes` \| `handwritten` \| `pyq` \| `syllabus` | Scope subjects to those with matching published materials (also attaches `materialCount`) |
+| `source` | string (1–200 chars) | Scope subjects to a specific educator/source (also attaches `materialCount`) |
 | `page` | integer `1–1000` (default `1`) | Page number |
 | `limit` | integer `1–50` (default `20`) | Page size |
 
@@ -200,6 +216,7 @@ Supports all `GET /api/subjects` parameters plus:
 | --- | --- | --- |
 | `subjectId` | 24-hex ObjectId | Filter materials belonging to a subject |
 | `type` | `notes` \| `handwritten` \| `pyq` \| `syllabus` | Filter by material category |
+| `source` | string (1–200 chars) | Filter by exact educator/source name |
 
 **Response `200`:**
 ```json

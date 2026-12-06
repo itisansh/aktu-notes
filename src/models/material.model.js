@@ -37,6 +37,7 @@ export const materialSchema = new Schema({
 }, { ...modelOptions, collection: MATERIAL_COLLECTION });
 
 materialSchema.index({ status: 1, subjectId: 1, type: 1 });
+materialSchema.index({ status: 1, type: 1, source: 1, semester: 1 });
 materialSchema.index({ status: 1, branches: 1, semester: 1, syllabusVersion: 1 });
 materialSchema.index({ title: 'text', source: 'text' });
 materialSchema.index({ filePath: 1 }, { unique: true, sparse: true });

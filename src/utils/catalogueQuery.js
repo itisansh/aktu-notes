@@ -1,8 +1,9 @@
 import { Types } from 'mongoose';
 import { InputError } from './errors.js';
 
-const SUBJECT_QUERY_KEYS = new Set(['q', 'branch', 'year', 'semester', 'syllabusVersion', 'page', 'limit']);
-const MATERIAL_QUERY_KEYS = new Set([...SUBJECT_QUERY_KEYS, 'subjectId', 'type']);
+const SOURCE_QUERY_KEYS = new Set(['type', 'branch', 'year', 'semester', 'syllabusVersion']);
+const SUBJECT_QUERY_KEYS = new Set(['q', 'branch', 'year', 'semester', 'syllabusVersion', 'type', 'source', 'page', 'limit']);
+const MATERIAL_QUERY_KEYS = new Set([...SUBJECT_QUERY_KEYS, 'subjectId']);
 const MATERIAL_TYPES = new Set(['notes', 'handwritten', 'pyq', 'syllabus']);
 
 const text = (value, max = 100) => {
@@ -10,6 +11,13 @@ const text = (value, max = 100) => {
     throw new InputError('Invalid filter value');
   }
   return value.trim();
+};
+
+const materialType = (value) => {
+  if (!MATERIAL_TYPES.has(value)) {
+    throw new InputError('Invalid material type');
+  }
+  return value;
 };
 
 const positiveInt = (value, max, fallback) => {
@@ -23,6 +31,20 @@ const positiveInt = (value, max, fallback) => {
   }
   return parsed;
 };
+
+function applyCurriculumFilters(query, filter) {
+  if (query.branch !== undefined) filter.branches = text(query.branch).toUpperCase();
+  if (query.semester !== undefined) filter.semester = positiveInt(query.semester, 8);
+  if (query.year !== undefined) {
+    const year = positiveInt(query.year, 4);
+    const semesters = [year * 2 - 1, year * 2];
+    if (filter.semester && !semesters.includes(filter.semester)) {
+      throw new InputError('Semester does not belong to selected year');
+    }
+    if (!filter.semester) filter.semester = { $in: semesters };
+  }
+  if (query.syllabusVersion !== undefined) filter.syllabusVersion = text(query.syllabusVersion);
+}
 
 /**
  * Validates a 24-character hex string and converts it to a MongoDB ObjectId.
@@ -44,24 +66,16 @@ export function catalogueQuery(query, materials = false) {
   }
 
   const filter = materials ? { status: 'published' } : {};
-  if (query.branch !== undefined) filter.branches = text(query.branch).toUpperCase();
-  if (query.semester !== undefined) filter.semester = positiveInt(query.semester, 8);
-  if (query.year !== undefined) {
-    const year = positiveInt(query.year, 4);
-    const semesters = [year * 2 - 1, year * 2];
-    if (filter.semester && !semesters.includes(filter.semester)) {
-      throw new InputError('Semester does not belong to selected year');
-    }
-    if (!filter.semester) filter.semester = { $in: semesters };
-  }
-  if (query.syllabusVersion !== undefined) filter.syllabusVersion = text(query.syllabusVersion);
+  applyCurriculumFilters(query, filter);
   if (query.q !== undefined) filter.$text = { $search: text(query.q, 120) };
-  if (query.subjectId !== undefined) filter.subjectId = objectId(query.subjectId);
-  if (query.type !== undefined) {
-    if (!MATERIAL_TYPES.has(query.type)) {
-      throw new InputError('Invalid material type');
-    }
-    filter.type = query.type;
+
+  if (materials) {
+    if (query.subjectId !== undefined) filter.subjectId = objectId(query.subjectId);
+    if (query.type !== undefined) filter.type = materialType(query.type);
+    if (query.source !== undefined) filter.source = text(query.source, 200);
+  } else {
+    if (query.type !== undefined) materialType(query.type);
+    if (query.source !== undefined) text(query.source, 200);
   }
 
   return {
@@ -69,4 +83,29 @@ export function catalogueQuery(query, materials = false) {
     page: positiveInt(query.page, 1000, 1),
     limit: positiveInt(query.limit, 50, 20)
   };
+}
+
+/**
+ * Extracts a published Material filter when subject queries are scoped by material type or educator.
+ */
+export function subjectMaterialScope(query) {
+  if (query.type === undefined && query.source === undefined) return null;
+  const filter = { status: 'published' };
+  applyCurriculumFilters(query, filter);
+  if (query.type !== undefined) filter.type = materialType(query.type);
+  if (query.source !== undefined) filter.source = text(query.source, 200);
+  return filter;
+}
+
+/**
+ * Parses and validates /api/sources query parameters into a published Material filter.
+ */
+export function sourcesQuery(query = {}) {
+  for (const key of Object.keys(query)) {
+    if (!SOURCE_QUERY_KEYS.has(key)) throw new InputError('Unknown filter');
+  }
+  const filter = { status: 'published' };
+  applyCurriculumFilters(query, filter);
+  if (query.type !== undefined) filter.type = materialType(query.type);
+  return filter;
 }
