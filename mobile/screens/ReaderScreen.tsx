@@ -1,6 +1,6 @@
 import React, { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, StatusBar, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, PanResponder, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Pdf from 'react-native-pdf';
 import type { PdfRef } from 'react-native-pdf';
@@ -9,6 +9,17 @@ import { BackIcon, BookmarkIcon, DownloadedIcon, DownloadIcon } from '../compone
 import { Text } from '../components/Typography';
 import { downloads } from '../services/downloads';
 import { libraryStore } from '../services/library-store';
+import { formatSimpleMaterialTitle } from '../services/material-labels';
+import {
+  clampReaderZoom,
+  MAX_READER_ZOOM,
+  MIN_READER_ZOOM,
+  pageFromSliderX,
+  READER_ZOOM_STEP,
+  sliderFractionForPage,
+  stepReaderZoom,
+  zoomControlState
+} from '../services/reader-controls';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
 import type { ReadableMaterial } from '../services/types';
@@ -55,15 +66,22 @@ export default function ReaderScreen({
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [initialPage, setInitialPage] = useState<number | null>(null);
   const [page, setPage] = useState(1);
+  const [scrubPage, setScrubPage] = useState<number | null>(null);
   const [totalPages, setTotalPages] = useState(material.pageCount || 1);
   const [marks, setMarks] = useState<number[]>([]);
-  const [scale, setScale] = useState(1);
+  const [zoom, setZoom] = useState(MIN_READER_ZOOM);
+  const [buttonScale, setButtonScale] = useState(MIN_READER_ZOOM);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [pdfFailed, setPdfFailed] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const [readerTheme, setReaderTheme] = useState<ThemeMode>(appTheme);
+  const lastScaleAt = useRef(0);
+  const sliderWidthRef = useRef(0);
+  const sliderStartXRef = useRef(0);
+  const pageCountRef = useRef(material.pageCount || 1);
+  const scrubTargetRef = useRef(1);
   const palette = getTheme(readerTheme);
   const isDark = readerTheme === 'dark';
   const hudBg = isDark ? 'rgba(20, 21, 26, 0.92)' : 'rgba(255, 255, 255, 0.94)';
@@ -168,8 +186,60 @@ export default function ReaderScreen({
   );
 
   const pageCount = Math.max(1, totalPages || material.pageCount);
-  const progressPct = Math.max(0, Math.min(100, Math.round((page / pageCount) * 100)));
+  pageCountRef.current = pageCount;
+  const displayPage = scrubPage ?? page;
+  const progressPct = Math.max(0, Math.min(100, Math.round(sliderFractionForPage(displayPage, pageCount) * 100)));
   const bookmarked = marks.includes(page);
+  const { canZoomOut, canZoomIn } = zoomControlState(zoom);
+  const headerTitle = useMemo(() => formatSimpleMaterialTitle(material), [material]);
+
+  const applyButtonZoom = useCallback(
+    (delta: number) => {
+      const next = stepReaderZoom(zoom, delta);
+      setZoom(next);
+      setButtonScale((prev) => {
+        if (prev !== next) return next;
+        return next >= MAX_READER_ZOOM ? Number((next - 0.001).toFixed(3)) : Number((next + 0.001).toFixed(3));
+      });
+    },
+    [zoom]
+  );
+
+  const sliderPan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => pageCountRef.current > 1,
+      onMoveShouldSetPanResponder: () => pageCountRef.current > 1,
+      onPanResponderGrant: (event) => {
+        sliderStartXRef.current = event.nativeEvent.locationX;
+        const target = pageFromSliderX(
+          sliderStartXRef.current,
+          sliderWidthRef.current,
+          pageCountRef.current
+        );
+        scrubTargetRef.current = target;
+        setScrubPage(target);
+      },
+      onPanResponderMove: (_, gestureState) => {
+        const target = pageFromSliderX(
+          sliderStartXRef.current + gestureState.dx,
+          sliderWidthRef.current,
+          pageCountRef.current
+        );
+        scrubTargetRef.current = target;
+        setScrubPage(target);
+      },
+      onPanResponderRelease: () => {
+        const target = scrubTargetRef.current;
+        setScrubPage(null);
+        currentPage.current = target;
+        setPage(target);
+        pdf.current?.setPage(target);
+      },
+      onPanResponderTerminate: () => {
+        setScrubPage(null);
+      }
+    })
+  ).current;
 
   const fallbackView = (
     <View style={[s.centerFallback, { backgroundColor: palette.panel }]}>
@@ -201,13 +271,21 @@ export default function ReaderScreen({
             enablePaging={false}
             singlePage={false}
             fitPolicy={0}
-            minScale={1}
-            maxScale={4}
-            scale={scale}
+            minScale={MIN_READER_ZOOM}
+            maxScale={MAX_READER_ZOOM}
+            scale={buttonScale}
+            enableDoubleTapZoom
             trustAllCerts={false}
             enableTextSelection={false}
             onPageChanged={changed}
-            onPageSingleTap={() => setShowControls((visible) => !visible)}
+            onScaleChanged={(nextScale) => {
+              lastScaleAt.current = Date.now();
+              setZoom(clampReaderZoom(nextScale));
+            }}
+            onPageSingleTap={() => {
+              if (Date.now() - lastScaleAt.current < 400) return;
+              setShowControls((visible) => !visible);
+            }}
             onError={() => {
               setPdfFailed(true);
               setNotice('This PDF could not be opened. Remove its download and try again.');
@@ -240,10 +318,10 @@ export default function ReaderScreen({
 
             <View style={s.grow}>
               <Text numberOfLines={1} style={[s.title, { color: palette.text }]}>
-                {material.title}
+                {headerTitle}
               </Text>
               <Text numberOfLines={1} style={[s.subtitle, { color: palette.muted }]}>
-                Page {page} of {pageCount} · {material.source}
+                {material.source} · Page {displayPage} of {pageCount}
               </Text>
             </View>
 
@@ -309,18 +387,46 @@ export default function ReaderScreen({
           </View>
         )}
 
-        {showControls && !pdfFailed && (
+        {!pdfFailed && (showControls ? (
           <View style={[s.bottomPill, { backgroundColor: hudBg, borderColor: palette.line }]}>
+            {pageCount > 1 && (
+              <View
+                accessible
+                accessibilityRole="adjustable"
+                accessibilityLabel={`Page slider, page ${displayPage} of ${pageCount}`}
+                onLayout={(event) => {
+                  sliderWidthRef.current = event.nativeEvent.layout.width;
+                }}
+                {...sliderPan.panHandlers}
+                style={s.sliderTouch}
+              >
+                <View pointerEvents="none" style={[s.sliderTrack, { backgroundColor: palette.line }]}>
+                  <View style={[s.sliderFill, { width: `${progressPct}%`, backgroundColor: palette.accent }]} />
+                </View>
+                <View
+                  pointerEvents="none"
+                  style={[
+                    s.sliderThumb,
+                    {
+                      left: `${progressPct}%`,
+                      backgroundColor: palette.accent,
+                      borderColor: palette.card
+                    }
+                  ]}
+                />
+              </View>
+            )}
+
             <View style={s.bottomRow}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Zoom out"
-                disabled={scale <= 1}
-                onPress={() => setScale((value) => Math.max(1, Number((value - 0.25).toFixed(2))))}
+                disabled={!canZoomOut}
+                onPress={() => applyButtonZoom(-READER_ZOOM_STEP)}
                 style={({ pressed }) => [
                   s.pillBtn,
                   { backgroundColor: palette.cardAlt },
-                  scale <= 1 && s.disabled,
+                  !canZoomOut && s.disabled,
                   pressed && { opacity: 0.75 }
                 ]}
               >
@@ -329,28 +435,24 @@ export default function ReaderScreen({
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Reset zoom"
-                disabled={scale === 1}
-                onPress={() => setScale(1)}
-                style={s.zoomLabelBtn}
-              >
-                <Text style={[s.zoomPct, { color: palette.text }]}>{Math.round(scale * 100)}%</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
                 accessibilityLabel="Zoom in"
-                disabled={scale >= 4}
-                onPress={() => setScale((value) => Math.min(4, Number((value + 0.25).toFixed(2))))}
+                disabled={!canZoomIn}
+                onPress={() => applyButtonZoom(READER_ZOOM_STEP)}
                 style={({ pressed }) => [
                   s.pillBtn,
                   { backgroundColor: palette.cardAlt },
-                  scale >= 4 && s.disabled,
+                  !canZoomIn && s.disabled,
                   pressed && { opacity: 0.75 }
                 ]}
               >
                 <Text style={[s.pillBtnText, { color: palette.text }]}>+</Text>
               </Pressable>
+
+              <View style={s.pageBadgeWrap}>
+                <Text style={[s.pageBadgeText, { color: palette.text }]}>
+                  Page {displayPage} / {pageCount}
+                </Text>
+              </View>
 
               {marks.length > 0 && (
                 <Pressable
@@ -369,12 +471,14 @@ export default function ReaderScreen({
 
               {busy && <ActivityIndicator size="small" color={palette.accent} style={{ marginLeft: 4 }} />}
             </View>
-
-            <View style={[s.progressTrack, { backgroundColor: palette.line }]}>
-              <View style={[s.progressFill, { width: `${progressPct}%`, backgroundColor: palette.accent }]} />
-            </View>
           </View>
-        )}
+        ) : (
+          <View style={[s.floatingPagePill, { backgroundColor: hudBg, borderColor: palette.line }]}>
+            <Text style={[s.pageBadgeText, { color: palette.text }]}>
+              Page {page} / {pageCount}
+            </Text>
+          </View>
+        ))}
       </View>
     </View>
   );
@@ -441,17 +545,35 @@ const s = StyleSheet.create({
   },
   noticeText: { fontSize: 12.5, fontWeight: '700', textAlign: 'center' },
   bottomPill: {
-    borderRadius: 18,
+    width: '100%',
+    maxWidth: 420,
+    borderRadius: 20,
     borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingTop: 8,
-    paddingBottom: 7,
-    gap: 7,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 10,
+    gap: 8,
     shadowColor: '#000',
     shadowOpacity: 0.12,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 6
+  },
+  sliderTouch: {
+    height: 26,
+    justifyContent: 'center',
+    position: 'relative',
+    marginHorizontal: 6
+  },
+  sliderTrack: { height: 4, borderRadius: 99, overflow: 'hidden' },
+  sliderFill: { height: '100%', borderRadius: 99 },
+  sliderThumb: {
+    position: 'absolute',
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 2,
+    marginLeft: -8
   },
   bottomRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pillBtn: {
@@ -462,8 +584,15 @@ const s = StyleSheet.create({
     justifyContent: 'center'
   },
   pillBtnText: { fontSize: 18, fontWeight: '700', lineHeight: 20 },
-  zoomLabelBtn: { minWidth: 46, alignItems: 'center', justifyContent: 'center' },
-  zoomPct: { fontSize: 12.5, fontWeight: '800' },
+  pageBadgeWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  pageBadgeText: { fontSize: 12.5, fontWeight: '800' },
+  floatingPagePill: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    elevation: 4
+  },
   markJumpBtn: {
     height: 34,
     borderRadius: 11,
@@ -473,7 +602,5 @@ const s = StyleSheet.create({
     justifyContent: 'center'
   },
   markJumpText: { fontSize: 12, fontWeight: '800' },
-  disabled: { opacity: 0.38 },
-  progressTrack: { height: 3, borderRadius: 99, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 99 }
+  disabled: { opacity: 0.38 }
 });
