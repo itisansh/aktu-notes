@@ -14,6 +14,7 @@
   --green-soft: #e7f4eb;
   --shadow-sm: 0 1px 2px rgba(15, 17, 21, 0.04), 0 4px 12px rgba(15, 17, 21, 0.04);
   --shadow-md: 0 4px 10px rgba(15, 17, 21, 0.04), 0 18px 38px rgba(15, 17, 21, 0.07);
+  --font-serif: "Source Serif 4", "Charter", "Georgia", "Times New Roman", serif;
   font-family: Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 16px;
   color: var(--ink);
@@ -29,8 +30,13 @@
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
+  overflow-x: clip;
+}
+
+body {
   line-height: 1.6;
   background:
     radial-gradient(920px 520px at 84% 0%, rgba(255, 255, 255, 0.85), transparent 62%),
@@ -322,15 +328,18 @@ a:hover .arrow-down {
 }
 
 .hero-copy {
+  min-width: 0;
   padding-top: 24px;
   padding-bottom: 12px;
 }
 
 h1 {
-  font-size: clamp(2.35rem, 4.8vw, 4.15rem);
-  line-height: 1.07;
-  letter-spacing: -0.038em;
-  font-weight: 800;
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-size: clamp(2.5rem, 5vw, 4.3rem);
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  font-weight: 700;
   margin: 18px 0 22px;
 }
 
@@ -451,6 +460,8 @@ h1 {
 /* ---------- Demo Area ---------- */
 .demo-area {
   position: relative;
+  min-width: 0;
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -466,7 +477,7 @@ h1 {
   z-index: -1;
   top: 28px;
   width: 480px;
-  max-width: 115%;
+  max-width: 100%;
   height: 640px;
   border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(217, 119, 6, 0.14) 0%, rgba(255, 255, 255, 0.65) 48%, transparent 72%);
@@ -475,8 +486,8 @@ h1 {
 
 .demo-area iframe {
   display: block;
-  width: 410px;
-  max-width: 100%;
+  width: 100%;
+  max-width: 410px;
   height: 704px;
   border: 0;
   background: transparent;
@@ -548,10 +559,12 @@ h1 {
 }
 
 h2 {
-  font-size: clamp(1.9rem, 3.2vw, 2.65rem);
-  line-height: 1.15;
-  letter-spacing: -0.03em;
-  font-weight: 800;
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-size: clamp(1.95rem, 3.3vw, 2.75rem);
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+  font-weight: 700;
   margin: 12px 0 0;
 }
 
@@ -625,10 +638,12 @@ h2 {
 }
 
 .feature h3 {
-  font-size: 22px;
-  line-height: 1.28;
-  letter-spacing: -0.025em;
-  font-weight: 800;
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-size: 24px;
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+  font-weight: 700;
   margin: 0 0 12px;
 }
 
@@ -1246,8 +1261,9 @@ details[open] summary::after {
 }
 
 .policy h1 {
-  font-size: clamp(2.2rem, 4.2vw, 3rem);
-  letter-spacing: -0.03em;
+  font-family: var(--font-serif);
+  font-size: clamp(2.25rem, 4.2vw, 3.1rem);
+  letter-spacing: -0.02em;
   margin: 14px 0 18px;
 }
 
@@ -1259,8 +1275,9 @@ details[open] summary::after {
 }
 
 .policy h2 {
-  font-size: 22px;
-  letter-spacing: -0.02em;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  letter-spacing: -0.015em;
   margin-top: 36px;
   margin-bottom: 10px;
 }
@@ -1348,10 +1365,10 @@ details[open] summary::after {
   }
 
   .hero {
-    grid-template-columns: 1fr;
-    padding-top: 20px;
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 16px;
     padding-bottom: 40px;
-    gap: 36px;
+    gap: 32px;
   }
 
   .hero-copy {
@@ -1359,11 +1376,12 @@ details[open] summary::after {
   }
 
   .intro {
-    font-size: 17px;
+    font-size: 16.5px;
   }
 
   .demo-area iframe {
-    width: 410px;
+    width: 100%;
+    max-width: 410px;
     height: 704px;
   }
 
@@ -1390,7 +1408,7 @@ details[open] summary::after {
   .trust-panel,
   .community,
   .faq {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .feature {
@@ -1425,6 +1443,34 @@ details[open] summary::after {
 
   .footer .footer-small {
     text-align: left;
+  }
+}
+
+@media (max-width: 480px) {
+  .shell {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  h1 {
+    font-size: clamp(2.05rem, 8.2vw, 2.45rem);
+  }
+
+  h2 {
+    font-size: clamp(1.65rem, 6.5vw, 2rem);
+  }
+
+  .intro {
+    font-size: 16px;
+  }
+
+  .student-note {
+    border-radius: 14px;
+    max-width: 100%;
+  }
+
+  .demo-area iframe {
+    height: 672px;
   }
 }
 
