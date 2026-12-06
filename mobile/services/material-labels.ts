@@ -1,4 +1,5 @@
 import type { Material } from './types';
+import { resolveCanonicalSubjectName } from './syllabus-catalog.ts';
 
 /**
  * Formats a material page count as a full singular/plural label (e.g., "12 pages", "1 page").
@@ -13,7 +14,9 @@ export function formatPageCount(pageCount?: number): string {
 /**
  * Extracts a concise subject name from a material title when no Subject object is attached.
  */
-export function extractSubjectName(material: Pick<Material, 'title' | 'type'>): string {
+export function extractSubjectName(
+  material: Pick<Material, 'title' | 'type'> & Partial<Pick<Material, 'semester'>>
+): string {
   const raw = String(material.title || '')
     .trim()
     .replace(/\.pdf$/i, '')
@@ -22,20 +25,20 @@ export function extractSubjectName(material: Pick<Material, 'title' | 'type'>): 
 
   const emDashParts = raw.split(/\s+[—–]\s+/);
   if (emDashParts.length > 1 && emDashParts[0].trim()) {
-    return emDashParts[0].trim();
+    return resolveCanonicalSubjectName(emDashParts[0].trim(), material.semester);
   }
 
   const unitSplit = raw.split(/[\s_]*[-:][\s_]*(?:unit|u)[\s_-]*\d+(?=$|[\s_.:-])|[\s_]+(?:unit|u)[\s_-]*\d+(?=$|[\s_.:-])/i);
   if (unitSplit.length > 1 && unitSplit[0].trim()) {
-    return unitSplit[0].replace(/[_]+/g, ' ').trim();
+    return resolveCanonicalSubjectName(unitSplit[0].replace(/[_]+/g, ' ').trim(), material.semester);
   }
 
   const colonParts = raw.split(/\s*:\s*/);
   if (colonParts.length > 1 && colonParts[0].trim() && !/^(?:unit|u)[\s_-]*\d+/i.test(colonParts[0].trim())) {
-    return colonParts[0].trim();
+    return resolveCanonicalSubjectName(colonParts[0].trim(), material.semester);
   }
 
-  return raw.replace(/[_]+/g, ' ').trim();
+  return resolveCanonicalSubjectName(raw.replace(/[_]+/g, ' ').trim(), material.semester);
 }
 
 /**
@@ -75,8 +78,9 @@ export function formatUnitLabel(
  */
 export function formatNoteStyleTag(material: Pick<Material, 'title' | 'type'>): string {
   const title = String(material.title || '');
-  const isOneShot = /\bone[\s_-]*shot\b/i.test(title);
-  const isHandwritten = material.type === 'handwritten' || /\bhandwritten\b/i.test(title);
+  const isOneShot = /(?:^|[\s_.:-])one[\s_-]*shot(?=$|[\s_.:-])/i.test(title);
+  const isHandwritten =
+    material.type === 'handwritten' || /(?:^|[\s_.:-])handwritten(?=$|[\s_.:-])/i.test(title);
 
   if (isHandwritten && isOneShot) return 'Handwritten · One Shot';
   if (isOneShot) return 'One Shot';
@@ -89,10 +93,14 @@ export function formatNoteStyleTag(material: Pick<Material, 'title' | 'type'>): 
  * "Subject Name - Unit Number - Educator Name - One Shot / Handwritten".
  */
 export function formatSimpleMaterialTitle(
-  material: Pick<Material, 'title' | 'source' | 'type' | 'unit' | 'examSession'>,
+  material: Pick<Material, 'title' | 'source' | 'type' | 'unit' | 'examSession'> &
+    Partial<Pick<Material, 'semester'>>,
   subjectName?: string
 ): string {
-  const subject = (subjectName || '').trim() || extractSubjectName(material);
+  const explicitSubject = (subjectName || '').trim();
+  const subject = explicitSubject
+    ? resolveCanonicalSubjectName(explicitSubject, material.semester)
+    : extractSubjectName(material);
   const unitLabel = formatUnitLabel(material);
   const educator = String(material.source || '').trim();
   const styleTag = formatNoteStyleTag(material);
