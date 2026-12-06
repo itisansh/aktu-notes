@@ -4,12 +4,14 @@ import { isAbsolute, resolve } from 'node:path';
 import { isPathInside, materialDirectory } from './material-files.service.js';
 
 export function assertDiskMount(mount, directory, mountInfo) {
-  if (!isAbsolute(mount) || !isPathInside(resolve(mount), directory, { allowEqual: true })) {
+  const cleanMount = typeof mount === 'string' ? mount.trim() : '';
+  if (!isAbsolute(cleanMount) || !isPathInside(resolve(cleanMount), directory, { allowEqual: true })) {
     throw new Error('UPLOAD_DIR must be inside PERSISTENT_DISK_PATH.');
   }
-  const mounted = mountInfo.split('\n').some(line => {
+  const resolvedMount = resolve(cleanMount);
+  const mounted = String(mountInfo || '').split('\n').some(line => {
     const path = line.split(' ')[4]?.replace(/\\([0-7]{3})/g, (_, octal) => String.fromCharCode(parseInt(octal, 8)));
-    return path === resolve(mount);
+    return path === resolvedMount;
   });
   if (!mounted) throw new Error('Persistent disk is not mounted. Attach the Render disk before starting.');
 }
@@ -18,7 +20,7 @@ export function assertDiskMount(mount, directory, mountInfo) {
 export async function prepareMaterialStorage(env = process.env) {
   const directory = materialDirectory(env);
   const render = env.RENDER === 'true';
-  const mount = env.PERSISTENT_DISK_PATH || '/var/data';
+  const mount = env.PERSISTENT_DISK_PATH?.trim() || '/var/data';
   if (render) {
     assertDiskMount(mount, directory, await readFile('/proc/self/mountinfo', 'utf8'));
   }
@@ -33,7 +35,10 @@ export async function prepareMaterialStorage(env = process.env) {
     await handle.writeFile('storage-check');
     await handle.sync();
   } finally {
-    if (handle) { await handle.close(); await unlink(probe); }
+    if (handle) {
+      await handle.close().catch(() => {});
+      await unlink(probe).catch(() => {});
+    }
   }
   return directory;
 }
