@@ -3,7 +3,7 @@ export type Subject = {
 };
 export type Material = {
   _id: string; title: string; subjectId: string; source: string;
-  type: 'notes' | 'handwritten' | 'pyq'; branches: string[]; semester: number; syllabusVersion: string;
+  type: 'notes' | 'handwritten' | 'pyq' | 'syllabus'; branches: string[]; semester: number; syllabusVersion: string;
   contentHash?: string; size?: number; pageCount?: number; unit?: string; examSession?: string;
 };
 export type ReadableMaterial = Material & { contentHash: string; size: number; pageCount: number };

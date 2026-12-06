@@ -42,7 +42,7 @@ export function catalogueQuery(query, materials = false) {
   if (query.q !== undefined) filter.$text = { $search: text(query.q, 120) };
   if (query.subjectId !== undefined) filter.subjectId = objectId(query.subjectId);
   if (query.type !== undefined) {
-    if (!['notes', 'handwritten', 'pyq'].includes(query.type)) {
+    if (!['notes', 'handwritten', 'pyq', 'syllabus'].includes(query.type)) {
       throw new InputError('Invalid material type');
     }
     filter.type = query.type;

@@ -9,17 +9,18 @@
   "scripts": {
     "check:import": "node --env-file-if-exists=.env src/scripts/check-import.js",
     "import:materials": "node --env-file-if-exists=.env src/scripts/import-materials.js",
-    "check:models": "node --env-file=.env src/scripts/check-models.js",
-    "check:email": "node --env-file=.env src/scripts/check-email.js",
-    "check:auth": "node --env-file=.env src/scripts/check-auth.js",
-    "seed:admin": "node --env-file=.env src/scripts/seed-admin.js",
+    "check:models": "node --env-file-if-exists=.env src/scripts/check-models.js",
+    "check:email": "node --env-file-if-exists=.env src/scripts/check-email.js",
+    "check:auth": "node --env-file-if-exists=.env src/scripts/check-auth.js",
+    "seed:admin": "node --env-file-if-exists=.env src/scripts/seed-admin.js",
     "setup:catalogue": "node --env-file-if-exists=.env src/scripts/setup-catalogue.js",
-    "check:catalogue": "node --env-file=.env src/scripts/check-catalogue.js",
-    "start": "node --env-file=.env server.js",
+    "check:catalogue": "node --env-file-if-exists=.env src/scripts/check-catalogue.js",
+    "start": "node --env-file-if-exists=.env server.js",
     "start:render": "node server.js",
-    "dev": "node --env-file=.env --watch server.js",
-    "check:db": "node --env-file=.env src/scripts/check-db.js",
-    "test": "node --test test/*.test.js"
+    "dev": "node --env-file-if-exists=.env --watch server.js",
+    "check:db": "node --env-file-if-exists=.env src/scripts/check-db.js",
+    "test": "node --test test/*.test.js",
+    "check:render": "node --env-file-if-exists=.env src/scripts/check-render.js"
   },
   "dependencies": {
     "@better-auth/expo": "1.7.29",

@@ -1,0 +1,134 @@
+# Render deployment and persistent PDF storage
+
+The backend has deployment configuration prepared locally. A live Render deployment, mounted disk and external sign-in/email delivery have not been verified. The React Native mobile app is built separately; Render runs the API.
+
+## 1. Publish the reviewed code
+
+The repository is https://github.com/itisansh/aktu-notes. Commit and push reviewed changes before deploying; Render cannot deploy changes that exist only on this computer.
+
+The root render.yaml describes a paid Starter Node web service in Singapore, a 1 GB disk, manual deployments, /health, and a pre-deploy catalogue-index setup. These match the approved $7.25/month base configuration; usage overages are extra. Check the service settings before creating a Blueprint.
+
+For an existing service, apply the settings below instead of creating a second service/disk accidentally.
+
+## 2. Render service settings
+
+| Setting | Value |
+| --- | --- |
+| Service type | Web Service, Node runtime, paid instance |
+| Root Directory | Repository root containing package.json and server.js |
+| Build | npm ci --omit=dev && npm test |
+| Pre-deploy | npm run check:render && npm run setup:catalogue |
+| Start | npm run start:render |
+| Health check | /health |
+| Instances | 1 |
+| Auto-deploy | Off initially |
+
+Use New → Blueprint with render.yaml, or enter those settings in a Web Service manually. Leave PORT managed by Render; the server already reads it and binds to 0.0.0.0.
+
+## 3. Persistent disk
+
+On the service creation form open Advanced, or on an existing service open Disk → Add Disk:
+
+- Name: aktu-notes-pdfs
+- Mount path: /var/data
+- Size: 1 GB in the prepared Blueprint, matching the approved initial budget.
+
+Set UPLOAD_DIR=/var/data/notes and PERSISTENT_DISK_PATH=/var/data. Do not upload PDFs to the repository directory or temporary folders. The startup code creates notes, verifies the mount on Render and tests writing a temporary probe before serving requests. The probe is removed. A missing disk stops startup instead of silently writing PDFs to ephemeral storage.
+
+Only files under the mount survive restarts/deployments. Disks require a paid compatible service, allow one instance and introduce deployment downtime. Disk access is unavailable to build/pre-deploy jobs; imports must run from the live service Shell/SSH after deployment. The pre-deploy command only prepares MongoDB indexes.
+
+Reference: https://render.com/docs/disks
+
+## 4. Environment variables
+
+Enter secrets privately in Render Environment; do not put them in Git or chat.
+
+| Variable | Required value |
+| --- | --- |
+| NODE_ENV | production |
+| NODE_VERSION | 24.17.0 (prepared configuration) |
+| MONGODB_URI | Your Atlas application connection string |
+| MONGODB_DB | aktu-notes-app |
+| BETTER_AUTH_SECRET | Stable random secret, at least 32 characters; Blueprint can generate it |
+| APP_URL | Actual HTTPS API origin, e.g. https://YOUR-SERVICE.onrender.com |
+| GOOGLE_CLIENT_ID | Google Web OAuth client ID |
+| GOOGLE_CLIENT_SECRET | Google OAuth client secret |
+| RESEND_API_KEY | Sending API key |
+| EMAIL_FROM | Verified sender address, e.g. noreply@aktunotes.itsansh.xyz |
+| UPLOAD_DIR | /var/data/notes |
+| PERSISTENT_DISK_PATH | /var/data |
+
+Render supplies RENDER=true. Do not enable it on your Windows development machine. Do not rotate BETTER_AUTH_SECRET on every deploy; doing so disrupts sessions.
+
+Both Google and Resend configuration are currently required by production startup. Credentials being present does not prove provider configuration or delivery.
+
+In Atlas Network Access, allow the service's outbound CIDR ranges shown under Render Connect → Outbound. Ensure the database user can access the application DB and create its required collections/indexes. The importer requires transaction support, as provided by an Atlas replica-set cluster. Use a separate identity/database for integration tests if the production user is intentionally restricted.
+
+Reference: https://render.com/docs/outbound-ip-addresses
+
+In Google Cloud, configure this exact authorized redirect URI:
+
+https://YOUR-SERVICE.onrender.com/api/auth/callback/google
+
+When switching to api.aktunotes.itsansh.xyz, first bind the domain and wait for HTTPS, then update APP_URL, the Google callback and the mobile API URL together. Verify the sending domain and disable authentication-email tracking in Resend.
+
+## 5. After the first deploy
+
+Open the service Shell and run:
+
+```sh
+npm run check:render -- --runtime
+```
+
+It checks production configuration, mounted writable PDF storage, database connectivity and text indexes. It creates/removes only its storage probe; it does not insert database records. If index checks fail, run npm run setup:catalogue and retry. That command creates missing collections/indexes and can fail if existing data conflicts with an index; inspect the failure before changing data.
+
+Check the public API:
+
+- GET /health → HTTP 200 and database connected.
+- GET /api/auth-config → email and google true.
+- GET /api/subjects and /api/materials → HTTP 200 (an empty catalogue is valid).
+- GET /api/materials/VALID_ID/file without a session → HTTP 401.
+
+## 6. Upload PDFs and register them
+
+Add your SSH public key to Render Account Settings → SSH Public Keys. Use the service's Connect → SSH command to obtain its exact SSH username/host. Paid web services support SSH/Shell.
+
+In Render Shell:
+
+```sh
+mkdir -p /var/data/notes/subject-code
+```
+
+From your computer, replace USER and SSH_HOST with the service connection values:
+
+```powershell
+scp "C:\path\unit-1.pdf" USER@SSH_HOST:/var/data/notes/subject-code/unit-1.pdf
+scp "C:\path\materials.json" USER@SSH_HOST:/var/data/materials.json
+```
+
+Use artifacts/materials.example.json as the manifest shape. The file field must be relative to UPLOAD_DIR: subject-code/unit-1.pdf. Fill in actual subject/code, uppercase branch values, semester, syllabusVersion, source and title. Valid types are notes, handwritten, pyq and syllabus. Start with status draft.
+
+Then in the live Render Shell:
+
+```sh
+npm run import:materials -- /var/data/materials.json --dry-run
+npm run import:materials -- /var/data/materials.json
+```
+
+After verifying the material and distribution permissions, change its manifest status to published, upload the updated manifest and rerun the import. Drafts are hidden. Reimporting the same file path updates its record. To withdraw it, set archived and reimport. Use versioned filenames when replacing PDFs. Files must be valid unencrypted PDFs, up to 25 MB and 2,000 pages.
+
+The disk holds PDF bytes; Atlas holds metadata/accounts. Uploading a PDF alone does not add a catalogue entry. There is no public upload screen.
+
+References: https://render.com/docs/disks and https://render.com/docs/ssh
+
+## 7. Connect and test the mobile app
+
+Set EXPO_PUBLIC_API_URL to the exact HTTPS API origin in the mobile build environment (or mobile/.env for local builds). Rebuild the mobile application after changing this value. Verify a signed APK on a real phone: Google login, email verification/reset links, PDF reading, downloads, offline restart and sign-out.
+
+This backend setup does not resolve the previously reported mobile dependency advisories, account-deletion workflow, accessibility activation or real-device testing gaps. A live healthy API is one release gate, not proof of full app production readiness.
+
+## 8. Afterwards: persistence and recovery
+
+Upload/register a small permitted test PDF, restart/redeploy, and confirm that it still opens after sign-in. Monitor disk usage. Keep an independent versioned PDF backup and back up Atlas separately; coordinate restores so catalogue paths match files. Test restoring both. Render disk snapshots do not back up your external Atlas database.
+
+Deployment configuration alone does not create a Render service or paid disk. Verify the deployed commit and live checks before declaring a release ready.

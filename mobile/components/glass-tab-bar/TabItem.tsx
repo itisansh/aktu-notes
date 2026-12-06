@@ -31,7 +31,7 @@ function TabVector({ name, color, active }: { name: BuiltinTabIcon; color: strin
       <View style={iconStyles.box}>
         <View style={[iconStyles.roof, { borderBottomColor: color }]} />
         <View style={[iconStyles.houseBody, { backgroundColor: active ? color : 'transparent', borderColor: color }]}>
-          <View style={[iconStyles.door, { backgroundColor: active ? 'rgba(25,25,28,0.9)' : color }]} />
+          <View style={[iconStyles.door, { backgroundColor: active ? '#FFFFFF' : color }]} />
         </View>
       </View>
     );
@@ -48,7 +48,7 @@ function TabVector({ name, color, active }: { name: BuiltinTabIcon; color: strin
     <View style={iconStyles.box}>
       <View style={[iconStyles.bookTop, { borderColor: color }]} />
       <View style={[iconStyles.bookMain, { backgroundColor: active ? color : 'transparent', borderColor: color }]}>
-        <View style={[iconStyles.bookLine, { backgroundColor: active ? 'rgba(25,25,28,0.85)' : color }]} />
+        <View style={[iconStyles.bookLine, { backgroundColor: active ? '#FFFFFF' : color }]} />
       </View>
     </View>
   );
@@ -86,7 +86,7 @@ export const TabItem = React.memo(function TabItem({
     return { opacity, maxHeight, transform: [{ translateY }] };
   });
 
-  const color = active ? '#FFFFFF' : '#E5E7EB';
+  const color = active ? '#17191C' : '#6B7280';
 
   return (
     <View

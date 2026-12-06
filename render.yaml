@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: aktu-notes-api
+    runtime: node
+    region: singapore
+    plan: starter
+    numInstances: 1
+    buildCommand: npm ci --omit=dev && npm test
+    preDeployCommand: npm run check:render && npm run setup:catalogue
+    startCommand: npm run start:render
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    disk:
+      name: aktu-notes-pdfs
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.17.0
+      - key: UPLOAD_DIR
+        value: /var/data/notes
+      - key: PERSISTENT_DISK_PATH
+        value: /var/data
+      - key: MONGODB_DB
+        value: aktu-notes-app
+      - key: MONGODB_URI
+        sync: false
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: APP_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false

@@ -81,6 +81,19 @@ test('direct file registration and authenticated PDF delivery', async t => {
       assert.equal(catalogue.items[0].filePath, undefined);
       assert.match(catalogue.items[0].contentHash, /^[a-f\d]{64}$/);
     });
+    await t.test('syllabus imports are filterable, hide private paths and retain authenticated PDF delivery', async () => {
+      const [syllabus] = await importMaterials(connection, [{ ...entry, type: 'syllabus', title: 'Subject syllabus', status: 'published' }], { env });
+      const response = await fetch(`${origin}/api/materials?type=syllabus&semester=1`);
+      assert.equal(response.status, 200);
+      const catalogue = await response.json();
+      assert.equal(catalogue.total, 1);
+      assert.equal(catalogue.items[0].type, 'syllabus');
+      assert.equal(catalogue.items[0].filePath, undefined);
+      assert.equal((await getFile(syllabus.id, false)).status, 401);
+      assert.equal((await getFile(syllabus.id)).status, 200);
+      assert.equal((await (await fetch(`${origin}/api/materials?type=notes`)).json()).total, 0);
+      await importMaterials(connection, [{ ...entry, status: 'published' }], { env });
+    });
     await t.test('a failed material write rolls back its subject changes', async () => {
       connection.failInsert = true;
       await assert.rejects(importMaterials(connection, [{ ...entry, subject: { ...entry.subject, code: 'ROLLBACK' } }], { env }));

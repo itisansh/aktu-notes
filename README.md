@@ -109,3 +109,14 @@ PDFs use account-scoped app-private directories, not Android's public Downloads/
 The PDF reader requires a development/native build, not Expo Go. Expo SDK 55-compatible PDF/blob plugins are pinned. Follow [mobile/README.md](mobile/README.md) for build and device checks. TypeScript, Android bundle generation, native prebuild configuration, and private-storage integration tests are checked; an actual APK/device test is still required. App-private storage is not DRM and cannot guarantee protection on a rooted/modified device.
 
 References: [Resend domains](https://resend.com/docs/dashboard/domains/introduction), [Google web-server OAuth](https://developers.google.com/identity/protocols/oauth2/web-server).
+
+
+## About, privacy and extensible catalogue
+
+The app now opens to a guest-browsable dashboard. Login and signup use a bottom sheet with mode tabs and Google/email options. PDF delivery still requires an authenticated account, including Unit 1; the artifact's guest Unit 1 access is not a production permission rule. Verification/reset still use real emailed links, not prototype codes.
+
+About and Privacy & materials are available on the dashboard and Profile. A creator banner appears on app launch/foreground, disappears after five seconds, supports left/right swipe dismissal and an explicit close button, and opens About on tap. Persistent links remain after it disappears. Contact: hnkhbno@gmail.com.
+
+Syllabus is a new `materials.type` value, backed by the existing MongoDB collection and indexes. Register a syllabus PDF with the usual material manifest, `type: "syllabus"`, a verified subject/semester/syllabusVersion and `status: "published"`. It uses `/api/materials?type=syllabus`, the same authenticated file endpoint, and existing private downloads and reader. No additional database or dependency is needed; no production records were inserted. Subject-level syllabi are supported; do not label a multi-subject syllabus as a single subject without reviewing its metadata.
+
+The dashboard entry cards wrap on narrow layouts. About/privacy content scrolls, authentication supports keyboard avoidance, and the existing floating tab bar expands/collapses with scrolling. Native visual/device verification remains necessary: these changes bring the presentation closer to the reference but do not establish pixel-identical parity. The reference's source → year navigation, persistent academic-year profile and bundled Manrope/JetBrains Mono typography remain follow-up work.

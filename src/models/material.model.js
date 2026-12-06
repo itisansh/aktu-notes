@@ -22,7 +22,7 @@ export const materialPublicProjection = {
 export const materialSchema = new Schema({
   title: labelField,
   subjectId: { type: Schema.Types.ObjectId, ref: 'Subject', required: true },
-  type: { type: String, enum: ['notes', 'handwritten', 'pyq'], required: true },
+  type: { type: String, enum: ['notes', 'handwritten', 'pyq', 'syllabus'], required: true },
   status: { type: String, enum: ['draft', 'published', 'archived'], default: 'draft', required: true },
   source: labelField,
   ...curriculumProperties,

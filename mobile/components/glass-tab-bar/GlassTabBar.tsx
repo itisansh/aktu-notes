@@ -272,7 +272,7 @@ export function GlassTabBar({ tabs, activeKey, onSelect, state, descriptors, nav
         <Animated.View style={[styles.shell, shellStyle]}>
           <View pointerEvents="none" style={styles.glassClip}>
             {Platform.OS === 'ios' ? (
-              <AnimatedBlurView animatedProps={blurProps} tint="dark" style={StyleSheet.absoluteFill} />
+              <AnimatedBlurView animatedProps={blurProps} tint="light" style={StyleSheet.absoluteFill} />
             ) : null}
             <View
               style={[
@@ -346,10 +346,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden'
   },
   iosOverlay: {
-    backgroundColor: 'rgba(30, 30, 30, 0.55)'
+    backgroundColor: 'rgba(255, 255, 255, 0.72)'
   },
   androidFallback: {
-    backgroundColor: 'rgba(20, 20, 20, 0.85)'
+    backgroundColor: 'rgba(245, 246, 248, 0.96)'
   },
   strokeRing: {
     ...StyleSheet.absoluteFillObject,
