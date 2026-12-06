@@ -16,6 +16,8 @@ export default function ReaderScreen({
   material,
   path,
   online,
+  canSaveOffline = true,
+  onRequireSignIn,
   appTheme = 'light',
   onClose
 }: {
@@ -23,11 +25,14 @@ export default function ReaderScreen({
   material: ReadableMaterial;
   path: string;
   online: boolean;
+  canSaveOffline?: boolean;
+  onRequireSignIn?: () => void;
   appTheme?: ThemeMode;
   onClose: () => void;
 }) {
   const pdf = useRef<PdfRef>(null);
   const currentPage = useRef(1);
+  const restoredInitialPage = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [initialPage, setInitialPage] = useState<number | null>(null);
   const [page, setPage] = useState(1);
@@ -42,6 +47,7 @@ export default function ReaderScreen({
 
   useEffect(() => {
     let active = true;
+    restoredInitialPage.current = false;
     Promise.all([libraryStore(), downloads()])
       .then(async ([store, manager]) => {
         const [last, bookmarks, entries] = await Promise.all([
@@ -172,7 +178,12 @@ export default function ReaderScreen({
           onPageChanged={changed}
           onError={() => setNotice('This PDF could not be opened. Remove its download and try again.')}
           onPressLink={() => setNotice('External links are unavailable in this reader.')}
-          onLoadComplete={() => pdf.current?.setPage(initialPage)}
+          onLoadComplete={(totalPages) => {
+            if (!restoredInitialPage.current && initialPage > 1 && totalPages > 0) {
+              restoredInitialPage.current = true;
+              pdf.current?.setPage(Math.min(initialPage, totalPages));
+            }
+          }}
           style={[s.pdf, { backgroundColor: palette.cardAlt }]}
         />
       )}
@@ -229,9 +240,15 @@ export default function ReaderScreen({
             />
           )}
           <Action
-            label={saved ? 'Downloaded ✓' : 'Download'}
-            onPress={() => void save()}
-            disabled={busy || saved || !online}
+            label={!canSaveOffline ? 'Log in to save' : saved ? 'Downloaded ✓' : 'Download'}
+            onPress={() => {
+              if (!canSaveOffline) {
+                onRequireSignIn?.();
+                return;
+              }
+              void save();
+            }}
+            disabled={busy || (canSaveOffline && (saved || !online))}
             theme={readerTheme}
           />
         </ScrollView>

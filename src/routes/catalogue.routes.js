@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { createCatalogueController } from '../controllers/catalogue.controller.js';
-import { requireAuth } from '../middlewares/auth.middleware.js';
+import { optionalAuth } from '../middlewares/auth.middleware.js';
 
 /**
  * Builds the Express router for /api/subjects and /api/materials routes.
@@ -13,7 +13,7 @@ export function createCatalogueRouter(connection, auth, options = {}) {
   router.get('/subjects/:id', controller.getSubjectById);
   router.get('/materials', controller.listMaterials);
   router.get('/materials/:id', controller.getMaterialById);
-  router.get('/materials/:id/file', requireAuth(auth), controller.getFile);
+  router.get('/materials/:id/file', optionalAuth(auth), controller.getFile);
 
   return router;
 }

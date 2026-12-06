@@ -8,6 +8,7 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { LibraryRepository } from '../mobile/services/library-repository.ts';
 import { PrivateDownloads } from '../mobile/services/private-downloads.ts';
+import { GUEST_ACCOUNT_ID, isGuestFreeMaterial } from '../mobile/services/types.ts';
 
 const owner = '111111111111111111111111';
 const other = '222222222222222222222222';
@@ -130,4 +131,18 @@ test('reading positions and bookmarks are account/version-scoped and concurrent 
   assert.deepEqual(await f.repo.bookmarks(owner, f.material), [2]);
   await f.repo.clearAccount(owner);
   assert.deepEqual(await f.repo.bookmarks(owner, f.material), []);
+});
+
+test('guest access helper allows only unit 1 notes/handwritten and isolates guest cache', async t => {
+  const f = await fixture(t);
+  assert.equal(isGuestFreeMaterial({ type: 'notes', unit: '1' }), true);
+  assert.equal(isGuestFreeMaterial({ type: 'handwritten', unit: 'U1' }), true);
+  assert.equal(isGuestFreeMaterial({ type: 'notes', unit: '2' }), false);
+  assert.equal(isGuestFreeMaterial({ type: 'notes', unit: 'ALL' }), false);
+  assert.equal(isGuestFreeMaterial({ type: 'pyq', unit: '1' }), false);
+  assert.equal(isGuestFreeMaterial({ type: 'syllabus', unit: '1' }), false);
+
+  const guestPath = await f.manager.readable(GUEST_ACCOUNT_ID, { ...f.material, unit: '1' }, true);
+  assert.ok(guestPath.startsWith(f.port.cache));
+  assert.equal((await f.manager.list(owner)).length, 0);
 });

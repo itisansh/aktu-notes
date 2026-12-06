@@ -566,12 +566,12 @@ export default function App() {
           {/* Download CTA */}
           <section id="download" aria-labelledby="download-title" className={`${sectionClass} pb-14 md:pb-20`}>
             <Reveal className="group relative flex flex-col items-start justify-between gap-9 overflow-hidden rounded-[24px] border border-[#e2d5be] bg-gradient-to-br from-[#f3e9d8] to-[#efe9df] p-6 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] sm:rounded-[26px] sm:p-10 md:flex-row md:items-center lg:p-13">
-              <div className="max-w-[540px]">
+              <div className="max-w-[580px]">
                 <span className={eyebrowClass}>ANDROID RELEASE</span>
                 <h2 id="download-title" className="mt-3 font-serif text-[clamp(2.1rem,3.6vw,2.85rem)] font-bold leading-[1.12] tracking-[-0.02em]">
                   Next semester,<br />come prepared.
                 </h2>
-                <p className="mt-4.5 mb-7 text-[17px] leading-[1.65] text-[#574e42] sm:text-[18px]">
+                <p className="mt-4.5 mb-7 max-w-[48ch] text-[17px] leading-[1.65] text-[#574e42] sm:text-[18px]">
                   {APK_URL
                     ? 'AKTU Notes for Android is ready. Download the APK from our official GitHub release.'
                     : 'AKTU Notes for Android is almost ready. Grab the APK from GitHub Releases when it drops.'}
@@ -587,6 +587,10 @@ export default function App() {
                     {APK_URL ? 'ANDROID APK · FREE DOWNLOAD' : 'ANDROID APK · COMING SOON'}
                   </span>
                 </div>
+                <p className="mt-5 mb-0 border-l-2 border-[#d97706]/55 pl-3.5 text-[13.5px] leading-[1.6] text-[#574e42] sm:text-[14px]">
+                  <strong className="font-bold text-[#0f1115]">Install note:</strong> Because this free student app isn’t on the Play Store yet,
+                  <br className="hidden sm:inline" /> Android may ask to allow installs from your browser or run a Play Protect scan.
+                </p>
               </div>
 
               <span aria-hidden="true" className="hidden h-[168px] w-[168px] shrink-0 -rotate-10 overflow-hidden rounded-[38px] shadow-[16px_22px_36px_rgba(15,17,21,0.14)] transition-transform duration-300 group-hover:-rotate-5 group-hover:-translate-y-1 md:block">

@@ -80,6 +80,10 @@ test('direct file registration and authenticated PDF delivery', async t => {
       const catalogue = await (await fetch(`${origin}/api/materials`)).json();
       assert.equal(catalogue.items[0].filePath, undefined);
       assert.match(catalogue.items[0].contentHash, /^[a-f\d]{64}$/);
+      assert.equal((await getFile(result.id, false)).status, 200);
+      await importMaterials(connection, [{ ...entry, unit: '2', status: 'published' }], { env });
+      assert.equal((await getFile(result.id, false)).status, 401);
+      await importMaterials(connection, [{ ...entry, unit: '1', status: 'published' }], { env });
     });
     await t.test('syllabus imports are filterable, hide private paths and retain authenticated PDF delivery', async () => {
       const [syllabus] = await importMaterials(connection, [{ ...entry, type: 'syllabus', title: 'Subject syllabus', status: 'published' }], { env });

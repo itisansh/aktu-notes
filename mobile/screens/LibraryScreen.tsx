@@ -22,7 +22,7 @@ import ResultsScreen from './ResultsScreen';
 import { ApiError, fetchMaterials, fetchSubjects } from '../services/api';
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
-import { displaySize, LibraryError, readableMaterial } from '../services/types';
+import { displaySize, GUEST_ACCOUNT_ID, isGuestFreeMaterial, LibraryError, readableMaterial } from '../services/types';
 import type { CataloguePage, LocalDocument, Material, ReadableMaterial, Subject } from '../services/types';
 import type { UserPreferences } from '../services/preferences';
 import type { AppUpdateState } from '../services/app-update';
@@ -145,6 +145,7 @@ function LibraryContent({
   const isBrowseTab = tab === 'home' || tab === 'search';
   const materialsView = !!subject || !!section;
   const isDashboard = tab === 'home' && !section && !subject && !search;
+  const readerOwner = owner || GUEST_ACCOUNT_ID;
   const scope = `${subject?._id || 'subjects'}:${section}:${browseYear}:${semester}:${search}:${page}`;
 
   useEffect(() => {
@@ -161,7 +162,7 @@ function LibraryContent({
           (await libraryStore()).list(owner, 'saved'),
           (await libraryStore()).list(owner)
         ])
-      : [[], [], []];
+      : [[], [], await (await libraryStore()).list(GUEST_ACCOUNT_ID)];
     if (alive.current) {
       setLocal(downloaded);
       setSavedDocs(saved);
@@ -173,13 +174,11 @@ function LibraryContent({
     void refresh().catch(() => setNotice('Could not load Library. Please try again.'));
     return () => {
       alive.current = false;
-      if (owner) {
-        void downloads()
-          .then((manager) => manager.cancel(owner))
-          .catch(() => {});
-      }
+      void downloads()
+        .then((manager) => manager.cancel(readerOwner))
+        .catch(() => {});
     };
-  }, [owner, refresh]);
+  }, [readerOwner, refresh]);
 
   // Live Home search across subjects and materials
   useEffect(() => {
@@ -410,18 +409,18 @@ function LibraryContent({
   }, [busy]);
 
   const open = useCallback((input: Material) => {
-    if (!owner) {
+    if (!owner && !isGuestFreeMaterial(input)) {
       onSignIn();
       return;
     }
     void run(async () => {
       const material = readableMaterial(input);
-      const path = await (await downloads()).readable(owner, material, online, (value) => {
+      const path = await (await downloads()).readable(readerOwner, material, online, (value) => {
         if (alive.current) setFraction(value);
       });
       if (alive.current) setReader({ material, path });
     });
-  }, [owner, onSignIn, run, online]);
+  }, [owner, readerOwner, onSignIn, run, online]);
 
   const save = useCallback((input: Material) => {
     if (!owner) {
@@ -463,13 +462,33 @@ function LibraryContent({
     void refresh().catch(() => {});
   }, [refresh]);
 
+  const storedKeys = useMemo(
+    () => new Set(local.map((value) => `${value.material._id}:${value.material.contentHash}`)),
+    [local]
+  );
+  const handleSelectSubject = useCallback((value: Subject) => {
+    setSubject(value);
+    setQuery('');
+    setSearch('');
+    setPage(1);
+  }, []);
+  const totalSavedBytes = useMemo(
+    () => local.reduce((sum, item) => sum + item.material.size, 0),
+    [local]
+  );
+
   if (reader) {
     return (
       <ReaderScreen
-        owner={owner}
+        owner={readerOwner}
         material={reader.material}
         path={reader.path}
         online={online}
+        canSaveOffline={Boolean(owner)}
+        onRequireSignIn={() => {
+          setReader(null);
+          onSignIn();
+        }}
         appTheme={prefs.theme}
         onClose={closeReader}
       />
@@ -491,20 +510,6 @@ function LibraryContent({
   const records: (Subject | Material | LocalDocument)[] =
     tab === 'downloads' ? libraryRecords : remote.scope === scope ? remote.items : [];
   const isFetchingScope = isBrowseTab && !isDashboard && online && (loading || remote.scope !== scope);
-  const storedKeys = useMemo(
-    () => new Set(local.map((value) => `${value.material._id}:${value.material.contentHash}`)),
-    [local]
-  );
-  const handleSelectSubject = useCallback((value: Subject) => {
-    setSubject(value);
-    setQuery('');
-    setSearch('');
-    setPage(1);
-  }, []);
-  const totalSavedBytes = useMemo(
-    () => local.reduce((sum, item) => sum + item.material.size, 0),
-    [local]
-  );
   const firstName = accountName.trim().split(' ')[0] || 'Student';
   const activeSems = browseYear === 'all' ? [1, 2, 3, 4, 5, 6, 7, 8] : yearSemesters(browseYear);
 
@@ -663,8 +668,8 @@ function LibraryContent({
                       {hit.item.source} · Sem {hit.item.semester} · {displaySize(hit.item.size)}
                     </Text>
                   </View>
-                  <Text style={{ color: owner ? palette.faint : palette.accentStrong, fontWeight: '700' }}>
-                    {owner ? '›' : '🔒'}
+                  <Text style={{ color: owner || isGuestFreeMaterial(hit.item) ? palette.greenInk : palette.accentStrong, fontWeight: '700' }}>
+                    {owner ? '›' : isGuestFreeMaterial(hit.item) ? 'FREE' : '🔒'}
                   </Text>
                 </Pressable>
               )
@@ -986,7 +991,7 @@ function LibraryContent({
             secondary
             theme={prefs.theme}
             onPress={() =>
-              void downloads().then((manager) => manager.cancel(owner))
+              void downloads().then((manager) => manager.cancel(readerOwner))
             }
           />
         </View>
@@ -1303,8 +1308,11 @@ const MaterialCard = React.memo(function MaterialCard({
   onSave: (material: Material) => void;
   onRemove: (material: ReadableMaterial) => void;
 }) {
+  const freeForGuest = isGuestFreeMaterial(material);
   const badgeText = material.unit
-    ? `U${material.unit}`
+    ? material.unit === 'ALL'
+      ? 'ALL'
+      : `U${material.unit}`
     : material.type.slice(0, 4).toUpperCase();
 
   return (
@@ -1323,12 +1331,20 @@ const MaterialCard = React.memo(function MaterialCard({
               : ''}
           </Text>
         </View>
-        {!owner && <Text style={{ fontSize: 15 }}>🔒</Text>}
+        {!owner && (
+          freeForGuest ? (
+            <View style={[s.freePill, { borderColor: palette.greenInk }]}>
+              <Text style={[s.freePillText, { color: palette.greenInk }]}>FREE</Text>
+            </View>
+          ) : (
+            <Text style={{ fontSize: 15 }}>🔒</Text>
+          )
+        )}
       </View>
 
       <View style={s.row}>
         <Action
-          label={owner ? 'Read PDF' : 'Log in to read'}
+          label={owner ? 'Read PDF' : freeForGuest ? 'Read free' : 'Log in to read'}
           theme={theme}
           disabled={busy}
           onPress={() => onOpen(material)}
@@ -1439,6 +1455,8 @@ const s = StyleSheet.create({
     paddingHorizontal: 4
   },
   thumbText: { fontSize: 10.5, fontWeight: '800', textAlign: 'center' },
+  freePill: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
+  freePillText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
   searchBox: { paddingHorizontal: 20, gap: 10, paddingBottom: 4 },
   navRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   crumb: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },

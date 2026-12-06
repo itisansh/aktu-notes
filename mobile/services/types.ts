@@ -29,7 +29,15 @@ export type ResultsStatus = {
 };
 export class LibraryError extends Error {}
 
+export const GUEST_ACCOUNT_ID = 'guest';
+
+export function isGuestFreeMaterial(material: Pick<Material, 'type' | 'unit'>): boolean {
+  if (material.type !== 'notes' && material.type !== 'handwritten') return false;
+  return /^(?:unit[\s_-]*)?1$|^u1$/i.test(String(material.unit || '').trim());
+}
+
 export function accountId(value: string): string {
+  if (value === GUEST_ACCOUNT_ID) return GUEST_ACCOUNT_ID;
   if (!/^[a-f\d]{24}$/i.test(value)) throw new LibraryError('Your account could not be verified. Please sign in again.');
   return value.toLowerCase();
 }
