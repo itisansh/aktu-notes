@@ -19,6 +19,7 @@ import Action from '../components/Action';
 import { BrandMark } from '../components/BrandMark';
 import DropdownField from '../components/DropdownField';
 import type { DropdownOption } from '../components/DropdownField';
+import { FadeSlideIn, SkeletonList } from '../components/SkeletonList';
 import {
   CalendarIcon,
   DownloadedIcon,
@@ -1080,7 +1081,7 @@ function LibraryContent({
         <Action label="Customize" secondary theme={prefs.theme} onPress={() => setTab('profile')} />
       </View>
       {relevantLoading ? (
-        <ActivityIndicator color={palette.accent} style={{ paddingVertical: 14 }} />
+        <SkeletonList count={3} palette={palette} />
       ) : relevantItems.length > 0 ? (
         <View style={s.flowList}>
           {relevantItems.slice(0, 4).map((item) => (
@@ -1457,16 +1458,17 @@ function LibraryContent({
         </Text>
       )}
 
-      {(loading || sourcesLoading) && isBrowseTab && !isDashboard && (
-        <ActivityIndicator accessibilityLabel="Loading study materials" color={palette.accent} style={{ marginTop: 8 }} />
+      {sourcesLoading && isFlowSelectionView && (
+        <ActivityIndicator accessibilityLabel="Updating educator counts" color={palette.accent} style={{ marginTop: 6 }} />
       )}
 
       {tab === 'profile' ? (
-        <Animated.ScrollView
-          onScroll={scrollHandler}
-          scrollEventThrottle={16}
-          contentContainerStyle={s.profileBody}
-        >
+        <FadeSlideIn transitionKey="profile" style={{ flex: 1 }}>
+          <Animated.ScrollView
+            onScroll={scrollHandler}
+            scrollEventThrottle={16}
+            contentContainerStyle={s.profileBody}
+          >
           <View style={[s.formCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <View style={s.formField}>
               <Text style={[s.fieldLabel, { color: palette.faint }]}>NAME</Text>
@@ -1733,7 +1735,8 @@ function LibraryContent({
           </View>
 
           <ProjectLinks theme={prefs.theme} />
-        </Animated.ScrollView>
+          </Animated.ScrollView>
+        </FadeSlideIn>
       ) : null}
 
       <Animated.ScrollView
@@ -1746,70 +1749,74 @@ function LibraryContent({
       </Animated.ScrollView>
 
       {tab !== 'profile' && (
-        <Animated.FlatList<Subject | Material | LocalDocument>
-          data={hideFlatListItems ? [] : records}
-          onScroll={scrollHandler}
-          scrollEventThrottle={16}
-          removeClippedSubviews
-          initialNumToRender={8}
-          maxToRenderPerBatch={8}
-          windowSize={5}
-          updateCellsBatchingPeriod={50}
-          keyExtractor={(item) =>
-            'material' in item ? `${item.material._id}:${item.material.contentHash}` : item._id
-          }
-          contentContainerStyle={s.list}
+        <FadeSlideIn
+          transitionKey={isDashboard ? 'dashboard' : `${tab}:${browseStep}:${selectedSource || ''}:${subject?._id || ''}`}
           style={{ flex: 1, display: isDashboard ? 'none' : 'flex' }}
-          ListHeaderComponent={
-            !isDashboard && isBrowseTab && browseStep === 'sources' ? (
-              <View style={s.flowList}>
-                <Text style={[s.muted, { color: palette.muted }]}>
-                  Choose an educator to open their {section ? SECTION_META[section].title.toLowerCase() : 'study materials'}.
-                </Text>
-                {educatorCards.map((item) => (
-                  <EducatorCard
-                    key={item.source}
-                    item={item}
-                    palette={palette}
-                    onSelect={(chosen) => {
-                      setBrowse((prev) => selectEducatorSource(prev, chosen.source, prefs.year));
-                      clearBrowseSearch();
-                    }}
-                  />
-                ))}
-              </View>
-            ) : !isDashboard && isBrowseTab && browseStep === 'years' ? (
-              <View style={s.flowList}>
-                <Text style={[s.muted, { color: palette.muted }]}>
-                  {selectedSource
-                    ? `Select academic year for ${selectedSource}.`
-                    : `Select academic year for ${section ? SECTION_META[section].title : 'subjects'}.`}
-                </Text>
-                {(['1', '2', '3', '4'] as const).map((yr) => {
-                  const yearStats = selectedEducatorInfo?.years[yr];
-                  return (
-                    <YearCard
-                      key={yr}
-                      year={yr}
-                      stats={yearStats}
+        >
+          <Animated.FlatList<Subject | Material | LocalDocument>
+            data={hideFlatListItems ? [] : records}
+            onScroll={scrollHandler}
+            scrollEventThrottle={16}
+            removeClippedSubviews
+            initialNumToRender={8}
+            maxToRenderPerBatch={8}
+            windowSize={5}
+            updateCellsBatchingPeriod={50}
+            keyExtractor={(item) =>
+              'material' in item ? `${item.material._id}:${item.material.contentHash}` : item._id
+            }
+            contentContainerStyle={s.list}
+            style={{ flex: 1 }}
+            ListHeaderComponent={
+              !isDashboard && isBrowseTab && browseStep === 'sources' ? (
+                <View style={s.flowList}>
+                  <Text style={[s.muted, { color: palette.muted }]}>
+                    Choose an educator to open their {section ? SECTION_META[section].title.toLowerCase() : 'study materials'}.
+                  </Text>
+                  {educatorCards.map((item) => (
+                    <EducatorCard
+                      key={item.source}
+                      item={item}
                       palette={palette}
-                      onSelect={(chosenYear) => {
-                        setBrowse((prev) => selectBrowseYear(prev, chosenYear));
+                      onSelect={(chosen) => {
+                        setBrowse((prev) => selectEducatorSource(prev, chosen.source, prefs.year));
                         clearBrowseSearch();
                       }}
                     />
-                  );
-                })}
-              </View>
-            ) : null
-          }
-          ListEmptyComponent={
-            hideFlatListItems ? null : (
-              <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line, gap: 10 }]}>
-                <Text style={[s.muted, { color: palette.muted, textAlign: 'center' }]}>
-                  {isFetchingScope
-                    ? 'Loading…'
-                    : tab === 'downloads'
+                  ))}
+                </View>
+              ) : !isDashboard && isBrowseTab && browseStep === 'years' ? (
+                <View style={s.flowList}>
+                  <Text style={[s.muted, { color: palette.muted }]}>
+                    {selectedSource
+                      ? `Select academic year for ${selectedSource}.`
+                      : `Select academic year for ${section ? SECTION_META[section].title : 'subjects'}.`}
+                  </Text>
+                  {(['1', '2', '3', '4'] as const).map((yr) => {
+                    const yearStats = selectedEducatorInfo?.years[yr];
+                    return (
+                      <YearCard
+                        key={yr}
+                        year={yr}
+                        stats={yearStats}
+                        palette={palette}
+                        onSelect={(chosenYear) => {
+                          setBrowse((prev) => selectBrowseYear(prev, chosenYear));
+                          clearBrowseSearch();
+                        }}
+                      />
+                    );
+                  })}
+                </View>
+              ) : null
+            }
+            ListEmptyComponent={
+              hideFlatListItems ? null : isFetchingScope ? (
+                <SkeletonList count={4} palette={palette} />
+              ) : (
+                <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line, gap: 10 }]}>
+                  <Text style={[s.muted, { color: palette.muted, textAlign: 'center' }]}>
+                    {tab === 'downloads'
                       ? libTab === 'saved'
                         ? owner
                           ? 'No bookmarked pages yet. Bookmark a page inside the reader and it will appear here.'
@@ -1820,94 +1827,95 @@ function LibraryContent({
                       : selectedSource
                         ? `No ${section ? SECTION_META[section].title.toLowerCase() : 'materials'} found for ${selectedSource}${browseYear && browseYear !== 'all' ? ` in ${YEAR_LABELS[browseYear]}` : ''} yet.`
                         : 'No matching subjects or materials yet. Try another year/semester or search query.'}
+                  </Text>
+                  {isBrowseTab && browseStep === 'subjects' && selectedSource && (
+                    <View style={s.emptyActions}>
+                      <Action
+                        label="Choose year"
+                        secondary
+                        theme={prefs.theme}
+                        onPress={openYearList}
+                      />
+                      <Action
+                        label="Other educators"
+                        secondary
+                        theme={prefs.theme}
+                        onPress={() => {
+                          setBrowse((prev) => ({
+                            ...prev,
+                            step: 'sources',
+                            selectedSource: null,
+                            semester: null,
+                            subject: null
+                          }));
+                          setPage(1);
+                        }}
+                      />
+                    </View>
+                  )}
+                </View>
+              )
+            }
+            ListFooterComponent={
+              hideFlatListItems ? null : tab === 'downloads' ? (
+                <Text style={[s.privateNote, { color: palette.muted }]}>
+                  {displaySize(totalSavedBytes)} stored offline · Only inside this app
                 </Text>
-                {!isFetchingScope && isBrowseTab && browseStep === 'subjects' && selectedSource && (
-                  <View style={s.emptyActions}>
-                    <Action
-                      label="Choose year"
-                      secondary
-                      theme={prefs.theme}
-                      onPress={openYearList}
-                    />
-                    <Action
-                      label="Other educators"
-                      secondary
-                      theme={prefs.theme}
-                      onPress={() => {
-                        setBrowse((prev) => ({
-                          ...prev,
-                          step: 'sources',
-                          selectedSource: null,
-                          semester: null,
-                          subject: null
-                        }));
-                        setPage(1);
-                      }}
-                    />
-                  </View>
-                )}
-              </View>
-            )
-          }
-          ListFooterComponent={
-            hideFlatListItems ? null : tab === 'downloads' ? (
-              <Text style={[s.privateNote, { color: palette.muted }]}>
-                {displaySize(totalSavedBytes)} stored offline · Only inside this app
-              </Text>
-            ) : records.length > 0 || page > 1 ? (
-              <View style={s.pagination}>
-                <Action
-                  label="Previous"
-                  secondary
-                  theme={prefs.theme}
-                  disabled={busy || loading || page === 1}
-                  onPress={() => setPage((value) => value - 1)}
-                />
-                <Text style={[s.muted, { color: palette.muted }]}>Page {page}</Text>
-                <Action
-                  label="Next"
-                  secondary
-                  theme={prefs.theme}
-                  disabled={busy || loading || page * 20 >= remote.total}
-                  onPress={() => setPage((value) => value + 1)}
-                />
-              </View>
-            ) : null
-          }
-          renderItem={({ item }) => {
-            if (isBrowseTab && !materialsView) {
+              ) : records.length > 0 || page > 1 ? (
+                <View style={s.pagination}>
+                  <Action
+                    label="Previous"
+                    secondary
+                    theme={prefs.theme}
+                    disabled={busy || loading || page === 1}
+                    onPress={() => setPage((value) => value - 1)}
+                  />
+                  <Text style={[s.muted, { color: palette.muted }]}>Page {page}</Text>
+                  <Action
+                    label="Next"
+                    secondary
+                    theme={prefs.theme}
+                    disabled={busy || loading || page * 20 >= remote.total}
+                    onPress={() => setPage((value) => value + 1)}
+                  />
+                </View>
+              ) : null
+            }
+            renderItem={({ item }) => {
+              if (isBrowseTab && !materialsView) {
+                return (
+                  <SubjectCard
+                    value={item as Subject}
+                    palette={palette}
+                    onSelect={handleSelectSubject}
+                  />
+                );
+              }
+
+              const localDoc = 'material' in item ? item : null;
+              const material = localDoc ? localDoc.material : (item as Material);
+              const stored = storedKeys.has(`${material._id}:${material.contentHash}`);
               return (
-                <SubjectCard
-                  value={item as Subject}
+                <MaterialCard
+                  material={material}
+                  subjectName={subject?.name}
+                  localDoc={localDoc}
+                  stored={stored}
+                  owner={owner}
+                  online={online}
+                  busy={busy}
+                  showRemove={tab === 'downloads' && libTab === 'downloaded'}
+                  showBookmarkStats={!!localDoc && libTab === 'saved'}
                   palette={palette}
-                  onSelect={handleSelectSubject}
+                  onOpen={open}
+                  onSave={save}
+                  onRemove={remove}
+                  onInspect={setInspectedMaterial}
                 />
               );
-            }
-
-            const localDoc = 'material' in item ? item : null;
-            const material = localDoc ? localDoc.material : (item as Material);
-            const stored = storedKeys.has(`${material._id}:${material.contentHash}`);
-            return (
-              <MaterialCard
-                material={material}
-                subjectName={subject?.name}
-                localDoc={localDoc}
-                stored={stored}
-                owner={owner}
-                online={online}
-                busy={busy}
-                showRemove={tab === 'downloads' && libTab === 'downloaded'}
-                showBookmarkStats={!!localDoc && libTab === 'saved'}
-                palette={palette}
-                onOpen={open}
-                onSave={save}
-                onRemove={remove}
-                onInspect={setInspectedMaterial}
-              />
-            );
-          }}
-        />
+            }}
+          />
+        </FadeSlideIn>
       )}
 
         <GlassTabBar tabs={tabs} activeKey={tab} onSelect={handleTabSelect} theme={prefs.theme} />

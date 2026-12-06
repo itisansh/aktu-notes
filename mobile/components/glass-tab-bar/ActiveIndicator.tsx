@@ -3,15 +3,23 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
 import type { ThemeMode } from '../../services/theme';
+import {
+  BAR_HORIZONTAL_PADDING,
+  COLLAPSED_HEIGHT,
+  COLLAPSE_WIDTH_RATIO,
+  computeCapsuleGeometry,
+  EXPANDED_HEIGHT
+} from './tab-layout';
 
-export const BAR_HORIZONTAL_PADDING = 6;
-export const COLLAPSE_WIDTH_RATIO = 0.72;
-export const EXPANDED_HEIGHT = 72;
-export const COLLAPSED_HEIGHT = 56;
+export { BAR_HORIZONTAL_PADDING, COLLAPSED_HEIGHT, COLLAPSE_WIDTH_RATIO, EXPANDED_HEIGHT };
 
 interface ActiveIndicatorProps {
   tabCount: number;
-  expandedInnerWidth: SharedValue<number>;
+  fullBarWidth: SharedValue<number>;
+  expandedCenters: SharedValue<number[]>;
+  collapsedCenters: SharedValue<number[]>;
+  expandedSlotWidth: SharedValue<number>;
+  collapsedSlotWidth: SharedValue<number>;
   indicatorPos: SharedValue<number>;
   pressProgress: SharedValue<number>;
   collapseProgress: SharedValue<number>;
@@ -20,7 +28,11 @@ interface ActiveIndicatorProps {
 
 export const ActiveIndicator = React.memo(function ActiveIndicator({
   tabCount,
-  expandedInnerWidth,
+  fullBarWidth,
+  expandedCenters,
+  collapsedCenters,
+  expandedSlotWidth,
+  collapsedSlotWidth,
   indicatorPos,
   pressProgress,
   collapseProgress,
@@ -29,37 +41,26 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
   const isDark = theme === 'dark';
 
   const containerStyle = useAnimatedStyle(() => {
-    const barInnerW = interpolate(
-      collapseProgress.value,
-      [0, 1],
-      [expandedInnerWidth.value, expandedInnerWidth.value * COLLAPSE_WIDTH_RATIO],
-      Extrapolation.CLAMP
-    );
-    const slotW = Math.max(44, barInnerW / Math.max(1, tabCount));
-    const collapsedCapsuleW = Math.min(slotW - 4, 48);
-    const capsuleW = interpolate(
-      collapseProgress.value,
-      [0, 1],
-      [Math.max(40, slotW - 4), collapsedCapsuleW],
-      Extrapolation.CLAMP
-    );
-    const capsuleH = interpolate(
-      collapseProgress.value,
-      [0, 1],
-      [EXPANDED_HEIGHT - 12, COLLAPSED_HEIGHT - 12],
-      Extrapolation.CLAMP
-    );
+    const { capsuleW, capsuleH, translateX } = computeCapsuleGeometry({
+      pos: indicatorPos.value,
+      tabCount,
+      fullBarWidth: fullBarWidth.value,
+      collapseProgress: collapseProgress.value,
+      expandedCenters: expandedCenters.value,
+      collapsedCenters: collapsedCenters.value,
+      expandedSlotWidth: expandedSlotWidth.value,
+      collapsedSlotWidth: collapsedSlotWidth.value
+    });
 
-    const centerX = BAR_HORIZONTAL_PADDING + (indicatorPos.value + 0.5) * slotW;
-    const pressScale = interpolate(pressProgress.value, [0, 1], [1, 1.16], Extrapolation.CLAMP);
-    const liftY = interpolate(pressProgress.value, [0, 1], [0, -4], Extrapolation.CLAMP);
+    const pressScale = interpolate(pressProgress.value, [0, 1], [1, 1.12], Extrapolation.CLAMP);
+    const liftY = interpolate(pressProgress.value, [0, 1], [0, -2], Extrapolation.CLAMP);
 
     return {
       width: capsuleW,
       height: capsuleH,
       borderRadius: capsuleH / 2,
       transform: [
-        { translateX: centerX - capsuleW / 2 },
+        { translateX },
         { translateY: liftY },
         { scaleX: pressScale },
         { scaleY: pressScale }

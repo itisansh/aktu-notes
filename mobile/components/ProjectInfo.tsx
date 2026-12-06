@@ -1,8 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, AppState, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './Typography';
 import { BrandMark } from './BrandMark';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { shouldShowCreatorToast } from '../services/preferences-model';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
 
@@ -86,14 +87,22 @@ const privacy = [
 
 export default function ProjectInfo({
   children,
-  theme = 'light'
+  theme = 'light',
+  ready = true,
+  shownCount = 0,
+  onShown
 }: {
   children: React.ReactNode;
   theme?: ThemeMode;
+  ready?: boolean;
+  shownCount?: number;
+  onShown?: () => void;
 }) {
   const [page, setPage] = useState<Page | null>(null);
-  const [visible, setVisible] = useState(true);
-  const position = useRef(new Animated.ValueXY({ x: 0, y: -24 })).current;
+  const [visible, setVisible] = useState(false);
+  const checkedLaunch = useRef(false);
+  const reducedMotion = useRef(false);
+  const position = useRef(new Animated.ValueXY({ x: 0, y: -16 })).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const insets = useSafeAreaInsets();
@@ -101,35 +110,62 @@ export default function ProjectInfo({
 
   const dismiss = useCallback(() => {
     clearTimeout(timer.current);
-    setVisible(false);
-  }, []);
+    const duration = reducedMotion.current ? 0 : 180;
+    Animated.parallel([
+      Animated.timing(position, {
+        toValue: { x: 0, y: -14 },
+        duration,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true
+      }),
+      Animated.timing(opacity, {
+        toValue: 0,
+        duration,
+        useNativeDriver: true
+      })
+    ]).start(() => setVisible(false));
+  }, [opacity, position]);
 
   const show = useCallback(() => {
     clearTimeout(timer.current);
-    position.setValue({ x: 0, y: -24 });
+    position.setValue({ x: 0, y: -16 });
     opacity.setValue(0);
     setVisible(true);
-    void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
-      Animated.parallel([
-        Animated.timing(position, { toValue: { x: 0, y: 0 }, duration: reduced ? 0 : 260, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 1, duration: reduced ? 0 : 260, useNativeDriver: true })
-      ]).start();
-    });
-    timer.current = setTimeout(dismiss, 5000);
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduced) => {
+        reducedMotion.current = reduced;
+        Animated.parallel([
+          Animated.timing(position, {
+            toValue: { x: 0, y: 0 },
+            duration: reduced ? 0 : 280,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true
+          }),
+          Animated.timing(opacity, {
+            toValue: 1,
+            duration: reduced ? 0 : 240,
+            useNativeDriver: true
+          })
+        ]).start();
+      })
+      .catch(() => {
+        opacity.setValue(1);
+        position.setValue({ x: 0, y: 0 });
+      });
+    timer.current = setTimeout(dismiss, 4500);
   }, [dismiss, opacity, position]);
 
   useEffect(() => {
-    show();
-    let previous = AppState.currentState;
-    const listener = AppState.addEventListener('change', (next) => {
-      if (previous !== 'active' && next === 'active') show();
-      previous = next;
-    });
+    if (!ready || checkedLaunch.current) return;
+    checkedLaunch.current = true;
+    if (shouldShowCreatorToast(shownCount)) {
+      onShown?.();
+      show();
+    }
     return () => {
       clearTimeout(timer.current);
-      listener.remove();
     };
-  }, [show]);
+  }, [ready, shownCount, onShown, show]);
 
   const swipe = useRef(
     PanResponder.create({
@@ -168,20 +204,27 @@ export default function ProjectInfo({
           <Pressable
             accessibilityRole="button"
             accessibilityHint="Opens About us. Swipe left or right to dismiss."
-            style={{ flex: 1 }}
+            style={s.toastContent}
             onPress={() => open('about')}
           >
-            <Text style={[s.kicker, { color: palette.accentStrong }]}>MADE WITH LOVE ♥</Text>
-            <Text style={[s.toastName, { color: palette.text }]}>Ansh Vishwakarma & Aditya Chaubey</Text>
-            <Text style={[s.small, { color: palette.muted }]}>Two students. One shared study space. →</Text>
+            <BrandMark size={32} theme={theme} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[s.toastName, { color: palette.text }]} numberOfLines={1}>
+                Built by Ansh & Aditya
+              </Text>
+              <Text style={[s.small, { color: palette.muted }]} numberOfLines={1}>
+                Free student project · Tap to read About →
+              </Text>
+            </View>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Dismiss creator message"
-            style={s.link}
+            hitSlop={8}
+            style={[s.toastClose, { backgroundColor: palette.cardAlt }]}
             onPress={dismiss}
           >
-            <Text style={[s.linkText, { color: palette.muted }]}>×</Text>
+            <Text style={[s.toastCloseText, { color: palette.muted }]}>✕</Text>
           </Pressable>
         </Animated.View>
       )}
@@ -238,17 +281,34 @@ const s = StyleSheet.create({
     maxWidth: 640,
     alignSelf: 'center',
     borderWidth: 1,
-    borderRadius: 20,
-    padding: 16,
+    borderRadius: 24,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    elevation: 12,
+    gap: 10,
+    elevation: 4,
     shadowColor: '#0F1115',
-    shadowOpacity: 0.14,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
     zIndex: 100
   },
-  toastName: { fontSize: 14, fontWeight: '800', marginTop: 5 },
-  small: { fontSize: 12, marginTop: 4 }
+  toastContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    minWidth: 0
+  },
+  toastClose: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  toastCloseText: { fontSize: 13, fontWeight: '700' },
+  toastName: { fontSize: 14, fontWeight: '800' },
+  small: { fontSize: 12, marginTop: 1, fontWeight: '600' }
 });

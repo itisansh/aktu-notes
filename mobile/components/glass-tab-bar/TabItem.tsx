@@ -17,6 +17,7 @@ export interface GlassTabConfig {
 
 interface TabItemProps {
   onActivate: () => void;
+  onMeasure?: (index: number, x: number, width: number) => void;
   item: GlassTabConfig;
   index: number;
   active: boolean;
@@ -59,6 +60,7 @@ function TabVector({ name, color, active, cutout }: { name: BuiltinTabIcon; colo
 export const TabItem = React.memo(function TabItem({
   item,
   onActivate,
+  onMeasure,
   index,
   active,
   indicatorPos,
@@ -89,7 +91,8 @@ export const TabItem = React.memo(function TabItem({
     const opacity = interpolate(collapseProgress.value, [0, 0.65], [1, 0], Extrapolation.CLAMP);
     const translateY = interpolate(collapseProgress.value, [0, 1], [0, 4], Extrapolation.CLAMP);
     const maxHeight = interpolate(collapseProgress.value, [0, 0.85, 1], [18, 4, 0], Extrapolation.CLAMP);
-    return { opacity, maxHeight, transform: [{ translateY }] };
+    const marginTop = interpolate(collapseProgress.value, [0, 0.85, 1], [3, 1, 0], Extrapolation.CLAMP);
+    return { opacity, maxHeight, marginTop, transform: [{ translateY }] };
   });
 
   const iconColor = active
@@ -103,6 +106,14 @@ export const TabItem = React.memo(function TabItem({
   return (
     <View
       accessible
+      onLayout={
+        onMeasure
+          ? (event) => {
+              const { x, width } = event.nativeEvent.layout;
+              onMeasure(index, x, width);
+            }
+          : undefined
+      }
       onAccessibilityTap={onActivate}
       accessibilityActions={[{ name: 'activate', label: item.label }]}
       onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'activate') onActivate(); }}
@@ -145,8 +156,7 @@ const styles = StyleSheet.create({
   },
   content: {
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3
+    justifyContent: 'center'
   },
   labelWrap: {
     overflow: 'hidden',

@@ -19,6 +19,7 @@ import {
   COLLAPSE_WIDTH_RATIO,
   EXPANDED_HEIGHT
 } from './ActiveIndicator';
+import { computeShellWidth, tabIndexFromX, tabPositionFromX } from './tab-layout';
 import { TabItem } from './TabItem';
 import type { GlassTabConfig } from './TabItem';
 import { useTabBarContext } from './TabBarContext';
@@ -46,16 +47,52 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
   }, [tabs, activeKey]);
 
   const count = Math.max(1, tabs.length);
-  const fullBarWidth = Math.max(240, Math.min(screenWidth - 32, 520));
-  const expandedInnerWidth = useSharedValue(fullBarWidth - BAR_HORIZONTAL_PADDING * 2);
+  const fullBarWidthPx = Math.max(240, Math.min(screenWidth - 32, 520));
+  const fullBarWidth = useSharedValue(fullBarWidthPx);
+  const expandedCenters = useSharedValue<number[]>([]);
+  const collapsedCenters = useSharedValue<number[]>([]);
+  const expandedSlotWidth = useSharedValue(0);
+  const collapsedSlotWidth = useSharedValue(0);
   const indicatorPos = useSharedValue(activeIndex);
   const targetPos = useSharedValue(activeIndex);
   const pressProgress = useSharedValue(0);
   const lastCrossedIndex = useSharedValue(activeIndex);
 
   useEffect(() => {
-    expandedInnerWidth.value = fullBarWidth - BAR_HORIZONTAL_PADDING * 2;
-  }, [fullBarWidth, expandedInnerWidth]);
+    fullBarWidth.value = fullBarWidthPx;
+    expandedCenters.value = [];
+    collapsedCenters.value = [];
+    expandedSlotWidth.value = 0;
+    collapsedSlotWidth.value = 0;
+  }, [fullBarWidthPx, count, fullBarWidth, expandedCenters, collapsedCenters, expandedSlotWidth, collapsedSlotWidth]);
+
+  const handleMeasureTab = useCallback(
+    (index: number, x: number, width: number) => {
+      if (width <= 0) return;
+      const center = x + width / 2;
+      const progress = collapseProgress.value;
+      if (progress <= 0.05) {
+        const next = expandedCenters.value.slice();
+        next[index] = center;
+        if (next.length === count && next.every((v) => typeof v === 'number' && v > 0)) {
+          expandedCenters.value = next;
+          expandedSlotWidth.value = width;
+        } else {
+          expandedCenters.value = next;
+        }
+      } else if (progress >= 0.95) {
+        const next = collapsedCenters.value.slice();
+        next[index] = center;
+        if (next.length === count && next.every((v) => typeof v === 'number' && v > 0)) {
+          collapsedCenters.value = next;
+          collapsedSlotWidth.value = width;
+        } else {
+          collapsedCenters.value = next;
+        }
+      }
+    },
+    [collapseProgress, count, expandedCenters, collapsedCenters, expandedSlotWidth, collapsedSlotWidth]
+  );
 
   useEffect(() => {
     targetPos.value = activeIndex;
@@ -81,14 +118,8 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
   const gesture = useMemo(() => {
     const updateFromX = (x: number) => {
       'worklet';
-      const barW = interpolate(
-        collapseProgress.value,
-        [0, 1],
-        [expandedInnerWidth.value, expandedInnerWidth.value * COLLAPSE_WIDTH_RATIO],
-        Extrapolation.CLAMP
-      );
-      const slotW = barW / count;
-      const pos = Math.max(0, Math.min(count - 1, (x - BAR_HORIZONTAL_PADDING) / slotW - 0.5));
+      const shellW = computeShellWidth(fullBarWidth.value, collapseProgress.value);
+      const pos = tabPositionFromX(x, count, shellW, BAR_HORIZONTAL_PADDING);
       indicatorPos.value = pos;
       targetPos.value = pos;
       const nearest = Math.max(0, Math.min(count - 1, Math.round(pos)));
@@ -153,14 +184,8 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
           runOnJS(expand)();
           return;
         }
-        const barW = interpolate(
-          collapseProgress.value,
-          [0, 1],
-          [expandedInnerWidth.value, expandedInnerWidth.value * COLLAPSE_WIDTH_RATIO],
-          Extrapolation.CLAMP
-        );
-        const slotW = barW / count;
-        const idx = Math.max(0, Math.min(count - 1, Math.floor((event.x - BAR_HORIZONTAL_PADDING) / slotW)));
+        const shellW = computeShellWidth(fullBarWidth.value, collapseProgress.value);
+        const idx = tabIndexFromX(event.x, count, shellW, BAR_HORIZONTAL_PADDING);
         targetPos.value = idx;
         indicatorPos.value = withSpring(idx, INDICATOR_SPRING);
         lastCrossedIndex.value = idx;
@@ -169,15 +194,10 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
       });
 
     return Gesture.Exclusive(createPan(), createPan(130), tap);
-  }, [activeIndex, count, collapseProgress, expandedInnerWidth, indicatorPos, targetPos, pressProgress, lastCrossedIndex, expand, triggerHaptic, triggerSelection]);
+  }, [activeIndex, count, collapseProgress, fullBarWidth, indicatorPos, targetPos, pressProgress, lastCrossedIndex, expand, triggerHaptic, triggerSelection]);
 
   const shellStyle = useAnimatedStyle(() => {
-    const w = interpolate(
-      collapseProgress.value,
-      [0, 1],
-      [fullBarWidth, fullBarWidth * COLLAPSE_WIDTH_RATIO],
-      Extrapolation.CLAMP
-    );
+    const w = computeShellWidth(fullBarWidth.value, collapseProgress.value, COLLAPSE_WIDTH_RATIO);
     const h = interpolate(
       collapseProgress.value,
       [0, 1],
@@ -225,7 +245,11 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
 
           <ActiveIndicator
             tabCount={count}
-            expandedInnerWidth={expandedInnerWidth}
+            fullBarWidth={fullBarWidth}
+            expandedCenters={expandedCenters}
+            collapsedCenters={collapsedCenters}
+            expandedSlotWidth={expandedSlotWidth}
+            collapsedSlotWidth={collapsedSlotWidth}
             indicatorPos={indicatorPos}
             pressProgress={pressProgress}
             collapseProgress={collapseProgress}
@@ -238,6 +262,7 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
                 key={item.key}
                 item={item}
                 onActivate={() => { expand(); triggerSelection(idx); }}
+                onMeasure={handleMeasureTab}
                 index={idx}
                 active={idx === activeIndex}
                 indicatorPos={indicatorPos}

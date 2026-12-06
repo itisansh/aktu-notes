@@ -51,9 +51,15 @@ export default function App() {
     JetBrainsMono_700Bold
   });
   const [prefs, setPrefs] = useState<UserPreferences>(DEFAULT_PREFERENCES);
+  const [prefsReady, setPrefsReady] = useState(false);
 
   useEffect(() => {
-    void loadPreferences().then(setPrefs);
+    void loadPreferences()
+      .then((loaded) => {
+        setPrefs(loaded);
+        setPrefsReady(true);
+      })
+      .catch(() => setPrefsReady(true));
   }, []);
 
   const updatePref = useCallback(<K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => {
@@ -63,7 +69,7 @@ export default function App() {
 
   const palette = getTheme(prefs.theme);
 
-  if (!fontsReady && !fontError) {
+  if ((!fontsReady && !fontError) || !prefsReady) {
     return (
       <View style={{ flex: 1, backgroundColor: palette.panel, justifyContent: 'center', alignItems: 'center', gap: 16 }}>
         <BrandMark size={84} fallback theme={prefs.theme} />
@@ -82,7 +88,12 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <ProjectInfo theme={prefs.theme}>
+        <ProjectInfo
+          theme={prefs.theme}
+          ready={prefsReady}
+          shownCount={prefs.creatorToastCount}
+          onShown={() => updatePref('creatorToastCount', prefs.creatorToastCount + 1)}
+        >
           <AccountApp prefs={prefs} onUpdatePref={updatePref} />
         </ProjectInfo>
       </SafeAreaProvider>

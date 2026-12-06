@@ -103,7 +103,8 @@ test('parsePreferencesMap persists academic profile and constrains semester to s
     branch: 'CSE',
     preferredSource: 'Bitwise Learning',
     preferredType: 'notes',
-    theme: 'dark'
+    theme: 'dark',
+    creatorToastCount: 0
   });
 
   assert.deepEqual(relevantMaterialQuery(parsed), {

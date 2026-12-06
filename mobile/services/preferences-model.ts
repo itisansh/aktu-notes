@@ -24,7 +24,10 @@ export interface UserPreferences {
   preferredSource: string;
   preferredType: PreferredMaterialType;
   theme: ThemeMode;
+  creatorToastCount: number;
 }
+
+export const MAX_CREATOR_TOAST_DISPLAYS = 2;
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   displayName: '',
@@ -34,8 +37,13 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   branch: 'CSE',
   preferredSource: '',
   preferredType: 'all',
-  theme: 'light'
+  theme: 'light',
+  creatorToastCount: 0
 };
+
+export function shouldShowCreatorToast(count: number, max = MAX_CREATOR_TOAST_DISPLAYS): boolean {
+  return Number.isInteger(count) ? count < max : count === 0;
+}
 
 const VALID_TYPES = new Set<PreferredMaterialType>(['all', 'notes', 'handwritten', 'pyq', 'syllabus']);
 
@@ -62,6 +70,9 @@ export function parsePreferencesMap(map: Map<string, string>): UserPreferences {
   const rawType = map.get('preferredType') as PreferredMaterialType | undefined;
   const preferredType: PreferredMaterialType = rawType && VALID_TYPES.has(rawType) ? rawType : 'all';
   const theme = map.get('theme') === 'dark' ? 'dark' : 'light';
+  const rawToastCount = Number(map.get('creatorToastCount'));
+  const creatorToastCount =
+    Number.isInteger(rawToastCount) && rawToastCount >= 0 ? Math.min(99, rawToastCount) : 0;
 
   return {
     displayName: map.get('displayName') ?? '',
@@ -71,7 +82,8 @@ export function parsePreferencesMap(map: Map<string, string>): UserPreferences {
     branch,
     preferredSource,
     preferredType,
-    theme
+    theme,
+    creatorToastCount
   };
 }
 
