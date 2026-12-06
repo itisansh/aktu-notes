@@ -160,6 +160,24 @@ test('educator sources, subject folders, and materials never mix educators', asy
     assert.equal(multiSubjects.total, 2);
     const mltId = bitwiseSubjects.items[0]._id;
 
+    // 3b. Searching by subject respects educator selection and clearing educator returns all matching subjects.
+    const searchBitwiseDbms = await (
+      await fetch(`${origin}/api/subjects?q=Database&source=${encodeURIComponent('Bitwise Learning')}`)
+    ).json();
+    assert.equal(searchBitwiseDbms.total, 0);
+
+    const searchMultiDbms = await (
+      await fetch(`${origin}/api/subjects?q=Database&source=${encodeURIComponent('Multi Atoms')}`)
+    ).json();
+    assert.equal(searchMultiDbms.total, 1);
+    assert.equal(searchMultiDbms.items[0].code, 'BCS501');
+
+    const searchClearedEducator = await (
+      await fetch(`${origin}/api/subjects?q=Machine`)
+    ).json();
+    assert.equal(searchClearedEducator.total, 1);
+    assert.equal(searchClearedEducator.items[0].code, 'MLT');
+
     // 4. Empty collection for educator/year with no published materials.
     const emptyCore = await (
       await fetch(`${origin}/api/subjects?type=notes&source=${encodeURIComponent('Core Concepts')}&year=3`)

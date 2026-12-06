@@ -10,6 +10,7 @@ import {
   parsePreferencesMap,
   relevantMaterialQuery
 } from '../mobile/services/preferences-model.ts';
+import { documentName } from '../mobile/services/types.ts';
 
 test('formatPageCount formats singular and plural page labels cleanly', () => {
   assert.equal(formatPageCount(1), '1 page');
@@ -131,4 +132,32 @@ test('parsePreferencesMap persists academic profile and constrains semester to s
     type: undefined,
     limit: 6
   });
+});
+
+test('material label edge cases handle missing metadata, long filenames, and preserve file identity', () => {
+  const underscoreFile = {
+    _id: '507f1f77bcf86cd799439011',
+    subjectId: '507f1f77bcf86cd799439012',
+    title: 'Machine_Learning_Unit_4_Very_Long_Detailed_Notes_2025.pdf',
+    source: '',
+    type: 'notes',
+    branches: ['CSE'],
+    semester: 5,
+    syllabusVersion: '2024-25',
+    size: 1024,
+    pageCount: 1,
+    contentHash: 'a'.repeat(64)
+  };
+  assert.equal(formatPageCount(underscoreFile.pageCount), '1 page');
+  assert.equal(formatSimpleMaterialTitle(underscoreFile), 'Machine Learning - Unit 4');
+  assert.equal(
+    formatFullMaterialName(underscoreFile),
+    'Machine_Learning_Unit_4_Very_Long_Detailed_Notes_2025.pdf'
+  );
+  // Display-title formatting never alters the canonical storage key used to open/verify PDFs.
+  assert.equal(documentName(underscoreFile), `${underscoreFile._id}-${'a'.repeat(64)}.pdf`);
+
+  const blankTitle = { title: '   ', source: 'Multi Atoms', type: 'notes' };
+  assert.equal(formatSimpleMaterialTitle(blankTitle), 'Study Material - Multi Atoms');
+  assert.equal(formatFullMaterialName(blankTitle), 'Untitled material');
 });

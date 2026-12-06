@@ -14,7 +14,10 @@ export function formatPageCount(pageCount?: number): string {
  * Extracts a concise subject name from a material title when no Subject object is attached.
  */
 export function extractSubjectName(material: Pick<Material, 'title' | 'type'>): string {
-  const raw = String(material.title || '').trim();
+  const raw = String(material.title || '')
+    .trim()
+    .replace(/\.pdf$/i, '')
+    .trim();
   if (!raw) return 'Study Material';
 
   const emDashParts = raw.split(/\s+[—–]\s+/);
@@ -22,17 +25,17 @@ export function extractSubjectName(material: Pick<Material, 'title' | 'type'>): 
     return emDashParts[0].trim();
   }
 
-  const unitSplit = raw.split(/\s*[-:]\s*(?:unit|u)\s*\d+\b/i);
+  const unitSplit = raw.split(/[\s_]*[-:][\s_]*(?:unit|u)[\s_-]*\d+(?=$|[\s_.:-])|[\s_]+(?:unit|u)[\s_-]*\d+(?=$|[\s_.:-])/i);
   if (unitSplit.length > 1 && unitSplit[0].trim()) {
-    return unitSplit[0].trim();
+    return unitSplit[0].replace(/[_]+/g, ' ').trim();
   }
 
   const colonParts = raw.split(/\s*:\s*/);
-  if (colonParts.length > 1 && colonParts[0].trim() && !/^unit\s*\d+/i.test(colonParts[0].trim())) {
+  if (colonParts.length > 1 && colonParts[0].trim() && !/^(?:unit|u)[\s_-]*\d+/i.test(colonParts[0].trim())) {
     return colonParts[0].trim();
   }
 
-  return raw;
+  return raw.replace(/[_]+/g, ' ').trim();
 }
 
 /**
@@ -61,7 +64,7 @@ export function formatUnitLabel(
   if (/all[\s_-]*units?|complete\s+notes/i.test(title) && !/unit[\s_-]*\d+/i.test(title)) {
     return 'All Units';
   }
-  const titleUnit = /\b(?:unit|u)[\s_-]*(\d+)\b/i.exec(title);
+  const titleUnit = /(?:^|[\s_.:-])(?:unit|u)[\s_-]*(\d+)(?=$|[\s_.:-])/i.exec(title);
   if (titleUnit) return `Unit ${titleUnit[1]}`;
 
   return '';

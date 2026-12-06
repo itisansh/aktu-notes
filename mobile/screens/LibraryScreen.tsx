@@ -970,6 +970,29 @@ function LibraryContent({
               )
             )
           )}
+          {!homeSearching && (
+            <Action
+              label="Filter by educator in Browse →"
+              secondary
+              theme={prefs.theme}
+              onPress={() => {
+                setTab('search');
+                setBrowse({
+                  section: null,
+                  step: 'subjects',
+                  selectedSource: null,
+                  browseYear: 'all',
+                  enteredViaYearList: false,
+                  fromDashboardHit: false,
+                  semester: null,
+                  subject: null
+                });
+                setQuery(homeQuery.trim());
+                setSearch(homeQuery.trim());
+                setPage(1);
+              }}
+            />
+          )}
         </View>
       )}
 
@@ -985,13 +1008,15 @@ function LibraryContent({
                 key={`${item.material._id}:${item.material.contentHash}`}
                 accessibilityRole="button"
                 onPress={() => open(item.material)}
+                onLongPress={() => setInspectedMaterial(item.material)}
+                delayLongPress={320}
                 style={[s.resume, { backgroundColor: cardBg }]}
               >
                 <View style={s.resumeTop}>
                   <Text style={s.resumeTag}>{item.material.type.toUpperCase()}</Text>
                   <View style={s.resumeBadge}>
                     <Text style={s.resumeBadgeText}>
-                      {pagesLeft === 0 ? 'Finished' : `${pagesLeft} pages left`}
+                      {pagesLeft === 0 ? 'Finished' : `${formatPageCount(pagesLeft)} left`}
                     </Text>
                   </View>
                 </View>
@@ -1227,6 +1252,26 @@ function LibraryContent({
                 }}
               />
 
+              {subject && (sectionHasEducator(section) || !section) && (
+                <View style={s.filterGrid}>
+                  <DropdownField
+                    compact
+                    label="Educator"
+                    value={selectedSource || ''}
+                    options={educatorOptions}
+                    palette={palette}
+                    disabled={busy}
+                    onSelect={(nextSource) => {
+                      setBrowse((prev) => ({
+                        ...prev,
+                        selectedSource: nextSource || null
+                      }));
+                      setPage(1);
+                    }}
+                  />
+                </View>
+              )}
+
               {!subject && (
                 <View style={s.filterGrid}>
                   {(sectionHasEducator(section) || !section) && (
@@ -1311,7 +1356,27 @@ function LibraryContent({
                     setRevision((v) => v + 1);
                   }}
                 />
-                {!subject && (
+                {subject && (sectionHasEducator(section) || !section) && (
+                <View style={s.filterGrid}>
+                  <DropdownField
+                    compact
+                    label="Educator"
+                    value={selectedSource || ''}
+                    options={educatorOptions}
+                    palette={palette}
+                    disabled={busy}
+                    onSelect={(nextSource) => {
+                      setBrowse((prev) => ({
+                        ...prev,
+                        selectedSource: nextSource || null
+                      }));
+                      setPage(1);
+                    }}
+                  />
+                </View>
+              )}
+
+              {!subject && (
                   <Action
                     label="Year list"
                     secondary
