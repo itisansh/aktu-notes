@@ -610,17 +610,6 @@ function LibraryContent({
     [educatorCards, selectedSource]
   );
 
-  if (showResults) {
-    return (
-      <ResultsScreen
-        theme={prefs.theme}
-        initialRollNumber={prefs.rollNumber}
-        online={online}
-        onClose={() => setShowResults(false)}
-      />
-    );
-  }
-
   const libraryRecords = libTab === 'saved' ? savedDocs : local;
   const isFlowSelectionView = isBrowseTab && (browseStep === 'sources' || browseStep === 'years');
   const hideFlatListItems = isDashboard || isFlowSelectionView;
@@ -723,6 +712,17 @@ function LibraryContent({
     if (prefs.preferredSource) parts.push(prefs.preferredSource);
     return parts.length ? parts.join(' · ') : 'All B.Tech materials';
   }, [prefs.year, prefs.semester, prefs.branch, prefs.preferredSource]);
+
+  if (showResults) {
+    return (
+      <ResultsScreen
+        theme={prefs.theme}
+        initialRollNumber={prefs.rollNumber}
+        online={online}
+        onClose={() => setShowResults(false)}
+      />
+    );
+  }
 
   const hasActiveFilters = Boolean(
     query.trim() ||

@@ -41,6 +41,13 @@ export function interpolateTabCenter(
   if (centers.length !== tabCount || tabCount < 1) {
     return computeFallbackTabCenter(pos, tabCount, shellWidth, horizontalPadding);
   }
+  // onLayout callbacks can arrive out of order, leaving holes in the array.
+  // Never pass an undefined/NaN center into a native animated transform.
+  for (let i = 0; i < tabCount; i++) {
+    if (!Number.isFinite(centers[i]) || centers[i] <= 0) {
+      return computeFallbackTabCenter(pos, tabCount, shellWidth, horizontalPadding);
+    }
+  }
   const clamped = Math.max(0, Math.min(tabCount - 1, pos));
   const lo = Math.floor(clamped);
   const hi = Math.min(tabCount - 1, Math.ceil(clamped));

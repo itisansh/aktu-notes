@@ -84,3 +84,19 @@ test('creator popup display count persists and caps automatic display at 2 launc
   assert.equal(parsePreferencesMap(new Map([['creatorToastCount', '2']])).creatorToastCount, 2);
   assert.equal(parsePreferencesMap(new Map([['creatorToastCount', '-3']])).creatorToastCount, 0);
 });
+
+
+test('capsule stays finite while tab measurements arrive out of order', () => {
+  const partial = [];
+  partial[3] = 310;
+  for (const centers of [partial, [NaN, 120, 210, 310], [Infinity, 120, 210, 310]]) {
+    for (const progress of [0, 0.5, 1]) {
+      const geometry = computeCapsuleGeometry({
+        pos: 0, tabCount: 4, fullBarWidth: 360, collapseProgress: progress,
+        expandedCenters: centers, collapsedCenters: centers,
+        expandedSlotWidth: 0, collapsedSlotWidth: 0
+      });
+      for (const value of Object.values(geometry)) assert.ok(Number.isFinite(value));
+    }
+  }
+});
