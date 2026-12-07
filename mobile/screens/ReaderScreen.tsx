@@ -75,6 +75,12 @@ export default function ReaderScreen({
   );
 
   useEffect(() => {
+    if (!notice) return;
+    const clearTimer = setTimeout(() => setNotice(''), 2600);
+    return () => clearTimeout(clearTimer);
+  }, [notice]);
+
+  useEffect(() => {
     let active = true;
     restoredInitialPage.current = false;
     setPdfFailed(false);
@@ -236,59 +242,20 @@ export default function ReaderScreen({
   );
 
   return (
-    <View style={[s.root, { backgroundColor: palette.panel }]}>
+    <View
+      style={[
+        s.root,
+        {
+          backgroundColor: palette.panel,
+          paddingTop: showControls ? 0 : insets.top,
+          paddingBottom: showControls ? 0 : insets.bottom
+        }
+      ]}
+    >
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
-      {initialPage === null ? (
-        <View style={[s.centerFallback, { backgroundColor: palette.panel }]}>
-          <ActivityIndicator size="large" accessibilityLabel="Loading PDF" color={palette.accent} />
-        </View>
-      ) : pdfFailed ? (
-        fallbackView
-      ) : (
-        <PdfErrorBoundary fallback={fallbackView}>
-          <Pdf
-            ref={pdf}
-            source={source}
-            page={initialPage}
-            horizontal={false}
-            enablePaging={false}
-            singlePage={false}
-            fitPolicy={0}
-            minScale={MIN_READER_ZOOM}
-            maxScale={MAX_READER_ZOOM}
-            scale={buttonScale}
-            enableDoubleTapZoom
-            trustAllCerts={false}
-            enableTextSelection={false}
-            onPageChanged={changed}
-            onScaleChanged={(nextScale) => {
-              lastScaleAt.current = Date.now();
-              setZoom(clampReaderZoom(nextScale));
-            }}
-            onPageSingleTap={() => {
-              if (Date.now() - lastScaleAt.current < 400) return;
-              setShowControls((visible) => !visible);
-            }}
-            onError={() => {
-              setPdfFailed(true);
-              setNotice('This PDF could not be opened. Remove its download and try again.');
-            }}
-            onPressLink={() => setNotice('External links are unavailable in this reader.')}
-            onLoadComplete={(count) => {
-              if (count > 0) setTotalPages(count);
-              if (!restoredInitialPage.current && initialPage > 1 && count > 0) {
-                restoredInitialPage.current = true;
-                pdf.current?.setPage(Math.min(initialPage, count));
-              }
-            }}
-            style={[s.pdf, { backgroundColor: palette.panel }]}
-          />
-        </PdfErrorBoundary>
-      )}
-
       {showControls && (
-        <View pointerEvents="box-none" style={[s.topWrap, { paddingTop: insets.top + 8 }]}>
+        <View style={[s.topWrap, { paddingTop: insets.top + 6 }]}>
           <View style={[s.topBar, { backgroundColor: hudBg, borderColor: palette.line }]}>
             <Pressable
               accessibilityRole="button"
@@ -362,31 +329,113 @@ export default function ReaderScreen({
         </View>
       )}
 
-      <View pointerEvents="box-none" style={[s.bottomWrap, { paddingBottom: insets.bottom + 10 }]}>
-        {!!notice && (
-          <View style={[s.noticePill, { backgroundColor: hudBg, borderColor: palette.line }]}>
-            <Text accessibilityLiveRegion="polite" style={[s.noticeText, { color: palette.bannerText }]}>
-              {notice}
-            </Text>
+      <View style={s.pdfStage}>
+        {initialPage === null ? (
+          <View style={[s.centerFallback, { backgroundColor: palette.panel }]}>
+            <ActivityIndicator size="large" accessibilityLabel="Loading PDF" color={palette.accent} />
           </View>
+        ) : pdfFailed ? (
+          fallbackView
+        ) : (
+          <PdfErrorBoundary fallback={fallbackView}>
+            <Pdf
+              ref={pdf}
+              source={source}
+              page={initialPage}
+              horizontal={false}
+              enablePaging={false}
+              singlePage={false}
+              fitPolicy={0}
+              minScale={MIN_READER_ZOOM}
+              maxScale={MAX_READER_ZOOM}
+              scale={buttonScale}
+              enableDoubleTapZoom
+              trustAllCerts={false}
+              enableTextSelection={false}
+              onPageChanged={changed}
+              onScaleChanged={(nextScale) => {
+                lastScaleAt.current = Date.now();
+                setZoom(clampReaderZoom(nextScale));
+              }}
+              onPageSingleTap={() => {
+                if (Date.now() - lastScaleAt.current < 400) return;
+                setShowControls((visible) => !visible);
+              }}
+              onError={() => {
+                setPdfFailed(true);
+                setNotice('This PDF could not be opened. Remove its download and try again.');
+              }}
+              onPressLink={() => setNotice('External links are unavailable in this reader.')}
+              onLoadComplete={(count) => {
+                if (count > 0) setTotalPages(count);
+                if (!restoredInitialPage.current && initialPage > 1 && count > 0) {
+                  restoredInitialPage.current = true;
+                  pdf.current?.setPage(Math.min(initialPage, count));
+                }
+              }}
+              style={[s.pdf, { backgroundColor: palette.panel }]}
+            />
+          </PdfErrorBoundary>
         )}
 
-        {!pdfFailed && (showControls ? (
-          <View style={[s.bottomPill, { backgroundColor: hudBg, borderColor: palette.line }]}>
-            {pageCount > 1 && (
-              <View
-                accessible
-                accessibilityRole="adjustable"
-                accessibilityLabel={`Page slider, page ${displayPage} of ${pageCount}`}
-                onLayout={(event) => {
-                  sliderWidthRef.current = event.nativeEvent.layout.width;
-                }}
-                {...sliderPan.panHandlers}
-                style={s.sliderTouch}
-              >
-                <View pointerEvents="none" style={[s.sliderTrack, { backgroundColor: palette.line }]}>
-                  <View style={[s.sliderFill, { width: `${progressPct}%`, backgroundColor: palette.accent }]} />
-                </View>
+        {showControls && !!notice && (
+          <View pointerEvents="none" style={s.noticeFloat}>
+            <View style={[s.noticePill, { backgroundColor: hudBg, borderColor: palette.line }]}>
+              <Text accessibilityLiveRegion="polite" style={[s.noticeText, { color: palette.bannerText }]}>
+                {notice}
+              </Text>
+            </View>
+          </View>
+        )}
+      </View>
+
+      {showControls && !pdfFailed && (
+        <View style={[s.bottomWrap, { paddingBottom: Math.max(insets.bottom, 6) }]}>
+          <View style={[s.bottomBar, { backgroundColor: hudBg, borderColor: palette.line }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Zoom out"
+              disabled={!canZoomOut}
+              onPress={() => applyButtonZoom(-READER_ZOOM_STEP)}
+              style={({ pressed }) => [
+                s.miniBtn,
+                { backgroundColor: palette.cardAlt },
+                !canZoomOut && s.disabled,
+                pressed && { opacity: 0.75 }
+              ]}
+            >
+              <Text style={[s.miniBtnText, { color: palette.text }]}>−</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Zoom in"
+              disabled={!canZoomIn}
+              onPress={() => applyButtonZoom(READER_ZOOM_STEP)}
+              style={({ pressed }) => [
+                s.miniBtn,
+                { backgroundColor: palette.cardAlt },
+                !canZoomIn && s.disabled,
+                pressed && { opacity: 0.75 }
+              ]}
+            >
+              <Text style={[s.miniBtnText, { color: palette.text }]}>+</Text>
+            </Pressable>
+
+            <View
+              accessible
+              accessibilityRole="adjustable"
+              accessibilityLabel={`Page bar, page ${displayPage} of ${pageCount}`}
+              onLayout={(event) => {
+                sliderWidthRef.current = event.nativeEvent.layout.width;
+              }}
+              {...sliderPan.panHandlers}
+              style={s.sliderTouch}
+            >
+              <View pointerEvents="none" style={[s.sliderTrack, { backgroundColor: palette.line }]}>
+                <View style={[s.sliderFill, { width: `${progressPct}%`, backgroundColor: palette.accent }]} />
+              </View>
+              {pageCount > 1 && (
                 <View
                   pointerEvents="none"
                   style={[
@@ -398,78 +447,39 @@ export default function ReaderScreen({
                     }
                   ]}
                 />
-              </View>
+              )}
+            </View>
+
+            <Text style={[s.pageBadgeText, { color: palette.muted }]}>
+              {displayPage}/{pageCount}
+            </Text>
+
+            {marks.length > 0 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Next bookmark"
+                onPress={() => pdf.current?.setPage(marks.find((value) => value > page) ?? marks[0])}
+                style={({ pressed }) => [
+                  s.markJumpBtn,
+                  { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder },
+                  pressed && { opacity: 0.75 }
+                ]}
+              >
+                <Text style={[s.markJumpText, { color: palette.bannerText }]}>★</Text>
+              </Pressable>
             )}
 
-            <View style={s.bottomRow}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Zoom out"
-                disabled={!canZoomOut}
-                onPress={() => applyButtonZoom(-READER_ZOOM_STEP)}
-                style={({ pressed }) => [
-                  s.pillBtn,
-                  { backgroundColor: palette.cardAlt },
-                  !canZoomOut && s.disabled,
-                  pressed && { opacity: 0.75 }
-                ]}
-              >
-                <Text style={[s.pillBtnText, { color: palette.text }]}>−</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Zoom in"
-                disabled={!canZoomIn}
-                onPress={() => applyButtonZoom(READER_ZOOM_STEP)}
-                style={({ pressed }) => [
-                  s.pillBtn,
-                  { backgroundColor: palette.cardAlt },
-                  !canZoomIn && s.disabled,
-                  pressed && { opacity: 0.75 }
-                ]}
-              >
-                <Text style={[s.pillBtnText, { color: palette.text }]}>+</Text>
-              </Pressable>
-
-              <View style={s.pageBadgeWrap}>
-                <Text style={[s.pageBadgeText, { color: palette.text }]}>
-                  Page {displayPage} / {pageCount}
-                </Text>
-              </View>
-
-              {marks.length > 0 && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Next bookmark"
-                  onPress={() => pdf.current?.setPage(marks.find((value) => value > page) ?? marks[0])}
-                  style={({ pressed }) => [
-                    s.markJumpBtn,
-                    { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder },
-                    pressed && { opacity: 0.75 }
-                  ]}
-                >
-                  <Text style={[s.markJumpText, { color: palette.bannerText }]}>★ Next</Text>
-                </Pressable>
-              )}
-
-              {busy && <ActivityIndicator size="small" color={palette.accent} style={{ marginLeft: 4 }} />}
-            </View>
+            {busy && <ActivityIndicator size="small" color={palette.accent} />}
           </View>
-        ) : (
-          <View style={[s.floatingPagePill, { backgroundColor: hudBg, borderColor: palette.line }]}>
-            <Text style={[s.pageBadgeText, { color: palette.text }]}>
-              Page {page} / {pageCount}
-            </Text>
-          </View>
-        ))}
-      </View>
+        </View>
+      )}
     </View>
   );
 }
 
 const s = StyleSheet.create({
   root: { flex: 1 },
+  pdfStage: { flex: 1, position: 'relative' },
   pdf: { flex: 1, width: '100%' },
   centerFallback: {
     flex: 1,
@@ -481,107 +491,90 @@ const s = StyleSheet.create({
   fallbackTitle: { fontSize: 18, fontWeight: '800', textAlign: 'center' },
   fallbackCopy: { fontSize: 13.5, lineHeight: 20, textAlign: 'center', maxWidth: 300 },
   topWrap: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 12
+    paddingHorizontal: 10,
+    paddingBottom: 6
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 8,
-    borderRadius: 18,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6
+    padding: 7,
+    borderRadius: 16,
+    borderWidth: 1
   },
   grow: { flex: 1, minWidth: 0, paddingHorizontal: 4 },
-  title: { fontWeight: '800', fontSize: 14 },
-  subtitle: { fontSize: 11.5, fontWeight: '600', marginTop: 1 },
+  title: { fontWeight: '800', fontSize: 13.5 },
+  subtitle: { fontSize: 11, fontWeight: '600', marginTop: 1 },
   iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  themeGlyph: { fontSize: 16, fontWeight: '700' },
-  bottomWrap: {
+  themeGlyph: { fontSize: 15, fontWeight: '700' },
+  noticeFloat: {
     position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    gap: 8
+    bottom: 10,
+    left: 16,
+    right: 16,
+    alignItems: 'center'
   },
   noticePill: {
     borderRadius: 999,
     borderWidth: 1,
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 6,
     elevation: 4
   },
-  noticeText: { fontSize: 12.5, fontWeight: '700', textAlign: 'center' },
-  bottomPill: {
-    width: '100%',
-    maxWidth: 420,
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: 10,
-    gap: 8,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6
+  noticeText: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  bottomWrap: {
+    paddingHorizontal: 12,
+    paddingTop: 6,
+    alignItems: 'center'
   },
+  bottomBar: {
+    width: '100%',
+    maxWidth: 440,
+    height: 38,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  },
+  miniBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  miniBtnText: { fontSize: 15, fontWeight: '700', lineHeight: 17 },
   sliderTouch: {
+    flex: 1,
     height: 26,
     justifyContent: 'center',
     position: 'relative',
-    marginHorizontal: 6
+    marginHorizontal: 4
   },
   sliderTrack: { height: 4, borderRadius: 99, overflow: 'hidden' },
   sliderFill: { height: '100%', borderRadius: 99 },
   sliderThumb: {
     position: 'absolute',
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    borderWidth: 2,
-    marginLeft: -8
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    marginLeft: -6
   },
-  bottomRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pillBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  pillBtnText: { fontSize: 18, fontWeight: '700', lineHeight: 20 },
-  pageBadgeWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  pageBadgeText: { fontSize: 12.5, fontWeight: '800' },
-  floatingPagePill: {
-    borderRadius: 999,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    elevation: 4
-  },
+  pageBadgeText: { fontSize: 11.5, fontWeight: '800', minWidth: 32, textAlign: 'right' },
   markJumpBtn: {
-    height: 34,
-    borderRadius: 11,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     borderWidth: 1,
-    paddingHorizontal: 11,
     alignItems: 'center',
     justifyContent: 'center'
   },

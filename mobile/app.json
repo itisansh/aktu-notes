@@ -37,7 +37,8 @@
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.READ_MEDIA_AUDIO",
-        "android.permission.DOWNLOAD_WITHOUT_NOTIFICATION"
+        "android.permission.DOWNLOAD_WITHOUT_NOTIFICATION",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "permissions": [
         "android.permission.ACCESS_NETWORK_STATE"

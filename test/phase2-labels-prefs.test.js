@@ -37,13 +37,13 @@ test('formatSimpleMaterialTitle formats subject, unit, educator, and note style 
 
   const handwritten = {
     title: 'Database Management Systems — Unit 2: Handwritten Revision Pack',
-    source: 'Anshika Bajpai',
+    source: 'Core Concepts',
     type: 'handwritten',
     unit: '2'
   };
   assert.equal(
     formatSimpleMaterialTitle(handwritten),
-    'Database Management Systems - Unit 2 - Anshika Bajpai - Handwritten'
+    'Database Management Systems - Unit 2 - Core Concepts - Handwritten'
   );
 
   const oneShot = {
@@ -177,11 +177,11 @@ test('Phase 3 label edge cases resolve alias+style, unit-first, bracketed tags, 
   assert.equal(
     formatSimpleMaterialTitle({
       title: 'COA_Handwritten.pdf',
-      source: 'Anshika Bajpai',
+      source: 'Multi Atoms',
       type: 'handwritten',
       semester: 3
     }),
-    'Computer Organization and Architecture - Anshika Bajpai - Handwritten'
+    'Computer Organization and Architecture - Multi Atoms - Handwritten'
   );
 
   assert.equal(
@@ -217,11 +217,11 @@ test('Phase 3 label edge cases resolve alias+style, unit-first, bracketed tags, 
   assert.equal(
     formatSimpleMaterialTitle({
       title: 'DBMS [Handwritten].pdf',
-      source: 'Anshika Bajpai',
+      source: 'Bitwise Learning',
       type: 'notes',
       semester: 5
     }),
-    'Database Management Systems - Anshika Bajpai - Handwritten'
+    'Database Management Systems - Bitwise Learning - Handwritten'
   );
 
   assert.equal(

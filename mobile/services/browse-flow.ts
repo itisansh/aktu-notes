@@ -29,7 +29,9 @@ const EDUCATOR_PRESETS: Partial<Record<MaterialSection, EducatorPreset[]>> = {
     { source: 'Bitwise Learning', subtitle: 'Unit-wise notes & MLT', color: '#0284C7' }
   ],
   handwritten: [
-    { source: 'Anshika Bajpai', subtitle: 'Handwritten student notes', color: '#0284C7' }
+    { source: 'Multi Atoms', subtitle: 'Handwritten unit notes', color: '#D97706' },
+    { source: 'Core Concepts', subtitle: 'Handwritten revision notes', color: '#16A34A' },
+    { source: 'Bitwise Learning', subtitle: 'Handwritten notes & MLT', color: '#0284C7' }
   ]
 };
 

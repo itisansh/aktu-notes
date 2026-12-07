@@ -95,12 +95,12 @@ test('formatSimpleMaterialTitle resolves canonical names, parenthesized codes, u
   assert.equal(
     formatSimpleMaterialTitle({
       title: 'BCS701 Unit 4 Handwritten Notes',
-      source: 'Anshika Bajpai',
+      source: 'Core Concepts',
       type: 'handwritten',
       unit: '4',
       semester: 7
     }),
-    'Artificial Intelligence - Unit 4 - Anshika Bajpai - Handwritten'
+    'Artificial Intelligence - Unit 4 - Core Concepts - Handwritten'
   );
 
   assert.equal(

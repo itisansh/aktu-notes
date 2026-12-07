@@ -133,3 +133,20 @@ test('dashboard hit stepBack returns to dashboard while global search subject st
   assert.equal(stepBackBrowseFlow(fromGlobalSearch)?.step, 'subjects');
   assert.equal(createGlobalSearchBrowseState().browseYear, 'all');
 });
+
+test('handwritten section lists Multi Atoms, Core Concepts, and Bitwise Learning educators before year and subjects', () => {
+  const presets = mergeEducatorSources('handwritten', []);
+  assert.deepEqual(
+    presets.map((item) => item.source),
+    ['Multi Atoms', 'Core Concepts', 'Bitwise Learning']
+  );
+
+  const start = enterBrowseSection('handwritten', '');
+  assert.equal(start.step, 'sources');
+  const afterEducator = selectEducatorSource(start, 'Core Concepts', '');
+  assert.equal(afterEducator.step, 'years');
+  assert.equal(afterEducator.selectedSource, 'Core Concepts');
+  const afterYear = selectBrowseYear(afterEducator, '3');
+  assert.equal(afterYear.step, 'subjects');
+  assert.equal(afterYear.browseYear, '3');
+});
