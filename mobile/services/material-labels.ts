@@ -44,7 +44,7 @@ export function formatPageCount(pageCount?: number): string {
 /**
  * Extracts a concise subject name from a material title when no Subject object is attached.
  */
-export function extractSubjectName(
+function extractSubjectName(
   material: Pick<Material, 'title' | 'type'> & Partial<Pick<Material, 'semester'>>
 ): string {
   const raw = String(material.title || '')
@@ -85,7 +85,7 @@ export function extractSubjectName(
 /**
  * Resolves a human-readable unit/paper label for a material.
  */
-export function formatUnitLabel(
+function formatUnitLabel(
   material: Pick<Material, 'unit' | 'title' | 'type' | 'examSession'>
 ): string {
   const unit = String(material.unit || '').trim();

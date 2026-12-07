@@ -18,7 +18,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
 import { useNetworkState } from 'expo-network';
-import { authClient, apiURL } from './auth-client';
+import { authClient, apiURL, apiUrlError } from './auth-client';
 import LibraryScreen from './screens/LibraryScreen';
 import ProjectInfo, { ProjectLinks } from './components/ProjectInfo';
 import { BrandMark } from './components/BrandMark';
@@ -130,7 +130,9 @@ function AccountApp({
   const [token, setToken] = useState('');
   const [otp, setOtp] = useState('');
   const [message, setMessage] = useState('');
-  const [screenNotice, setScreenNotice] = useState('');
+  const [screenNotice, setScreenNotice] = useState(
+    apiUrlError ? 'Configured server URL was invalid; using default server.' : ''
+  );
   const [busy, setBusy] = useState(false);
   const [providers, setProviders] = useState({ email: false, google: false });
   const [providerRevision, setProviderRevision] = useState(0);

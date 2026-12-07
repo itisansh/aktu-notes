@@ -9,35 +9,9 @@ import type {
 
 const REQUEST_TIMEOUT_MS = 20000;
 
-export type HealthResponse = {
-  status: 'ok' | 'unavailable';
-  database: 'connected' | 'disconnected';
-};
+type MaterialType = 'notes' | 'handwritten' | 'pyq' | 'syllabus';
 
-export type AuthConfigResponse = {
-  email: boolean;
-  google: boolean;
-};
-
-export type CurrentUserResponse = {
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    emailVerified: boolean;
-  };
-};
-
-export type AppVersionResponse = {
-  latestVersion: string | null;
-  minSupportedVersion: string | null;
-  apkUrl: string | null;
-  releaseNotes: string | null;
-};
-
-export type MaterialType = 'notes' | 'handwritten' | 'pyq' | 'syllabus';
-
-export type SourceQuery = {
+type SourceQuery = {
   type?: MaterialType;
   branch?: string;
   year?: number;
@@ -45,7 +19,7 @@ export type SourceQuery = {
   syllabusVersion?: string;
 };
 
-export type SubjectQuery = {
+type SubjectQuery = {
   q?: string;
   branch?: string;
   year?: number;
@@ -57,7 +31,7 @@ export type SubjectQuery = {
   limit?: number;
 };
 
-export type MaterialQuery = SubjectQuery & {
+type MaterialQuery = SubjectQuery & {
   subjectId?: string;
 };
 
@@ -119,44 +93,12 @@ async function apiRequest<T>(
   return (await response.json()) as T;
 }
 
-export function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  return apiRequest<HealthResponse>('/health', {
-    signal,
-    fallbackError: 'Could not reach server health check.'
-  });
-}
-
-export function fetchAuthConfig(signal?: AbortSignal): Promise<AuthConfigResponse> {
-  return apiRequest<AuthConfigResponse>('/api/auth-config', {
-    signal,
-    fallbackError: 'Authentication configuration unavailable.'
-  });
-}
-
-export function fetchCurrentUser(signal?: AbortSignal): Promise<CurrentUserResponse> {
-  return apiRequest<CurrentUserResponse>('/api/me', {
-    signal,
-    fallbackError: 'Could not verify your account.'
-  });
-}
-
-export function fetchAppVersionMeta(signal?: AbortSignal): Promise<AppVersionResponse> {
-  return apiRequest<AppVersionResponse>('/api/app-version', {
-    signal,
-    fallbackError: 'Could not check app updates.'
-  });
-}
-
 export function fetchSources(query?: SourceQuery, signal?: AbortSignal): Promise<{ items: SourceSummary[] }> {
   return apiRequest<{ items: SourceSummary[] }>(`/api/sources${buildQuery(query)}`, { signal });
 }
 
 export function fetchSubjects(query?: SubjectQuery, signal?: AbortSignal): Promise<CataloguePage<Subject>> {
   return apiRequest<CataloguePage<Subject>>(`/api/subjects${buildQuery(query)}`, { signal });
-}
-
-export function fetchSubjectById(id: string, signal?: AbortSignal): Promise<Subject> {
-  return apiRequest<Subject>(`/api/subjects/${encodeURIComponent(id)}`, { signal });
 }
 
 export function fetchMaterials(query?: MaterialQuery, signal?: AbortSignal): Promise<CataloguePage<Material>> {
