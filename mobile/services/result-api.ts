@@ -63,7 +63,7 @@ export async function fetchResultNoDob(rollNo: string, signal?: AbortSignal): Pr
     throw parseResultApiError(
       response.status,
       await readErrorBody(response),
-      'No-DOB provider is unavailable right now. Try official View Result.'
+      'Instant result summary is unavailable right now. Open AKTU Result Portal.'
     );
   }
 

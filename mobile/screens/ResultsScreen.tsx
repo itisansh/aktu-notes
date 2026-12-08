@@ -19,6 +19,12 @@ import {
 import { sanitizeRollInput, validateRollNumber } from '../services/result-calc';
 import type { AktuResultPayload, ResultHealthStatus } from '../services/result-calc';
 import { RESULT_DISCLAIMER } from '../services/result-detail';
+import {
+  formatUserFacingResultError,
+  sanitizeDobInput,
+  validateDob
+} from '../services/result-dob';
+import { clearSavedDob, loadSavedDob, saveSavedDob } from '../services/result-dob-storage';
 import { clearRecentRolls, loadRecentRolls, saveRecentRoll } from '../services/result-history';
 import { downloadResultPdf, resultPdfExists, shareResultPdf } from '../services/result-pdf';
 import { getTheme } from '../services/theme';
@@ -43,6 +49,10 @@ export default function ResultsScreen({
 }) {
   const palette = getTheme(theme);
   const [rollInput, setRollInput] = useState(() => sanitizeRollInput(initialRollNumber || ''));
+  const [dobInput, setDobInput] = useState('');
+  const [savedDob, setSavedDob] = useState('');
+  const [dobError, setDobError] = useState('');
+  const [dobNotice, setDobNotice] = useState('');
   const [recentRolls, setRecentRolls] = useState<string[]>([]);
   const [health, setHealth] = useState<ResultHealthStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,18 +69,33 @@ export default function ResultsScreen({
   const [pdfSharing, setPdfSharing] = useState(false);
   const [pdfShareNotice, setPdfShareNotice] = useState('');
 
+  const mountedRef = useRef(true);
   const controllerRef = useRef<AbortController | null>(null);
   const pdfControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    void loadRecentRolls().then(setRecentRolls);
+    mountedRef.current = true;
+    void loadRecentRolls().then((rolls) => {
+      if (mountedRef.current) setRecentRolls(rolls);
+    });
+    void loadSavedDob().then((storedDob) => {
+      if (mountedRef.current && storedDob) {
+        setDobInput(storedDob);
+        setSavedDob(storedDob);
+      }
+    });
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
   useEffect(() => {
     if (!online) return;
     const controller = new AbortController();
     fetchResultHealth(controller.signal)
-      .then(setHealth)
+      .then((nextHealth) => {
+        if (mountedRef.current) setHealth(nextHealth);
+      })
       .catch(() => {});
     return () => controller.abort();
   }, [online]);
@@ -114,11 +139,58 @@ export default function ResultsScreen({
     if (validationError) setValidationError('');
   }
 
+  function handleDobChange(next: string) {
+    setDobInput(sanitizeDobInput(next));
+    if (dobError) setDobError('');
+    if (dobNotice) setDobNotice('');
+  }
+
+  async function handleSaveDob() {
+    const outcome = await saveSavedDob(dobInput);
+    if (!mountedRef.current) return;
+    if (!outcome.saved) {
+      setDobError(outcome.error || 'Enter date of birth in DD/MM/YYYY format.');
+      setDobNotice('');
+      return;
+    }
+    setDobInput(outcome.dob);
+    setSavedDob(outcome.dob);
+    setDobError('');
+    setDobNotice('Saved on this device.');
+  }
+
+  async function handleClearDob() {
+    await clearSavedDob();
+    if (!mountedRef.current) return;
+    setDobInput('');
+    setSavedDob('');
+    setDobError('');
+    setDobNotice('');
+  }
+
+  function persistValidInputsSilently() {
+    const rollCheck = validateRollNumber(rollInput);
+    if (rollCheck.valid) {
+      void saveRecentRoll(rollCheck.rollNo).then((rolls) => {
+        if (mountedRef.current) setRecentRolls(rolls);
+      });
+    }
+    const dobCheck = validateDob(dobInput);
+    if (dobCheck.valid && dobCheck.dob !== savedDob) {
+      void saveSavedDob(dobCheck.dob).then((outcome) => {
+        if (mountedRef.current && outcome.saved) {
+          setSavedDob(outcome.dob);
+        }
+      });
+    }
+  }
+
   async function openPortalUrl(url: string = OFFICIAL_ONEVIEW_URL, external = false) {
     if (!online) {
       setPortalError('Connect to the internet to open the AKTU Result Portal.');
       return;
     }
+    persistValidInputsSilently();
     setPortalError('');
     if (!external) {
       if (portalOpening) return;
@@ -134,15 +206,17 @@ export default function ResultsScreen({
       } catch {
         // Fall back to external browser if Chrome Custom Tabs / WebBrowser fails.
       } finally {
-        setPortalOpening(false);
+        if (mountedRef.current) setPortalOpening(false);
       }
     }
     try {
       await Linking.openURL(url);
     } catch {
-      setPortalError(
-        external ? 'Could not launch an external browser on this device.' : 'Could not open the AKTU portal on this device.'
-      );
+      if (mountedRef.current) {
+        setPortalError(
+          external ? 'Could not launch an external browser on this device.' : 'Could not open the AKTU portal on this device.'
+        );
+      }
     }
   }
 
@@ -172,10 +246,15 @@ export default function ResultsScreen({
 
     try {
       const data = await fetchResultNoDob(check.rollNo, controller.signal);
+      if (!mountedRef.current) return;
       setResult(data);
-      void saveRecentRoll(check.rollNo).then(setRecentRolls);
+      void saveRecentRoll(check.rollNo).then((rolls) => {
+        if (mountedRef.current) setRecentRolls(rolls);
+      });
     } catch (error) {
+      if (!mountedRef.current) return;
       if (error instanceof ResultApiError) {
+        if (error.code === 'ABORTED') return;
         if (error.status === 502) {
           setHealth((prev) =>
             prev
@@ -183,12 +262,10 @@ export default function ResultsScreen({
               : { official: 'unknown', noDobProvider: 'down', providerUrlConfigured: true }
           );
         }
-        setNoDobError(error.message);
-      } else {
-        setNoDobError('Could not check result without DOB right now. Use AKTU Result Portal below.');
       }
+      setNoDobError(formatUserFacingResultError(error));
     } finally {
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }
 
@@ -216,6 +293,7 @@ export default function ResultsScreen({
 
     try {
       const outcome = await downloadResultPdf(result.rollNo, controller.signal);
+      if (!mountedRef.current) return;
       if (outcome.kind === 'direct') {
         await openPortalUrl(outcome.directUrl);
         return;
@@ -228,6 +306,7 @@ export default function ResultsScreen({
       });
       setPdfModalOpen(true);
     } catch (error) {
+      if (!mountedRef.current) return;
       if (error instanceof ResultApiError) {
         if (error.code === 'ABORTED') return;
         setPdfError(error.message);
@@ -235,7 +314,7 @@ export default function ResultsScreen({
         setPdfError('Could not download result PDF right now. Try AKTU Result Portal.');
       }
     } finally {
-      setPdfBusy(false);
+      if (mountedRef.current) setPdfBusy(false);
     }
   }
 
@@ -245,20 +324,20 @@ export default function ResultsScreen({
     setPdfShareNotice('');
     try {
       const outcome = await shareResultPdf(pdfFile.filePath, pdfFile.rollNo);
-      setPdfShareNotice(outcome.message);
+      if (mountedRef.current) setPdfShareNotice(outcome.message);
     } finally {
-      setPdfSharing(false);
+      if (mountedRef.current) setPdfSharing(false);
     }
   }
 
   async function handleClearRecent() {
     await clearRecentRolls();
-    setRecentRolls([]);
+    if (mountedRef.current) setRecentRolls([]);
   }
 
   const activeRollNo = result?.rollNo || rollInput;
-  const noDobBadgeLabel =
-    noDobMode === 'live' ? 'LIVE' : noDobMode === 'down' ? 'UNAVAILABLE' : 'COMING SOON';
+  const savedRollValid = validateRollNumber(rollInput).valid;
+  const displayDob = savedDob || (validateDob(dobInput).valid ? dobInput.trim() : '');
 
   return (
     <SafeAreaView style={[s.root, { backgroundColor: palette.panel }]}>
@@ -344,89 +423,128 @@ export default function ResultsScreen({
       ) : (
         <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
           <Text style={[s.subtitle, { color: palette.muted }]}>
-            Choose how you want to check your AKTU OneView result.
+            Save your university details on this device and check your AKTU OneView result anytime.
           </Text>
 
           <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <View style={s.cardHeaderRow}>
-              <Text style={[s.cardTitle, { color: palette.text }]}>Check Without Date of Birth</Text>
+              <Text style={[s.cardTitle, { color: palette.text }]}>Your Result Details</Text>
               <View
                 style={[
                   s.badge,
                   noDobMode === 'live'
                     ? { backgroundColor: palette.cardAlt, borderColor: palette.green }
-                    : { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }
+                    : { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }
                 ]}
               >
                 <Text
                   style={[
                     s.badgeText,
-                    { color: noDobMode === 'live' ? palette.greenInk : palette.bannerText }
+                    { color: noDobMode === 'live' ? palette.greenInk : palette.muted }
                   ]}
                 >
-                  {noDobBadgeLabel}
+                  {noDobMode === 'live' ? 'INSTANT' : 'ON DEVICE'}
                 </Text>
               </View>
             </View>
 
-            <Text style={[s.muted, { color: palette.muted }]}>
-              {noDobMode === 'live'
-                ? 'Look up your semester-wise SGPA and marksheet using only your 13-digit roll number.'
-                : noDobMode === 'down'
-                  ? 'Roll-number-only lookup is temporarily unavailable right now. Use the official portal below.'
-                  : 'Instant result lookup using only your 13-digit roll number (no DOB or captcha) is coming soon.'}
-            </Text>
+            <Text style={[s.fieldLabel, { color: palette.faint }]}>UNIVERSITY ROLL NUMBER (13 DIGITS)</Text>
+            <TextInput
+              accessibilityLabel="University Roll Number"
+              placeholder="e.g. 2400540100043"
+              placeholderTextColor={palette.faint}
+              keyboardType="number-pad"
+              maxLength={13}
+              value={rollInput}
+              onChangeText={handleRollChange}
+              editable={!busy}
+              returnKeyType="done"
+              style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+            />
+            {validationError ? (
+              <Text accessibilityLiveRegion="polite" style={[s.errorText, { color: palette.danger }]}>
+                {validationError}
+              </Text>
+            ) : null}
+
+            {recentRolls.length > 0 ? (
+              <View style={s.recentWrap}>
+                <View style={s.recentHeader}>
+                  <Text style={[s.recentLabel, { color: palette.faint }]}>RECENT ON THIS DEVICE</Text>
+                  <Pressable accessibilityRole="button" onPress={() => void handleClearRecent()}>
+                    <Text style={[s.clearText, { color: palette.accentStrong }]}>Clear</Text>
+                  </Pressable>
+                </View>
+                <View style={s.chipRow}>
+                  {recentRolls.map((roll) => (
+                    <Pressable
+                      key={roll}
+                      accessibilityRole="button"
+                      onPress={() => handleRollChange(roll)}
+                      style={({ pressed }) => [
+                        s.chip,
+                        { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                        pressed && { opacity: 0.78 }
+                      ]}
+                    >
+                      <Text style={[s.chipText, { color: palette.text }]}>{roll}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            <View style={s.recentHeader}>
+              <Text style={[s.fieldLabel, { color: palette.faint }]}>DATE OF BIRTH (DD/MM/YYYY)</Text>
+              {savedDob ? (
+                <Pressable accessibilityRole="button" onPress={() => void handleClearDob()}>
+                  <Text style={[s.clearText, { color: palette.accentStrong }]}>Clear DOB</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <View style={s.row}>
+              <TextInput
+                accessibilityLabel="Date of Birth"
+                placeholder="DD/MM/YYYY"
+                placeholderTextColor={palette.faint}
+                keyboardType="number-pad"
+                maxLength={10}
+                value={dobInput}
+                onChangeText={handleDobChange}
+                editable={!busy}
+                returnKeyType="done"
+                style={[
+                  s.input,
+                  s.half,
+                  { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }
+                ]}
+              />
+              <Action
+                label={savedDob && savedDob === dobInput ? 'Saved' : 'Save DOB'}
+                secondary
+                theme={theme}
+                disabled={busy || !dobInput.trim() || (savedDob !== '' && savedDob === dobInput)}
+                onPress={() => void handleSaveDob()}
+              />
+            </View>
+            {dobError ? (
+              <Text accessibilityLiveRegion="polite" style={[s.errorText, { color: palette.danger }]}>
+                {dobError}
+              </Text>
+            ) : dobNotice ? (
+              <Text accessibilityLiveRegion="polite" style={[s.tipText, { color: palette.greenInk }]}>
+                {dobNotice}
+              </Text>
+            ) : (
+              <Text style={[s.tipText, { color: palette.faint }]}>
+                Stored securely on this device only so you don&apos;t have to re-type it every time.
+              </Text>
+            )}
 
             {noDobMode === 'live' ? (
               <>
-                <Text style={[s.fieldLabel, { color: palette.faint }]}>UNIVERSITY ROLL NUMBER (13 DIGITS)</Text>
-                <TextInput
-                  accessibilityLabel="University Roll Number"
-                  placeholder="e.g. 2400540100043"
-                  placeholderTextColor={palette.faint}
-                  keyboardType="number-pad"
-                  maxLength={13}
-                  value={rollInput}
-                  onChangeText={handleRollChange}
-                  editable={!busy}
-                  returnKeyType="done"
-                  style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
-                />
-                {validationError ? (
-                  <Text accessibilityLiveRegion="polite" style={[s.errorText, { color: palette.danger }]}>
-                    {validationError}
-                  </Text>
-                ) : null}
-
-                {recentRolls.length > 0 ? (
-                  <View style={s.recentWrap}>
-                    <View style={s.recentHeader}>
-                      <Text style={[s.recentLabel, { color: palette.faint }]}>RECENT ON THIS DEVICE</Text>
-                      <Pressable accessibilityRole="button" onPress={() => void handleClearRecent()}>
-                        <Text style={[s.clearText, { color: palette.accentStrong }]}>Clear</Text>
-                      </Pressable>
-                    </View>
-                    <View style={s.chipRow}>
-                      {recentRolls.map((roll) => (
-                        <Pressable
-                          key={roll}
-                          accessibilityRole="button"
-                          onPress={() => handleRollChange(roll)}
-                          style={({ pressed }) => [
-                            s.chip,
-                            { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-                            pressed && { opacity: 0.78 }
-                          ]}
-                        >
-                          <Text style={[s.chipText, { color: palette.text }]}>{roll}</Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  </View>
-                ) : null}
-
                 <Action
-                  label={busy ? 'Checking without DOB…' : 'Check Without DOB'}
+                  label={busy ? 'Checking Result…' : 'Check Instant Result'}
                   theme={theme}
                   onPress={() => void checkWithoutDob()}
                   disabled={busy}
@@ -442,36 +560,42 @@ export default function ResultsScreen({
                   </View>
                 ) : null}
               </>
-            ) : (
-              <Action
-                label={noDobMode === 'down' ? 'Temporarily Unavailable' : 'Coming soon'}
-                secondary
-                theme={theme}
-                disabled
-                onPress={() => {}}
-              />
-            )}
+            ) : null}
           </View>
 
           <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <View style={s.cardHeaderRow}>
-              <Text style={[s.cardTitle, { color: palette.text }]}>Open AKTU Result Portal</Text>
+              <Text style={[s.cardTitle, { color: palette.text }]}>AKTU Result Portal</Text>
               <View style={[s.badge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
                 <Text style={[s.badgeText, { color: palette.muted }]}>OFFICIAL</Text>
               </View>
             </View>
 
             <Text style={[s.muted, { color: palette.muted }]}>
-              Go straight to AKTU&apos;s official OneView website inside the app. Enter your roll number, date of birth,
-              and captcha directly on AKTU&apos;s site.
+              Opens AKTU&apos;s official OneView portal directly inside the app. Complete the captcha there to view and
+              print your official marksheet.
             </Text>
 
-            {noDobMode !== 'live' && rollInput ? (
+            {savedRollValid || displayDob ? (
               <View style={[s.rollPill, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
-                <Text style={[s.rollLabel, { color: palette.faint }]}>SAVED ROLL NUMBER</Text>
-                <Text selectable style={[s.rollValue, { color: palette.text }]}>
-                  {rollInput}
-                </Text>
+                {savedRollValid ? (
+                  <>
+                    <Text style={[s.rollLabel, { color: palette.faint }]}>ROLL NUMBER</Text>
+                    <Text selectable style={[s.rollValue, { color: palette.text }]}>
+                      {rollInput}
+                    </Text>
+                  </>
+                ) : null}
+                {displayDob ? (
+                  <>
+                    <Text style={[s.rollLabel, { color: palette.faint, marginTop: savedRollValid ? 6 : 0 }]}>
+                      DATE OF BIRTH
+                    </Text>
+                    <Text selectable style={[s.rollValue, { color: palette.text }]}>
+                      {displayDob}
+                    </Text>
+                  </>
+                ) : null}
               </View>
             ) : null}
 
@@ -591,7 +715,7 @@ const s = StyleSheet.create({
   },
   rollLabel: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
   rollValue: { fontSize: 15, fontWeight: '800', letterSpacing: 0.6 },
-  row: { flexDirection: 'row', gap: 10 },
+  row: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   half: { flex: 1 },
   spinner: { marginTop: 4 },
   errorBox: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },

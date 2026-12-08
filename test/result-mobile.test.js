@@ -26,6 +26,13 @@ import {
   RESULT_DISCLAIMER,
   resultStatusTone
 } from '../mobile/services/result-detail.ts';
+import {
+  formatUserFacingResultError,
+  maskDob,
+  ResultDobStore,
+  sanitizeDobInput,
+  validateDob
+} from '../mobile/services/result-dob.ts';
 import { requiredSgpaForTarget, sgpaTrend } from '../mobile/services/result-calc.ts';
 
 function sqlAdapter(db) {
@@ -232,4 +239,64 @@ test('detail-view helpers format labels, status tones, target planner guidance, 
   ]);
   assert.equal(equalTrend.points.length, 2);
   assert.equal(equalTrend.best?.sgpa, equalTrend.worst?.sgpa);
+});
+
+test('DOB helpers sanitize, validate calendar dates, mask logs, and never leak backend terms', async () => {
+  assert.equal(sanitizeDobInput('14a08b200599'), '14/08/2005');
+  assert.equal(sanitizeDobInput('1408'), '14/08');
+  assert.equal(sanitizeDobInput(null), '');
+
+  const refNow = new Date('2026-12-08T00:00:00Z');
+  assert.equal(validateDob('14/08/2005', refNow).valid, true);
+  assert.equal(validateDob('29/02/2004', refNow).valid, true);
+  assert.equal(validateDob('29/02/2005', refNow).valid, false);
+  assert.equal(validateDob('31/04/2005', refNow).valid, false);
+  assert.equal(validateDob('09/12/2026', refNow).valid, false);
+  assert.equal(validateDob('01/01/1940', refNow).valid, false);
+
+  assert.equal(maskDob('14/08/2005'), '**/**/2005');
+  assert.equal(maskDob('bad-date'), '**/**/****');
+
+  const memory = new Map();
+  const store = new ResultDobStore({
+    getItemAsync: async (k) => memory.get(k) ?? null,
+    setItemAsync: async (k, v) => {
+      memory.set(k, v);
+    },
+    deleteItemAsync: async (k) => {
+      memory.delete(k);
+    }
+  });
+  assert.equal(await store.loadDob(), '');
+  assert.equal((await store.saveDob('31/02/2005')).saved, false);
+  assert.deepEqual(await store.saveDob('14/08/2005'), { saved: true, dob: '14/08/2005', error: null });
+  assert.equal(await store.loadDob(), '14/08/2005');
+  await store.clearDob();
+  assert.equal(await store.loadDob(), '');
+
+  const failingStore = new ResultDobStore({
+    getItemAsync: async () => {
+      throw new Error('keychain locked');
+    },
+    setItemAsync: async () => {
+      throw new Error('keychain locked');
+    },
+    deleteItemAsync: async () => {
+      throw new Error('keychain locked');
+    }
+  });
+  assert.equal(await failingStore.loadDob(), '');
+  assert.equal((await failingStore.saveDob('14/08/2005')).saved, false);
+  await failingStore.clearDob();
+
+  const opaque502 = formatUserFacingResultError(
+    new ResultApiError(502, 'PROVIDER_DOWN', 'No-DOB provider is down. Try official View Result above.')
+  );
+  assert.equal(/provider|no-dob/i.test(opaque502), false);
+  assert.match(opaque502, /AKTU Result Portal/);
+
+  const opaque429 = formatUserFacingResultError(
+    new ResultApiError(429, 'RATE_LIMITED', 'Too many requests (wait 8s)', 8)
+  );
+  assert.match(opaque429, /8s/);
 });
