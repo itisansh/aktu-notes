@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { existsSync, writeFileSync } from 'node:fs';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import mongoose from 'mongoose';
@@ -126,3 +127,132 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   // Path helper respects platform conventions
   assert.ok(resolveNotesDir({ localNotesDir: '/mnt/c/Users/anshd/Documents/aktu-notes-library' }).includes('aktu-notes-library'));
 });
+
+test('notes-sync compress selects oversized PDFs, steps presets safely, and protects originals on failure', async (t) => {
+  const compressPath = './notes-sync/compress.mjs';
+  if (!existsSync(compressPath)) return;
+
+  const {
+    QUALITY_PRESETS,
+    buildGhostscriptArgs,
+    compressPdfFile,
+    ensureGhostscript,
+    findTargetPdfs,
+    parseCompressArgs
+  } = await import('../notes-sync/compress.mjs');
+  const { resolveCommand } = await import('../notes-sync/commands.mjs');
+
+  assert.equal(resolveCommand('compress')?.alias, 'compress');
+  assert.ok(resolveCommand('compress')?.script.endsWith('compress.mjs'));
+
+  const parsed = parseCompressArgs(['--dry-run', '--oversized-only', '--max-mb=24.5', '--dir=/tmp/notes']);
+  assert.equal(parsed.dryRun, true);
+  assert.equal(parsed.oversizedOnly, true);
+  assert.equal(parsed.includeAll, false);
+  assert.equal(parsed.maxBytes, Math.floor(24.5 * 1024 * 1024));
+  assert.equal(parsed.dirOverride, '/tmp/notes');
+  assert.throws(() => parseCompressArgs(['--max-mb=0']), /Invalid --max-mb/);
+
+  assert.throws(
+    () => ensureGhostscript('gs', () => ({ error: new Error('ENOENT'), status: null })),
+    /Ghostscript \(gs\) is not installed/
+  );
+
+  const gsArgs = buildGhostscriptArgs('/in.pdf', '/out.pdf', QUALITY_PRESETS[0]);
+  assert.ok(gsArgs.includes('-sDEVICE=pdfwrite'));
+  assert.ok(gsArgs.includes('-dColorImageResolution=300'));
+  assert.ok(gsArgs.includes('-dColorConversionStrategy=/LeaveColorUnchanged'));
+  assert.ok(gsArgs.includes('-sOutputFile=/out.pdf'));
+
+  const dir = await mkdtemp(join(tmpdir(), 'aktu-compress-test-'));
+  t.after(async () => rm(dir, { recursive: true, force: true }));
+
+  const createValidPdf = async (filePath, pages = 1, extraBytes = 0) => {
+    const doc = await PDFDocument.create();
+    for (let i = 0; i < pages; i += 1) doc.addPage([200, 200]);
+    if (extraBytes > 0) {
+      doc.setSubject(randomBytes(extraBytes).toString('hex'));
+    }
+    const bytes = await doc.save();
+    await writeFile(filePath, bytes);
+    return bytes;
+  };
+
+  const smallPdf = join(dir, 'small.pdf');
+  const bigPdf = join(dir, 'big.pdf');
+  const smallBytes = await createValidPdf(smallPdf, 1, 0);
+  const bigBytes = await createValidPdf(bigPdf, 2, 4000);
+
+  const threshold = smallBytes.length + 100;
+  const allFound = await findTargetPdfs([dir], { maxBytes: threshold });
+  assert.equal(allFound.length, 2);
+  const oversizedOnly = await findTargetPdfs([dir], { maxBytes: threshold, includeAll: false });
+  assert.deepEqual(
+    oversizedOnly.map((x) => x.fullPath),
+    [bigPdf]
+  );
+
+  // Files <= maxBytes only try the first high-quality 300 DPI preset and preserve original if not smaller
+  let smallCalls = 0;
+  const smallSkipRes = await compressPdfFile(smallPdf, {
+    maxBytes: threshold,
+    runProcess: (_bin, args) => {
+      smallCalls += 1;
+      const outFile = args.find((a) => a.startsWith('-sOutputFile=')).slice('-sOutputFile='.length);
+      return spawnWriteSync(outFile, Buffer.concat([Buffer.from(smallBytes), Buffer.from('\n')]));
+    }
+  });
+  assert.equal(smallCalls, 1);
+  assert.equal(smallSkipRes.status, 'skipped-not-smaller');
+  assert.deepEqual(await readFile(smallPdf), Buffer.from(smallBytes));
+
+  // Dry-run does not invoke gs or modify the file
+  const dryRes = await compressPdfFile(bigPdf, {
+    maxBytes: threshold,
+    dryRun: true,
+    runProcess: () => {
+      throw new Error('Should not run gs in dry-run');
+    }
+  });
+  assert.equal(dryRes.status, 'dry-run');
+  assert.equal(dryRes.pageCount, 2);
+
+  // Steps from first preset (too big) to second preset (fits under threshold)
+  const compressedBytes = await createValidPdf(join(dir, 'template-compressed.pdf'), 2, 0);
+  const stillTooBigBytes = await createValidPdf(join(dir, 'template-still-big.pdf'), 2, 2500);
+  let callIndex = 0;
+  const stepRes = await compressPdfFile(bigPdf, {
+    maxBytes: threshold,
+    runProcess: (_bin, args) => {
+      const outArg = args.find((a) => a.startsWith('-sOutputFile='));
+      const outFile = outArg.slice('-sOutputFile='.length);
+      callIndex += 1;
+      const payload = callIndex === 1 ? stillTooBigBytes : compressedBytes;
+      return spawnWriteSync(outFile, payload);
+    }
+  });
+  assert.equal(stepRes.status, 'compressed');
+  assert.equal(stepRes.preset, QUALITY_PRESETS[1].name);
+  assert.equal((await readFile(bigPdf)).length, compressedBytes.length);
+
+  // Preserves original if gs corrupts page count or fails to meet maxBytes
+  const wrongPagesBytes = await createValidPdf(join(dir, 'template-wrong-pages.pdf'), 1, 0);
+  await writeFile(bigPdf, bigBytes);
+  await assert.rejects(
+    () =>
+      compressPdfFile(bigPdf, {
+        maxBytes: threshold,
+        runProcess: (_bin, args) => {
+          const outFile = args.find((a) => a.startsWith('-sOutputFile=')).slice('-sOutputFile='.length);
+          return spawnWriteSync(outFile, wrongPagesBytes);
+        }
+      }),
+    /Page count changed/
+  );
+  assert.deepEqual(await readFile(bigPdf), Buffer.from(bigBytes));
+});
+
+function spawnWriteSync(outFile, bytes) {
+  writeFileSync(outFile, bytes);
+  return { status: 0, stdout: '', stderr: '' };
+}
