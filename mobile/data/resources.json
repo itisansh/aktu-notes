@@ -1,0 +1,113 @@
+[
+  {
+    "id": "calculator",
+    "section": "study",
+    "title": "SGPA / CGPA Calculator",
+    "subtitle": "AKTU 10-point scale — offline",
+    "type": "native",
+    "url": null,
+    "target": "calculator",
+    "badge": "Offline"
+  },
+  {
+    "id": "notes",
+    "section": "study",
+    "title": "Notes",
+    "subtitle": "Unit 1 free, Unit 2+ needs login",
+    "type": "notes",
+    "url": null,
+    "target": "notes"
+  },
+  {
+    "id": "pyq",
+    "section": "study",
+    "title": "PYQ Papers",
+    "subtitle": "Free for everyone",
+    "type": "pyq",
+    "url": null,
+    "target": "pyq"
+  },
+  {
+    "id": "syllabus",
+    "section": "study",
+    "title": "Syllabus",
+    "subtitle": "Official AKTU syllabus page",
+    "type": "webview",
+    "url": "https://aktu.ac.in/syllabus.html",
+    "target": null
+  },
+  {
+    "id": "result",
+    "section": "exams",
+    "title": "AKTU Result",
+    "subtitle": "View Result or Check without DOB",
+    "type": "result",
+    "url": null,
+    "target": "result"
+  },
+  {
+    "id": "admit-card",
+    "section": "exams",
+    "title": "Admit Card",
+    "subtitle": "Admit Card is inside ERP — Download from ERP",
+    "type": "webview",
+    "url": "https://erp.aktu.ac.in",
+    "target": null
+  },
+  {
+    "id": "circulars",
+    "section": "exams",
+    "title": "Datesheet & Circulars",
+    "subtitle": "Check aktu.ac.in — verify before trusting forwards",
+    "type": "webview",
+    "url": "https://aktu.ac.in",
+    "target": null
+  },
+  {
+    "id": "erp-login",
+    "section": "exams",
+    "title": "ERP Login",
+    "subtitle": "Official AKTU ERP student portal",
+    "type": "webview",
+    "url": "https://erp.aktu.ac.in",
+    "target": null
+  },
+  {
+    "id": "pay-fees",
+    "section": "help",
+    "title": "Pay Fees",
+    "subtitle": "Pay only on erp.aktu.ac.in",
+    "type": "webview",
+    "url": "https://erp.aktu.ac.in",
+    "target": null,
+    "isPayment": true
+  },
+  {
+    "id": "digital-library",
+    "section": "help",
+    "title": "Digital Library",
+    "subtitle": "National Digital Library of India",
+    "type": "webview",
+    "url": "https://ndl.iitkgp.ac.in",
+    "target": null
+  },
+  {
+    "id": "admission-uptac",
+    "section": "help",
+    "title": "Admission (UPTAC)",
+    "subtitle": "Admission — for new applicants, not current students",
+    "type": "webview",
+    "url": "https://uptac.admissions.nic.in",
+    "target": null
+  },
+  {
+    "id": "contact-aktu",
+    "section": "help",
+    "title": "Contact AKTU",
+    "subtitle": "Student Grievance Help Desk — 05222336805",
+    "type": "phone",
+    "url": "https://aktu.ac.in",
+    "target": null,
+    "phoneNumber": "05222336805"
+  }
+]

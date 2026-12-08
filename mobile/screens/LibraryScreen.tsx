@@ -33,7 +33,10 @@ import {
 import { GlassTabBar, TabBarProvider, useTabBarScroll } from '../components/glass-tab-bar';
 import type { GlassTabConfig } from '../components/glass-tab-bar';
 import ReaderScreen from './ReaderScreen';
+import ResourcesScreen from './ResourcesScreen';
+import ResourceWebViewScreen from './ResourceWebViewScreen';
 import ResultsScreen from './ResultsScreen';
+import CalculatorScreen from './CalculatorScreen';
 import { ApiError, fetchMaterials, fetchSources, fetchSubjects } from '../services/api';
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
@@ -185,6 +188,9 @@ function LibraryContent({
   const [relevantItems, setRelevantItems] = useState<Material[]>([]);
   const [relevantLoading, setRelevantLoading] = useState(false);
   const [showResults, setShowResults] = useState(false);
+  const [showResources, setShowResources] = useState(false);
+  const [showCalculator, setShowCalculator] = useState(false);
+  const [showSubjectSyllabus, setShowSubjectSyllabus] = useState(false);
   const alive = useRef(true);
   const catalogueCache = useRef(
     new Map<string, { items: (Subject | Material)[]; total: number; matchedMaterials?: Material[] }>()
@@ -573,7 +579,7 @@ function LibraryContent({
 
   // Step-by-step Android hardware back navigation
   useEffect(() => {
-    if (showResults) return;
+    if (showResults || showResources || showCalculator || showSubjectSyllabus) return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (reader) return false;
       if (!isBrowseTab || isDashboard) return false;
@@ -591,7 +597,7 @@ function LibraryContent({
       return false;
     });
     return () => listener.remove();
-  }, [showResults, reader, isBrowseTab, isDashboard, browse, tab, prefs.year, clearBrowseSearch]);
+  }, [showResults, showResources, showCalculator, showSubjectSyllabus, reader, isBrowseTab, isDashboard, browse, tab, prefs.year, clearBrowseSearch]);
 
   const tabs: GlassTabConfig[] = useMemo(
     () => [
@@ -874,6 +880,61 @@ function LibraryContent({
         initialRollNumber={prefs.rollNumber}
         online={online}
         onClose={() => setShowResults(false)}
+      />
+    );
+  }
+
+  if (showSubjectSyllabus && subject) {
+    return (
+      <ResourceWebViewScreen
+        theme={prefs.theme}
+        title={`${subject.name} — Syllabus`}
+        url="https://aktu.ac.in/syllabus.html"
+        note="Official AKTU syllabus page"
+        onClose={() => setShowSubjectSyllabus(false)}
+      />
+    );
+  }
+
+  if (showCalculator) {
+    return (
+      <CalculatorScreen
+        theme={prefs.theme}
+        onClose={() => setShowCalculator(false)}
+      />
+    );
+  }
+
+  if (showResources) {
+    return (
+      <ResourcesScreen
+        theme={prefs.theme}
+        onClose={() => setShowResources(false)}
+        onOpenCalculator={() => setShowCalculator(true)}
+        onOpenResult={() => {
+          setShowResources(false);
+          setShowResults(true);
+        }}
+        onOpenNotes={() => {
+          setShowResources(false);
+          if (!online) {
+            setTab('downloads');
+            setNotice('You are offline. Connect to browse Notes.');
+            return;
+          }
+          setTab('home');
+          openSection('notes');
+        }}
+        onOpenPyq={() => {
+          setShowResources(false);
+          if (!online) {
+            setTab('downloads');
+            setNotice('You are offline. Connect to browse PYQ Papers.');
+            return;
+          }
+          setTab('home');
+          openSection('pyq');
+        }}
       />
     );
   }
@@ -1314,6 +1375,29 @@ function LibraryContent({
         </View>
       </Pressable>
 
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setShowResources(true)}
+        style={({ pressed }) => [
+          s.card,
+          { backgroundColor: palette.card, borderColor: palette.lineSoft },
+          pressed && { opacity: 0.86 }
+        ]}
+      >
+        <View style={s.itemRow}>
+          <View style={[s.thumbBadge, { backgroundColor: palette.cardAlt, borderColor: palette.line }]}>
+            <Text style={[s.thumbText, { color: palette.blue }]}>AKTU</Text>
+          </View>
+          <View style={s.grow}>
+            <Text style={[s.cardTitle, { color: palette.text }]}>Resources</Text>
+            <Text style={[s.muted, { color: palette.muted }]}>
+              SGPA/CGPA Calculator, ERP, Admit Card, Circulars, Syllabus & Fees.
+            </Text>
+          </View>
+          <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+        </View>
+      </Pressable>
+
       <Pressable accessibilityRole="button" onPress={() => openInfo('about')}>
         <Text style={[s.credit, { color: palette.muted }]}>
           Made with love by Ansh Vishwakarma and Aditya Chaubey ♥
@@ -1352,9 +1436,12 @@ function LibraryContent({
       </View>
 
       {!online && (
-        <Text style={[s.banner, { backgroundColor: palette.bannerBg, color: palette.bannerText }]}>
-          You’re offline. Downloaded PDFs are available in Library.
-        </Text>
+        <View style={[s.offlineBannerRow, { backgroundColor: palette.bannerBg }]}>
+          <Text style={[s.offlineBannerText, { color: palette.bannerText }]}>
+            You’re offline. Downloaded PDFs are available in Library.
+          </Text>
+          <Action label="Resources" secondary theme={prefs.theme} onPress={() => setShowResources(true)} />
+        </View>
       )}
 
       {appUpdate && onOpenUpdate && onDismissUpdate && (
@@ -1990,27 +2077,48 @@ function LibraryContent({
                     <Text style={[s.heading, { color: palette.text }]}>Matching Subjects</Text>
                   )}
                 </View>
-              ) : !isDashboard && isBrowseTab && materialStyleCounts && rawRecords.length > 0 ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <View style={s.chipRow}>
-                    {(
-                      [
-                        ['all', `All (${materialStyleCounts.all})`],
-                        ['unit', `Unit Notes (${materialStyleCounts.unit})`],
-                        ['one-shot', `One Shot (${materialStyleCounts.oneShot})`],
-                        ['handwritten', `Handwritten (${materialStyleCounts.handwritten})`]
-                      ] as const
-                    ).map(([key, label]) => (
-                      <Chip
-                        key={key}
-                        label={label}
-                        active={notesStyle === key}
-                        palette={palette}
-                        onPress={() => setNotesStyle(key)}
-                      />
-                    ))}
-                  </View>
-                </ScrollView>
+              ) : !isDashboard && isBrowseTab && materialsView ? (
+                <View style={s.flowList}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setShowSubjectSyllabus(true)}
+                    style={({ pressed }) => [
+                      s.hitRow,
+                      { backgroundColor: palette.card, borderColor: palette.lineSoft },
+                      pressed && { opacity: 0.86 }
+                    ]}
+                  >
+                    <View style={s.grow}>
+                      <Text style={[s.hitTitle, { color: palette.text }]}>Syllabus — aktu.ac.in</Text>
+                      <Text style={[s.hitMeta, { color: palette.muted }]}>
+                        Open official AKTU syllabus page in WebView
+                      </Text>
+                    </View>
+                    <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+                  </Pressable>
+                  {materialStyleCounts && rawRecords.length > 0 && (
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                      <View style={s.chipRow}>
+                        {(
+                          [
+                            ['all', `All (${materialStyleCounts.all})`],
+                            ['unit', `Unit Notes (${materialStyleCounts.unit})`],
+                            ['one-shot', `One Shot (${materialStyleCounts.oneShot})`],
+                            ['handwritten', `Handwritten (${materialStyleCounts.handwritten})`]
+                          ] as const
+                        ).map(([key, label]) => (
+                          <Chip
+                            key={key}
+                            label={label}
+                            active={notesStyle === key}
+                            palette={palette}
+                            onPress={() => setNotesStyle(key)}
+                          />
+                        ))}
+                      </View>
+                    </ScrollView>
+                  )}
+                </View>
               ) : null
             }
             ListEmptyComponent={
@@ -2477,7 +2585,15 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 8 },
   grow: { flex: 1, minWidth: 0 },
   title: { fontSize: 24, fontWeight: '800' },
-  banner: { paddingHorizontal: 20, paddingVertical: 10, fontWeight: '600', fontSize: 13 },
+  offlineBannerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 8
+  },
+  offlineBannerText: { flex: 1, fontWeight: '600', fontSize: 13 },
   updateBanner: {
     marginHorizontal: 20,
     marginTop: 4,
