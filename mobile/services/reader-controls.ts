@@ -1,4 +1,5 @@
-export const MIN_READER_ZOOM = 1;
+export const MIN_READER_ZOOM = 0.5;
+export const DEFAULT_READER_ZOOM = 1;
 export const MAX_READER_ZOOM = 2.5;
 export const READER_ZOOM_STEP = 0.25;
 export const ZOOM_EPSILON = 0.02;
@@ -7,7 +8,7 @@ export const ZOOM_EPSILON = 0.02;
  * Clamps a zoom factor to the reader's sensible [MIN_READER_ZOOM, MAX_READER_ZOOM] range.
  */
 export function clampReaderZoom(value: number): number {
-  if (!Number.isFinite(value)) return MIN_READER_ZOOM;
+  if (!Number.isFinite(value)) return DEFAULT_READER_ZOOM;
   return Math.max(MIN_READER_ZOOM, Math.min(MAX_READER_ZOOM, Number(value.toFixed(2))));
 }
 

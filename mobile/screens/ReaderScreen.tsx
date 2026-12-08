@@ -12,6 +12,7 @@ import { libraryStore } from '../services/library-store';
 import { formatSimpleMaterialTitle } from '../services/material-labels';
 import {
   clampReaderZoom,
+  DEFAULT_READER_ZOOM,
   MAX_READER_ZOOM,
   MIN_READER_ZOOM,
   pageFromSliderX,
@@ -53,8 +54,8 @@ export default function ReaderScreen({
   const [scrubPage, setScrubPage] = useState<number | null>(null);
   const [totalPages, setTotalPages] = useState(material.pageCount || 1);
   const [marks, setMarks] = useState<number[]>([]);
-  const [zoom, setZoom] = useState(MIN_READER_ZOOM);
-  const [buttonScale, setButtonScale] = useState(MIN_READER_ZOOM);
+  const [zoom, setZoom] = useState(DEFAULT_READER_ZOOM);
+  const [buttonScale, setButtonScale] = useState(DEFAULT_READER_ZOOM);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');

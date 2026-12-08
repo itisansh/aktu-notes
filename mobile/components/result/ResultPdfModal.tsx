@@ -8,6 +8,7 @@ import { Text } from '../Typography';
 import { buildResultPdfFilename, formatTempPdfExpiryBanner } from '../../services/result-pdf-helpers';
 import { getTheme } from '../../services/theme';
 import type { ThemeMode } from '../../services/theme';
+import { MIN_READER_ZOOM } from '../../services/reader-controls';
 
 /**
  * In-app viewer for ephemeral AKTU result marksheet PDFs with pinch/zoom, page counter, 6h expiry banner, and safe sharing.
@@ -105,7 +106,7 @@ export default function ResultPdfModal({
                 enablePaging={false}
                 singlePage={false}
                 fitPolicy={0}
-                minScale={1}
+                minScale={MIN_READER_ZOOM}
                 maxScale={4}
                 enableDoubleTapZoom
                 trustAllCerts={false}
