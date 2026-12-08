@@ -41,6 +41,8 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   assert.ok(starterFolders.some((f) => f.includes('3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 1')));
   assert.ok(starterFolders.some((f) => f.includes('4th Year/Sem 7/Artificial Intelligence (BCS701)/Unit 1')));
   assert.ok(starterFolders.includes('Handwritten/Multi Atoms/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 1'));
+  assert.ok(starterFolders.includes('Handwritten/Multi Atoms/3rd Year/Sem 5/Database Management Systems (BCS501)/One Shot'));
+  assert.ok(starterFolders.includes('Notes/Bitwise Learning/3rd Year/Sem 5/Database Management Systems (BCS501)/One Shot'));
   assert.ok(starterFolders.includes('Handwritten/Core Concepts/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 1'));
   assert.ok(starterFolders.includes('Handwritten/Bitwise Learning/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 1'));
   assert.equal(starterFolders.some((f) => f.startsWith('Handwritten/3rd Year/')), false);
@@ -98,6 +100,29 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   assert.equal(handwrittenEntry.source, 'Core Concepts');
   assert.equal(handwrittenEntry.subject.code, 'BCS501');
   assert.equal(handwrittenEntry.unit, '1');
+
+  const oneShotSubfolderEntry = buildEntry(
+    'Notes/Bitwise Learning/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/One Shot/notes.pdf',
+    {},
+    subjects,
+    config,
+    yearMeta
+  );
+  assert.equal(oneShotSubfolderEntry.type, 'notes');
+  assert.equal(oneShotSubfolderEntry.unit, 'ALL');
+  assert.match(oneShotSubfolderEntry.title, /One Shot/i);
+
+  const oneShotTopFolderEntry = buildEntry(
+    'One Shot/Multi Atoms/3rd Year/Sem 5/Database Management Systems (BCS501)/DBMS.pdf',
+    {},
+    subjects,
+    config,
+    yearMeta
+  );
+  assert.equal(oneShotTopFolderEntry.type, 'notes');
+  assert.equal(oneShotTopFolderEntry.source, 'Multi Atoms');
+  assert.equal(oneShotTopFolderEntry.unit, 'ALL');
+  assert.match(oneShotTopFolderEntry.title, /One Shot/i);
 
   // Missing or unknown educator folder in Notes/Handwritten must fail instead of defaulting to Multi Atoms
   assert.throws(
