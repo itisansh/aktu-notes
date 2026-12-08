@@ -452,14 +452,30 @@ function LibraryContent({
       semester: semesterArg
     };
 
+    const fetchUnifiedMaterials = async (limit: number, subjectId?: string): Promise<Material[]> => {
+      const [notesPage, handwrittenPage] = await Promise.all([
+        fetchMaterials({ ...sharedFilters, page: 1, limit, subjectId, type: 'notes' }, controller.signal),
+        fetchMaterials({ ...sharedFilters, page: 1, limit, subjectId, type: 'handwritten' }, controller.signal)
+      ]);
+      return mergeUniqueMaterials(notesPage.items, handwrittenPage.items);
+    };
+
+    const fetchAllSubjectsForType = async (type: 'notes' | 'handwritten'): Promise<Subject[]> => {
+      const first = await fetchSubjects({ ...sharedFilters, page: 1, limit: 50, type }, controller.signal);
+      if (first.total <= 50) return first.items;
+      const totalPages = Math.min(4, Math.ceil(first.total / 50));
+      const rest = await Promise.all(
+        Array.from({ length: totalPages - 1 }, (_, i) =>
+          fetchSubjects({ ...sharedFilters, page: i + 2, limit: 50, type }, controller.signal)
+        )
+      );
+      return [...first.items, ...rest.flatMap((p) => p.items)];
+    };
+
     const load = async (): Promise<CataloguePage<Subject | Material> & { matchedMaterials?: Material[] }> => {
       if (materialsView) {
         if (section === 'notes') {
-          const [notesPage, handwrittenPage] = await Promise.all([
-            fetchMaterials({ ...sharedFilters, page: 1, limit: 50, subjectId: subject?._id, type: 'notes' }, controller.signal),
-            fetchMaterials({ ...sharedFilters, page: 1, limit: 50, subjectId: subject?._id, type: 'handwritten' }, controller.signal)
-          ]);
-          const merged = mergeUniqueMaterials(notesPage.items, handwrittenPage.items);
+          const merged = await fetchUnifiedMaterials(50, subject?._id);
           return { items: merged, total: merged.length, page: 1, limit: 50 };
         }
         return fetchMaterials(
@@ -470,27 +486,20 @@ function LibraryContent({
 
       const fetchMatchedMaterials = async (): Promise<Material[]> => {
         if (!search.trim()) return [];
-        if (section === 'notes') {
-          const [notesMats, handwrittenMats] = await Promise.all([
-            fetchMaterials({ ...sharedFilters, page: 1, limit: 20, type: 'notes' }, controller.signal),
-            fetchMaterials({ ...sharedFilters, page: 1, limit: 20, type: 'handwritten' }, controller.signal)
-          ]);
-          return filterSearchMaterials(mergeUniqueMaterials(notesMats.items, handwrittenMats.items), search);
-        }
-        const matRes = await fetchMaterials(
-          { ...sharedFilters, page: 1, limit: 20, type: section ?? undefined },
-          controller.signal
-        );
-        return filterSearchMaterials(matRes.items, search);
+        const raw =
+          section === 'notes'
+            ? await fetchUnifiedMaterials(20)
+            : (await fetchMaterials({ ...sharedFilters, page: 1, limit: 20, type: section ?? undefined }, controller.signal)).items;
+        return filterSearchMaterials(raw, search);
       };
 
       if (section === 'notes') {
-        const [notesPage, handwrittenPage, matchedMaterials] = await Promise.all([
-          fetchSubjects({ ...sharedFilters, page: 1, limit: 50, type: 'notes' }, controller.signal),
-          fetchSubjects({ ...sharedFilters, page: 1, limit: 50, type: 'handwritten' }, controller.signal),
+        const [notesItems, handwrittenItems, matchedMaterials] = await Promise.all([
+          fetchAllSubjectsForType('notes'),
+          fetchAllSubjectsForType('handwritten'),
           fetchMatchedMaterials()
         ]);
-        const merged = mergeSubjectLists(notesPage.items, handwrittenPage.items);
+        const merged = mergeSubjectLists(notesItems, handwrittenItems);
         const start = (page - 1) * 20;
         return { items: merged.slice(start, start + 20), total: merged.length, page, limit: 20, matchedMaterials };
       }

@@ -59,6 +59,15 @@ export function parseCatalogueSearch(raw) {
   return { kind: 'text', textSearch: trimmed, titleRegex: null };
 }
 
+function applyStyleOrTextSearch(searchSpec, filter, { includeText = true } = {}) {
+  if (searchSpec.kind === 'handwritten') {
+    filter.$or = [{ type: 'handwritten' }, { title: searchSpec.titleRegex }];
+    return;
+  }
+  if (searchSpec.titleRegex) filter.title = searchSpec.titleRegex;
+  if (includeText && searchSpec.textSearch) filter.$text = { $search: searchSpec.textSearch };
+}
+
 const positiveInt = (value, max, fallback) => {
   if (value === undefined) return fallback;
   if (typeof value !== 'string' || !/^\d+$/.test(value)) {
@@ -120,12 +129,7 @@ export function catalogueQuery(query = {}, materials = false) {
   if (query.q !== undefined) {
     const searchSpec = parseCatalogueSearch(query.q);
     if (materials) {
-      if (searchSpec.kind === 'handwritten') {
-        filter.$or = [{ type: 'handwritten' }, { title: searchSpec.titleRegex }];
-      } else {
-        if (searchSpec.titleRegex) filter.title = searchSpec.titleRegex;
-        if (searchSpec.textSearch) filter.$text = { $search: searchSpec.textSearch };
-      }
+      applyStyleOrTextSearch(searchSpec, filter);
     } else if (searchSpec.textSearch) {
       filter.$text = { $search: searchSpec.textSearch };
     }
@@ -152,20 +156,15 @@ export function catalogueQuery(query = {}, materials = false) {
  */
 export function subjectMaterialScope(query = {}) {
   assertPlainQuery(query);
-  const hasStyleSearch =
-    query.q !== undefined && parseCatalogueSearch(query.q).kind !== 'text';
+  const searchSpec = query.q !== undefined ? parseCatalogueSearch(query.q) : null;
+  const hasStyleSearch = Boolean(searchSpec && searchSpec.kind !== 'text');
   if (query.type === undefined && query.source === undefined && !hasStyleSearch) return null;
   const filter = { status: 'published' };
   applyCurriculumFilters(query, filter);
   if (query.type !== undefined) filter.type = materialTypeFilter(query.type);
   if (query.source !== undefined) filter.source = text(query.source, 200);
-  if (hasStyleSearch) {
-    const searchSpec = parseCatalogueSearch(query.q);
-    if (searchSpec.kind === 'handwritten') {
-      filter.$or = [{ type: 'handwritten' }, { title: searchSpec.titleRegex }];
-    } else if (searchSpec.titleRegex) {
-      filter.title = searchSpec.titleRegex;
-    }
+  if (hasStyleSearch && searchSpec) {
+    applyStyleOrTextSearch(searchSpec, filter, { includeText: false });
   }
   return filter;
 }
