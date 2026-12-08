@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  apiSearchQuery,
   combineSourceSummaries,
   createGlobalSearchBrowseState,
   createInitialBrowseState,
   enterBrowseSection,
   filterNotesByStyle,
+  filterSearchMaterials,
+  isExplicitHandwrittenQuery,
+  isExplicitOneShotQuery,
   mergeEducatorSources,
   mergeHighlightNotes,
   mergeSubjectLists,
@@ -276,4 +280,27 @@ test('combineSourceSummaries, mergeSubjectLists, filterNotesByStyle, and mergeHi
   // mergeHighlightNotes filters false positives (like unitNote), dedups, and puts preferred year (3 -> Sem 5,6) first
   const highlights = mergeHighlightNotes([unitNote, oneShotNote], [handwrittenNote, bothStyleNote], '3');
   assert.deepEqual(highlights.map((m) => m._id), ['m2', 'm4', 'm3']);
+
+  // Unit Notes style filter excludes PYQs and Syllabus when browsing mixed subject results
+  const pyqItem = {
+    _id: 'm5',
+    title: 'BCS501 PYQ 2023-24',
+    subjectId: sampleSubject._id,
+    source: 'AKTU',
+    type: 'pyq',
+    branches: ['CSE'],
+    semester: 5,
+    syllabusVersion: '2024-25'
+  };
+  assert.deepEqual(filterNotesByStyle([...allMaterials, pyqItem], 'unit').map((m) => m._id), ['m1']);
+
+  // Explicit "one-shot" search normalization and filtering
+  assert.equal(isExplicitOneShotQuery('one-shot'), true);
+  assert.equal(isExplicitOneShotQuery('DBMS one-shot'), true);
+  assert.equal(isExplicitOneShotQuery('unit 1'), false);
+  assert.equal(isExplicitHandwrittenQuery('handwritten'), true);
+  assert.equal(apiSearchQuery('one-shot'), 'one shot');
+  assert.equal(apiSearchQuery('DBMS one-shot'), 'DBMS one shot');
+  assert.deepEqual(filterSearchMaterials(allMaterials, 'one-shot').map((m) => m._id), ['m2', 'm4']);
+  assert.deepEqual(filterSearchMaterials(allMaterials, 'handwritten').map((m) => m._id), ['m3', 'm4']);
 });

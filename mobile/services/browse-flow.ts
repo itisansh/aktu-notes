@@ -183,7 +183,47 @@ export function filterNotesByStyle(items: Material[], style: NotesStyleFilter): 
   if (style === 'all') return items;
   if (style === 'one-shot') return items.filter((item) => isOneShotMaterial(item));
   if (style === 'handwritten') return items.filter((item) => isHandwrittenMaterial(item));
-  return items.filter((item) => !isOneShotMaterial(item) && !isHandwrittenMaterial(item));
+  return items.filter(
+    (item) => item.type === 'notes' && !isOneShotMaterial(item) && !isHandwrittenMaterial(item)
+  );
+}
+
+/**
+ * Detects whether a search query explicitly asks for One Shot notes (e.g. "one-shot", "one shot", "oneshot").
+ */
+export function isExplicitOneShotQuery(raw: string): boolean {
+  return /\bone[\s_-]*shot\b|\boneshot\b/i.test(raw.trim());
+}
+
+/**
+ * Detects whether a search query explicitly asks for Handwritten notes.
+ */
+export function isExplicitHandwrittenQuery(raw: string): boolean {
+  return /^handwritten$/i.test(raw.trim());
+}
+
+/**
+ * Normalizes user search text before sending to the API so hyphenated "one-shot"
+ * never triggers MongoDB's "-shot" text-search negation.
+ */
+export function apiSearchQuery(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\b(one)[\s_-]+(shot)\b/gi, '$1 $2')
+    .replace(/\boneshot\b/gi, 'one shot');
+}
+
+/**
+ * Refines returned material search hits when the user explicitly queried "one-shot" or "handwritten".
+ */
+export function filterSearchMaterials(items: Material[], rawQuery: string): Material[] {
+  if (isExplicitOneShotQuery(rawQuery)) {
+    return items.filter((item) => isOneShotMaterial(item));
+  }
+  if (isExplicitHandwrittenQuery(rawQuery)) {
+    return items.filter((item) => isHandwrittenMaterial(item));
+  }
+  return items;
 }
 
 /**

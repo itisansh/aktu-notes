@@ -37,11 +37,15 @@ import { ApiError, fetchMaterials, fetchSources, fetchSubjects } from '../servic
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
 import {
+  apiSearchQuery,
   combineSourceSummaries,
   createGlobalSearchBrowseState,
   createInitialBrowseState,
   enterBrowseSection,
   filterNotesByStyle,
+  filterSearchMaterials,
+  isExplicitHandwrittenQuery,
+  isExplicitOneShotQuery,
   mergeEducatorSources,
   mergeHighlightNotes,
   mergeSubjectLists,
@@ -157,10 +161,16 @@ function LibraryContent({
   const [highlightFilter, setHighlightFilter] = useState<'all' | 'one-shot' | 'handwritten'>('all');
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
-  const [remote, setRemote] = useState<{ scope: string; items: (Subject | Material)[]; total: number }>({
+  const [remote, setRemote] = useState<{
+    scope: string;
+    items: (Subject | Material)[];
+    total: number;
+    matchedMaterials?: Material[];
+  }>({
     scope: '',
     items: [],
-    total: 0
+    total: 0,
+    matchedMaterials: []
   });
   const [recent, setRecent] = useState<LocalDocument[]>([]);
   const [local, setLocal] = useState<LocalDocument[]>([]);
@@ -175,7 +185,9 @@ function LibraryContent({
   const [relevantLoading, setRelevantLoading] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const alive = useRef(true);
-  const catalogueCache = useRef(new Map<string, { items: (Subject | Material)[]; total: number }>());
+  const catalogueCache = useRef(
+    new Map<string, { items: (Subject | Material)[]; total: number; matchedMaterials?: Material[] }>()
+  );
   const sourceCache = useRef(new Map<string, SourceSummary[]>());
   const sourceInFlight = useRef(new Map<string, Promise<SourceSummary[]>>());
   const lastHandledRevision = useRef(0);
@@ -205,15 +217,18 @@ function LibraryContent({
     return req;
   }, []);
 
-  const cacheResult = useCallback((key: string, value: { items: (Subject | Material)[]; total: number }) => {
-    const cache = catalogueCache.current;
-    if (cache.has(key)) cache.delete(key);
-    else if (cache.size >= 30) {
-      const oldest = cache.keys().next().value;
-      if (oldest !== undefined) cache.delete(oldest);
-    }
-    cache.set(key, value);
-  }, []);
+  const cacheResult = useCallback(
+    (key: string, value: { items: (Subject | Material)[]; total: number; matchedMaterials?: Material[] }) => {
+      const cache = catalogueCache.current;
+      if (cache.has(key)) cache.delete(key);
+      else if (cache.size >= 30) {
+        const oldest = cache.keys().next().value;
+        if (oldest !== undefined) cache.delete(oldest);
+      }
+      cache.set(key, value);
+    },
+    []
+  );
 
   const { section, step: browseStep, selectedSource, browseYear, semester, subject } = browse;
   const isBrowseTab = tab === 'home' || tab === 'search';
@@ -267,15 +282,17 @@ function LibraryContent({
     let active = true;
     setUniversalSearching(true);
     const timer = setTimeout(() => {
+      const apiQ = apiSearchQuery(trimmed);
       Promise.all([
-        fetchSubjects({ q: trimmed, limit: 4 }, controller.signal),
-        fetchMaterials({ q: trimmed, limit: 6 }, controller.signal)
+        fetchSubjects({ q: apiQ, limit: 4 }, controller.signal),
+        fetchMaterials({ q: apiQ, limit: 12 }, controller.signal)
       ])
         .then(([subjRes, matRes]) => {
           if (!active) return;
+          const filteredMaterials = filterSearchMaterials(matRes.items, trimmed);
           const hits: HomeSearchHit[] = [
             ...subjRes.items.map((item) => ({ kind: 'subject' as const, item })),
-            ...matRes.items.map((item) => ({ kind: 'material' as const, item }))
+            ...filteredMaterials.map((item) => ({ kind: 'material' as const, item }))
           ].slice(0, 8);
           setUniversalHits(hits);
         })
@@ -302,8 +319,8 @@ function LibraryContent({
     let active = true;
     setHighlightLoading(true);
     Promise.all([
-      fetchMaterials({ type: 'notes', q: 'one shot', limit: 20 }, controller.signal),
-      fetchMaterials({ type: 'handwritten', limit: 20 }, controller.signal)
+      fetchMaterials({ type: 'notes', q: 'one shot', limit: 50 }, controller.signal),
+      fetchMaterials({ type: 'handwritten', limit: 50 }, controller.signal)
     ])
       .then(([oneShotRes, handwrittenRes]) => {
         if (!active) return;
@@ -410,7 +427,7 @@ function LibraryContent({
     if (!forceRefresh) {
       const cached = catalogueCache.current.get(scope);
       if (cached) {
-        setRemote({ scope, items: cached.items, total: cached.total });
+        setRemote({ scope, items: cached.items, total: cached.total, matchedMaterials: cached.matchedMaterials || [] });
         setLoading(false);
         setNotice('');
         return;
@@ -427,14 +444,15 @@ function LibraryContent({
       !subject && semester === null && browseYear && browseYear !== 'all' ? Number(browseYear) : undefined;
     const semesterArg = !subject && semester !== null ? semester : undefined;
 
+    const apiQ = search ? apiSearchQuery(search) : undefined;
     const sharedFilters = {
-      q: search || undefined,
+      q: apiQ,
       source: selectedSource ?? undefined,
       year: yearArg,
       semester: semesterArg
     };
 
-    const load = async (): Promise<CataloguePage<Subject | Material>> => {
+    const load = async (): Promise<CataloguePage<Subject | Material> & { matchedMaterials?: Material[] }> => {
       if (materialsView) {
         if (section === 'notes') {
           const [notesPage, handwrittenPage] = await Promise.all([
@@ -449,28 +467,50 @@ function LibraryContent({
           controller.signal
         );
       }
+
+      const fetchMatchedMaterials = async (): Promise<Material[]> => {
+        if (!search.trim()) return [];
+        if (section === 'notes') {
+          const [notesMats, handwrittenMats] = await Promise.all([
+            fetchMaterials({ ...sharedFilters, page: 1, limit: 20, type: 'notes' }, controller.signal),
+            fetchMaterials({ ...sharedFilters, page: 1, limit: 20, type: 'handwritten' }, controller.signal)
+          ]);
+          return filterSearchMaterials(mergeUniqueMaterials(notesMats.items, handwrittenMats.items), search);
+        }
+        const matRes = await fetchMaterials(
+          { ...sharedFilters, page: 1, limit: 20, type: section ?? undefined },
+          controller.signal
+        );
+        return filterSearchMaterials(matRes.items, search);
+      };
+
       if (section === 'notes') {
-        const [notesPage, handwrittenPage] = await Promise.all([
+        const [notesPage, handwrittenPage, matchedMaterials] = await Promise.all([
           fetchSubjects({ ...sharedFilters, page: 1, limit: 50, type: 'notes' }, controller.signal),
-          fetchSubjects({ ...sharedFilters, page: 1, limit: 50, type: 'handwritten' }, controller.signal)
+          fetchSubjects({ ...sharedFilters, page: 1, limit: 50, type: 'handwritten' }, controller.signal),
+          fetchMatchedMaterials()
         ]);
         const merged = mergeSubjectLists(notesPage.items, handwrittenPage.items);
         const start = (page - 1) * 20;
-        return { items: merged.slice(start, start + 20), total: merged.length, page, limit: 20 };
+        return { items: merged.slice(start, start + 20), total: merged.length, page, limit: 20, matchedMaterials };
       }
-      return fetchSubjects({ ...sharedFilters, page, limit: 20, type: section ?? undefined }, controller.signal);
+      const [subjPage, matchedMaterials] = await Promise.all([
+        fetchSubjects({ ...sharedFilters, page, limit: 20, type: section ?? undefined }, controller.signal),
+        fetchMatchedMaterials()
+      ]);
+      return { ...subjPage, matchedMaterials };
     };
 
     load()
       .then((data) => {
         if (!active) return;
-        const entry = { items: data.items, total: data.total };
+        const entry = { items: data.items, total: data.total, matchedMaterials: data.matchedMaterials || [] };
         cacheResult(scope, entry);
         setRemote({ scope, ...entry });
       })
       .catch(() => {
         if (active) {
-          setRemote({ scope, items: [], total: 0 });
+          setRemote({ scope, items: [], total: 0, matchedMaterials: [] });
           setNotice('Could not reach the library. Your downloaded PDFs still work offline.');
         }
       })
@@ -1923,6 +1963,20 @@ function LibraryContent({
                     );
                   })}
                 </View>
+              ) : !isDashboard && isBrowseTab && browseStep === 'subjects' && search.trim() && remote.scope === scope && (remote.matchedMaterials?.length ?? 0) > 0 ? (
+                <View style={s.flowList}>
+                  <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>
+                    {isExplicitOneShotQuery(search)
+                      ? `One Shot Notes (${remote.matchedMaterials!.length})`
+                      : isExplicitHandwrittenQuery(search)
+                        ? `Handwritten Notes (${remote.matchedMaterials!.length})`
+                        : `Matching Materials (${remote.matchedMaterials!.length})`}
+                  </Text>
+                  {remote.matchedMaterials!.map((item) => renderMaterialRow(item, 'search-mat'))}
+                  {records.length > 0 && (
+                    <Text style={[s.heading, { color: palette.text }]}>Matching Subjects</Text>
+                  )}
+                </View>
               ) : !isDashboard && isBrowseTab && materialStyleCounts && rawRecords.length > 0 ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <View style={s.chipRow}>
@@ -1947,7 +2001,11 @@ function LibraryContent({
               ) : null
             }
             ListEmptyComponent={
-              hideFlatListItems ? null : isFetchingScope ? (
+              hideFlatListItems ||
+              (!materialsView &&
+                browseStep === 'subjects' &&
+                remote.scope === scope &&
+                (remote.matchedMaterials?.length ?? 0) > 0) ? null : isFetchingScope ? (
                 <SkeletonList count={4} palette={palette} />
               ) : (
                 <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line, gap: 10 }]}>
