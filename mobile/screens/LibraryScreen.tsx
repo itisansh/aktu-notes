@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Text, TextInput } from '../components/Typography';
 import Animated from 'react-native-reanimated';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProjectLinks, useProjectInfo } from '../components/ProjectInfo';
 import Action from '../components/Action';
@@ -1325,38 +1326,23 @@ function LibraryContent({
                 </View>
               )}
 
-              <View style={s.row}>
-                <Action
-                  label="Search"
-                  secondary
-                  theme={prefs.theme}
+              <View style={[s.row, { alignItems: 'center' }]}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Search"
+                  style={[s.browseIconButton, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft, opacity: busy || loading ? 0.45 : 1 }]}
                   disabled={busy || loading}
                   onPress={() => {
                     setPage(1);
                     setSearch(query.trim());
                     setRevision((v) => v + 1);
                   }}
-                />
-                {subject && (sectionHasEducator(section) || !section) && (
-                <View style={s.filterGrid}>
-                  <DropdownField
-                    compact
-                    label="Educator"
-                    value={selectedSource || ''}
-                    options={educatorOptions}
-                    palette={palette}
-                    disabled={busy}
-                    onSelect={(nextSource) => {
-                      setBrowse((prev) => ({
-                        ...prev,
-                        selectedSource: nextSource || null
-                      }));
-                      setPage(1);
-                    }}
-                  />
-                </View>
-              )}
-
+                >
+                  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={palette.text} strokeWidth={2} strokeLinecap="round">
+                    <Circle cx={10.5} cy={10.5} r={6.5} />
+                    <Path d="m16 16 5 5" />
+                  </Svg>
+                </Pressable>
               {!subject && (
                   <Action
                     label="Year list"
@@ -1375,13 +1361,17 @@ function LibraryContent({
                     onPress={clearAllFilters}
                   />
                 )}
-                <Action
-                  label="Refresh"
-                  secondary
-                  theme={prefs.theme}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Refresh"
+                  style={[s.browseIconButton, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft, opacity: busy || loading ? 0.45 : 1 }]}
                   disabled={busy || loading}
                   onPress={() => setRevision((v) => v + 1)}
-                />
+                >
+                  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={palette.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                    <Path d="M20 7v5h-5M20 12a8 8 0 1 0-2.3 5.7" />
+                  </Svg>
+                </Pressable>
               </View>
             </>
           )}
@@ -2312,6 +2302,7 @@ const s = StyleSheet.create({
   chipRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 },
   chipText: { fontSize: 12.5, fontWeight: '700' },
+  browseIconButton: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   libTabsWrap: { paddingHorizontal: 20, paddingVertical: 6 },
   pillTabs: { flexDirection: 'row', gap: 8 },
