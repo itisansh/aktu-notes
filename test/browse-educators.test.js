@@ -8,13 +8,22 @@ import { createApp } from '../src/app.js';
 import { getMaterialModel } from '../src/models/material.model.js';
 import { importMaterials } from '../src/services/material-import.service.js';
 import { testConnection } from './helpers/models.js';
-import { catalogueQuery, sourcesQuery, subjectMaterialScope } from '../src/utils/catalogueQuery.js';
+import {
+  catalogueQuery,
+  parseCatalogueSearch,
+  sourcesQuery,
+  subjectMaterialScope
+} from '../src/utils/catalogueQuery.js';
 
 test('catalogueQuery and sourcesQuery validate educator source and type filters', () => {
   assert.deepEqual(catalogueQuery({ type: 'notes', source: 'Multi Atoms' }, true).filter, {
     status: 'published',
     type: 'notes',
     source: 'Multi Atoms'
+  });
+  assert.deepEqual(catalogueQuery({ type: 'notes,handwritten' }, true).filter, {
+    status: 'published',
+    type: { $in: ['notes', 'handwritten'] }
   });
   assert.deepEqual(subjectMaterialScope({ type: 'notes', source: 'Bitwise Learning', year: '3' }), {
     status: 'published',
@@ -27,7 +36,11 @@ test('catalogueQuery and sourcesQuery validate educator source and type filters'
     semester: { $in: [5, 6] },
     type: 'notes'
   });
+  assert.equal(parseCatalogueSearch('one-shot').kind, 'one-shot');
+  assert.equal(parseCatalogueSearch('one-shot').textSearch, null);
+  assert.equal(parseCatalogueSearch('DBMS one-shot').textSearch, 'DBMS');
   assert.throws(() => catalogueQuery({ source: '   ' }, true));
+  assert.throws(() => catalogueQuery({ type: 'notes,bogus' }, true));
   assert.throws(() => sourcesQuery({ unknown: 'x' }));
 });
 
@@ -229,6 +242,68 @@ test('educator sources, subject folders, and materials never mix educators', asy
       (await fetch(`${origin}/api/materials/${unit2._id}/file`, { headers: { 'x-test-session': 'ok' } })).status,
       200
     );
+
+    // 7. Universal Notes (type=notes,handwritten) and explicit one-shot search work cleanly.
+    await mkdir(join(directory, 'core'), { recursive: true });
+    await writeFile(join(directory, 'core', 'dbms-handwritten-u1.pdf'), bytes);
+    await writeFile(join(directory, 'multi', 'dbms-oneshot.pdf'), bytes);
+    await importMaterials(
+      connection,
+      [
+        {
+          file: 'core/dbms-handwritten-u1.pdf',
+          title: 'DBMS Unit 1 Handwritten Notes',
+          type: 'handwritten',
+          source: 'Core Concepts',
+          unit: '1',
+          status: 'published',
+          subject: dbmsSubject
+        },
+        {
+          file: 'multi/dbms-oneshot.pdf',
+          title: 'DBMS One Shot Revision',
+          type: 'notes',
+          source: 'Multi Atoms',
+          unit: 'ALL',
+          status: 'published',
+          subject: dbmsSubject
+        }
+      ],
+      { env }
+    );
+
+    const combinedSources = await (
+      await fetch(`${origin}/api/sources?type=notes,handwritten`)
+    ).json();
+    assert.ok(combinedSources.items.some(item => item.source === 'Core Concepts' && item.materialCount === 1));
+
+    const coreSubjects = await (
+      await fetch(`${origin}/api/subjects?type=notes,handwritten&source=${encodeURIComponent('Core Concepts')}`)
+    ).json();
+    assert.equal(coreSubjects.total, 1);
+    assert.equal(coreSubjects.items[0].code, 'BCS501');
+
+    const dbmsId = coreSubjects.items[0]._id;
+    const allDbmsNotes = await (
+      await fetch(`${origin}/api/materials?subjectId=${dbmsId}&type=notes,handwritten`)
+    ).json();
+    assert.equal(allDbmsNotes.total, 3);
+    assert.ok(allDbmsNotes.items.some(item => item.type === 'handwritten' && item.source === 'Core Concepts'));
+    assert.ok(allDbmsNotes.items.some(item => /One Shot/i.test(item.title)));
+
+    // Explicit "one-shot" search returns only One Shot materials & matching subjects (not "Unit 1" notes).
+    const oneShotOnly = await (
+      await fetch(`${origin}/api/materials?q=one-shot`)
+    ).json();
+    assert.equal(oneShotOnly.total, 1);
+    assert.equal(oneShotOnly.items[0].title, 'DBMS One Shot Revision');
+
+    const oneShotSubjects = await (
+      await fetch(`${origin}/api/subjects?q=one-shot`)
+    ).json();
+    assert.equal(oneShotSubjects.total, 1);
+    assert.equal(oneShotSubjects.items[0].code, 'BCS501');
+    assert.equal(oneShotSubjects.items[0].materialCount, 1);
   } finally {
     await new Promise(resolveClose => server.close(resolveClose));
     if (dirname(directory) !== resolve(tmpdir()) || !basename(directory).startsWith('aktu-educator-test-')) {

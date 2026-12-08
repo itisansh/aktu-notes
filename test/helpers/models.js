@@ -15,10 +15,19 @@ export function testConnection() {
     catch (error) { for (const name of Object.keys(records)) records[name] = snapshot[name]; throw error; }
   };
   const matches = (item, filter) => Object.entries(filter).every(([key, value]) => {
+    if (key === '$or' && Array.isArray(value)) {
+      return value.some(branch => matches(item, branch));
+    }
+    if (key === '$and' && Array.isArray(value)) {
+      return value.every(branch => matches(item, branch));
+    }
     if (key === '$text' && value && typeof value === 'object') {
       const needle = String(value.$search || '').trim().toLowerCase();
       if (!needle) return true;
       return [item.name, item.code, item.title, item.source].some(field => String(field || '').toLowerCase().includes(needle));
+    }
+    if (value instanceof RegExp) {
+      return value.test(String(item[key] ?? ''));
     }
     if (value && typeof value === 'object' && Array.isArray(value.$in)) {
       return value.$in.some(candidate => String(candidate) === String(item[key]));

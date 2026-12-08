@@ -13,12 +13,51 @@ const text = (value, max = 100) => {
   return value.trim();
 };
 
-const materialType = (value) => {
-  if (!MATERIAL_TYPES.has(value)) {
+const materialTypeFilter = (value) => {
+  if (typeof value !== 'string' || !value.trim()) {
     throw new InputError('Invalid material type');
   }
-  return value;
+  const parts = Array.from(
+    new Set(
+      value
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    )
+  );
+  if (parts.length === 0 || parts.some((item) => !MATERIAL_TYPES.has(item))) {
+    throw new InputError('Invalid material type');
+  }
+  return parts.length === 1 ? parts[0] : { $in: parts };
 };
+
+const ONE_SHOT_TOKEN_RE = /\bone[\s_-]*shot\b/gi;
+const EXACT_ONE_SHOT_RE = /^one[\s_-]*shot$/i;
+const EXACT_HANDWRITTEN_RE = /^handwritten$/i;
+
+/**
+ * Parses search text so explicit style keywords ("one-shot", "handwritten") match accurately
+ * without MongoDB $text treating hyphens as negation or returning false positives on "one".
+ */
+export function parseCatalogueSearch(raw) {
+  const trimmed = text(raw, 120);
+  if (EXACT_ONE_SHOT_RE.test(trimmed)) {
+    return { kind: 'one-shot', textSearch: null, titleRegex: /one[\s_-]*shot/i };
+  }
+  if (EXACT_HANDWRITTEN_RE.test(trimmed)) {
+    return { kind: 'handwritten', textSearch: null, titleRegex: /handwritten/i };
+  }
+  if (ONE_SHOT_TOKEN_RE.test(trimmed)) {
+    ONE_SHOT_TOKEN_RE.lastIndex = 0;
+    const remainder = trimmed.replace(ONE_SHOT_TOKEN_RE, ' ').replace(/\s+/g, ' ').trim();
+    return {
+      kind: 'one-shot',
+      textSearch: remainder || null,
+      titleRegex: /one[\s_-]*shot/i
+    };
+  }
+  return { kind: 'text', textSearch: trimmed, titleRegex: null };
+}
 
 const positiveInt = (value, max, fallback) => {
   if (value === undefined) return fallback;
@@ -78,14 +117,26 @@ export function catalogueQuery(query = {}, materials = false) {
 
   const filter = materials ? { status: 'published' } : {};
   applyCurriculumFilters(query, filter);
-  if (query.q !== undefined) filter.$text = { $search: text(query.q, 120) };
+  if (query.q !== undefined) {
+    const searchSpec = parseCatalogueSearch(query.q);
+    if (materials) {
+      if (searchSpec.kind === 'handwritten') {
+        filter.$or = [{ type: 'handwritten' }, { title: searchSpec.titleRegex }];
+      } else {
+        if (searchSpec.titleRegex) filter.title = searchSpec.titleRegex;
+        if (searchSpec.textSearch) filter.$text = { $search: searchSpec.textSearch };
+      }
+    } else if (searchSpec.textSearch) {
+      filter.$text = { $search: searchSpec.textSearch };
+    }
+  }
 
   if (materials) {
     if (query.subjectId !== undefined) filter.subjectId = objectId(query.subjectId);
-    if (query.type !== undefined) filter.type = materialType(query.type);
+    if (query.type !== undefined) filter.type = materialTypeFilter(query.type);
     if (query.source !== undefined) filter.source = text(query.source, 200);
   } else {
-    if (query.type !== undefined) materialType(query.type);
+    if (query.type !== undefined) materialTypeFilter(query.type);
     if (query.source !== undefined) text(query.source, 200);
   }
 
@@ -101,11 +152,21 @@ export function catalogueQuery(query = {}, materials = false) {
  */
 export function subjectMaterialScope(query = {}) {
   assertPlainQuery(query);
-  if (query.type === undefined && query.source === undefined) return null;
+  const hasStyleSearch =
+    query.q !== undefined && parseCatalogueSearch(query.q).kind !== 'text';
+  if (query.type === undefined && query.source === undefined && !hasStyleSearch) return null;
   const filter = { status: 'published' };
   applyCurriculumFilters(query, filter);
-  if (query.type !== undefined) filter.type = materialType(query.type);
+  if (query.type !== undefined) filter.type = materialTypeFilter(query.type);
   if (query.source !== undefined) filter.source = text(query.source, 200);
+  if (hasStyleSearch) {
+    const searchSpec = parseCatalogueSearch(query.q);
+    if (searchSpec.kind === 'handwritten') {
+      filter.$or = [{ type: 'handwritten' }, { title: searchSpec.titleRegex }];
+    } else if (searchSpec.titleRegex) {
+      filter.title = searchSpec.titleRegex;
+    }
+  }
   return filter;
 }
 
@@ -116,6 +177,6 @@ export function sourcesQuery(query = {}) {
   assertAllowedKeys(query, SOURCE_QUERY_KEYS);
   const filter = { status: 'published' };
   applyCurriculumFilters(query, filter);
-  if (query.type !== undefined) filter.type = materialType(query.type);
+  if (query.type !== undefined) filter.type = materialTypeFilter(query.type);
   return filter;
 }
