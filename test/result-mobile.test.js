@@ -33,6 +33,13 @@ import {
   sanitizeDobInput,
   validateDob
 } from '../mobile/services/result-dob.ts';
+import {
+  buildAktuPrefillScript,
+  formatPortalHostLabel,
+  isOfficialAktuPortalUrl,
+  isSafeWebViewNavigationUrl,
+  parsePortalBridgeMessage
+} from '../mobile/services/result-portal.ts';
 import { requiredSgpaForTarget, sgpaTrend } from '../mobile/services/result-calc.ts';
 
 function sqlAdapter(db) {
@@ -299,4 +306,83 @@ test('DOB helpers sanitize, validate calendar dates, mask logs, and never leak b
     new ResultApiError(429, 'RATE_LIMITED', 'Too many requests (wait 8s)', 8)
   );
   assert.match(opaque429, /8s/);
+});
+
+test('portal helpers enforce HTTPS allowlists, safe prefill script, and bridge parsing', async () => {
+  const vm = await import('node:vm');
+
+  assert.equal(isOfficialAktuPortalUrl(OFFICIAL_ONEVIEW_URL), true);
+  assert.equal(isOfficialAktuPortalUrl(OFFICIAL_ERP_URL), true);
+  assert.equal(isOfficialAktuPortalUrl('http://oneview.aktu.ac.in/WebPages/AKTU/OneView.aspx'), false);
+  assert.equal(isOfficialAktuPortalUrl('https://evil.example/OneView.aspx'), false);
+  assert.equal(isOfficialAktuPortalUrl(''), false);
+
+  assert.equal(isSafeWebViewNavigationUrl('https://www.google.com/recaptcha/api2/anchor'), true);
+  assert.equal(isSafeWebViewNavigationUrl('about:blank'), true);
+  assert.equal(isSafeWebViewNavigationUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeWebViewNavigationUrl('intent://scan/#Intent;end'), false);
+  assert.equal(isSafeWebViewNavigationUrl('file:///etc/passwd'), false);
+  assert.equal(isSafeWebViewNavigationUrl('data:text/html,hi'), false);
+
+  assert.equal(formatPortalHostLabel(OFFICIAL_ERP_URL), 'erp.aktu.ac.in');
+  assert.equal(formatPortalHostLabel('not-a-url'), 'oneview.aktu.ac.in');
+
+  assert.equal(buildAktuPrefillScript('bad', 'bad'), 'true;');
+
+  const script = buildAktuPrefillScript('2400540100043', '14/08/2005');
+  assert.equal(/captcha|recaptcha|submit/i.test(script), false);
+
+  const makeInput = (initial = '') => {
+    const events = [];
+    return {
+      value: initial,
+      disabled: false,
+      readOnly: false,
+      events,
+      getAttribute: () => 'text',
+      focus: () => {},
+      dispatchEvent: (ev) => events.push(ev.type)
+    };
+  };
+  const rollEl = makeInput('');
+  const dobEl = makeInput('');
+  const posted = [];
+  const sandbox = {
+    Event: class MockEvent {
+      constructor(type) {
+        this.type = type;
+      }
+    },
+    document: {
+      querySelectorAll: (sel) => {
+        if (sel === '#txtRollNo') return [rollEl];
+        if (sel === '#txtDOB') return [dobEl];
+        return [];
+      }
+    },
+    window: {
+      ReactNativeWebView: {
+        postMessage: (raw) => posted.push(raw)
+      }
+    }
+  };
+  vm.runInNewContext(script, sandbox);
+  assert.equal(rollEl.value, '2400540100043');
+  assert.equal(dobEl.value, '14/08/2005');
+  assert.deepEqual(rollEl.events, ['input', 'change', 'blur']);
+  assert.deepEqual(parsePortalBridgeMessage(posted[0]), {
+    type: 'aktu-prefill',
+    rollFilled: true,
+    dobFilled: true
+  });
+
+  // Does not overwrite user edits unless force=true
+  rollEl.value = '2400540100099';
+  vm.runInNewContext(buildAktuPrefillScript('2400540100043', '14/08/2005'), sandbox);
+  assert.equal(rollEl.value, '2400540100099');
+  vm.runInNewContext(buildAktuPrefillScript('2400540100043', '14/08/2005', { force: true }), sandbox);
+  assert.equal(rollEl.value, '2400540100043');
+
+  assert.equal(parsePortalBridgeMessage('not-json'), null);
+  assert.equal(parsePortalBridgeMessage(JSON.stringify({ type: 'other' })), null);
 });

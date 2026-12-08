@@ -58,7 +58,7 @@
             "enableMinifyInReleaseBuilds": false,
             "enableShrinkResourcesInReleaseBuilds": false,
             "buildArchs": ["arm64-v8a", "armeabi-v7a"],
-            "extraProguardRules": "-keepattributes Signature,*Annotation*\n-keep class org.wonday.pdf.** { *; }\n-keep class com.github.barteksc.pdfviewer.** { *; }\n-keep class io.legere.pdfiumandroid.** { *; }\n-keep class com.facebook.react.viewmanagers.** { *; }\n-keep class com.ReactNativeBlobUtil.** { *; }\n-keep class com.swmansion.gesturehandler.** { *; }\n-keep class com.th3rdwave.safeareacontext.** { *; }"
+            "extraProguardRules": "-keepattributes Signature,*Annotation*\n-keep class org.wonday.pdf.** { *; }\n-keep class com.github.barteksc.pdfviewer.** { *; }\n-keep class io.legere.pdfiumandroid.** { *; }\n-keep class com.facebook.react.viewmanagers.** { *; }\n-keep class com.ReactNativeBlobUtil.** { *; }\n-keep class com.swmansion.gesturehandler.** { *; }\n-keep class com.th3rdwave.safeareacontext.** { *; }\n-keep class com.reactnativecommunity.webview.** { *; }"
           }
         }
       ]

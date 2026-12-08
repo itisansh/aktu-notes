@@ -3,6 +3,7 @@ import { ActivityIndicator, BackHandler, Linking, Pressable, ScrollView, StyleSh
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import Action from '../components/Action';
+import PortalWebViewModal, { isInAppWebViewAvailable } from '../components/result/PortalWebViewModal';
 import ResultPdfModal from '../components/result/ResultPdfModal';
 import SgpaTrend from '../components/result/SgpaTrend';
 import StudentHeaderCard, { OverallSummaryCard } from '../components/result/StudentHeaderCard';
@@ -57,6 +58,8 @@ export default function ResultsScreen({
   const [health, setHealth] = useState<ResultHealthStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [portalOpening, setPortalOpening] = useState(false);
+  const [portalModalOpen, setPortalModalOpen] = useState(false);
+  const [portalUrl, setPortalUrl] = useState(OFFICIAL_ONEVIEW_URL);
   const [portalError, setPortalError] = useState('');
   const [validationError, setValidationError] = useState('');
   const [noDobError, setNoDobError] = useState('');
@@ -101,6 +104,10 @@ export default function ResultsScreen({
   }, [online]);
 
   const handleBack = useCallback(() => {
+    if (portalModalOpen) {
+      setPortalModalOpen(false);
+      return true;
+    }
     if (pdfModalOpen) {
       setPdfModalOpen(false);
       return true;
@@ -115,7 +122,7 @@ export default function ResultsScreen({
     }
     onClose();
     return true;
-  }, [onClose, pdfModalOpen, result]);
+  }, [onClose, pdfModalOpen, portalModalOpen, result]);
 
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', handleBack);
@@ -193,6 +200,11 @@ export default function ResultsScreen({
     persistValidInputsSilently();
     setPortalError('');
     if (!external) {
+      if (isInAppWebViewAvailable()) {
+        setPortalUrl(url);
+        setPortalModalOpen(true);
+        return;
+      }
       if (portalOpening) return;
       setPortalOpening(true);
       try {
@@ -652,6 +664,19 @@ export default function ResultsScreen({
         onCheckOfficial={() => {
           setPdfModalOpen(false);
           void openPortalUrl(OFFICIAL_ONEVIEW_URL);
+        }}
+      />
+
+      <PortalWebViewModal
+        visible={portalModalOpen}
+        theme={theme}
+        initialUrl={portalUrl}
+        rollNo={activeRollNo}
+        dob={displayDob}
+        onClose={() => setPortalModalOpen(false)}
+        onOpenExternal={(targetUrl) => {
+          setPortalModalOpen(false);
+          void openPortalUrl(targetUrl, true);
         }}
       />
     </SafeAreaView>
