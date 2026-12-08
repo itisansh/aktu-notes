@@ -9,7 +9,9 @@ import {
   OFFICIAL_ERP_URL,
   OFFICIAL_ONEVIEW_URL,
   parseResultApiError,
-  ResultApiError
+  ResultApiError,
+  sanitizeResultHealth,
+  sanitizeResultPayload
 } from '../mobile/services/result-api-helpers.ts';
 import {
   buildResultPdfFilename,
@@ -385,4 +387,29 @@ test('portal helpers enforce HTTPS allowlists, safe prefill script, and bridge p
 
   assert.equal(parsePortalBridgeMessage('not-json'), null);
   assert.equal(parsePortalBridgeMessage(JSON.stringify({ type: 'other' })), null);
+});
+
+test('sanitizeResultHealth and sanitizeResultPayload reject garbage and fill missing nested defaults safely', () => {
+  assert.equal(sanitizeResultHealth(null), null);
+  assert.equal(sanitizeResultHealth({ noDobProvider: 'bogus', providerUrlConfigured: true }), null);
+  assert.deepEqual(
+    sanitizeResultHealth({ noDobProvider: 'up', providerUrlConfigured: true }),
+    { official: 'unknown', noDobProvider: 'up', providerUrlConfigured: true }
+  );
+
+  assert.equal(sanitizeResultPayload(null), null);
+  assert.equal(sanitizeResultPayload({ rollNo: '123' }), null);
+
+  const sparse = sanitizeResultPayload({
+    rollNo: '2400540100043',
+    years: [null, { subjects: [null, { code: 'BAS101', name: 'Physics', credits: 4, grade: 'A' }] }]
+  });
+  assert.ok(sparse);
+  assert.equal(sparse.rollNo, '2400540100043');
+  assert.deepEqual(sparse.institute, { code: null, name: null });
+  assert.deepEqual(sparse.course, { code: null, name: null, branchCode: null, branchName: null });
+  assert.deepEqual(sparse.overall, { cgpa: null, totalCreditsEarned: null, totalCarryOvers: null, division: null });
+  assert.equal(sparse.years.length, 1);
+  assert.equal(sparse.years[0].subjects.length, 1);
+  assert.equal(sparse.years[0].subjects[0].code, 'BAS101');
 });

@@ -5,7 +5,9 @@ import {
   OFFICIAL_ERP_URL,
   OFFICIAL_ONEVIEW_URL,
   parseResultApiError,
-  ResultApiError
+  ResultApiError,
+  sanitizeResultHealth,
+  sanitizeResultPayload
 } from './result-api-helpers';
 import type { NoDobAvailabilityMode, RawResultErrorBody } from './result-api-helpers';
 import type { AktuResultPayload, ResultHealthStatus } from './result-calc';
@@ -37,7 +39,17 @@ export async function fetchResultHealth(signal?: AbortSignal): Promise<ResultHea
   if (!response.ok) {
     throw parseResultApiError(response.status, await readErrorBody(response), 'Could not check result service status.');
   }
-  return (await response.json()) as ResultHealthStatus;
+  let raw: unknown;
+  try {
+    raw = await response.json();
+  } catch {
+    throw new ResultApiError(502, 'INVALID_HEALTH_RESPONSE', 'Result service status is unavailable right now.');
+  }
+  const health = sanitizeResultHealth(raw);
+  if (!health) {
+    throw new ResultApiError(502, 'INVALID_HEALTH_RESPONSE', 'Result service status is unavailable right now.');
+  }
+  return health;
 }
 
 /**
@@ -67,7 +79,25 @@ export async function fetchResultNoDob(rollNo: string, signal?: AbortSignal): Pr
     );
   }
 
-  return (await response.json()) as AktuResultPayload;
+  let raw: unknown;
+  try {
+    raw = await response.json();
+  } catch {
+    throw new ResultApiError(
+      502,
+      'INVALID_RESULT_RESPONSE',
+      'Instant result summary is unavailable right now. Open AKTU Result Portal.'
+    );
+  }
+  const normalized = sanitizeResultPayload(raw);
+  if (!normalized) {
+    throw new ResultApiError(
+      502,
+      'INVALID_RESULT_RESPONSE',
+      'Instant result summary is unavailable right now. Open AKTU Result Portal.'
+    );
+  }
+  return normalized;
 }
 
 /**
