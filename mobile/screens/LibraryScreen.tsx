@@ -1218,42 +1218,24 @@ function LibraryContent({
 
           {(browseStep === 'subjects' || browseStep === 'materials') && (
             <>
-              <TextInput
-                accessibilityLabel={materialsView ? 'Search material titles' : 'Search subjects'}
-                placeholder={materialsView ? 'Search material titles' : 'Search subjects by name or code'}
-                placeholderTextColor={palette.faint}
-                value={query}
-                onChangeText={setQuery}
-                style={[s.input, { backgroundColor: palette.card, borderColor: palette.line, color: palette.text }]}
-                editable={!busy}
-                returnKeyType="search"
-                onSubmitEditing={() => {
-                  setPage(1);
-                  setSearch(query.trim());
-                }}
-              />
-
-              {subject && (sectionHasEducator(section) || !section) && (
-                <View style={s.filterGrid}>
-                  <DropdownField
-                    compact
-                    label="Educator"
-                    value={selectedSource || ''}
-                    options={educatorOptions}
-                    palette={palette}
-                    disabled={busy}
-                    onSelect={(nextSource) => {
-                      setBrowse((prev) => ({
-                        ...prev,
-                        selectedSource: nextSource || null
-                      }));
-                      setPage(1);
-                    }}
-                  />
-                </View>
+              {!materialsView && (
+                <TextInput
+                  accessibilityLabel="Search subjects"
+                  placeholder="Search subjects by name or code"
+                  placeholderTextColor={palette.faint}
+                  value={query}
+                  onChangeText={setQuery}
+                  style={[s.input, { backgroundColor: palette.card, borderColor: palette.line, color: palette.text }]}
+                  editable={!busy}
+                  returnKeyType="search"
+                  onSubmitEditing={() => {
+                    setPage(1);
+                    setSearch(query.trim());
+                  }}
+                />
               )}
 
-              {!subject && (
+              {(!subject || sectionHasEducator(section) || !section) && (
                 <View style={s.filterGrid}>
                   {(sectionHasEducator(section) || !section) && (
                     <DropdownField
@@ -1272,92 +1254,78 @@ function LibraryContent({
                       }}
                     />
                   )}
-                  <DropdownField
-                    compact
-                    label="Year"
-                    value={browseYear || 'all'}
-                    options={yearOptions}
-                    palette={palette}
-                    disabled={busy}
-                    onSelect={(nextYear) => {
-                      setBrowse((prev) => ({
-                        ...prev,
-                        browseYear: nextYear === 'all' ? 'all' : (nextYear as AcademicYear),
-                        semester: null
-                      }));
-                      setPage(1);
-                    }}
-                  />
-                  <DropdownField
-                    compact
-                    label="Semester"
-                    value={semester === null ? '' : String(semester)}
-                    options={semesterOptions}
-                    palette={palette}
-                    disabled={busy}
-                    onSelect={(nextSem) => {
-                      setBrowse((prev) => ({
-                        ...prev,
-                        semester: nextSem ? Number(nextSem) : null
-                      }));
-                      setPage(1);
-                    }}
-                  />
-                  {(tab === 'search' || !section) && (
-                    <DropdownField
-                      compact
-                      label="Category"
-                      value={section || ''}
-                      options={typeOptions}
-                      palette={palette}
-                      disabled={busy}
-                      onSelect={(nextType) => {
-                        setBrowse((prev) => ({
-                          ...prev,
-                          section: (nextType || null) as MaterialSection | null,
-                          selectedSource:
-                            nextType === 'pyq' || nextType === 'syllabus' ? null : prev.selectedSource
-                        }));
-                        setPage(1);
-                      }}
-                    />
+                  {!subject && (
+                    <>
+                      <DropdownField
+                        compact
+                        label="Year"
+                        value={browseYear || 'all'}
+                        options={yearOptions}
+                        palette={palette}
+                        disabled={busy}
+                        onSelect={(nextYear) => {
+                          setBrowse((prev) => ({
+                            ...prev,
+                            browseYear: nextYear === 'all' ? 'all' : (nextYear as AcademicYear),
+                            semester: null
+                          }));
+                          setPage(1);
+                        }}
+                      />
+                      <DropdownField
+                        compact
+                        label="Semester"
+                        value={semester === null ? '' : String(semester)}
+                        options={semesterOptions}
+                        palette={palette}
+                        disabled={busy}
+                        onSelect={(nextSem) => {
+                          setBrowse((prev) => ({
+                            ...prev,
+                            semester: nextSem ? Number(nextSem) : null
+                          }));
+                          setPage(1);
+                        }}
+                      />
+                      {(tab === 'search' || !section) && (
+                        <DropdownField
+                          compact
+                          label="Category"
+                          value={section || ''}
+                          options={typeOptions}
+                          palette={palette}
+                          disabled={busy}
+                          onSelect={(nextType) => {
+                            setBrowse((prev) => ({
+                              ...prev,
+                              section: (nextType || null) as MaterialSection | null,
+                              selectedSource:
+                                nextType === 'pyq' || nextType === 'syllabus' ? null : prev.selectedSource
+                            }));
+                            setPage(1);
+                          }}
+                        />
+                      )}
+                    </>
                   )}
                 </View>
               )}
 
               <View style={s.row}>
-                <Action
-                  label="Search"
-                  secondary
-                  theme={prefs.theme}
-                  disabled={busy || loading}
-                  onPress={() => {
-                    setPage(1);
-                    setSearch(query.trim());
-                    setRevision((v) => v + 1);
-                  }}
-                />
-                {subject && (sectionHasEducator(section) || !section) && (
-                <View style={s.filterGrid}>
-                  <DropdownField
-                    compact
-                    label="Educator"
-                    value={selectedSource || ''}
-                    options={educatorOptions}
-                    palette={palette}
-                    disabled={busy}
-                    onSelect={(nextSource) => {
-                      setBrowse((prev) => ({
-                        ...prev,
-                        selectedSource: nextSource || null
-                      }));
+                {!materialsView && (
+                  <Action
+                    label="Search"
+                    secondary
+                    theme={prefs.theme}
+                    disabled={busy || loading}
+                    onPress={() => {
                       setPage(1);
+                      setSearch(query.trim());
+                      setRevision((v) => v + 1);
                     }}
                   />
-                </View>
-              )}
-
-              {!subject && (
+                )}
+                {!subject && (
                   <Action
                     label="Year list"
                     secondary
@@ -2312,7 +2280,7 @@ const s = StyleSheet.create({
   chipRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 },
   chipText: { fontSize: 12.5, fontWeight: '700' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 4 },
   libTabsWrap: { paddingHorizontal: 20, paddingVertical: 6 },
   pillTabs: { flexDirection: 'row', gap: 8 },
   pillTab: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
