@@ -334,20 +334,20 @@ test('portal helpers enforce HTTPS allowlists, safe prefill script, and bridge p
   const script = buildAktuPrefillScript('2400540100043', '14/08/2005');
   assert.equal(/captcha|recaptcha|submit/i.test(script), false);
 
-  const makeInput = (initial = '') => {
+  const makeInput = (initial = '', type = 'text') => {
     const events = [];
     return {
       value: initial,
       disabled: false,
       readOnly: false,
       events,
-      getAttribute: () => 'text',
-      focus: () => {},
+      getAttribute: (attr) => (attr === 'type' ? type : null),
       dispatchEvent: (ev) => events.push(ev.type)
     };
   };
   const rollEl = makeInput('');
   const dobEl = makeInput('');
+  const dobDateEl = makeInput('', 'date');
   const posted = [];
   const sandbox = {
     Event: class MockEvent {
@@ -371,12 +371,21 @@ test('portal helpers enforce HTTPS allowlists, safe prefill script, and bridge p
   vm.runInNewContext(script, sandbox);
   assert.equal(rollEl.value, '2400540100043');
   assert.equal(dobEl.value, '14/08/2005');
-  assert.deepEqual(rollEl.events, ['input', 'change', 'blur']);
+  assert.deepEqual(rollEl.events, ['input', 'change']);
   assert.deepEqual(parsePortalBridgeMessage(posted[0]), {
     type: 'aktu-prefill',
     rollFilled: true,
     dobFilled: true
   });
+
+  // HTML5 <input type="date"> receives ISO YYYY-MM-DD format
+  vm.runInNewContext(buildAktuPrefillScript('2400540100043', '14/08/2005'), {
+    ...sandbox,
+    document: {
+      querySelectorAll: (sel) => (sel === '#txtDOB' ? [dobDateEl] : [])
+    }
+  });
+  assert.equal(dobDateEl.value, '2005-08-14');
 
   // Does not overwrite user edits unless force=true
   rollEl.value = '2400540100099';
@@ -406,6 +415,7 @@ test('sanitizeResultHealth and sanitizeResultPayload reject garbage and fill mis
   });
   assert.ok(sparse);
   assert.equal(sparse.rollNo, '2400540100043');
+  assert.equal(sparse.fetchedAt, '');
   assert.deepEqual(sparse.institute, { code: null, name: null });
   assert.deepEqual(sparse.course, { code: null, name: null, branchCode: null, branchName: null });
   assert.deepEqual(sparse.overall, { cgpa: null, totalCreditsEarned: null, totalCarryOvers: null, division: null });

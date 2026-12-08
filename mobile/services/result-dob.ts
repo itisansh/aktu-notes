@@ -43,7 +43,7 @@ export function validateDob(
   const year = Number(match[3]);
   const currentYear = now.getUTCFullYear();
 
-  if (year < MIN_DOB_YEAR || year > currentYear || month < 1 || month > 12 || day < 1 || day > 31) {
+  if (year < MIN_DOB_YEAR || year > currentYear) {
     return {
       valid: false,
       dob,

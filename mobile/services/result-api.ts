@@ -26,6 +26,25 @@ async function readErrorBody(response: Response): Promise<RawResultErrorBody | n
   }
 }
 
+async function readValidatedJson<T>(
+  response: Response,
+  validate: (raw: unknown) => T | null,
+  errorCode: string,
+  errorMessage: string
+): Promise<T> {
+  let raw: unknown;
+  try {
+    raw = await response.json();
+  } catch {
+    throw new ResultApiError(502, errorCode, errorMessage);
+  }
+  const validated = validate(raw);
+  if (!validated) {
+    throw new ResultApiError(502, errorCode, errorMessage);
+  }
+  return validated;
+}
+
 /**
  * Checks whether the backend No-DOB provider is configured and reachable.
  */
@@ -39,17 +58,12 @@ export async function fetchResultHealth(signal?: AbortSignal): Promise<ResultHea
   if (!response.ok) {
     throw parseResultApiError(response.status, await readErrorBody(response), 'Could not check result service status.');
   }
-  let raw: unknown;
-  try {
-    raw = await response.json();
-  } catch {
-    throw new ResultApiError(502, 'INVALID_HEALTH_RESPONSE', 'Result service status is unavailable right now.');
-  }
-  const health = sanitizeResultHealth(raw);
-  if (!health) {
-    throw new ResultApiError(502, 'INVALID_HEALTH_RESPONSE', 'Result service status is unavailable right now.');
-  }
-  return health;
+  return readValidatedJson(
+    response,
+    sanitizeResultHealth,
+    'INVALID_HEALTH_RESPONSE',
+    'Result service status is unavailable right now.'
+  );
 }
 
 /**
@@ -79,25 +93,12 @@ export async function fetchResultNoDob(rollNo: string, signal?: AbortSignal): Pr
     );
   }
 
-  let raw: unknown;
-  try {
-    raw = await response.json();
-  } catch {
-    throw new ResultApiError(
-      502,
-      'INVALID_RESULT_RESPONSE',
-      'Instant result summary is unavailable right now. Open AKTU Result Portal.'
-    );
-  }
-  const normalized = sanitizeResultPayload(raw);
-  if (!normalized) {
-    throw new ResultApiError(
-      502,
-      'INVALID_RESULT_RESPONSE',
-      'Instant result summary is unavailable right now. Open AKTU Result Portal.'
-    );
-  }
-  return normalized;
+  return readValidatedJson(
+    response,
+    sanitizeResultPayload,
+    'INVALID_RESULT_RESPONSE',
+    'Instant result summary is unavailable right now. Open AKTU Result Portal.'
+  );
 }
 
 /**

@@ -1,4 +1,5 @@
-import type { AktuResultPayload, AktuResultYear, ResultHealthStatus } from './result-calc';
+import { ROLL_NO_REGEX } from './result-calc.ts';
+import type { AktuResultPayload, AktuResultYear, ResultHealthStatus } from './result-calc.ts';
 
 export const OFFICIAL_ONEVIEW_URL = 'https://oneview.aktu.ac.in/WebPages/AKTU/OneView.aspx';
 export const OFFICIAL_ERP_URL = 'https://erp.aktu.ac.in/WebPages/OneView/OneView.aspx';
@@ -87,7 +88,7 @@ export function sanitizeResultPayload(raw: unknown): AktuResultPayload | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
   const rollNo = asNullableString(obj.rollNo);
-  if (!rollNo || !/^\d{13}$/.test(rollNo)) return null;
+  if (!rollNo || !ROLL_NO_REGEX.test(rollNo)) return null;
 
   const rawInstitute = obj.institute && typeof obj.institute === 'object' ? (obj.institute as Record<string, unknown>) : {};
   const rawCourse = obj.course && typeof obj.course === 'object' ? (obj.course as Record<string, unknown>) : {};
@@ -156,6 +157,6 @@ export function sanitizeResultPayload(raw: unknown): AktuResultPayload | null {
       division: asNullableString(rawOverall.division)
     },
     source: asNullableString(obj.source) || 'result-service',
-    fetchedAt: asNullableString(obj.fetchedAt) || new Date().toISOString()
+    fetchedAt: asNullableString(obj.fetchedAt) || ''
   };
 }

@@ -349,7 +349,7 @@ export default function ResultsScreen({
 
   const activeRollNo = result?.rollNo || rollInput;
   const savedRollValid = validateRollNumber(rollInput).valid;
-  const displayDob = savedDob || (validateDob(dobInput).valid ? dobInput.trim() : '');
+  const displayDob = validateDob(dobInput).valid ? dobInput.trim() : savedDob;
 
   return (
     <SafeAreaView style={[s.root, { backgroundColor: palette.panel }]}>
@@ -508,7 +508,7 @@ export default function ResultsScreen({
 
             <View style={s.recentHeader}>
               <Text style={[s.fieldLabel, { color: palette.faint }]}>DATE OF BIRTH (DD/MM/YYYY)</Text>
-              {savedDob ? (
+              {savedDob || dobInput ? (
                 <Pressable accessibilityRole="button" onPress={() => void handleClearDob()}>
                   <Text style={[s.clearText, { color: palette.accentStrong }]}>Clear DOB</Text>
                 </Pressable>

@@ -132,8 +132,20 @@ export default function PortalWebViewModal({
   const hasSavedDob = validateDob(dob).valid;
   const hasAnySavedDetails = hasSavedRoll || hasSavedDob;
   const onOfficialForm = isOfficialAktuPortalUrl(currentUrl);
-  const isErpActive = activeUrl === OFFICIAL_ERP_URL;
+  const isErpActive = formatPortalHostLabel(currentUrl) === 'erp.aktu.ac.in' || activeUrl === OFFICIAL_ERP_URL;
   const WebViewComponent = getNativeWebViewComponent();
+
+  function resetLoadState(nextUrl?: string) {
+    if (nextUrl) {
+      setActiveUrl(nextUrl);
+      setCurrentUrl(nextUrl);
+      setCanGoBack(false);
+    }
+    setLoadError('');
+    setPrefillNotice('');
+    setLoading(true);
+    setReloadKey((n) => n + 1);
+  }
 
   function runPrefill(force: boolean) {
     if (!webViewRef.current || !onOfficialForm || !hasAnySavedDetails) return;
@@ -145,20 +157,12 @@ export default function PortalWebViewModal({
   }
 
   function handleRetry() {
-    setLoadError('');
-    setLoading(true);
-    setReloadKey((n) => n + 1);
+    resetLoadState();
   }
 
   function handleSwitchPortal() {
     const nextUrl = isErpActive ? OFFICIAL_ONEVIEW_URL : OFFICIAL_ERP_URL;
-    setActiveUrl(nextUrl);
-    setCurrentUrl(nextUrl);
-    setCanGoBack(false);
-    setLoadError('');
-    setPrefillNotice('');
-    setLoading(true);
-    setReloadKey((n) => n + 1);
+    resetLoadState(nextUrl);
   }
 
   function handleNavigationChange(nav: WebViewNavigation) {
@@ -258,7 +262,10 @@ export default function PortalWebViewModal({
                 mixedContentMode="never"
                 allowsBackForwardNavigationGestures
                 onLoadStart={() => {
-                  if (mountedRef.current) setLoading(true);
+                  if (mountedRef.current) {
+                    setLoading(true);
+                    setPrefillNotice('');
+                  }
                 }}
                 onLoadEnd={(event) => {
                   if (!mountedRef.current) return;
@@ -323,11 +330,12 @@ export default function PortalWebViewModal({
               secondary
               theme={theme}
               onPress={() => {
-                setLoadError('');
-                setLoading(true);
                 if (loadError || !WebViewComponent) {
-                  setReloadKey((n) => n + 1);
+                  resetLoadState();
                 } else {
+                  setLoadError('');
+                  setPrefillNotice('');
+                  setLoading(true);
                   webViewRef.current?.reload();
                 }
               }}
