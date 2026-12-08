@@ -5,6 +5,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ResultHistoryStore } from '../mobile/services/result-history-model.ts';
 import {
+  getNoDobMode,
   OFFICIAL_ERP_URL,
   OFFICIAL_ONEVIEW_URL,
   parseResultApiError,
@@ -88,6 +89,20 @@ test('parseResultApiError formats 429 retryAfterSeconds, 502 provider down, and 
 
   assert.equal(OFFICIAL_ONEVIEW_URL, 'https://oneview.aktu.ac.in/WebPages/AKTU/OneView.aspx');
   assert.equal(OFFICIAL_ERP_URL, 'https://erp.aktu.ac.in/WebPages/OneView/OneView.aspx');
+
+  assert.equal(getNoDobMode(null), 'coming-soon');
+  assert.equal(
+    getNoDobMode({ official: 'unknown', noDobProvider: 'not-configured', providerUrlConfigured: false }),
+    'coming-soon'
+  );
+  assert.equal(
+    getNoDobMode({ official: 'unknown', noDobProvider: 'up', providerUrlConfigured: true }),
+    'live'
+  );
+  assert.equal(
+    getNoDobMode({ official: 'unknown', noDobProvider: 'down', providerUrlConfigured: true }),
+    'down'
+  );
 });
 
 test('result PDF helpers handle filename, case-insensitive headers, directUrl vs binary PDF, and 429 errors', () => {

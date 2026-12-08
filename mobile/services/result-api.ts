@@ -1,15 +1,17 @@
 import { apiEndpoint } from './api';
 import { fetchWithTimeout } from './fetch-with-timeout';
 import {
+  getNoDobMode,
   OFFICIAL_ERP_URL,
   OFFICIAL_ONEVIEW_URL,
   parseResultApiError,
   ResultApiError
 } from './result-api-helpers';
-import type { RawResultErrorBody } from './result-api-helpers';
+import type { NoDobAvailabilityMode, RawResultErrorBody } from './result-api-helpers';
 import type { AktuResultPayload, ResultHealthStatus } from './result-calc';
 
-export { OFFICIAL_ERP_URL, OFFICIAL_ONEVIEW_URL, ResultApiError };
+export { getNoDobMode, OFFICIAL_ERP_URL, OFFICIAL_ONEVIEW_URL, ResultApiError };
+export type { NoDobAvailabilityMode };
 
 const HEALTH_TIMEOUT_MS = 10000;
 const LOOKUP_TIMEOUT_MS = 20000;

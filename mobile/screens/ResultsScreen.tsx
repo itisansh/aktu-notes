@@ -3,7 +3,6 @@ import { ActivityIndicator, BackHandler, Linking, Pressable, ScrollView, StyleSh
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import Action from '../components/Action';
-import OfficialPortalModal from '../components/result/OfficialPortalModal';
 import ResultPdfModal from '../components/result/ResultPdfModal';
 import SgpaTrend from '../components/result/SgpaTrend';
 import StudentHeaderCard, { OverallSummaryCard } from '../components/result/StudentHeaderCard';
@@ -12,6 +11,9 @@ import { Text, TextInput } from '../components/Typography';
 import {
   fetchResultHealth,
   fetchResultNoDob,
+  getNoDobMode,
+  OFFICIAL_ERP_URL,
+  OFFICIAL_ONEVIEW_URL,
   ResultApiError
 } from '../services/result-api';
 import { sanitizeRollInput, validateRollNumber } from '../services/result-calc';
@@ -44,10 +46,11 @@ export default function ResultsScreen({
   const [recentRolls, setRecentRolls] = useState<string[]>([]);
   const [health, setHealth] = useState<ResultHealthStatus | null>(null);
   const [busy, setBusy] = useState(false);
+  const [portalOpening, setPortalOpening] = useState(false);
+  const [portalError, setPortalError] = useState('');
   const [validationError, setValidationError] = useState('');
   const [noDobError, setNoDobError] = useState('');
   const [result, setResult] = useState<AktuResultPayload | null>(null);
-  const [officialOpen, setOfficialOpen] = useState(false);
 
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState('');
@@ -58,7 +61,6 @@ export default function ResultsScreen({
 
   const controllerRef = useRef<AbortController | null>(null);
   const pdfControllerRef = useRef<AbortController | null>(null);
-  const modalSwitchTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     void loadRecentRolls().then(setRecentRolls);
@@ -78,10 +80,6 @@ export default function ResultsScreen({
       setPdfModalOpen(false);
       return true;
     }
-    if (officialOpen) {
-      setOfficialOpen(false);
-      return true;
-    }
     if (result) {
       pdfControllerRef.current?.abort();
       setResult(null);
@@ -92,7 +90,7 @@ export default function ResultsScreen({
     }
     onClose();
     return true;
-  }, [officialOpen, onClose, pdfModalOpen, result]);
+  }, [onClose, pdfModalOpen, result]);
 
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', handleBack);
@@ -103,13 +101,12 @@ export default function ResultsScreen({
 
   useEffect(() => {
     return () => {
-      clearTimeout(modalSwitchTimerRef.current);
       controllerRef.current?.abort();
       pdfControllerRef.current?.abort();
     };
   }, []);
 
-  const noDobDown = health !== null && health.noDobProvider !== 'up';
+  const noDobMode = getNoDobMode(health);
   const hasDownloadedTempPdf = Boolean(result && pdfFile && pdfFile.rollNo === result.rollNo);
 
   function handleRollChange(next: string) {
@@ -117,22 +114,47 @@ export default function ResultsScreen({
     if (validationError) setValidationError('');
   }
 
-  function openOfficial() {
-    if (result) {
-      setOfficialOpen(true);
+  async function openOfficialPortal(url: string = OFFICIAL_ONEVIEW_URL) {
+    if (portalOpening) return;
+    if (!online) {
+      setPortalError('Connect to the internet to open the AKTU Result Portal.');
       return;
     }
-    const check = validateRollNumber(rollInput);
-    if (!check.valid) {
-      setValidationError(check.error || 'Enter 13-digit university roll number.');
+    setPortalError('');
+    setPortalOpening(true);
+    try {
+      await WebBrowser.openBrowserAsync(url, {
+        showTitle: true,
+        enableDefaultShareMenuItem: true,
+        toolbarColor: palette.panel,
+        secondaryToolbarColor: palette.ink
+      });
+    } catch {
+      try {
+        await Linking.openURL(url);
+      } catch {
+        setPortalError('Could not open the AKTU portal on this device.');
+      }
+    } finally {
+      setPortalOpening(false);
+    }
+  }
+
+  async function openExternalPortal(url: string = OFFICIAL_ONEVIEW_URL) {
+    if (!online) {
+      setPortalError('Connect to the internet to open the AKTU Result Portal.');
       return;
     }
-    setValidationError('');
-    void saveRecentRoll(check.rollNo).then(setRecentRolls);
-    setOfficialOpen(true);
+    setPortalError('');
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setPortalError('Could not launch an external browser on this device.');
+    }
   }
 
   async function checkWithoutDob() {
+    if (noDobMode !== 'live') return;
     const check = validateRollNumber(rollInput);
     if (!check.valid) {
       setValidationError(check.error || 'Enter 13-digit university roll number.');
@@ -165,12 +187,12 @@ export default function ResultsScreen({
           setHealth((prev) =>
             prev
               ? { ...prev, noDobProvider: 'down' }
-              : { official: 'unknown', noDobProvider: 'down', providerUrlConfigured: false }
+              : { official: 'unknown', noDobProvider: 'down', providerUrlConfigured: true }
           );
         }
         setNoDobError(error.message);
       } else {
-        setNoDobError('Could not check result without DOB right now. Try official View Result.');
+        setNoDobError('Could not check result without DOB right now. Use AKTU Result Portal below.');
       }
     } finally {
       setBusy(false);
@@ -202,20 +224,7 @@ export default function ResultsScreen({
     try {
       const outcome = await downloadResultPdf(result.rollNo, controller.signal);
       if (outcome.kind === 'direct') {
-        try {
-          await WebBrowser.openBrowserAsync(outcome.directUrl, {
-            showTitle: true,
-            enableDefaultShareMenuItem: true,
-            toolbarColor: palette.panel,
-            secondaryToolbarColor: palette.ink
-          });
-        } catch {
-          try {
-            await Linking.openURL(outcome.directUrl);
-          } catch {
-            setPdfError('Could not open direct AKTU marksheet link. Try Check Official.');
-          }
-        }
+        await openOfficialPortal(outcome.directUrl);
         return;
       }
 
@@ -230,7 +239,7 @@ export default function ResultsScreen({
         if (error.code === 'ABORTED') return;
         setPdfError(error.message);
       } else {
-        setPdfError('Could not download result PDF right now. Try Check Official.');
+        setPdfError('Could not download result PDF right now. Try AKTU Result Portal.');
       }
     } finally {
       setPdfBusy(false);
@@ -255,17 +264,19 @@ export default function ResultsScreen({
   }
 
   const activeRollNo = result?.rollNo || rollInput;
+  const noDobBadgeLabel =
+    noDobMode === 'live' ? 'LIVE' : noDobMode === 'down' ? 'UNAVAILABLE' : 'COMING SOON';
 
   return (
     <SafeAreaView style={[s.root, { backgroundColor: palette.panel }]}>
-      <View style={[s.header, result ? [s.detailHeaderBorder, { borderBottomColor: palette.lineSoft }] : null]}>
+      <View style={[s.header, { borderBottomColor: palette.lineSoft }]}>
         <Action label="← Back" onPress={handleBack} secondary theme={theme} disabled={busy} />
         <View style={s.grow}>
           <Text style={[s.brand, { color: palette.accentStrong }]}>
-            {result ? 'AKTU RESULT DETAIL' : 'AKTU ONE-VIEW'}
+            {result ? 'AKTU RESULT DETAIL' : 'AKTU RESULT'}
           </Text>
           <Text numberOfLines={1} style={[s.title, { color: palette.text }]}>
-            {result ? `Roll No. ${result.rollNo}` : 'AKTU Result'}
+            {result ? `Roll No. ${result.rollNo}` : 'Check AKTU Result'}
           </Text>
         </View>
       </View>
@@ -327,7 +338,12 @@ export default function ResultsScreen({
                 />
               </View>
               <View style={s.stickyBtn}>
-                <Action label="Check Official" secondary theme={theme} onPress={openOfficial} />
+                <Action
+                  label="Check Official"
+                  secondary
+                  theme={theme}
+                  onPress={() => void openOfficialPortal(OFFICIAL_ONEVIEW_URL)}
+                />
               </View>
             </View>
           </View>
@@ -335,107 +351,176 @@ export default function ResultsScreen({
       ) : (
         <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
           <Text style={[s.subtitle, { color: palette.muted }]}>
-            Check OneView result. Official portal needs DOB + captcha. No-DOB is a faster shortcut — cross-check on
-            official if marks look wrong.
+            Choose how you want to check your AKTU OneView result.
           </Text>
 
           <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-            <Text style={[s.fieldLabel, { color: palette.faint }]}>UNIVERSITY ROLL NUMBER (13 DIGITS)</Text>
-            <TextInput
-              accessibilityLabel="University Roll Number"
-              placeholder="e.g. 2400540100043"
-              placeholderTextColor={palette.faint}
-              keyboardType="number-pad"
-              maxLength={13}
-              value={rollInput}
-              onChangeText={handleRollChange}
-              editable={!busy}
-              returnKeyType="done"
-              style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+            <View style={s.cardHeaderRow}>
+              <Text style={[s.cardTitle, { color: palette.text }]}>Check Without Date of Birth</Text>
+              <View
+                style={[
+                  s.badge,
+                  noDobMode === 'live'
+                    ? { backgroundColor: palette.cardAlt, borderColor: palette.green }
+                    : { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }
+                ]}
+              >
+                <Text
+                  style={[
+                    s.badgeText,
+                    { color: noDobMode === 'live' ? palette.greenInk : palette.bannerText }
+                  ]}
+                >
+                  {noDobBadgeLabel}
+                </Text>
+              </View>
+            </View>
+
+            <Text style={[s.muted, { color: palette.muted }]}>
+              {noDobMode === 'live'
+                ? 'Look up your semester-wise SGPA and marksheet using only your 13-digit roll number.'
+                : noDobMode === 'down'
+                  ? 'Roll-number-only lookup is temporarily unavailable right now. Use the official portal below.'
+                  : 'Instant result lookup using only your 13-digit roll number (no DOB or captcha) is coming soon.'}
+            </Text>
+
+            {noDobMode === 'live' ? (
+              <>
+                <Text style={[s.fieldLabel, { color: palette.faint }]}>UNIVERSITY ROLL NUMBER (13 DIGITS)</Text>
+                <TextInput
+                  accessibilityLabel="University Roll Number"
+                  placeholder="e.g. 2400540100043"
+                  placeholderTextColor={palette.faint}
+                  keyboardType="number-pad"
+                  maxLength={13}
+                  value={rollInput}
+                  onChangeText={handleRollChange}
+                  editable={!busy}
+                  returnKeyType="done"
+                  style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+                />
+                {validationError ? (
+                  <Text accessibilityLiveRegion="polite" style={[s.errorText, { color: palette.danger }]}>
+                    {validationError}
+                  </Text>
+                ) : null}
+
+                {recentRolls.length > 0 ? (
+                  <View style={s.recentWrap}>
+                    <View style={s.recentHeader}>
+                      <Text style={[s.recentLabel, { color: palette.faint }]}>RECENT ON THIS DEVICE</Text>
+                      <Pressable accessibilityRole="button" onPress={() => void handleClearRecent()}>
+                        <Text style={[s.clearText, { color: palette.accentStrong }]}>Clear</Text>
+                      </Pressable>
+                    </View>
+                    <View style={s.chipRow}>
+                      {recentRolls.map((roll) => (
+                        <Pressable
+                          key={roll}
+                          accessibilityRole="button"
+                          onPress={() => handleRollChange(roll)}
+                          style={({ pressed }) => [
+                            s.chip,
+                            { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                            pressed && { opacity: 0.78 }
+                          ]}
+                        >
+                          <Text style={[s.chipText, { color: palette.text }]}>{roll}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+
+                <Action
+                  label={busy ? 'Checking without DOB…' : 'Check Without DOB'}
+                  theme={theme}
+                  onPress={() => void checkWithoutDob()}
+                  disabled={busy}
+                />
+
+                {busy && <ActivityIndicator color={palette.accent} style={s.spinner} />}
+
+                {noDobError ? (
+                  <View style={[s.errorBox, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+                    <Text accessibilityLiveRegion="polite" style={[s.errorText, { color: palette.danger }]}>
+                      {noDobError}
+                    </Text>
+                  </View>
+                ) : null}
+              </>
+            ) : (
+              <Action
+                label={noDobMode === 'down' ? 'Temporarily Unavailable' : 'Coming soon'}
+                secondary
+                theme={theme}
+                disabled
+                onPress={() => {}}
+              />
+            )}
+          </View>
+
+          <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <View style={s.cardHeaderRow}>
+              <Text style={[s.cardTitle, { color: palette.text }]}>Open AKTU Result Portal</Text>
+              <View style={[s.badge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+                <Text style={[s.badgeText, { color: palette.muted }]}>OFFICIAL</Text>
+              </View>
+            </View>
+
+            <Text style={[s.muted, { color: palette.muted }]}>
+              Go straight to AKTU&apos;s official OneView website inside the app. Enter your roll number, date of birth,
+              and captcha directly on AKTU&apos;s site.
+            </Text>
+
+            {rollInput ? (
+              <View style={[s.rollPill, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
+                <Text style={[s.rollLabel, { color: palette.faint }]}>SAVED ROLL NUMBER</Text>
+                <Text selectable style={[s.rollValue, { color: palette.text }]}>
+                  {rollInput}
+                </Text>
+              </View>
+            ) : null}
+
+            <Action
+              label={portalOpening ? 'Opening AKTU Portal…' : 'Open AKTU Result Portal'}
+              theme={theme}
+              disabled={portalOpening}
+              onPress={() => void openOfficialPortal(OFFICIAL_ONEVIEW_URL)}
             />
-            {validationError ? (
+
+            <View style={s.row}>
+              <View style={s.half}>
+                <Action
+                  label="Try ERP Portal"
+                  secondary
+                  theme={theme}
+                  disabled={portalOpening}
+                  onPress={() => void openOfficialPortal(OFFICIAL_ERP_URL)}
+                />
+              </View>
+              <View style={s.half}>
+                <Action
+                  label="Open in Browser"
+                  secondary
+                  theme={theme}
+                  onPress={() => void openExternalPortal(OFFICIAL_ONEVIEW_URL)}
+                />
+              </View>
+            </View>
+
+            {portalError ? (
               <Text accessibilityLiveRegion="polite" style={[s.errorText, { color: palette.danger }]}>
-                {validationError}
+                {portalError}
               </Text>
             ) : null}
 
-            {recentRolls.length > 0 ? (
-              <View style={s.recentWrap}>
-                <View style={s.recentHeader}>
-                  <Text style={[s.recentLabel, { color: palette.faint }]}>RECENT ON THIS DEVICE</Text>
-                  <Pressable accessibilityRole="button" onPress={() => void handleClearRecent()}>
-                    <Text style={[s.clearText, { color: palette.accentStrong }]}>Clear</Text>
-                  </Pressable>
-                </View>
-                <View style={s.chipRow}>
-                  {recentRolls.map((roll) => (
-                    <Pressable
-                      key={roll}
-                      accessibilityRole="button"
-                      onPress={() => handleRollChange(roll)}
-                      style={({ pressed }) => [
-                        s.chip,
-                        { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-                        pressed && { opacity: 0.78 }
-                      ]}
-                    >
-                      <Text style={[s.chipText, { color: palette.text }]}>{roll}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-            ) : null}
-
-            <View style={s.btnStack}>
-              <Action label="VIEW RESULT" theme={theme} onPress={openOfficial} disabled={busy} />
-              <Action
-                label={
-                  busy
-                    ? 'Checking without DOB…'
-                    : noDobDown
-                      ? 'No-DOB is down right now — use View Result'
-                      : 'VIEW RESULT WITHOUT DOB'
-                }
-                secondary
-                theme={theme}
-                onPress={() => void checkWithoutDob()}
-                disabled={busy || noDobDown}
-              />
-              <Text style={[s.hintText, { color: palette.faint }]}>If one doesn&apos;t work, try the other.</Text>
-            </View>
-
-            {busy && <ActivityIndicator color={palette.accent} style={s.spinner} />}
-
-            {noDobError ? (
-              <View style={[s.errorBox, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
-                <Text accessibilityLiveRegion="polite" style={[s.errorText, { color: palette.danger }]}>
-                  {noDobError}
-                </Text>
-                <Action label="Try official (with DOB)" theme={theme} onPress={openOfficial} />
-              </View>
-            ) : null}
-          </View>
-
-          <View style={[s.emptyCard, { backgroundColor: palette.card, borderColor: palette.line }]}>
-            <Text style={[s.emptyText, { color: palette.muted }]}>Enter your roll number above</Text>
+            <Text style={[s.tipText, { color: palette.faint }]}>
+              Tip: Once your marksheet opens, tap &quot;Print One View&quot; on AKTU&apos;s page to save it as a PDF.
+            </Text>
           </View>
         </ScrollView>
       )}
-
-      <OfficialPortalModal
-        visible={officialOpen}
-        theme={theme}
-        rollNo={activeRollNo}
-        noDobDown={noDobDown}
-        onClose={() => setOfficialOpen(false)}
-        onTryWithoutDob={() => {
-          setResult(null);
-          setPdfFile(null);
-          setPdfError('');
-          setPdfShareNotice('');
-          void checkWithoutDob();
-        }}
-      />
 
       <ResultPdfModal
         visible={pdfModalOpen}
@@ -449,10 +534,7 @@ export default function ResultsScreen({
         onShare={() => void handleSharePdf()}
         onCheckOfficial={() => {
           setPdfModalOpen(false);
-          clearTimeout(modalSwitchTimerRef.current);
-          modalSwitchTimerRef.current = setTimeout(() => {
-            setOfficialOpen(true);
-          }, 220);
+          void openOfficialPortal(OFFICIAL_ONEVIEW_URL);
         }}
       />
     </SafeAreaView>
@@ -467,9 +549,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingTop: 14,
-    paddingBottom: 10
-  },
-  detailHeaderBorder: {
+    paddingBottom: 12,
     borderBottomWidth: 1
   },
   grow: { flex: 1, minWidth: 0 },
@@ -479,6 +559,20 @@ const s = StyleSheet.create({
   body: { padding: 20, gap: 14, paddingBottom: 40 },
   detailBody: { padding: 18, gap: 14, paddingBottom: 28 },
   card: { borderWidth: 1, borderRadius: 22, padding: 18, gap: 12 },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10
+  },
+  cardTitle: { fontSize: 16.5, fontWeight: '800', flexShrink: 1 },
+  badge: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4
+  },
+  badgeText: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 },
   fieldLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
   input: {
     borderRadius: 12,
@@ -495,21 +589,22 @@ const s = StyleSheet.create({
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   chipText: { fontSize: 12.5, fontWeight: '700' },
-  btnStack: { gap: 10, marginTop: 2 },
-  hintText: { textAlign: 'center', fontSize: 12, fontWeight: '600' },
+  rollPill: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    gap: 2
+  },
+  rollLabel: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
+  rollValue: { fontSize: 15, fontWeight: '800', letterSpacing: 0.6 },
+  row: { flexDirection: 'row', gap: 10 },
+  half: { flex: 1 },
   spinner: { marginTop: 4 },
   errorBox: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
   errorText: { fontSize: 13, fontWeight: '600', lineHeight: 19 },
   muted: { fontSize: 13.5, lineHeight: 20 },
-  emptyCard: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderRadius: 20,
-    padding: 22,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  emptyText: { fontSize: 14, fontWeight: '600' },
+  tipText: { fontSize: 12, lineHeight: 17, fontWeight: '500' },
   disclaimer: {
     fontSize: 12,
     lineHeight: 18,

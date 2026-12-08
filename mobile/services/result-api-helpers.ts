@@ -1,5 +1,19 @@
+import type { ResultHealthStatus } from './result-calc';
+
 export const OFFICIAL_ONEVIEW_URL = 'https://oneview.aktu.ac.in/WebPages/AKTU/OneView.aspx';
 export const OFFICIAL_ERP_URL = 'https://erp.aktu.ac.in/WebPages/OneView/OneView.aspx';
+
+export type NoDobAvailabilityMode = 'coming-soon' | 'live' | 'down';
+
+/**
+ * Classifies whether the roll-number-only lookup should show Coming soon, live lookup, or down notice.
+ */
+export function getNoDobMode(health: ResultHealthStatus | null): NoDobAvailabilityMode {
+  if (!health || !health.providerUrlConfigured || health.noDobProvider === 'not-configured') {
+    return 'coming-soon';
+  }
+  return health.noDobProvider === 'up' ? 'live' : 'down';
+}
 
 export class ResultApiError extends Error {
   status: number;

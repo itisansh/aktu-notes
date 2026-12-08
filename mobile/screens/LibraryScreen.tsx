@@ -1109,12 +1109,12 @@ function LibraryContent({
       >
         <View style={s.itemRow}>
           <View style={[s.thumbBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
-            <Text style={[s.thumbText, { color: palette.accentStrong }]}>LIVE</Text>
+            <Text style={[s.thumbText, { color: palette.accentStrong }]}>RESULT</Text>
           </View>
           <View style={s.grow}>
             <Text style={[s.cardTitle, { color: palette.text }]}>Check AKTU Results</Text>
             <Text style={[s.muted, { color: palette.muted }]}>
-              Official OneView (with DOB) &amp; fast No-DOB lookup.
+              Open AKTU Result Portal or check without DOB.
             </Text>
           </View>
           <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
