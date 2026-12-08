@@ -190,6 +190,7 @@ function LibraryContent({
   );
   const sourceCache = useRef(new Map<string, SourceSummary[]>());
   const sourceInFlight = useRef(new Map<string, Promise<SourceSummary[]>>());
+  const highlightCache = useRef<{ year: AcademicYear | ''; revision: number; items: Material[] } | null>(null);
   const lastHandledRevision = useRef(0);
   const { scrollHandler, expand } = useTabBarScroll();
 
@@ -310,9 +311,15 @@ function LibraryContent({
     };
   }, [universalQuery, universalDropdownOpen, isDashboard, isBrowseTab, online]);
 
-  // Load One Shot & Handwritten notes together for the Browse Notes dashboard
+  // Load One Shot & Handwritten notes together for the Browse Notes dashboard (cached per year & refresh)
   useEffect(() => {
     if (!isBrowseTab || isDashboard || section !== 'notes' || browseStep !== 'sources' || !online) {
+      return;
+    }
+    const cached = highlightCache.current;
+    if (cached && cached.year === prefs.year && cached.revision === revision) {
+      setHighlightNotes(cached.items);
+      setHighlightLoading(false);
       return;
     }
     const controller = new AbortController();
@@ -324,7 +331,9 @@ function LibraryContent({
     ])
       .then(([oneShotRes, handwrittenRes]) => {
         if (!active) return;
-        setHighlightNotes(mergeHighlightNotes(oneShotRes.items, handwrittenRes.items, prefs.year));
+        const merged = mergeHighlightNotes(oneShotRes.items, handwrittenRes.items, prefs.year);
+        highlightCache.current = { year: prefs.year, revision, items: merged };
+        setHighlightNotes(merged);
       })
       .catch(() => {
         if (active) setHighlightNotes([]);
@@ -868,19 +877,22 @@ function LibraryContent({
     );
   }
 
+  const defaultBrowseYear = section ? prefs.year || 'all' : 'all';
   const hasActiveFilters = Boolean(
     universalQuery.trim() ||
       search ||
       semester !== null ||
-      (browseYear && browseYear !== (prefs.year || 'all')) ||
-      (!section && selectedSource)
+      (browseYear && browseYear !== defaultBrowseYear) ||
+      (!section && selectedSource) ||
+      (showMaterialStyleFilter && notesStyle !== 'all')
   );
 
   const clearAllFilters = () => {
     clearBrowseSearch();
+    setNotesStyle('all');
     setBrowse((prev) => ({
       ...prev,
-      browseYear: section ? prefs.year || 'all' : 'all',
+      browseYear: defaultBrowseYear,
       semester: null,
       selectedSource: sectionHasEducator(section) ? prev.selectedSource : null
     }));
@@ -971,10 +983,8 @@ function LibraryContent({
     const goGlobalBrowse = () => {
       if (!trimmed) return;
       setUniversalDropdownOpen(false);
-      if (context === 'dashboard' || browseStep !== 'subjects') {
-        setTab('search');
-        setBrowse(createGlobalSearchBrowseState());
-      }
+      setTab('search');
+      setBrowse(createGlobalSearchBrowseState());
       setSearch(trimmed);
       setPage(1);
       setRevision((v) => v + 1);
@@ -1099,39 +1109,28 @@ function LibraryContent({
           )}
         </View>
 
-        {showHits && (
-          context === 'browse' ? (
-            <ScrollView
-              style={s.browseHitsScroll}
-              nestedScrollEnabled
-              keyboardShouldPersistTaps="handled"
-            >
-              <View style={s.searchHitsWrap}>
-                {hitsBody}
-                {!universalSearching && (
-                  <Action
-                    label="Show all matching subjects →"
-                    secondary
-                    theme={prefs.theme}
-                    onPress={goGlobalBrowse}
-                  />
-                )}
-              </View>
-            </ScrollView>
-          ) : (
+        {showHits && (() => {
+          const hitsList = (
             <View style={s.searchHitsWrap}>
               {hitsBody}
               {!universalSearching && (
                 <Action
-                  label="Filter by educator in Browse →"
+                  label={context === 'browse' ? 'Show all matching subjects →' : 'Filter by educator in Browse →'}
                   secondary
                   theme={prefs.theme}
                   onPress={goGlobalBrowse}
                 />
               )}
             </View>
-          )
-        )}
+          );
+          return context === 'browse' ? (
+            <ScrollView style={s.browseHitsScroll} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+              {hitsList}
+            </ScrollView>
+          ) : (
+            hitsList
+          );
+        })()}
       </>
     );
   };
@@ -1867,7 +1866,7 @@ function LibraryContent({
 
       {tab !== 'profile' && (
         <FadeSlideIn
-          transitionKey={isDashboard ? 'dashboard' : `${tab}:${browseStep}:${selectedSource || ''}:${subject?._id || ''}`}
+          transitionKey={isDashboard ? 'dashboard' : `${tab}:${section || ''}:${browseStep}:${selectedSource || ''}:${subject?._id || ''}`}
           style={{ flex: 1, display: isDashboard ? 'none' : 'flex' }}
         >
           <Animated.FlatList<Subject | Material | LocalDocument>

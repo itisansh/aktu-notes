@@ -31,7 +31,7 @@ const materialTypeFilter = (value) => {
   return parts.length === 1 ? parts[0] : { $in: parts };
 };
 
-const ONE_SHOT_TOKEN_RE = /\bone[\s_-]*shot\b/gi;
+const ONE_SHOT_TOKEN_RE = /(?:^|[\s_.:()\[\]-])one[\s_-]*shot(?=$|[\s_.:()\[\]-])/gi;
 const EXACT_ONE_SHOT_RE = /^one[\s_-]*shot$/i;
 const EXACT_HANDWRITTEN_RE = /^handwritten$/i;
 

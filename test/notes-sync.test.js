@@ -124,6 +124,16 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   assert.equal(oneShotTopFolderEntry.unit, 'ALL');
   assert.match(oneShotTopFolderEntry.title, /One Shot/i);
 
+  const oneShotFilenameEntry = buildEntry(
+    'Notes/Bitwise Learning/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/MLT_One_Shot.pdf',
+    {},
+    subjects,
+    config,
+    yearMeta
+  );
+  assert.equal(oneShotFilenameEntry.unit, 'ALL');
+  assert.match(oneShotFilenameEntry.title, /One Shot/i);
+
   // Missing or unknown educator folder in Notes/Handwritten must fail instead of defaulting to Multi Atoms
   assert.throws(
     () => buildEntry('Notes/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 1/notes.pdf', {}, subjects, config, yearMeta),

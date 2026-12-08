@@ -39,6 +39,8 @@ test('catalogueQuery and sourcesQuery validate educator source and type filters'
   assert.equal(parseCatalogueSearch('one-shot').kind, 'one-shot');
   assert.equal(parseCatalogueSearch('one-shot').textSearch, null);
   assert.equal(parseCatalogueSearch('DBMS one-shot').textSearch, 'DBMS');
+  assert.equal(parseCatalogueSearch('MLT_one-shot').kind, 'one-shot');
+  assert.equal(parseCatalogueSearch('MLT_one-shot').textSearch, 'MLT');
   assert.throws(() => catalogueQuery({ source: '   ' }, true));
   assert.throws(() => catalogueQuery({ type: 'notes,bogus' }, true));
   assert.throws(() => sourcesQuery({ unknown: 'x' }));
