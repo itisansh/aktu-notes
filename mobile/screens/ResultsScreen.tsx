@@ -114,42 +114,35 @@ export default function ResultsScreen({
     if (validationError) setValidationError('');
   }
 
-  async function openOfficialPortal(url: string = OFFICIAL_ONEVIEW_URL) {
-    if (portalOpening) return;
+  async function openPortalUrl(url: string = OFFICIAL_ONEVIEW_URL, external = false) {
     if (!online) {
       setPortalError('Connect to the internet to open the AKTU Result Portal.');
       return;
     }
     setPortalError('');
-    setPortalOpening(true);
-    try {
-      await WebBrowser.openBrowserAsync(url, {
-        showTitle: true,
-        enableDefaultShareMenuItem: true,
-        toolbarColor: palette.panel,
-        secondaryToolbarColor: palette.ink
-      });
-    } catch {
+    if (!external) {
+      if (portalOpening) return;
+      setPortalOpening(true);
       try {
-        await Linking.openURL(url);
+        await WebBrowser.openBrowserAsync(url, {
+          showTitle: true,
+          enableDefaultShareMenuItem: true,
+          toolbarColor: palette.panel,
+          secondaryToolbarColor: palette.ink
+        });
+        return;
       } catch {
-        setPortalError('Could not open the AKTU portal on this device.');
+        // Fall back to external browser if Chrome Custom Tabs / WebBrowser fails.
+      } finally {
+        setPortalOpening(false);
       }
-    } finally {
-      setPortalOpening(false);
     }
-  }
-
-  async function openExternalPortal(url: string = OFFICIAL_ONEVIEW_URL) {
-    if (!online) {
-      setPortalError('Connect to the internet to open the AKTU Result Portal.');
-      return;
-    }
-    setPortalError('');
     try {
       await Linking.openURL(url);
     } catch {
-      setPortalError('Could not launch an external browser on this device.');
+      setPortalError(
+        external ? 'Could not launch an external browser on this device.' : 'Could not open the AKTU portal on this device.'
+      );
     }
   }
 
@@ -224,7 +217,7 @@ export default function ResultsScreen({
     try {
       const outcome = await downloadResultPdf(result.rollNo, controller.signal);
       if (outcome.kind === 'direct') {
-        await openOfficialPortal(outcome.directUrl);
+        await openPortalUrl(outcome.directUrl);
         return;
       }
 
@@ -342,7 +335,7 @@ export default function ResultsScreen({
                   label="Check Official"
                   secondary
                   theme={theme}
-                  onPress={() => void openOfficialPortal(OFFICIAL_ONEVIEW_URL)}
+                  onPress={() => void openPortalUrl(OFFICIAL_ONEVIEW_URL)}
                 />
               </View>
             </View>
@@ -473,7 +466,7 @@ export default function ResultsScreen({
               and captcha directly on AKTU&apos;s site.
             </Text>
 
-            {rollInput ? (
+            {noDobMode !== 'live' && rollInput ? (
               <View style={[s.rollPill, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
                 <Text style={[s.rollLabel, { color: palette.faint }]}>SAVED ROLL NUMBER</Text>
                 <Text selectable style={[s.rollValue, { color: palette.text }]}>
@@ -486,7 +479,7 @@ export default function ResultsScreen({
               label={portalOpening ? 'Opening AKTU Portal…' : 'Open AKTU Result Portal'}
               theme={theme}
               disabled={portalOpening}
-              onPress={() => void openOfficialPortal(OFFICIAL_ONEVIEW_URL)}
+              onPress={() => void openPortalUrl(OFFICIAL_ONEVIEW_URL)}
             />
 
             <View style={s.row}>
@@ -496,7 +489,7 @@ export default function ResultsScreen({
                   secondary
                   theme={theme}
                   disabled={portalOpening}
-                  onPress={() => void openOfficialPortal(OFFICIAL_ERP_URL)}
+                  onPress={() => void openPortalUrl(OFFICIAL_ERP_URL)}
                 />
               </View>
               <View style={s.half}>
@@ -504,7 +497,7 @@ export default function ResultsScreen({
                   label="Open in Browser"
                   secondary
                   theme={theme}
-                  onPress={() => void openExternalPortal(OFFICIAL_ONEVIEW_URL)}
+                  onPress={() => void openPortalUrl(OFFICIAL_ONEVIEW_URL, true)}
                 />
               </View>
             </View>
@@ -534,7 +527,7 @@ export default function ResultsScreen({
         onShare={() => void handleSharePdf()}
         onCheckOfficial={() => {
           setPdfModalOpen(false);
-          void openOfficialPortal(OFFICIAL_ONEVIEW_URL);
+          void openPortalUrl(OFFICIAL_ONEVIEW_URL);
         }}
       />
     </SafeAreaView>

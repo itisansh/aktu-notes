@@ -8,6 +8,13 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OTP_PATTERN = /^\d{6}$/;
 
 /**
+ * Checks whether an email address matches basic user@domain syntax.
+ */
+export function isValidEmail(email: string): boolean {
+  return EMAIL_PATTERN.test(email.trim());
+}
+
+/**
  * Returns whole seconds remaining until a resend cooldown expires.
  */
 export function remainingCooldownSeconds(untilMs: number | null | undefined, nowMs = Date.now()): number {
@@ -41,7 +48,7 @@ export function validateAuthForm(input: {
   if (mode === 'signup' && !name.trim()) {
     return 'Enter your full name.';
   }
-  if ((mode !== 'reset' || !token) && !EMAIL_PATTERN.test(email.trim())) {
+  if ((mode !== 'reset' || !token) && !isValidEmail(email)) {
     return 'Enter a valid email address.';
   }
   if ((mode === 'verify' || (mode === 'reset' && !token)) && !OTP_PATTERN.test(otp.trim())) {

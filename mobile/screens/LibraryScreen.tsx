@@ -204,6 +204,7 @@ function LibraryContent({
   const { section, step: browseStep, selectedSource, browseYear, semester, subject } = browse;
   const isBrowseTab = tab === 'home' || tab === 'search';
   const materialsView = browseStep === 'materials' && !!subject;
+  const showEducatorFilter = !section || sectionHasEducator(section);
   const isDashboard = tab === 'home' && !section && !subject && !search;
   const readerOwner = owner || GUEST_ACCOUNT_ID;
   const scope = `${browseStep}:${section || 'all'}:${selectedSource || 'all'}:${subject?._id || 'subjects'}:${browseYear || 'none'}:${semester ?? 'all'}:${search}:${page}`;
@@ -1235,9 +1236,9 @@ function LibraryContent({
                 />
               )}
 
-              {(!subject || sectionHasEducator(section) || !section) && (
+              {(!subject || showEducatorFilter) && (
                 <View style={s.filterGrid}>
-                  {(sectionHasEducator(section) || !section) && (
+                  {showEducatorFilter && (
                     <DropdownField
                       compact
                       label="Educator"

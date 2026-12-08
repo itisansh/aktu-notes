@@ -24,6 +24,7 @@ import ProjectInfo from './components/ProjectInfo';
 import { BrandMark } from './components/BrandMark';
 import {
   formatCooldown,
+  isValidEmail,
   loadAuthProviders,
   remainingCooldownSeconds,
   RESEND_COOLDOWN_SECONDS,
@@ -260,7 +261,17 @@ function AccountApp({
     }
   }, [link]);
 
-  const startResendCooldown = () => {
+  const beginOtpStep = (nextMode: 'verify' | 'reset', returnMode?: 'login' | 'signup') => {
+    setOtp('');
+    if (nextMode === 'reset') setToken('');
+    if (returnMode) setVerifyReturnMode(returnMode);
+    setMode(nextMode);
+    const now = Date.now();
+    setNowMs(now);
+    setResendUntilMs(now + RESEND_COOLDOWN_SECONDS * 1000);
+  };
+
+  const resetResendCooldown = () => {
     const now = Date.now();
     setNowMs(now);
     setResendUntilMs(now + RESEND_COOLDOWN_SECONDS * 1000);
@@ -313,9 +324,10 @@ function AccountApp({
       setMessage(validationError);
       return;
     }
+    const cleanEmail = email.trim();
     if (mode === 'login') {
       void run(async () => {
-        const result = await authClient.signIn.email({ email: email.trim(), password });
+        const result = await authClient.signIn.email({ email: cleanEmail, password });
         if (!result.error) {
           setLocallySignedOut(false);
         } else if (
@@ -323,10 +335,7 @@ function AccountApp({
           result.error.code === 'EMAIL_NOT_VERIFIED' ||
           /verify/i.test(result.error.message || '')
         ) {
-          setOtp('');
-          setVerifyReturnMode('login');
-          setMode('verify');
-          startResendCooldown();
+          beginOtpStep('verify', 'login');
           return { error: { message: 'Email not verified yet. Enter the 6-digit code sent to your inbox.' } };
         }
         return result;
@@ -335,22 +344,17 @@ function AccountApp({
       void run(async () => {
         const result = await authClient.signUp.email({
           name: name.trim(),
-          email: email.trim(),
+          email: cleanEmail,
           password,
           callbackURL: 'aktunotes://verified'
         });
-        if (!result.error) {
-          setOtp('');
-          setVerifyReturnMode('signup');
-          setMode('verify');
-          startResendCooldown();
-        }
+        if (!result.error) beginOtpStep('verify', 'signup');
         return result;
-      }, `We sent a 6-digit verification code to ${email.trim()}.`);
+      }, `We sent a 6-digit verification code to ${cleanEmail}.`);
     } else if (mode === 'verify') {
       void run(async () => {
         const result = await authClient.emailOtp.verifyEmail({
-          email: email.trim(),
+          email: cleanEmail,
           otp: otp.trim()
         });
         if (!result.error) {
@@ -367,21 +371,16 @@ function AccountApp({
       }, 'Email verified. You are signed in.');
     } else if (mode === 'forgot') {
       void run(async () => {
-        const result = await authClient.emailOtp.requestPasswordReset({ email: email.trim() });
-        if (!result.error) {
-          setToken('');
-          setOtp('');
-          setMode('reset');
-          startResendCooldown();
-        }
+        const result = await authClient.emailOtp.requestPasswordReset({ email: cleanEmail });
+        if (!result.error) beginOtpStep('reset');
         return result;
-      }, `If this account exists, a 6-digit reset code was sent to ${email.trim()}.`);
+      }, `If this account exists, a 6-digit reset code was sent to ${cleanEmail}.`);
     } else if (mode === 'reset') {
       void run(async () => {
         const result = token
           ? await authClient.resetPassword({ newPassword: password, token })
           : await authClient.emailOtp.resetPassword({
-              email: email.trim(),
+              email: cleanEmail,
               otp: otp.trim(),
               password
             });
@@ -399,41 +398,27 @@ function AccountApp({
 
   function handleResendCode() {
     if (busy || resendLeft > 0) return;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (mode !== 'verify' && !(mode === 'reset' && !token)) return;
+    const cleanEmail = email.trim();
+    if (!isValidEmail(cleanEmail)) {
       setMessageTone('error');
       setMessage('Enter a valid email first.');
       return;
     }
-    if (mode === 'verify') {
-      void run(
-        async () => {
-          const result = await authClient.emailOtp.sendVerificationOtp({
-            email: email.trim(),
-            type: 'email-verification'
-          });
-          if (!result.error) {
-            setOtp('');
-            startResendCooldown();
-          }
-          return result;
-        },
-        `Sent a new 6-digit verification code to ${email.trim()}.`
-      );
-      return;
-    }
-    if (mode === 'reset' && !token) {
-      void run(
-        async () => {
-          const result = await authClient.emailOtp.requestPasswordReset({ email: email.trim() });
-          if (!result.error) {
-            setOtp('');
-            startResendCooldown();
-          }
-          return result;
-        },
-        `Sent a new 6-digit reset code to ${email.trim()}.`
-      );
-    }
+    const isVerify = mode === 'verify';
+    void run(
+      async () => {
+        const result = isVerify
+          ? await authClient.emailOtp.sendVerificationOtp({ email: cleanEmail, type: 'email-verification' })
+          : await authClient.emailOtp.requestPasswordReset({ email: cleanEmail });
+        if (!result.error) {
+          setOtp('');
+          resetResendCooldown();
+        }
+        return result;
+      },
+      `Sent a new 6-digit ${isVerify ? 'verification' : 'reset'} code to ${cleanEmail}.`
+    );
   }
 
   const signedIn = !locallySignedOut && !!session && !sessionExpired && expiresAtMs > Date.now();
@@ -504,7 +489,14 @@ function AccountApp({
         }}
       />
 
-      <Modal visible={authOpen} transparent animationType="slide" onRequestClose={() => setAuthOpen(false)}>
+      <Modal
+        visible={authOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          if (!busy) setAuthOpen(false);
+        }}
+      >
         <KeyboardAvoidingView
           style={[s.overlay, { backgroundColor: palette.overlay }]}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -512,6 +504,7 @@ function AccountApp({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Dismiss sign in sheet"
+            disabled={busy}
             style={StyleSheet.absoluteFillObject}
             onPress={() => setAuthOpen(false)}
           />
@@ -564,12 +557,14 @@ function AccountApp({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Close"
+                  disabled={busy}
                   hitSlop={8}
                   onPress={() => setAuthOpen(false)}
                   style={({ pressed }) => [
                     s.closeIconBtn,
                     { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-                    pressed && { opacity: 0.75 }
+                    pressed && !busy && { opacity: 0.75 },
+                    busy && { opacity: 0.45 }
                   ]}
                 >
                   <Text style={[s.closeIconText, { color: palette.muted }]}>✕</Text>
@@ -636,7 +631,7 @@ function AccountApp({
                 </>
               )}
 
-              {(mode === 'login' || mode === 'signup' || mode === 'forgot' || (mode === 'reset' && !token)) && (
+              {(mode === 'login' || mode === 'signup' || mode === 'forgot') && (
                 <>
                   <Text style={[s.label, { color: palette.faint }]}>EMAIL</Text>
                   <TextInput

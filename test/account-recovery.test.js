@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   formatCooldown,
+  isValidEmail,
   loadAuthProviders,
   remainingCooldownSeconds,
   RESEND_COOLDOWN_SECONDS,
@@ -30,6 +31,8 @@ test('signout attempts revocation despite cleanup failure and reports partial fa
 });
 
 test('resend cooldown helpers enforce multi-minute delay and format MM:SS cleanly', () => {
+  assert.equal(isValidEmail('student@aktu.ac.in'), true);
+  assert.equal(isValidEmail('invalid-email'), false);
   assert.equal(RESEND_COOLDOWN_SECONDS, 120);
   assert.equal(remainingCooldownSeconds(null, 1000), 0);
   assert.equal(remainingCooldownSeconds(1000, 1000), 0);
