@@ -34,7 +34,7 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   // Windows path sanitization removes '/' and forbidden Windows chars
   assert.equal(sanitizeFolderSegment('Internship Assessment / Mini Project'), 'Internship Assessment - Mini Project');
 
-  const starterFolders = buildStarterFolders(subjects, { defaultSource: 'Multi Atoms' });
+  const starterFolders = buildStarterFolders(subjects, { educators: ['Multi Atoms', 'Core Concepts', 'Bitwise Learning'] });
   assert.ok(starterFolders.some((f) => f.includes('1st Year/Sem 1/Quantum Physics and Applications (AAS101E)/Unit 1')));
   assert.ok(starterFolders.some((f) => f.includes('2nd Year/Sem 3/Data Structure (BCS301)/Unit 1')));
   assert.ok(starterFolders.some((f) => f.includes('3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 1')));
@@ -61,7 +61,12 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   );
 
   // Syllabus year version takes precedence over filename session
-  const config = { defaultBranches: ['CSE'], defaultSyllabusVersion: '2024-25', defaultStatus: 'published' };
+  const config = {
+    educators: ['Multi Atoms', 'Core Concepts', 'Bitwise Learning'],
+    defaultBranches: ['CSE'],
+    defaultSyllabusVersion: '2024-25',
+    defaultStatus: 'published'
+  };
   const sylEntry = buildEntry('Syllabus/1st Year/AKTU_2024-25_Syllabus.pdf', {}, subjects, config, yearMeta);
   assert.equal(sylEntry.subject.code, 'SYLLABUS-Y1');
   assert.equal(sylEntry.subject.syllabusVersion, '2026-27');
@@ -92,6 +97,16 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   assert.equal(handwrittenEntry.source, 'Core Concepts');
   assert.equal(handwrittenEntry.subject.code, 'BCS501');
   assert.equal(handwrittenEntry.unit, '1');
+
+  // Missing or unknown educator folder in Notes/Handwritten must fail instead of defaulting to Multi Atoms
+  assert.throws(
+    () => buildEntry('Notes/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 1/notes.pdf', {}, subjects, config, yearMeta),
+    /Expected educator folder/
+  );
+  assert.throws(
+    () => buildEntry('Handwritten/Unknown Educator/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 1/notes.pdf', {}, subjects, config, yearMeta),
+    /Expected educator folder/
+  );
 
   const conn = mongoose.createConnection();
   const validated = await importMaterials(conn, [noteEntry], { env: { UPLOAD_DIR: dir }, dryRun: true });
