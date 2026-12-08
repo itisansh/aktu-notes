@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Pdf from 'react-native-pdf';
 import type { PdfRef } from 'react-native-pdf';
 import Action from '../components/Action';
-import PdfErrorBoundary from '../components/PdfErrorBoundary';
+import FallbackErrorBoundary from '../components/FallbackErrorBoundary';
 import { BackIcon, BookmarkIcon, DownloadedIcon, DownloadIcon } from '../components/StudyArtwork';
 import { Text } from '../components/Typography';
 import { downloads } from '../services/downloads';
@@ -338,7 +338,7 @@ export default function ReaderScreen({
         ) : pdfFailed ? (
           fallbackView
         ) : (
-          <PdfErrorBoundary fallback={fallbackView}>
+          <FallbackErrorBoundary fallback={fallbackView}>
             <Pdf
               ref={pdf}
               source={source}
@@ -376,7 +376,7 @@ export default function ReaderScreen({
               }}
               style={[s.pdf, { backgroundColor: palette.panel }]}
             />
-          </PdfErrorBoundary>
+          </FallbackErrorBoundary>
         )}
 
         {showControls && !!notice && (

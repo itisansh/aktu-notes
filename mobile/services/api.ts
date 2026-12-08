@@ -1,5 +1,5 @@
 import { apiURL, authClient } from '../auth-client';
-import { fetchWithTimeout } from './fetch-with-timeout';
+import { fetchWithTimeout, readJsonSafe } from './fetch-with-timeout';
 import type {
   CataloguePage,
   Material,
@@ -80,10 +80,7 @@ async function apiRequest<T>(
     { signal }
   );
   if (!response.ok) {
-    let body: { error?: string; underConstruction?: boolean } | null = null;
-    try {
-      body = (await response.json()) as { error?: string; underConstruction?: boolean };
-    } catch {}
+    const body = await readJsonSafe<{ error?: string; underConstruction?: boolean }>(response);
     const message =
       response.status === 401
         ? 'Please sign in again.'

@@ -2,9 +2,10 @@ import React, { Component } from 'react';
 import type { ReactNode } from 'react';
 
 /**
- * Catches native/JS errors inside PDF viewer subtrees and renders the provided fallback UI.
+ * Catches native or render errors inside embedded viewer subtrees (PDF, WebView)
+ * and renders the caller-provided fallback UI instead of crashing the app.
  */
-export default class PdfErrorBoundary extends Component<
+export default class FallbackErrorBoundary extends Component<
   { fallback: ReactNode; children: ReactNode },
   { hasError: boolean }
 > {

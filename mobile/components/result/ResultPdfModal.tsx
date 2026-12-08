@@ -3,7 +3,7 @@ import { Modal, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Pdf from 'react-native-pdf';
 import Action from '../Action';
-import PdfErrorBoundary from '../PdfErrorBoundary';
+import FallbackErrorBoundary from '../FallbackErrorBoundary';
 import { Text } from '../Typography';
 import { buildResultPdfFilename, formatTempPdfExpiryBanner } from '../../services/result-pdf-helpers';
 import { getTheme } from '../../services/theme';
@@ -99,7 +99,7 @@ export default function ResultPdfModal({
           {!source || pdfFailed ? (
             fallbackView
           ) : (
-            <PdfErrorBoundary key={source.uri} fallback={fallbackView}>
+            <FallbackErrorBoundary key={source.uri} fallback={fallbackView}>
               <Pdf
                 source={source}
                 horizontal={false}
@@ -122,7 +122,7 @@ export default function ResultPdfModal({
                 }}
                 style={[s.pdf, { backgroundColor: palette.panel }]}
               />
-            </PdfErrorBoundary>
+            </FallbackErrorBoundary>
           )}
         </View>
 

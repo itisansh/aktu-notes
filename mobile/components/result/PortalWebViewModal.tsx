@@ -1,6 +1,5 @@
-import React, { Component, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, TurboModuleRegistry, View } from 'react-native';
-import type { ReactNode } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type WebViewType from 'react-native-webview';
 import type {
@@ -9,6 +8,7 @@ import type {
   WebViewNavigation
 } from 'react-native-webview/lib/WebViewTypes';
 import Action from '../Action';
+import FallbackErrorBoundary from '../FallbackErrorBoundary';
 import { Text } from '../Typography';
 import { OFFICIAL_ERP_URL, OFFICIAL_ONEVIEW_URL } from '../../services/result-api-helpers';
 import { ROLL_NO_REGEX } from '../../services/result-calc';
@@ -48,22 +48,6 @@ function getNativeWebViewComponent(): typeof WebViewType | null {
   } catch {
     cachedWebView = null;
     return null;
-  }
-}
-
-class PortalErrorBoundary extends Component<
-  { fallback: ReactNode; children: ReactNode },
-  { hasError: boolean }
-> {
-  state = { hasError: false };
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  render() {
-    if (this.state.hasError) return this.props.fallback;
-    return this.props.children;
   }
 }
 
@@ -248,7 +232,7 @@ export default function PortalWebViewModal({
           {!WebViewComponent || loadError ? (
             recoveryView
           ) : (
-            <PortalErrorBoundary key={`${activeUrl}:${reloadKey}`} fallback={recoveryView}>
+            <FallbackErrorBoundary key={`${activeUrl}:${reloadKey}`} fallback={recoveryView}>
               <WebViewComponent
                 ref={webViewRef}
                 key={`${activeUrl}:${reloadKey}`}
@@ -310,7 +294,7 @@ export default function PortalWebViewModal({
                   <Text style={[s.loadingText, { color: palette.muted }]}>Loading AKTU portal…</Text>
                 </View>
               ) : null}
-            </PortalErrorBoundary>
+            </FallbackErrorBoundary>
           )}
         </View>
 

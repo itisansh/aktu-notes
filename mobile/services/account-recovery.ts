@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from './fetch-with-timeout.ts';
+import { fetchWithTimeout, readJsonSafe } from './fetch-with-timeout.ts';
 
 export type AuthMode = 'login' | 'signup' | 'verify' | 'forgot' | 'reset';
 
@@ -79,7 +79,7 @@ export async function loadAuthProviders(
     { signal, fetcher, timeoutMessage: 'Authentication configuration timed out.' }
   );
   if (!response.ok) throw new Error('Authentication configuration unavailable.');
-  const value = await response.json();
+  const value = await readJsonSafe<{ email?: unknown; google?: unknown }>(response);
   if (typeof value?.email !== 'boolean' || typeof value?.google !== 'boolean') {
     throw new Error('Invalid authentication configuration.');
   }

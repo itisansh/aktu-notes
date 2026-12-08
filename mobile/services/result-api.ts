@@ -1,5 +1,5 @@
 import { apiEndpoint } from './api';
-import { fetchWithTimeout } from './fetch-with-timeout';
+import { fetchWithTimeout, readJsonSafe } from './fetch-with-timeout';
 import {
   getNoDobMode,
   OFFICIAL_ERP_URL,
@@ -18,26 +18,13 @@ export type { NoDobAvailabilityMode };
 const HEALTH_TIMEOUT_MS = 10000;
 const LOOKUP_TIMEOUT_MS = 20000;
 
-async function readErrorBody(response: Response): Promise<RawResultErrorBody | null> {
-  try {
-    return (await response.json()) as RawResultErrorBody;
-  } catch {
-    return null;
-  }
-}
-
 async function readValidatedJson<T>(
   response: Response,
   validate: (raw: unknown) => T | null,
   errorCode: string,
   errorMessage: string
 ): Promise<T> {
-  let raw: unknown;
-  try {
-    raw = await response.json();
-  } catch {
-    throw new ResultApiError(502, errorCode, errorMessage);
-  }
+  const raw = await readJsonSafe<unknown>(response);
   const validated = validate(raw);
   if (!validated) {
     throw new ResultApiError(502, errorCode, errorMessage);
@@ -56,7 +43,11 @@ export async function fetchResultHealth(signal?: AbortSignal): Promise<ResultHea
     { signal }
   );
   if (!response.ok) {
-    throw parseResultApiError(response.status, await readErrorBody(response), 'Could not check result service status.');
+    throw parseResultApiError(
+      response.status,
+      await readJsonSafe<RawResultErrorBody>(response),
+      'Could not check result service status.'
+    );
   }
   return readValidatedJson(
     response,
@@ -88,7 +79,7 @@ export async function fetchResultNoDob(rollNo: string, signal?: AbortSignal): Pr
   if (!response.ok) {
     throw parseResultApiError(
       response.status,
-      await readErrorBody(response),
+      await readJsonSafe<RawResultErrorBody>(response),
       'Instant result summary is unavailable right now. Open AKTU Result Portal.'
     );
   }

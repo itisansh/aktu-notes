@@ -37,3 +37,14 @@ export async function fetchWithTimeout(
     signal?.removeEventListener('abort', abort);
   }
 }
+
+/**
+ * Reads and parses JSON from a Response, returning null if the body is empty or non-JSON.
+ */
+export async function readJsonSafe<T = unknown>(response: Response): Promise<T | null> {
+  try {
+    return (await response.json()) as T;
+  } catch {
+    return null;
+  }
+}

@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from './fetch-with-timeout.ts';
+import { fetchWithTimeout, readJsonSafe } from './fetch-with-timeout.ts';
 
 const SEMVER_RE = /^\d+\.\d+\.\d+$/;
 
@@ -68,7 +68,8 @@ export async function fetchAppUpdate(
     { signal, fetcher, timeoutMessage: 'App update check timed out.' }
   );
   if (!response.ok) return { status: 'up-to-date' };
-  const data = await response.json();
+  const data = await readJsonSafe<Record<string, unknown>>(response);
+  if (!data) return { status: 'up-to-date' };
   const latestVersion = typeof data?.latestVersion === 'string' && parseSemver(data.latestVersion) ? data.latestVersion.trim() : null;
   const apkUrl = validApkDownloadUrl(data?.apkUrl);
   if (!latestVersion || !apkUrl) return { status: 'up-to-date' };
