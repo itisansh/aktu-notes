@@ -118,14 +118,28 @@ function formatUnitLabel(
 }
 
 /**
+ * Returns whether a material's title marks it as a One Shot note.
+ */
+export function isOneShotMaterial(material: Pick<Material, 'title'>): boolean {
+  return /(?:^|[\s_.:()\[\]-])one[\s_-]*shot(?=$|[\s_.:()\[\]-])/i.test(String(material.title || ''));
+}
+
+/**
+ * Returns whether a material is a Handwritten note (by type or title).
+ */
+export function isHandwrittenMaterial(material: Pick<Material, 'title' | 'type'>): boolean {
+  return (
+    material.type === 'handwritten' ||
+    /(?:^|[\s_.:()\[\]-])handwritten(?=$|[\s_.:()\[\]-])/i.test(String(material.title || ''))
+  );
+}
+
+/**
  * Returns the special study-note style tag when the material is a One Shot or Handwritten note.
  */
 export function formatNoteStyleTag(material: Pick<Material, 'title' | 'type'>): string {
-  const title = String(material.title || '');
-  const isOneShot = /(?:^|[\s_.:()\[\]-])one[\s_-]*shot(?=$|[\s_.:()\[\]-])/i.test(title);
-  const isHandwritten =
-    material.type === 'handwritten' ||
-    /(?:^|[\s_.:()\[\]-])handwritten(?=$|[\s_.:()\[\]-])/i.test(title);
+  const isOneShot = isOneShotMaterial(material);
+  const isHandwritten = isHandwrittenMaterial(material);
 
   if (isHandwritten && isOneShot) return 'Handwritten · One Shot';
   if (isOneShot) return 'One Shot';

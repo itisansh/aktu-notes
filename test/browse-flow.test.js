@@ -1,14 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  combineSourceSummaries,
   createGlobalSearchBrowseState,
   createInitialBrowseState,
   enterBrowseSection,
+  filterNotesByStyle,
   mergeEducatorSources,
+  mergeHighlightNotes,
+  mergeSubjectLists,
+  mergeUniqueMaterials,
   selectBrowseYear,
   selectEducatorSource,
   stepBackBrowseFlow
 } from '../mobile/services/browse-flow.ts';
+import { isHandwrittenMaterial, isOneShotMaterial } from '../mobile/services/material-labels.ts';
 
 const sampleSubject = {
   _id: '507f1f77bcf86cd799439011',
@@ -149,4 +155,125 @@ test('handwritten section lists Multi Atoms, Core Concepts, and Bitwise Learning
   const afterYear = selectBrowseYear(afterEducator, '3');
   assert.equal(afterYear.step, 'subjects');
   assert.equal(afterYear.browseYear, '3');
+});
+
+test('combineSourceSummaries, mergeSubjectLists, filterNotesByStyle, and mergeHighlightNotes unify One Shot and Handwritten notes', () => {
+  const combined = combineSourceSummaries(
+    [
+      {
+        source: 'Multi Atoms',
+        materialCount: 5,
+        subjectCount: 2,
+        years: {
+          1: { materials: 0, subjects: 0 },
+          2: { materials: 2, subjects: 1 },
+          3: { materials: 3, subjects: 1 },
+          4: { materials: 0, subjects: 0 }
+        }
+      }
+    ],
+    [
+      {
+        source: 'Multi Atoms',
+        materialCount: 3,
+        subjectCount: 2,
+        years: {
+          1: { materials: 0, subjects: 0 },
+          2: { materials: 0, subjects: 0 },
+          3: { materials: 3, subjects: 2 },
+          4: { materials: 0, subjects: 0 }
+        }
+      },
+      {
+        source: 'Core Concepts',
+        materialCount: 2,
+        subjectCount: 1,
+        years: {
+          1: { materials: 2, subjects: 1 },
+          2: { materials: 0, subjects: 0 },
+          3: { materials: 0, subjects: 0 },
+          4: { materials: 0, subjects: 0 }
+        }
+      }
+    ]
+  );
+
+  assert.deepEqual(
+    combined.map((item) => [item.source, item.materialCount, item.subjectCount, item.years[3]]),
+    [
+      ['Multi Atoms', 8, 2, { materials: 6, subjects: 2 }],
+      ['Core Concepts', 2, 1, { materials: 0, subjects: 0 }]
+    ]
+  );
+
+  const mergedSubjects = mergeSubjectLists(
+    [{ ...sampleSubject, materialCount: 2 }],
+    [
+      { ...sampleSubject, materialCount: 1 },
+      { ...sampleSubject, _id: '507f1f77bcf86cd799439012', name: 'Compiler Design', code: 'BCS602', semester: 6, materialCount: 3 }
+    ]
+  );
+  assert.deepEqual(
+    mergedSubjects.map((s) => [s.code, s.materialCount]),
+    [
+      ['MLT', 3],
+      ['BCS602', 3]
+    ]
+  );
+
+  const unitNote = {
+    _id: 'm1',
+    title: 'MLT Unit 1 Notes',
+    subjectId: sampleSubject._id,
+    source: 'Bitwise Learning',
+    type: 'notes',
+    branches: ['CSE'],
+    semester: 5,
+    syllabusVersion: '2024-25'
+  };
+  const oneShotNote = {
+    _id: 'm2',
+    title: 'MLT One Shot Complete Notes',
+    subjectId: sampleSubject._id,
+    source: 'Bitwise Learning',
+    type: 'notes',
+    branches: ['CSE'],
+    semester: 5,
+    syllabusVersion: '2024-25'
+  };
+  const handwrittenNote = {
+    _id: 'm3',
+    title: 'DBMS Unit 2 Handwritten',
+    subjectId: sampleSubject._id,
+    source: 'Multi Atoms',
+    type: 'handwritten',
+    branches: ['CSE'],
+    semester: 3,
+    syllabusVersion: '2023-24'
+  };
+  const bothStyleNote = {
+    _id: 'm4',
+    title: 'Compiler Design One Shot Revision',
+    subjectId: '507f1f77bcf86cd799439012',
+    source: 'Core Concepts',
+    type: 'handwritten',
+    branches: ['CSE'],
+    semester: 6,
+    syllabusVersion: '2024-25'
+  };
+
+  assert.equal(isOneShotMaterial(oneShotNote), true);
+  assert.equal(isOneShotMaterial(unitNote), false);
+  assert.equal(isHandwrittenMaterial(handwrittenNote), true);
+  assert.equal(isHandwrittenMaterial(bothStyleNote), true);
+
+  const allMaterials = mergeUniqueMaterials([unitNote, oneShotNote], [oneShotNote, handwrittenNote, bothStyleNote]);
+  assert.deepEqual(allMaterials.map((m) => m._id), ['m1', 'm2', 'm3', 'm4']);
+  assert.deepEqual(filterNotesByStyle(allMaterials, 'unit').map((m) => m._id), ['m1']);
+  assert.deepEqual(filterNotesByStyle(allMaterials, 'one-shot').map((m) => m._id), ['m2', 'm4']);
+  assert.deepEqual(filterNotesByStyle(allMaterials, 'handwritten').map((m) => m._id), ['m3', 'm4']);
+
+  // mergeHighlightNotes filters false positives (like unitNote), dedups, and puts preferred year (3 -> Sem 5,6) first
+  const highlights = mergeHighlightNotes([unitNote, oneShotNote], [handwrittenNote, bothStyleNote], '3');
+  assert.deepEqual(highlights.map((m) => m._id), ['m2', 'm4', 'm3']);
 });

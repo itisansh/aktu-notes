@@ -1,8 +1,10 @@
+import { isHandwrittenMaterial, isOneShotMaterial } from './material-labels.ts';
 import type { AcademicYear } from './theme';
-import type { SourceSummary, Subject } from './types';
+import type { Material, SourceSummary, Subject } from './types';
 
 export type MaterialSection = 'notes' | 'handwritten' | 'pyq' | 'syllabus';
 export type BrowseStep = 'sources' | 'years' | 'subjects' | 'materials';
+export type NotesStyleFilter = 'all' | 'unit' | 'one-shot' | 'handwritten';
 
 export type EducatorPreset = {
   source: string;
@@ -87,6 +89,127 @@ export function mergeEducatorSources(
   }
 
   return result;
+}
+
+const YEAR_KEYS: AcademicYear[] = ['1', '2', '3', '4'];
+
+/**
+ * Combines educator source summaries across Notes and Handwritten sections so Browse -> Notes
+ * surfaces typed, one-shot, and handwritten note counts together per educator.
+ */
+export function combineSourceSummaries(
+  primary: SourceSummary[],
+  secondary: SourceSummary[]
+): SourceSummary[] {
+  const merged = new Map<string, SourceSummary>();
+
+  for (const item of [...primary, ...secondary]) {
+    const key = item.source.toLowerCase();
+    const existing = merged.get(key);
+    if (!existing) {
+      const years = EMPTY_YEARS();
+      for (const yr of YEAR_KEYS) {
+        years[yr] = {
+          materials: item.years[yr]?.materials ?? 0,
+          subjects: item.years[yr]?.subjects ?? 0
+        };
+      }
+      merged.set(key, {
+        source: item.source,
+        materialCount: item.materialCount,
+        subjectCount: item.subjectCount,
+        years
+      });
+      continue;
+    }
+
+    existing.materialCount += item.materialCount;
+    existing.subjectCount = Math.max(existing.subjectCount, item.subjectCount);
+    for (const yr of YEAR_KEYS) {
+      const next = item.years[yr];
+      if (!next) continue;
+      existing.years[yr] = {
+        materials: existing.years[yr].materials + next.materials,
+        subjects: Math.max(existing.years[yr].subjects, next.subjects)
+      };
+    }
+  }
+
+  return Array.from(merged.values()).sort(
+    (a, b) => b.materialCount - a.materialCount || a.source.localeCompare(b.source)
+  );
+}
+
+/**
+ * Deduplicates and merges subject lists from parallel catalogue queries, summing material counts.
+ */
+export function mergeSubjectLists(primary: Subject[], secondary: Subject[]): Subject[] {
+  const byId = new Map<string, Subject>();
+  for (const item of [...primary, ...secondary]) {
+    const existing = byId.get(item._id);
+    if (!existing) {
+      byId.set(item._id, { ...item });
+      continue;
+    }
+    const count = (existing.materialCount ?? 0) + (item.materialCount ?? 0);
+    byId.set(item._id, {
+      ...existing,
+      materialCount: existing.materialCount !== undefined || item.materialCount !== undefined ? count : undefined
+    });
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => a.semester - b.semester || a.name.localeCompare(b.name)
+  );
+}
+
+/**
+ * Deduplicates materials by _id while preserving source order.
+ */
+export function mergeUniqueMaterials(primary: Material[], secondary: Material[]): Material[] {
+  const seen = new Set<string>();
+  const out: Material[] = [];
+  for (const item of [...primary, ...secondary]) {
+    if (seen.has(item._id)) continue;
+    seen.add(item._id);
+    out.push(item);
+  }
+  return out;
+}
+
+/**
+ * Filters study materials by note style (all, regular unit notes, one-shot, or handwritten).
+ */
+export function filterNotesByStyle(items: Material[], style: NotesStyleFilter): Material[] {
+  if (style === 'all') return items;
+  if (style === 'one-shot') return items.filter((item) => isOneShotMaterial(item));
+  if (style === 'handwritten') return items.filter((item) => isHandwrittenMaterial(item));
+  return items.filter((item) => !isOneShotMaterial(item) && !isHandwrittenMaterial(item));
+}
+
+/**
+ * Combines One Shot and Handwritten materials for the Browse Notes dashboard,
+ * prioritizing materials matching the user's preferred academic year.
+ */
+export function mergeHighlightNotes(
+  oneShotItems: Material[],
+  handwrittenItems: Material[],
+  preferredYear: AcademicYear | '' = ''
+): Material[] {
+  const merged = mergeUniqueMaterials(
+    oneShotItems.filter((item) => isOneShotMaterial(item)),
+    handwrittenItems.filter((item) => isHandwrittenMaterial(item))
+  );
+  const yearNum = preferredYear ? Number(preferredYear) : null;
+  const preferredSemA = yearNum ? yearNum * 2 - 1 : -1;
+  const preferredSemB = yearNum ? yearNum * 2 : -1;
+
+  return merged.sort((a, b) => {
+    const aPref = a.semester === preferredSemA || a.semester === preferredSemB ? 0 : 1;
+    const bPref = b.semester === preferredSemA || b.semester === preferredSemB ? 0 : 1;
+    if (aPref !== bPref) return aPref - bPref;
+    if (a.semester !== b.semester) return a.semester - b.semester;
+    return a.title.localeCompare(b.title);
+  });
 }
 
 export type BrowseFlowState = {

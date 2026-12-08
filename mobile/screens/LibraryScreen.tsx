@@ -37,16 +37,26 @@ import { ApiError, fetchMaterials, fetchSources, fetchSubjects } from '../servic
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
 import {
+  combineSourceSummaries,
   createGlobalSearchBrowseState,
   createInitialBrowseState,
   enterBrowseSection,
+  filterNotesByStyle,
   mergeEducatorSources,
+  mergeHighlightNotes,
+  mergeSubjectLists,
+  mergeUniqueMaterials,
   sectionHasEducator,
   selectBrowseYear,
   selectEducatorSource,
   stepBackBrowseFlow
 } from '../services/browse-flow';
-import type { BrowseFlowState, EducatorCardItem, MaterialSection } from '../services/browse-flow';
+import type {
+  BrowseFlowState,
+  EducatorCardItem,
+  MaterialSection,
+  NotesStyleFilter
+} from '../services/browse-flow';
 import { sanitizeRollInput } from '../services/result-calc';
 import {
   formatFullMaterialName,
@@ -72,7 +82,7 @@ const SECTION_META: Record<
   MaterialSection,
   { title: string; icon: string; colorKey: 'accent' | 'green' | 'blue' | 'purple'; copy: string }
 > = {
-  notes: { title: 'Notes', icon: '▤', colorKey: 'accent', copy: 'By educator & subject' },
+  notes: { title: 'Notes', icon: '▤', colorKey: 'accent', copy: 'Unit, one-shot & handwritten' },
   pyq: { title: 'AKTU PYQs', icon: '?', colorKey: 'green', copy: 'Previous year papers' },
   handwritten: { title: 'Handwritten', icon: '✎', colorKey: 'blue', copy: 'Student revision notes' },
   syllabus: { title: 'Syllabus', icon: '≡', colorKey: 'purple', copy: 'Subject-wise syllabus' }
@@ -136,11 +146,15 @@ function LibraryContent({
   const [browse, setBrowse] = useState<BrowseFlowState>(() => createInitialBrowseState(prefs.year));
   const [sourcesBySection, setSourcesBySection] = useState<Record<string, SourceSummary[]>>({});
   const [sourcesLoading, setSourcesLoading] = useState(false);
-  const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
-  const [homeQuery, setHomeQuery] = useState('');
-  const [homeHits, setHomeHits] = useState<HomeSearchHit[]>([]);
-  const [homeSearching, setHomeSearching] = useState(false);
+  const [universalQuery, setUniversalQuery] = useState('');
+  const [universalDropdownOpen, setUniversalDropdownOpen] = useState(false);
+  const [universalHits, setUniversalHits] = useState<HomeSearchHit[]>([]);
+  const [universalSearching, setUniversalSearching] = useState(false);
+  const [notesStyle, setNotesStyle] = useState<NotesStyleFilter>('all');
+  const [highlightNotes, setHighlightNotes] = useState<Material[]>([]);
+  const [highlightLoading, setHighlightLoading] = useState(false);
+  const [highlightFilter, setHighlightFilter] = useState<'all' | 'one-shot' | 'handwritten'>('all');
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [remote, setRemote] = useState<{ scope: string; items: (Subject | Material)[]; total: number }>({
@@ -241,35 +255,35 @@ function LibraryContent({
     };
   }, [readerOwner, refresh]);
 
-  // Live Home search across subjects and materials
+  // Live universal search across subjects and all material categories (Home & Browse)
   useEffect(() => {
-    const trimmed = homeQuery.trim();
-    if (!isDashboard || !online || !trimmed) {
-      setHomeHits([]);
-      setHomeSearching(false);
+    const trimmed = universalQuery.trim();
+    if ((!isDashboard && !isBrowseTab) || !online || !trimmed || !universalDropdownOpen) {
+      setUniversalHits([]);
+      setUniversalSearching(false);
       return;
     }
     const controller = new AbortController();
     let active = true;
-    setHomeSearching(true);
+    setUniversalSearching(true);
     const timer = setTimeout(() => {
       Promise.all([
         fetchSubjects({ q: trimmed, limit: 4 }, controller.signal),
-        fetchMaterials({ q: trimmed, limit: 4 }, controller.signal)
+        fetchMaterials({ q: trimmed, limit: 6 }, controller.signal)
       ])
         .then(([subjRes, matRes]) => {
           if (!active) return;
           const hits: HomeSearchHit[] = [
             ...subjRes.items.map((item) => ({ kind: 'subject' as const, item })),
             ...matRes.items.map((item) => ({ kind: 'material' as const, item }))
-          ].slice(0, 6);
-          setHomeHits(hits);
+          ].slice(0, 8);
+          setUniversalHits(hits);
         })
         .catch(() => {
-          if (active) setHomeHits([]);
+          if (active) setUniversalHits([]);
         })
         .finally(() => {
-          if (active) setHomeSearching(false);
+          if (active) setUniversalSearching(false);
         });
     }, 240);
     return () => {
@@ -277,7 +291,35 @@ function LibraryContent({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [homeQuery, isDashboard, online]);
+  }, [universalQuery, universalDropdownOpen, isDashboard, isBrowseTab, online]);
+
+  // Load One Shot & Handwritten notes together for the Browse Notes dashboard
+  useEffect(() => {
+    if (!isBrowseTab || isDashboard || section !== 'notes' || browseStep !== 'sources' || !online) {
+      return;
+    }
+    const controller = new AbortController();
+    let active = true;
+    setHighlightLoading(true);
+    Promise.all([
+      fetchMaterials({ type: 'notes', q: 'one shot', limit: 20 }, controller.signal),
+      fetchMaterials({ type: 'handwritten', limit: 20 }, controller.signal)
+    ])
+      .then(([oneShotRes, handwrittenRes]) => {
+        if (!active) return;
+        setHighlightNotes(mergeHighlightNotes(oneShotRes.items, handwrittenRes.items, prefs.year));
+      })
+      .catch(() => {
+        if (active) setHighlightNotes([]);
+      })
+      .finally(() => {
+        if (active) setHighlightLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [isBrowseTab, isDashboard, section, browseStep, online, prefs.year, revision]);
 
   // Load relevant materials tailored to the user's saved academic profile
   useEffect(() => {
@@ -301,12 +343,12 @@ function LibraryContent({
     };
   }, [isDashboard, online, prefs.year, prefs.semester, prefs.branch, prefs.preferredSource, prefs.preferredType]);
 
-  // Background prefetch Notes educator counts so first Home -> Notes or Browse switch is instant
+  // Background prefetch Notes & Handwritten educator counts so first Home -> Notes or Browse switch is instant
   useEffect(() => {
     if (!online) return;
-    if (sourceCache.current.has('notes')) return;
     const task = InteractionManager.runAfterInteractions(() => {
-      void loadSourcesOnce('notes').catch(() => {});
+      if (!sourceCache.current.has('notes')) void loadSourcesOnce('notes').catch(() => {});
+      if (!sourceCache.current.has('handwritten')) void loadSourcesOnce('handwritten').catch(() => {});
     });
     return () => {
       task.cancel();
@@ -318,8 +360,10 @@ function LibraryContent({
     if (!isBrowseTab || isDashboard || !online) return;
     const targetSection = section || 'notes';
     if (browseStep === 'sources' || browseStep === 'years') return;
-    if (sourceCache.current.has(targetSection)) return;
-    void loadSourcesOnce(targetSection).catch(() => {});
+    if (!sourceCache.current.has(targetSection)) void loadSourcesOnce(targetSection).catch(() => {});
+    if (targetSection === 'notes' && !sourceCache.current.has('handwritten')) {
+      void loadSourcesOnce('handwritten').catch(() => {});
+    }
   }, [isBrowseTab, isDashboard, online, browseStep, section, loadSourcesOnce]);
 
   // Browse / Section catalogue fetch (sources, subjects, or materials + in-memory cache)
@@ -330,9 +374,19 @@ function LibraryContent({
     if (browseStep === 'sources' || browseStep === 'years') {
       const sourceSection = section || 'notes';
       if (!sectionHasEducator(sourceSection) && browseStep === 'sources') return;
-      if (!forceRefresh && sourceCache.current.has(sourceSection)) {
-        const cachedSources = sourceCache.current.get(sourceSection)!;
-        setSourcesBySection((prev) => (prev[sourceSection] ? prev : { ...prev, [sourceSection]: cachedSources }));
+      const requiredTypes: MaterialSection[] =
+        sourceSection === 'notes' ? ['notes', 'handwritten'] : [sourceSection];
+      const allCached = !forceRefresh && requiredTypes.every((t) => sourceCache.current.has(t));
+      if (allCached) {
+        setSourcesBySection((prev) => {
+          let next = prev;
+          for (const t of requiredTypes) {
+            if (!next[t]) {
+              next = next === prev ? { ...prev, [t]: sourceCache.current.get(t)! } : { ...next, [t]: sourceCache.current.get(t)! };
+            }
+          }
+          return next;
+        });
         setSourcesLoading(false);
         setNotice('');
         return;
@@ -341,7 +395,7 @@ function LibraryContent({
       let active = true;
       setSourcesLoading(true);
       setNotice('');
-      loadSourcesOnce(sourceSection, forceRefresh)
+      Promise.all(requiredTypes.map((t) => loadSourcesOnce(t, forceRefresh)))
         .catch(() => {
           if (active) setNotice('Could not reach the library. Your downloaded PDFs still work offline.');
         })
@@ -373,34 +427,38 @@ function LibraryContent({
       !subject && semester === null && browseYear && browseYear !== 'all' ? Number(browseYear) : undefined;
     const semesterArg = !subject && semester !== null ? semester : undefined;
 
+    const sharedFilters = {
+      q: search || undefined,
+      source: selectedSource ?? undefined,
+      year: yearArg,
+      semester: semesterArg
+    };
+
     const load = async (): Promise<CataloguePage<Subject | Material>> => {
       if (materialsView) {
+        if (section === 'notes') {
+          const [notesPage, handwrittenPage] = await Promise.all([
+            fetchMaterials({ ...sharedFilters, page: 1, limit: 50, subjectId: subject?._id, type: 'notes' }, controller.signal),
+            fetchMaterials({ ...sharedFilters, page: 1, limit: 50, subjectId: subject?._id, type: 'handwritten' }, controller.signal)
+          ]);
+          const merged = mergeUniqueMaterials(notesPage.items, handwrittenPage.items);
+          return { items: merged, total: merged.length, page: 1, limit: 50 };
+        }
         return fetchMaterials(
-          {
-            page,
-            limit: 20,
-            subjectId: subject?._id,
-            q: search || undefined,
-            type: section ?? undefined,
-            source: selectedSource ?? undefined,
-            year: yearArg,
-            semester: semesterArg
-          },
+          { ...sharedFilters, page, limit: 20, subjectId: subject?._id, type: section ?? undefined },
           controller.signal
         );
       }
-      return fetchSubjects(
-        {
-          page,
-          limit: 20,
-          q: search || undefined,
-          type: section ?? undefined,
-          source: selectedSource ?? undefined,
-          year: yearArg,
-          semester: semesterArg
-        },
-        controller.signal
-      );
+      if (section === 'notes') {
+        const [notesPage, handwrittenPage] = await Promise.all([
+          fetchSubjects({ ...sharedFilters, page: 1, limit: 50, type: 'notes' }, controller.signal),
+          fetchSubjects({ ...sharedFilters, page: 1, limit: 50, type: 'handwritten' }, controller.signal)
+        ]);
+        const merged = mergeSubjectLists(notesPage.items, handwrittenPage.items);
+        const start = (page - 1) * 20;
+        return { items: merged.slice(start, start + 20), total: merged.length, page, limit: 20 };
+      }
+      return fetchSubjects({ ...sharedFilters, page, limit: 20, type: section ?? undefined }, controller.signal);
     };
 
     load()
@@ -450,7 +508,8 @@ function LibraryContent({
   const clearBrowseSearch = useCallback(() => {
     setPage(1);
     setSearch('');
-    setQuery('');
+    setUniversalQuery('');
+    setUniversalDropdownOpen(false);
   }, []);
 
   // Step-by-step Android hardware back navigation
@@ -596,15 +655,26 @@ function LibraryContent({
       subject: value,
       step: 'materials'
     }));
+    setNotesStyle('all');
     clearBrowseSearch();
   }, [clearBrowseSearch]);
   const totalSavedBytes = useMemo(
     () => local.reduce((sum, item) => sum + item.material.size, 0),
     [local]
   );
+  const combinedNotesSources = useMemo(
+    () => combineSourceSummaries(sourcesBySection.notes || [], sourcesBySection.handwritten || []),
+    [sourcesBySection]
+  );
   const educatorCards = useMemo(
-    () => (sectionHasEducator(section) ? mergeEducatorSources(section, sourcesBySection[section!] || []) : []),
-    [section, sourcesBySection]
+    () =>
+      sectionHasEducator(section)
+        ? mergeEducatorSources(
+            section,
+            section === 'notes' ? combinedNotesSources : sourcesBySection[section!] || []
+          )
+        : [],
+    [section, sourcesBySection, combinedNotesSources]
   );
   const selectedEducatorInfo = useMemo(
     () => educatorCards.find((item) => item.source === selectedSource) || null,
@@ -614,7 +684,7 @@ function LibraryContent({
   const libraryRecords = libTab === 'saved' ? savedDocs : local;
   const isFlowSelectionView = isBrowseTab && (browseStep === 'sources' || browseStep === 'years');
   const hideFlatListItems = isDashboard || isFlowSelectionView;
-  const records: (Subject | Material | LocalDocument)[] =
+  const rawRecords: (Subject | Material | LocalDocument)[] =
     tab === 'downloads'
       ? libraryRecords
       : browseStep === 'subjects' || browseStep === 'materials'
@@ -622,6 +692,38 @@ function LibraryContent({
           ? remote.items
           : []
         : [];
+  const showMaterialStyleFilter = materialsView && (!section || section === 'notes');
+  const records: (Subject | Material | LocalDocument)[] = useMemo(
+    () => (showMaterialStyleFilter ? filterNotesByStyle(rawRecords as Material[], notesStyle) : rawRecords),
+    [showMaterialStyleFilter, rawRecords, notesStyle]
+  );
+  const materialStyleCounts = useMemo(
+    () =>
+      showMaterialStyleFilter
+        ? {
+            all: rawRecords.length,
+            unit: filterNotesByStyle(rawRecords as Material[], 'unit').length,
+            oneShot: filterNotesByStyle(rawRecords as Material[], 'one-shot').length,
+            handwritten: filterNotesByStyle(rawRecords as Material[], 'handwritten').length
+          }
+        : null,
+    [showMaterialStyleFilter, rawRecords]
+  );
+  const highlightCounts = useMemo(
+    () => ({
+      all: highlightNotes.length,
+      oneShot: filterNotesByStyle(highlightNotes, 'one-shot').length,
+      handwritten: filterNotesByStyle(highlightNotes, 'handwritten').length
+    }),
+    [highlightNotes]
+  );
+  const visibleHighlightNotes = useMemo(
+    () => filterNotesByStyle(highlightNotes, highlightFilter),
+    [highlightNotes, highlightFilter]
+  );
+  useEffect(() => {
+    setNotesStyle('all');
+  }, [subject?._id, section]);
   const isFetchingScope =
     isBrowseTab &&
     !isDashboard &&
@@ -633,7 +735,9 @@ function LibraryContent({
 
   const educatorOptions: DropdownOption[] = useMemo(() => {
     const baseSection = section || 'notes';
-    const merged = mergeEducatorSources(baseSection, sourcesBySection[baseSection] || []);
+    const rawSources =
+      baseSection === 'notes' ? combinedNotesSources : sourcesBySection[baseSection] || [];
+    const merged = mergeEducatorSources(baseSection, rawSources);
     const allKnown = new Map<string, string>();
     for (const item of merged) {
       allKnown.set(item.source, item.materialCount > 0 ? `${item.materialCount} ${item.materialCount === 1 ? 'file' : 'files'}` : 'No uploads yet');
@@ -642,7 +746,7 @@ function LibraryContent({
       { value: '', label: 'All educators', subtitle: 'Search across all uploaded sources' },
       ...Array.from(allKnown.entries()).map(([src, sub]) => ({ value: src, label: src, subtitle: sub }))
     ];
-  }, [section, sourcesBySection]);
+  }, [section, sourcesBySection, combinedNotesSources]);
 
   const yearOptions: DropdownOption[] = useMemo(
     () => [
@@ -676,26 +780,16 @@ function LibraryContent({
   );
 
   const profileEducatorOptions: DropdownOption[] = useMemo(() => {
-    const merged = [
-      ...mergeEducatorSources('notes', sourcesBySection.notes || []),
-      ...mergeEducatorSources('handwritten', sourcesBySection.handwritten || [])
-    ];
-    const seen = new Set<string>();
-    const options: DropdownOption[] = [
-      { value: '', label: 'All educators', subtitle: 'Show notes from every educator' }
-    ];
-    for (const item of merged) {
-      const key = item.source.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      options.push({
+    const merged = mergeEducatorSources('notes', combinedNotesSources);
+    return [
+      { value: '', label: 'All educators', subtitle: 'Show notes from every educator' },
+      ...merged.map((item) => ({
         value: item.source,
         label: item.source,
         subtitle: item.materialCount > 0 ? `${item.materialCount} ${item.materialCount === 1 ? 'file' : 'files'}` : undefined
-      });
-    }
-    return options;
-  }, [sourcesBySection]);
+      }))
+    ];
+  }, [combinedNotesSources]);
 
   const profileSemesterOptions: DropdownOption[] = useMemo(
     () => [
@@ -726,7 +820,7 @@ function LibraryContent({
   }
 
   const hasActiveFilters = Boolean(
-    query.trim() ||
+    universalQuery.trim() ||
       search ||
       semester !== null ||
       (browseYear && browseYear !== (prefs.year || 'all')) ||
@@ -762,6 +856,8 @@ function LibraryContent({
 
   const openSection = (nextSection: MaterialSection) => {
     setBrowse(enterBrowseSection(nextSection, prefs.year));
+    setNotesStyle('all');
+    setHighlightFilter('all');
     clearBrowseSearch();
   };
 
@@ -799,6 +895,197 @@ function LibraryContent({
     if (subject) parts.push(subject.name);
     return parts.join(' › ');
   })();
+
+  const renderMaterialRow = (item: Material, keyPrefix: string) => (
+    <MaterialCard
+      key={`${keyPrefix}-${item._id}`}
+      material={item}
+      subjectName={subject?.name}
+      localDoc={null}
+      stored={storedKeys.has(`${item._id}:${item.contentHash}`)}
+      owner={owner}
+      online={online}
+      busy={busy}
+      showRemove={false}
+      showBookmarkStats={false}
+      palette={palette}
+      onOpen={open}
+      onSave={save}
+      onRemove={remove}
+      onInspect={setInspectedMaterial}
+    />
+  );
+
+  const renderUniversalSearchBar = (context: 'dashboard' | 'browse') => {
+    const trimmed = universalQuery.trim();
+    const showHits = universalDropdownOpen && trimmed.length > 0;
+    const goGlobalBrowse = () => {
+      if (!trimmed) return;
+      setUniversalDropdownOpen(false);
+      if (context === 'dashboard' || browseStep !== 'subjects') {
+        setTab('search');
+        setBrowse(createGlobalSearchBrowseState());
+      }
+      setSearch(trimmed);
+      setPage(1);
+      setRevision((v) => v + 1);
+    };
+    const hitsBody = universalSearching ? (
+      <ActivityIndicator color={palette.accent} style={{ paddingVertical: 12 }} />
+    ) : universalHits.length === 0 ? (
+      <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line }]}>
+        <Text style={[s.cardTitle, { color: palette.text }]}>No matches for “{trimmed}”</Text>
+        <Text style={[s.muted, { color: palette.muted }]}>
+          Try a subject code, “one shot”, “handwritten”, or browse by category below.
+        </Text>
+      </View>
+    ) : (
+      universalHits.map((hit) =>
+        hit.kind === 'subject' ? (
+          <Pressable
+            key={`subj-${hit.item._id}`}
+            accessibilityRole="button"
+            onPress={() => {
+              setTab('search');
+              setBrowse({
+                section: null,
+                step: 'materials',
+                selectedSource: null,
+                browseYear: prefs.year || null,
+                enteredViaYearList: false,
+                fromDashboardHit: context === 'dashboard',
+                semester: null,
+                subject: hit.item
+              });
+              setNotesStyle('all');
+              clearBrowseSearch();
+            }}
+            style={[s.hitRow, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
+          >
+            <View style={[s.thumbBadge, { backgroundColor: palette.cardAlt, borderColor: palette.line }]}>
+              <Text style={[s.thumbText, { color: palette.muted }]}>SUBJ</Text>
+            </View>
+            <View style={s.grow}>
+              <Text style={[s.hitTitle, { color: palette.text }]}>{hit.item.name}</Text>
+              <Text style={[s.hitMeta, { color: palette.muted }]}>
+                {hit.item.code} · Sem {hit.item.semester} · {hit.item.syllabusVersion}
+              </Text>
+            </View>
+            <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+          </Pressable>
+        ) : (
+          <Pressable
+            key={`mat-${hit.item._id}`}
+            accessibilityRole="button"
+            onPress={() => {
+              setUniversalDropdownOpen(false);
+              open(hit.item);
+            }}
+            onLongPress={() => setInspectedMaterial(hit.item)}
+            delayLongPress={320}
+            style={[s.hitRow, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
+          >
+            <View style={[s.thumbBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+              <Text style={[s.thumbText, { color: palette.accentStrong }]}>
+                {hit.item.type.slice(0, 4).toUpperCase()}
+              </Text>
+            </View>
+            <View style={s.grow}>
+              <Text numberOfLines={2} style={[s.hitTitle, { color: palette.text }]}>
+                {formatSimpleMaterialTitle(hit.item)}
+              </Text>
+              <Text style={[s.hitMeta, { color: palette.muted }]}>
+                Sem {hit.item.semester} · {displaySize(hit.item.size)}
+                {hit.item.pageCount ? ` · ${formatPageCount(hit.item.pageCount)}` : ''}
+              </Text>
+            </View>
+            {owner ? (
+              <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 18 }}>›</Text>
+            ) : isGuestFreeMaterial(hit.item) ? (
+              <View style={[s.freePill, { borderColor: palette.greenInk }]}>
+                <Text style={[s.freePillText, { color: palette.greenInk }]}>FREE</Text>
+              </View>
+            ) : (
+              <LockIcon color={palette.accentStrong} size={16} />
+            )}
+          </Pressable>
+        )
+      )
+    );
+
+    return (
+      <>
+        <View style={[s.homeSearchBox, { backgroundColor: palette.card, borderColor: palette.line }]}>
+          <Text style={[s.searchGlyph, { color: palette.faint }]}>⌕</Text>
+          <TextInput
+            accessibilityLabel="Search subjects, notes, one-shot, handwritten, and PYQs"
+            placeholder="Search subjects, notes, one-shot, PYQs…"
+            placeholderTextColor={palette.faint}
+            value={universalQuery}
+            onChangeText={(value) => {
+              setUniversalQuery(value);
+              setUniversalDropdownOpen(value.trim().length > 0);
+            }}
+            style={[s.homeSearchInput, { color: palette.text }]}
+            editable={!busy}
+            returnKeyType="search"
+            onSubmitEditing={goGlobalBrowse}
+          />
+          {universalQuery.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              onPress={() => {
+                setUniversalQuery('');
+                setUniversalDropdownOpen(false);
+                if (context === 'browse' && search) {
+                  setSearch('');
+                  setPage(1);
+                }
+              }}
+              style={s.clearBtn}
+            >
+              <Text style={{ color: palette.muted, fontWeight: '700' }}>×</Text>
+            </Pressable>
+          )}
+        </View>
+
+        {showHits && (
+          context === 'browse' ? (
+            <ScrollView
+              style={s.browseHitsScroll}
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+            >
+              <View style={s.searchHitsWrap}>
+                {hitsBody}
+                {!universalSearching && (
+                  <Action
+                    label="Show all matching subjects →"
+                    secondary
+                    theme={prefs.theme}
+                    onPress={goGlobalBrowse}
+                  />
+                )}
+              </View>
+            </ScrollView>
+          ) : (
+            <View style={s.searchHitsWrap}>
+              {hitsBody}
+              {!universalSearching && (
+                <Action
+                  label="Filter by educator in Browse →"
+                  secondary
+                  theme={prefs.theme}
+                  onPress={goGlobalBrowse}
+                />
+              )}
+            </View>
+          )
+        )}
+      </>
+    );
+  };
 
   const renderDashboardHeader = () => (
     <View style={s.dashboard}>
@@ -846,134 +1133,7 @@ function LibraryContent({
         )}
       </View>
 
-      <View style={[s.homeSearchBox, { backgroundColor: palette.card, borderColor: palette.line }]}>
-        <Text style={[s.searchGlyph, { color: palette.faint }]}>⌕</Text>
-        <TextInput
-          accessibilityLabel="Search subjects, notes, and PYQs"
-          placeholder="Search subjects, notes, PYQs…"
-          placeholderTextColor={palette.faint}
-          value={homeQuery}
-          onChangeText={setHomeQuery}
-          style={[s.homeSearchInput, { color: palette.text }]}
-          returnKeyType="search"
-          onSubmitEditing={() => {
-            if (!homeQuery.trim()) return;
-            setTab('search');
-            setBrowse(createGlobalSearchBrowseState());
-            setQuery(homeQuery.trim());
-            setSearch(homeQuery.trim());
-            setPage(1);
-          }}
-        />
-        {homeQuery.length > 0 && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
-            onPress={() => setHomeQuery('')}
-            style={s.clearBtn}
-          >
-            <Text style={{ color: palette.muted, fontWeight: '700' }}>×</Text>
-          </Pressable>
-        )}
-      </View>
-
-      {homeQuery.trim().length > 0 && (
-        <View style={s.searchHitsWrap}>
-          {homeSearching ? (
-            <ActivityIndicator color={palette.accent} style={{ paddingVertical: 12 }} />
-          ) : homeHits.length === 0 ? (
-            <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line }]}>
-              <Text style={[s.cardTitle, { color: palette.text }]}>No matches for “{homeQuery.trim()}”</Text>
-              <Text style={[s.muted, { color: palette.muted }]}>
-                Try a keyword like “database”, “network”, or browse by category below.
-              </Text>
-            </View>
-          ) : (
-            homeHits.map((hit) =>
-              hit.kind === 'subject' ? (
-                <Pressable
-                  key={`subj-${hit.item._id}`}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setBrowse({
-                      section: null,
-                      step: 'materials',
-                      selectedSource: null,
-                      browseYear: prefs.year || null,
-                      enteredViaYearList: false,
-                      fromDashboardHit: true,
-                      semester: null,
-                      subject: hit.item
-                    });
-                    setPage(1);
-                    setSearch('');
-                    setQuery('');
-                  }}
-                  style={[s.hitRow, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
-                >
-                  <View style={[s.thumbBadge, { backgroundColor: palette.cardAlt, borderColor: palette.line }]}>
-                    <Text style={[s.thumbText, { color: palette.muted }]}>SUBJ</Text>
-                  </View>
-                  <View style={s.grow}>
-                    <Text style={[s.hitTitle, { color: palette.text }]}>{hit.item.name}</Text>
-                    <Text style={[s.hitMeta, { color: palette.muted }]}>
-                      {hit.item.code} · Sem {hit.item.semester} · {hit.item.syllabusVersion}
-                    </Text>
-                  </View>
-                  <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
-                </Pressable>
-              ) : (
-                <Pressable
-                  key={`mat-${hit.item._id}`}
-                  accessibilityRole="button"
-                  onPress={() => open(hit.item)}
-                  onLongPress={() => setInspectedMaterial(hit.item)}
-                  delayLongPress={320}
-                  style={[s.hitRow, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
-                >
-                  <View style={[s.thumbBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
-                    <Text style={[s.thumbText, { color: palette.accentStrong }]}>
-                      {hit.item.type.slice(0, 4).toUpperCase()}
-                    </Text>
-                  </View>
-                  <View style={s.grow}>
-                    <Text numberOfLines={2} style={[s.hitTitle, { color: palette.text }]}>
-                      {formatSimpleMaterialTitle(hit.item)}
-                    </Text>
-                    <Text style={[s.hitMeta, { color: palette.muted }]}>
-                      Sem {hit.item.semester} · {displaySize(hit.item.size)}
-                      {hit.item.pageCount ? ` · ${formatPageCount(hit.item.pageCount)}` : ''}
-                    </Text>
-                  </View>
-                  {owner ? (
-                    <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 18 }}>›</Text>
-                  ) : isGuestFreeMaterial(hit.item) ? (
-                    <View style={[s.freePill, { borderColor: palette.greenInk }]}>
-                      <Text style={[s.freePillText, { color: palette.greenInk }]}>FREE</Text>
-                    </View>
-                  ) : (
-                    <LockIcon color={palette.accentStrong} size={16} />
-                  )}
-                </Pressable>
-              )
-            )
-          )}
-          {!homeSearching && (
-            <Action
-              label="Filter by educator in Browse →"
-              secondary
-              theme={prefs.theme}
-              onPress={() => {
-                setTab('search');
-                setBrowse(createGlobalSearchBrowseState());
-                setQuery(homeQuery.trim());
-                setSearch(homeQuery.trim());
-                setPage(1);
-              }}
-            />
-          )}
-        </View>
-      )}
+      {renderUniversalSearchBar('dashboard')}
 
       <View style={s.sectionHeaderRow}>
         <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>Browse Library</Text>
@@ -1067,24 +1227,7 @@ function LibraryContent({
         <SkeletonList count={3} palette={palette} />
       ) : relevantItems.length > 0 ? (
         <View style={s.flowList}>
-          {relevantItems.slice(0, 4).map((item) => (
-            <MaterialCard
-              key={`rel-${item._id}`}
-              material={item}
-              localDoc={null}
-              stored={storedKeys.has(`${item._id}:${item.contentHash}`)}
-              owner={owner}
-              online={online}
-              busy={busy}
-              showRemove={false}
-              showBookmarkStats={false}
-              palette={palette}
-              onOpen={open}
-              onSave={save}
-              onRemove={remove}
-              onInspect={setInspectedMaterial}
-            />
-          ))}
+          {relevantItems.slice(0, 4).map((item) => renderMaterialRow(item, 'rel'))}
         </View>
       ) : (
         <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line, gap: 8 }]}>
@@ -1201,6 +1344,8 @@ function LibraryContent({
             )}
           </View>
 
+          {renderUniversalSearchBar('browse')}
+
           {tab === 'search' && selectedSource === null && subject === null && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View style={s.chipRow}>
@@ -1219,23 +1364,6 @@ function LibraryContent({
 
           {(browseStep === 'subjects' || browseStep === 'materials') && (
             <>
-              {!materialsView && (
-                <TextInput
-                  accessibilityLabel="Search subjects"
-                  placeholder="Search subjects by name or code"
-                  placeholderTextColor={palette.faint}
-                  value={query}
-                  onChangeText={setQuery}
-                  style={[s.input, { backgroundColor: palette.card, borderColor: palette.line, color: palette.text }]}
-                  editable={!busy}
-                  returnKeyType="search"
-                  onSubmitEditing={() => {
-                    setPage(1);
-                    setSearch(query.trim());
-                  }}
-                />
-              )}
-
               {(!subject || showEducatorFilter) && (
                 <View style={s.filterGrid}>
                   {showEducatorFilter && (
@@ -1313,19 +1441,6 @@ function LibraryContent({
               )}
 
               <View style={s.row}>
-                {!materialsView && (
-                  <Action
-                    label="Search"
-                    secondary
-                    theme={prefs.theme}
-                    disabled={busy || loading}
-                    onPress={() => {
-                      setPage(1);
-                      setSearch(query.trim());
-                      setRevision((v) => v + 1);
-                    }}
-                  />
-                )}
                 {!subject && (
                   <Action
                     label="Year list"
@@ -1724,7 +1839,9 @@ function LibraryContent({
               !isDashboard && isBrowseTab && browseStep === 'sources' ? (
                 <View style={s.flowList}>
                   <Text style={[s.muted, { color: palette.muted }]}>
-                    Choose an educator to open their {section ? SECTION_META[section].title.toLowerCase() : 'study materials'}.
+                    {section === 'notes'
+                      ? 'Choose an educator for unit, one-shot & handwritten notes, or jump straight into One Shot & Handwritten below.'
+                      : `Choose an educator to open their ${section ? SECTION_META[section].title.toLowerCase() : 'study materials'}.`}
                   </Text>
                   {educatorCards.map((item) => (
                     <EducatorCard
@@ -1737,6 +1854,51 @@ function LibraryContent({
                       }}
                     />
                   ))}
+
+                  {section === 'notes' && (
+                    <View style={s.highlightSection}>
+                      <View style={s.sectionHeaderRow}>
+                        <View style={s.grow}>
+                          <Text style={[s.heading, { color: palette.text }]}>One Shot & Handwritten Notes</Text>
+                          <Text style={[s.muted, { color: palette.muted }]}>
+                            Quick revision & handwritten PDFs in one place
+                          </Text>
+                        </View>
+                      </View>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                        <View style={s.chipRow}>
+                          {(
+                            [
+                              ['all', `All (${highlightCounts.all})`],
+                              ['one-shot', `One Shot (${highlightCounts.oneShot})`],
+                              ['handwritten', `Handwritten (${highlightCounts.handwritten})`]
+                            ] as const
+                          ).map(([key, label]) => (
+                            <Chip
+                              key={key}
+                              label={label}
+                              active={highlightFilter === key}
+                              palette={palette}
+                              onPress={() => setHighlightFilter(key)}
+                            />
+                          ))}
+                        </View>
+                      </ScrollView>
+                      {highlightLoading ? (
+                        <SkeletonList count={3} palette={palette} />
+                      ) : visibleHighlightNotes.length > 0 ? (
+                        <View style={s.flowList}>
+                          {visibleHighlightNotes.map((item) => renderMaterialRow(item, 'hl'))}
+                        </View>
+                      ) : (
+                        <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line }]}>
+                          <Text style={[s.muted, { color: palette.muted, textAlign: 'center' }]}>
+                            No {highlightFilter === 'one-shot' ? 'One Shot' : highlightFilter === 'handwritten' ? 'Handwritten' : 'One Shot or Handwritten'} notes uploaded yet.
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  )}
                 </View>
               ) : !isDashboard && isBrowseTab && browseStep === 'years' ? (
                 <View style={s.flowList}>
@@ -1761,6 +1923,27 @@ function LibraryContent({
                     );
                   })}
                 </View>
+              ) : !isDashboard && isBrowseTab && materialStyleCounts && rawRecords.length > 0 ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View style={s.chipRow}>
+                    {(
+                      [
+                        ['all', `All (${materialStyleCounts.all})`],
+                        ['unit', `Unit Notes (${materialStyleCounts.unit})`],
+                        ['one-shot', `One Shot (${materialStyleCounts.oneShot})`],
+                        ['handwritten', `Handwritten (${materialStyleCounts.handwritten})`]
+                      ] as const
+                    ).map(([key, label]) => (
+                      <Chip
+                        key={key}
+                        label={label}
+                        active={notesStyle === key}
+                        palette={palette}
+                        onPress={() => setNotesStyle(key)}
+                      />
+                    ))}
+                  </View>
+                </ScrollView>
               ) : null
             }
             ListEmptyComponent={
@@ -1777,9 +1960,11 @@ function LibraryContent({
                         : owner
                           ? 'No downloaded PDFs yet. Browse materials and tap Download to read offline.'
                           : 'Sign in to download PDFs for offline reading.'
-                      : selectedSource
-                        ? `No ${section ? SECTION_META[section].title.toLowerCase() : 'materials'} found for ${selectedSource}${browseYear && browseYear !== 'all' ? ` in ${YEAR_LABELS[browseYear]}` : ''} yet.`
-                        : 'No matching subjects or materials yet. Try another year/semester or search query.'}
+                      : showMaterialStyleFilter && rawRecords.length > 0
+                        ? `No ${notesStyle === 'one-shot' ? 'One Shot' : notesStyle === 'handwritten' ? 'Handwritten' : 'Unit'} notes found for this subject yet.`
+                        : selectedSource
+                          ? `No ${section ? SECTION_META[section].title.toLowerCase() : 'materials'} found for ${selectedSource}${browseYear && browseYear !== 'all' ? ` in ${YEAR_LABELS[browseYear]}` : ''} yet.`
+                          : 'No matching subjects or materials yet. Try another year/semester or search query.'}
                   </Text>
                   {isBrowseTab && browseStep === 'subjects' && selectedSource && (
                     <View style={s.emptyActions}>
@@ -1814,7 +1999,7 @@ function LibraryContent({
                 <Text style={[s.privateNote, { color: palette.muted }]}>
                   {displaySize(totalSavedBytes)} stored offline · Only inside this app
                 </Text>
-              ) : records.length > 0 || page > 1 ? (
+              ) : !(materialsView && section === 'notes') && (records.length > 0 || page > 1) ? (
                 <View style={s.pagination}>
                   <Action
                     label="Previous"
@@ -2250,6 +2435,8 @@ const s = StyleSheet.create({
   homeSearchInput: { flex: 1, fontSize: 14, fontWeight: '600' },
   clearBtn: { padding: 6 },
   searchHitsWrap: { gap: 8 },
+  browseHitsScroll: { maxHeight: 280 },
+  highlightSection: { gap: 10, marginTop: 6 },
   hitRow: {
     flexDirection: 'row',
     alignItems: 'center',
