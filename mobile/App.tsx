@@ -20,9 +20,17 @@ import Constants from 'expo-constants';
 import { useNetworkState } from 'expo-network';
 import { authClient, apiURL, apiUrlError } from './auth-client';
 import LibraryScreen from './screens/LibraryScreen';
-import ProjectInfo, { ProjectLinks } from './components/ProjectInfo';
+import ProjectInfo from './components/ProjectInfo';
 import { BrandMark } from './components/BrandMark';
-import { loadAuthProviders, signOutAccount } from './services/account-recovery';
+import {
+  formatCooldown,
+  loadAuthProviders,
+  remainingCooldownSeconds,
+  RESEND_COOLDOWN_SECONDS,
+  signOutAccount,
+  validateAuthForm
+} from './services/account-recovery';
+import type { AuthMode } from './services/account-recovery';
 import { fetchAppUpdate, validApkDownloadUrl } from './services/app-update';
 import type { AppUpdateState } from './services/app-update';
 import { downloads } from './services/downloads';
@@ -39,7 +47,7 @@ import { Manrope_800ExtraBold } from '@expo-google-fonts/manrope/800ExtraBold';
 import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono/700Bold';
 import { GoogleMark } from './components/StudyArtwork';
 
-type Mode = 'login' | 'signup' | 'verify' | 'forgot' | 'reset';
+type Mode = AuthMode;
 
 export default function App() {
   const [fontsReady, fontError] = useFonts({
@@ -123,13 +131,18 @@ function AccountApp({
 
   const [authOpen, setAuthOpen] = useState(false);
   const [mode, setMode] = useState<Mode>('login');
+  const [verifyReturnMode, setVerifyReturnMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [token, setToken] = useState('');
   const [otp, setOtp] = useState('');
   const [message, setMessage] = useState('');
+  const [messageTone, setMessageTone] = useState<'error' | 'info'>('info');
+  const [resendUntilMs, setResendUntilMs] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [screenNotice, setScreenNotice] = useState(
     apiUrlError ? 'Configured server URL was invalid; using default server.' : ''
   );
@@ -146,6 +159,16 @@ function AccountApp({
   const palette = getTheme(prefs.theme);
 
   const expiresAtMs = session?.session?.expiresAt ? new Date(String(session.session.expiresAt)).getTime() : 0;
+  useEffect(() => {
+    if (!authOpen || !resendUntilMs || resendUntilMs <= Date.now()) return;
+    setNowMs(Date.now());
+    const timer = setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (current >= resendUntilMs) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [authOpen, resendUntilMs]);
   useEffect(() => {
     if (!expiresAtMs || !Number.isFinite(expiresAtMs)) {
       setSessionExpired(false);
@@ -217,15 +240,19 @@ function AccountApp({
       if (typeof value === 'string' && value.length) {
         setToken(value);
         setMode('reset');
+        setMessageTone('info');
         setMessage('Choose your new password.');
       } else {
         setMode('forgot');
+        setMessageTone('error');
         setMessage('This reset link is invalid or expired. Request another.');
       }
     } else if (route === 'verified') {
       setAuthOpen(true);
       setMode('login');
-      setMessage(parsed.queryParams?.error ? 'Verification failed. Request a new email.' : 'Email verified. You can sign in.');
+      const hasErr = Boolean(parsed.queryParams?.error);
+      setMessageTone(hasErr ? 'error' : 'info');
+      setMessage(hasErr ? 'Verification failed. Request a new email.' : 'Email verified. You can sign in.');
     } else if (route === 'home') {
       setLocallySignedOut(false);
       setAuthOpen(false);
@@ -233,13 +260,23 @@ function AccountApp({
     }
   }, [link]);
 
+  const startResendCooldown = () => {
+    const now = Date.now();
+    setNowMs(now);
+    setResendUntilMs(now + RESEND_COOLDOWN_SECONDS * 1000);
+  };
+
+  const resendLeft = remainingCooldownSeconds(resendUntilMs, nowMs);
+
   const change = (next: Mode) => {
     setMode(next);
     setPassword('');
     setConfirm('');
+    setShowPassword(false);
     setToken('');
     setOtp('');
     setMessage('');
+    setMessageTone('info');
   };
 
   async function run(
@@ -251,13 +288,18 @@ function AccountApp({
     setMessage('');
     try {
       const result = await action();
-      setMessage(result.error ? result.error.message || 'Please try again.' : success);
-      if (!result.error) {
+      if (result.error) {
+        setMessageTone('error');
+        setMessage(result.error.message || 'Please try again.');
+      } else {
+        setMessageTone('info');
+        setMessage(success);
         setPassword('');
         setConfirm('');
       }
       return result;
     } catch {
+      setMessageTone('error');
       setMessage('Could not connect. Please try again.');
       return null;
     } finally {
@@ -265,24 +307,10 @@ function AccountApp({
     }
   }
   function submit() {
-    if (mode !== 'reset' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setMessage('Enter a valid email address.');
-      return;
-    }
-    if (['signup', 'reset'].includes(mode) && (password.length < 8 || password.length > 128)) {
-      setMessage('Use a password of 8–128 characters.');
-      return;
-    }
-    if (mode === 'signup' && !name.trim()) {
-      setMessage('Enter your name.');
-      return;
-    }
-    if ((mode === 'verify' || (mode === 'reset' && !token)) && !/^\d{6}$/.test(otp.trim())) {
-      setMessage('Enter the 6-digit code from your email.');
-      return;
-    }
-    if (mode === 'reset' && password !== confirm) {
-      setMessage('Passwords do not match.');
+    const validationError = validateAuthForm({ mode, name, email, password, confirm, otp, token });
+    if (validationError) {
+      setMessageTone('error');
+      setMessage(validationError);
       return;
     }
     if (mode === 'login') {
@@ -296,7 +324,9 @@ function AccountApp({
           /verify/i.test(result.error.message || '')
         ) {
           setOtp('');
+          setVerifyReturnMode('login');
           setMode('verify');
+          startResendCooldown();
           return { error: { message: 'Email not verified yet. Enter the 6-digit code sent to your inbox.' } };
         }
         return result;
@@ -311,10 +341,12 @@ function AccountApp({
         });
         if (!result.error) {
           setOtp('');
+          setVerifyReturnMode('signup');
           setMode('verify');
+          startResendCooldown();
         }
         return result;
-      }, `We sent a 6-digit verification code to ${email.trim()}. Enter it below (valid for 10 minutes).`);
+      }, `We sent a 6-digit verification code to ${email.trim()}.`);
     } else if (mode === 'verify') {
       void run(async () => {
         const result = await authClient.emailOtp.verifyEmail({
@@ -323,6 +355,7 @@ function AccountApp({
         });
         if (!result.error) {
           setOtp('');
+          setResendUntilMs(null);
           if (result.data && typeof result.data === 'object' && 'token' in result.data && result.data.token) {
             setLocallySignedOut(false);
             setAuthOpen(false);
@@ -339,6 +372,7 @@ function AccountApp({
           setToken('');
           setOtp('');
           setMode('reset');
+          startResendCooldown();
         }
         return result;
       }, `If this account exists, a 6-digit reset code was sent to ${email.trim()}.`);
@@ -355,10 +389,50 @@ function AccountApp({
           await authClient.signOut({ fetchOptions: { timeout: 10000 } }).catch(() => {});
           setToken('');
           setOtp('');
+          setResendUntilMs(null);
           setMode('login');
         }
         return result;
       }, 'Password updated. Sign in again.');
+    }
+  }
+
+  function handleResendCode() {
+    if (busy || resendLeft > 0) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setMessageTone('error');
+      setMessage('Enter a valid email first.');
+      return;
+    }
+    if (mode === 'verify') {
+      void run(
+        async () => {
+          const result = await authClient.emailOtp.sendVerificationOtp({
+            email: email.trim(),
+            type: 'email-verification'
+          });
+          if (!result.error) {
+            setOtp('');
+            startResendCooldown();
+          }
+          return result;
+        },
+        `Sent a new 6-digit verification code to ${email.trim()}.`
+      );
+      return;
+    }
+    if (mode === 'reset' && !token) {
+      void run(
+        async () => {
+          const result = await authClient.emailOtp.requestPasswordReset({ email: email.trim() });
+          if (!result.error) {
+            setOtp('');
+            startResendCooldown();
+          }
+          return result;
+        },
+        `Sent a new 6-digit reset code to ${email.trim()}.`
+      );
     }
   }
 
@@ -424,6 +498,7 @@ function AccountApp({
             : result.revocationFailed
               ? 'Signed out locally. Server session revocation could not be confirmed.'
               : 'Signed out on this phone.';
+          setMessageTone(result.cleanupFailed || result.revocationFailed ? 'error' : 'info');
           setMessage(signOutMsg);
           setScreenNotice(signOutMsg);
         }}
@@ -434,6 +509,12 @@ function AccountApp({
           style={[s.overlay, { backgroundColor: palette.overlay }]}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss sign in sheet"
+            style={StyleSheet.absoluteFillObject}
+            onPress={() => setAuthOpen(false)}
+          />
           <View
             style={[
               s.sheet,
@@ -447,47 +528,88 @@ function AccountApp({
           >
             <View style={[s.handle, { backgroundColor: palette.line }]} />
             <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-              {(mode === 'login' || mode === 'signup') && (
-                <View style={[s.tabs, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
-                  {(['login', 'signup'] as const).map((value) => (
-                    <Pressable
-                      key={value}
-                      accessibilityRole="tab"
-                      accessibilityState={{ selected: mode === value }}
-                      onPress={() => change(value)}
-                      style={[s.tab, mode === value && [s.selectedTab, { backgroundColor: palette.card }]]}
-                    >
-                      <Text style={[s.tabText, { color: mode === value ? palette.text : palette.muted }]}>
-                        {value === 'login' ? 'Log in' : 'Create account'}
-                      </Text>
-                    </Pressable>
-                  ))}
+              <View style={s.sheetTop}>
+                {mode === 'login' || mode === 'signup' ? (
+                  <View style={[s.tabs, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+                    {(['login', 'signup'] as const).map((value) => (
+                      <Pressable
+                        key={value}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: mode === value }}
+                        onPress={() => change(value)}
+                        style={[s.tab, mode === value && [s.selectedTab, { backgroundColor: palette.card }]]}
+                      >
+                        <Text style={[s.tabText, { color: mode === value ? palette.text : palette.muted }]}>
+                          {value === 'login' ? 'Log in' : 'Create account'}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Back"
+                    hitSlop={8}
+                    onPress={() => change(mode === 'verify' ? verifyReturnMode : 'login')}
+                    style={({ pressed }) => [
+                      s.backPill,
+                      { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                      pressed && { opacity: 0.75 }
+                    ]}
+                  >
+                    <Text style={[s.backPillText, { color: palette.text }]}>← Back</Text>
+                  </Pressable>
+                )}
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close"
+                  hitSlop={8}
+                  onPress={() => setAuthOpen(false)}
+                  style={({ pressed }) => [
+                    s.closeIconBtn,
+                    { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                    pressed && { opacity: 0.75 }
+                  ]}
+                >
+                  <Text style={[s.closeIconText, { color: palette.muted }]}>✕</Text>
+                </Pressable>
+              </View>
+
+              {mode !== 'login' && mode !== 'signup' && (
+                <View style={s.stepHeader}>
+                  <Text style={[s.title, { color: palette.text }]}>
+                    {mode === 'verify' ? 'Verify your email' : mode === 'forgot' ? 'Reset password' : 'New password'}
+                  </Text>
+                  <Text style={[s.stepSub, { color: palette.muted }]}>
+                    {mode === 'verify'
+                      ? `Enter the 6-digit code sent to ${email.trim() || 'your inbox'}.`
+                      : mode === 'forgot'
+                        ? "Enter your account email and we'll send a 6-digit reset code."
+                        : token
+                          ? 'Choose a strong password of 8–128 characters.'
+                          : `Enter the 6-digit reset code sent to ${email.trim() || 'your inbox'}.`}
+                  </Text>
                 </View>
               )}
 
-              {mode !== 'login' && mode !== 'signup' && (
-                <Text style={[s.title, { color: palette.text }]}>
-                  {mode === 'verify' ? 'Verify your email' : mode === 'forgot' ? 'Reset password' : 'New password'}
-                </Text>
-              )}
-
-              {(mode === 'login' || mode === 'signup') && (
+              {(mode === 'login' || mode === 'signup') && providers.google && (
                 <>
                   <Pressable
                     accessibilityRole="button"
-                    disabled={busy || !providers.google}
+                    disabled={busy}
                     onPress={() =>
                       void run(() => authClient.signIn.social({ provider: 'google', callbackURL: 'aktunotes://home' }))
                     }
                     style={({ pressed }) => [
                       s.googleBtn,
                       { backgroundColor: palette.card, borderColor: palette.line },
-                      pressed && !(busy || !providers.google) && { opacity: 0.78 },
-                      (busy || !providers.google) && { opacity: 0.45 }
+                      pressed && !busy && { opacity: 0.78 },
+                      busy && { opacity: 0.45 }
                     ]}
                   >
                     <GoogleMark />
-                    <Text style={[s.buttonText, { color: palette.text }]}>Sign in with Google</Text>
+                    <Text style={[s.buttonText, { color: palette.text }]}>Continue with Google</Text>
                   </Pressable>
 
                   <View style={s.orRow}>
@@ -500,20 +622,21 @@ function AccountApp({
 
               {mode === 'signup' && (
                 <>
-                  <Text style={[s.label, { color: palette.faint }]}>YOUR NAME</Text>
+                  <Text style={[s.label, { color: palette.faint }]}>FULL NAME</Text>
                   <TextInput
-                    accessibilityLabel="Your name"
+                    accessibilityLabel="Full name"
                     placeholder="Ansh Vishwakarma"
                     placeholderTextColor={palette.faint}
                     style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
                     value={name}
                     onChangeText={setName}
                     autoComplete="name"
+                    returnKeyType="next"
                   />
                 </>
               )}
 
-              {(mode !== 'reset' || !token) && (
+              {(mode === 'login' || mode === 'signup' || mode === 'forgot' || (mode === 'reset' && !token)) && (
                 <>
                   <Text style={[s.label, { color: palette.faint }]}>EMAIL</Text>
                   <TextInput
@@ -539,7 +662,7 @@ function AccountApp({
                     accessibilityLabel={mode === 'verify' ? 'Verification code' : 'Reset code'}
                     placeholder="6-digit code"
                     placeholderTextColor={palette.faint}
-                    style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+                    style={[s.input, s.otpInput, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
                     value={otp}
                     onChangeText={(value) => setOtp(value.replace(/\D/g, '').slice(0, 6))}
                     keyboardType="number-pad"
@@ -552,18 +675,36 @@ function AccountApp({
 
               {mode !== 'forgot' && mode !== 'verify' && (
                 <>
-                  <Text style={[s.label, { color: palette.faint }]}>PASSWORD</Text>
-                  <TextInput
-                    accessibilityLabel="Password"
-                    placeholder={mode === 'login' ? 'Your password' : '8–128 characters'}
-                    placeholderTextColor={palette.faint}
-                    style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
-                    value={password}
-                    onChangeText={setPassword}
-                    secureTextEntry
-                    autoCapitalize="none"
-                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  />
+                  <View style={s.labelRow}>
+                    <Text style={[s.label, { color: palette.faint, marginBottom: 0 }]}>PASSWORD</Text>
+                    {mode === 'login' && (
+                      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => change('forgot')}>
+                        <Text style={[s.inlineLink, { color: palette.accentStrong }]}>Forgot password?</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                  <View style={[s.passwordWrap, { backgroundColor: palette.panel, borderColor: palette.line }]}>
+                    <TextInput
+                      accessibilityLabel="Password"
+                      placeholder={mode === 'login' ? 'Your password' : '8–128 characters'}
+                      placeholderTextColor={palette.faint}
+                      style={[s.passwordInput, { color: palette.text }]}
+                      value={password}
+                      onChangeText={setPassword}
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                      hitSlop={8}
+                      onPress={() => setShowPassword((prev) => !prev)}
+                      style={s.eyeBtn}
+                    >
+                      <Text style={[s.eyeText, { color: palette.muted }]}>{showPassword ? 'Hide' : 'Show'}</Text>
+                    </Pressable>
+                  </View>
                 </>
               )}
 
@@ -577,10 +718,29 @@ function AccountApp({
                     style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
                     value={confirm}
                     onChangeText={setConfirm}
-                    secureTextEntry
+                    secureTextEntry={!showPassword}
                     autoComplete="new-password"
                   />
                 </>
+              )}
+
+              {!!message && (
+                <View
+                  style={[
+                    s.messageBox,
+                    {
+                      backgroundColor: palette.bannerBg,
+                      borderColor: messageTone === 'error' ? palette.danger : palette.bannerBorder
+                    }
+                  ]}
+                >
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    style={[s.message, { color: messageTone === 'error' ? palette.danger : palette.bannerText }]}
+                  >
+                    {message}
+                  </Text>
+                </View>
               )}
 
               {button(
@@ -596,43 +756,27 @@ function AccountApp({
                 !providers.email
               )}
 
-              {mode === 'login' ? (
-                <Pressable accessibilityRole="button" onPress={() => change('forgot')} style={s.linkBtn}>
-                  <Text style={[s.linkBtnText, { color: palette.accentStrong }]}>Forgot password?</Text>
-                </Pressable>
-              ) : (
-                button('Back to sign in', () => change('login'), true)
+              {(mode === 'verify' || (mode === 'reset' && !token)) && (
+                <View style={s.resendRow}>
+                  {resendLeft > 0 ? (
+                    <Text style={[s.resendMuted, { color: palette.muted }]}>
+                      Resend code in {formatCooldown(resendLeft)}
+                    </Text>
+                  ) : (
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={busy || !providers.email}
+                      onPress={handleResendCode}
+                      hitSlop={8}
+                      style={({ pressed }) => [pressed && { opacity: 0.72 }]}
+                    >
+                      <Text style={[s.resendLink, { color: palette.accentStrong }]}>
+                        Didn&apos;t get the code? Resend code
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
               )}
-
-              {(mode === 'verify' || mode === 'signup' || mode === 'login') &&
-                button(
-                  mode === 'verify' ? 'Resend verification code' : 'I have a verification code',
-                  () => {
-                    if (mode !== 'verify') {
-                      setOtp('');
-                      setMode('verify');
-                      setMessage('Enter your email and the 6-digit code from your inbox.');
-                      return;
-                    }
-                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-                      setMessage('Enter your email first.');
-                      return;
-                    }
-                    void run(
-                      async () => {
-                        const result = await authClient.emailOtp.sendVerificationOtp({
-                          email: email.trim(),
-                          type: 'email-verification'
-                        });
-                        if (!result.error) setOtp('');
-                        return result;
-                      },
-                      `Sent a new 6-digit verification code to ${email.trim()} (valid for 10 minutes).`
-                    );
-                  },
-                  true,
-                  !providers.email
-                )}
 
               {providerState === 'loading' && (
                 <ActivityIndicator
@@ -642,26 +786,15 @@ function AccountApp({
                 />
               )}
               {providerState === 'error' && (
-                <>
-                  <Text style={[s.text, { color: palette.muted }]}>
+                <View style={s.providerErrWrap}>
+                  <Text style={[s.text, { color: palette.muted, textAlign: 'center' }]}>
                     Cannot reach sign-in services. Check your connection.
                   </Text>
                   {button('Retry connection', () => setProviderRevision((value) => value + 1), true)}
-                </>
-              )}
-              {providerState === 'ready' && (!providers.email || !providers.google) && (
-                <Text style={[s.text, { color: palette.muted }]}>Some sign-in methods are not available yet.</Text>
+                </View>
               )}
 
               {busy && <ActivityIndicator style={{ marginTop: 12 }} color={palette.accent} />}
-              {!!message && (
-                <Text accessibilityLiveRegion="polite" style={[s.message, { color: palette.bannerText }]}>
-                  {message}
-                </Text>
-              )}
-
-              <ProjectLinks theme={prefs.theme} />
-              {button('Close', () => setAuthOpen(false), true)}
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
@@ -707,14 +840,21 @@ const s = StyleSheet.create({
     marginTop: 12
   },
   content: { padding: 18, paddingBottom: 22 },
+  sheetTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 16
+  },
   tabs: {
+    flex: 1,
     flexDirection: 'row',
     borderRadius: 12,
     borderWidth: 1,
-    padding: 4,
-    marginBottom: 16
+    padding: 4
   },
-  tab: { flex: 1, padding: 10, borderRadius: 9, alignItems: 'center' },
+  tab: { flex: 1, padding: 9, borderRadius: 9, alignItems: 'center' },
   selectedTab: {
     shadowColor: '#0F1115',
     shadowOpacity: 0.08,
@@ -723,7 +863,25 @@ const s = StyleSheet.create({
     elevation: 2
   },
   tabText: { fontWeight: '800', fontSize: 13.5 },
-  title: { fontSize: 22, fontWeight: '800', marginBottom: 16 },
+  backPill: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8
+  },
+  backPillText: { fontSize: 13, fontWeight: '700' },
+  closeIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  closeIconText: { fontSize: 15, fontWeight: '700' },
+  stepHeader: { marginBottom: 14, gap: 4 },
+  title: { fontSize: 22, fontWeight: '800' },
+  stepSub: { fontSize: 13.5, lineHeight: 19 },
   googleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -737,7 +895,14 @@ const s = StyleSheet.create({
   orRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 14 },
   orLine: { flex: 1, height: 1 },
   orText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6
+  },
   label: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, marginBottom: 6 },
+  inlineLink: { fontSize: 12.5, fontWeight: '700' },
   input: {
     borderWidth: 1,
     borderRadius: 11,
@@ -746,19 +911,48 @@ const s = StyleSheet.create({
     marginBottom: 12,
     fontSize: 15
   },
+  otpInput: {
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: 4
+  },
+  passwordWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 11,
+    marginBottom: 12
+  },
+  passwordInput: {
+    flex: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    fontSize: 15
+  },
+  eyeBtn: { paddingHorizontal: 13, paddingVertical: 10 },
+  eyeText: { fontSize: 12.5, fontWeight: '700' },
   button: {
     borderRadius: 12,
     padding: 14,
-    marginTop: 8,
+    marginTop: 4,
     minHeight: 46,
     alignItems: 'center',
     justifyContent: 'center'
   },
   buttonText: { fontWeight: '800', fontSize: 14.5 },
-  linkBtn: { paddingVertical: 10, alignItems: 'center', marginTop: 4 },
-  linkBtnText: { fontWeight: '700', fontSize: 13.5 },
+  resendRow: { alignItems: 'center', paddingTop: 12 },
+  resendMuted: { fontSize: 13, fontWeight: '600' },
+  resendLink: { fontSize: 13.5, fontWeight: '700' },
+  providerErrWrap: { marginTop: 8, gap: 6 },
   text: { lineHeight: 20, marginTop: 12, fontSize: 13 },
-  message: { marginTop: 14, lineHeight: 21, fontWeight: '600', fontSize: 13.5 },
+  messageBox: {
+    borderWidth: 1,
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 8
+  },
+  message: { lineHeight: 19, fontWeight: '600', fontSize: 13 },
   updateModal: {
     width: '100%',
     maxWidth: 420,
