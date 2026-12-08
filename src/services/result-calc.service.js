@@ -1,5 +1,3 @@
-import { InputError } from '../utils/errors.js';
-
 export const ROLL_NO_REGEX = /^\d{13}$/;
 
 export const GRADE_POINTS = Object.freeze({
@@ -71,17 +69,6 @@ export function parseRollNo(raw) {
   if (typeof raw !== 'string' && typeof raw !== 'number') return null;
   const cleaned = String(raw).trim();
   return ROLL_NO_REGEX.test(cleaned) ? cleaned : null;
-}
-
-/**
- * Asserts a valid 13-digit roll number or throws InputError.
- */
-export function assertValidRollNo(raw) {
-  const rollNo = parseRollNo(raw);
-  if (!rollNo) {
-    throw new InputError('Enter 13-digit university roll number');
-  }
-  return rollNo;
 }
 
 /**

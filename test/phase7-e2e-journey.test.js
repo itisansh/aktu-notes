@@ -78,7 +78,7 @@ test('Phase 7 end-to-end journey: launch, auth/guest, educator, year, subject, P
   await writeFile(join(uploadDir, 'multi', 'mlt-u1.pdf'), unit1Bytes);
 
   const connection = testConnection();
-  const env = { UPLOAD_DIR: uploadDir, AKTU_RESULTS_ENABLED: 'false' };
+  const env = { UPLOAD_DIR: uploadDir, RESULT_NODOB_PROVIDER_URL: '' };
   const mltSubject = {
     name: 'Machine Learning Techniques',
     code: 'MLT',
@@ -282,10 +282,32 @@ test('Phase 7 end-to-end journey: launch, auth/guest, educator, year, subject, P
   await downloadManager.clearAccount(userId);
   assert.equal((await downloadManager.list(userId)).length, 0);
 
-  // 9. Results endpoint status & validation
+  // 9. Results endpoint health & validation
   allowNetwork = true;
-  const statusJson = await (await fetch(`${origin}/api/results/status`)).json();
-  assert.deepEqual(statusJson, { enabled: false, underConstruction: true });
-  assert.equal((await fetch(`${origin}/api/results?rollNumber=abc`)).status, 400);
-  assert.equal((await fetch(`${origin}/api/results?rollNumber=2200560100001`)).status, 503);
+  const statusJson = await (await fetch(`${origin}/api/result/health`)).json();
+  assert.deepEqual(statusJson, {
+    official: 'unknown',
+    noDobProvider: 'not-configured',
+    providerUrlConfigured: false
+  });
+  assert.equal(
+    (
+      await fetch(`${origin}/api/result/no-dob`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rollNo: 'abc' })
+      })
+    ).status,
+    400
+  );
+  assert.equal(
+    (
+      await fetch(`${origin}/api/result/no-dob`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rollNo: '2200560100001' })
+      })
+    ).status,
+    502
+  );
 });

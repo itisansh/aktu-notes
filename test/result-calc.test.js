@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  assertValidRollNo,
   collectCarryOvers as serverCollectCarryOvers,
   creditsSummary as serverCreditsSummary,
   gradeDistribution as serverGradeDistribution,
@@ -23,7 +22,6 @@ import {
   validateRollNumber,
   ygpaForYear as mobileYgpaForYear
 } from '../mobile/services/result-calc.ts';
-import { InputError } from '../src/utils/errors.js';
 
 function assertNoPercentageField(value, path = 'root') {
   if (!value || typeof value !== 'object') return;
@@ -41,8 +39,6 @@ test('roll number validation accepts 13 digits and rejects invalid formats', () 
   assert.equal(parseRollNo('123'), null);
   assert.equal(parseRollNo('2400540100043'), '2400540100043');
   assert.equal(parseRollNo('2400540100043A'), null);
-  assert.equal(assertValidRollNo(' 2400540100043 '), '2400540100043');
-  assert.throws(() => assertValidRollNo('2400540100043A'), InputError);
   assert.equal(maskRollNo('2400540100043'), '2400******43');
 
   assert.equal(validateRollNumber('123').valid, false);

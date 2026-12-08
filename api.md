@@ -271,31 +271,35 @@ Streams the PDF bytes for a **published** material stored on the server's privat
 
 ## AKTU Results
 
-### `GET /api/results/status`
-Reports whether roll-number-only AKTU result lookup is enabled (`AKTU_RESULTS_ENABLED=true`). Sets `Cache-Control: no-store`.
+### `GET /api/result/health`
+Reports whether the optional No-DOB result endpoint (`RESULT_NODOB_PROVIDER_URL`) is configured and healthy. Sets `Cache-Control: no-store`.
 
 **Response `200`:**
 ```json
 {
-  "enabled": false,
-  "underConstruction": true
+  "official": "unknown",
+  "noDobProvider": "not-configured",
+  "providerUrlConfigured": false
 }
 ```
 
 ---
 
-### `GET /api/results`
-Validates the `rollNumber` query parameter (`8–15` digits) and reports availability. Sets `Cache-Control: no-store`.
+### `POST /api/result/no-dob`
+Validates the `rollNo` JSON body (strictly 13 digits) and returns normalized semester/subject result JSON when configured. Sets `Cache-Control: no-store`.
 
-**Response `400` (invalid roll number):**
-```json
-{ "error": "Enter a valid 8–15 digit AKTU roll number" }
-```
-
-**Response `503` (under construction):**
+**Response `400` (`INVALID_ROLL`):**
 ```json
 {
-  "error": "AKTU Results without DOB is under construction and adding soon.",
-  "underConstruction": true
+  "error": "INVALID_ROLL",
+  "message": "Enter 13-digit university roll number"
 }
 ```
+
+**Response `502` (`PROVIDER_DOWN`):**
+Returned when `RESULT_NODOB_PROVIDER_URL` is unconfigured or unreachable.
+
+---
+
+### `GET /api/result/no-dob/pdf?rollNo=<13-digit>`
+Returns either `{ "directUrl": "https://oneview.aktu.ac.in/..." }` or an ephemeral generated `application/pdf` marksheet with `X-Temp-File-Expires-At`. Sets `Cache-Control: no-store`.

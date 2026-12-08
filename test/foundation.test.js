@@ -67,13 +67,23 @@ test('routes enforce validation errors, 404 fallback, and auth middleware', asyn
     assert.equal(meRes.status, 200);
     assert.equal((await meRes.json()).user.email, 'a@b.c');
 
-    const statusRes = await fetch(`${base}/api/results/status`);
+    const statusRes = await fetch(`${base}/api/result/health`);
     assert.equal(statusRes.status, 200);
-    assert.deepEqual(await statusRes.json(), { enabled: false, underConstruction: true });
-    assert.equal((await fetch(`${base}/api/results?rollNumber=bad`)).status, 400);
-    const pendingRes = await fetch(`${base}/api/results?rollNumber=2200560100001`);
-    assert.equal(pendingRes.status, 503);
-    assert.equal((await pendingRes.json()).underConstruction, true);
+    assert.deepEqual(await statusRes.json(), {
+      official: 'unknown',
+      noDobProvider: 'not-configured',
+      providerUrlConfigured: false
+    });
+    assert.equal(
+      (
+        await fetch(`${base}/api/result/no-dob`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rollNo: 'bad' })
+        })
+      ).status,
+      400
+    );
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
