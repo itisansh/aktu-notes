@@ -2,7 +2,7 @@
 
 ## Static website
 
-The public landing page is in [`landing/`](landing/README.md). It is a standalone static site with an interactive phone preview derived from the original HTML artifact, app information, privacy details and GitHub Releases links. Deploy that folder as a Render Static Site alongside the API. The Android APK is marked as coming soon until a real release asset is configured in `landing/app.js`.
+The public landing page is in [`website/`](website/README.md) (React + Vite + Tailwind CSS), configured in `render.yaml` as the `aktu-notes-web` Render Static Site alongside the API. It includes an interactive phone preview, app information, privacy details, and GitHub Releases links. The Android APK is marked as coming soon until a real release asset URL is set in `website/src/data/siteData.js`.
 
 Free study materials for university students. React Native (Expo) app with a Node.js 24, Express and Mongoose backend connected to MongoDB Atlas. Owners transfer PDFs directly to a Render persistent disk and register them with a command. Catalogue, authentication, file registration, the native PDF reader and app-private offline downloads are implemented. Deployment and native device verification remain pending.
 
