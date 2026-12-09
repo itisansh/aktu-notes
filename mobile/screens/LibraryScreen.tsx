@@ -17,6 +17,7 @@ import Svg, { Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProjectLinks, useProjectInfo } from '../components/ProjectInfo';
 import Action from '../components/Action';
+import AnnouncementSection from '../components/AnnouncementSection';
 import { BrandMark } from '../components/BrandMark';
 import DropdownField from '../components/DropdownField';
 import type { DropdownOption } from '../components/DropdownField';
@@ -1240,6 +1241,8 @@ function LibraryContent({
       </View>
 
       {renderUniversalSearchBar('dashboard')}
+
+      <AnnouncementSection theme={prefs.theme} online={online} />
 
       <View style={s.sectionHeaderRow}>
         <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>Browse Library</Text>

@@ -58,9 +58,9 @@
     "id": "circulars",
     "section": "exams",
     "title": "Datesheet & Circulars",
-    "subtitle": "Check aktu.ac.in — verify before trusting forwards",
+    "subtitle": "Official AKTU datesheets and university circulars",
     "type": "webview",
-    "url": "https://aktu.ac.in",
+    "url": "https://aktu.ac.in/circulars.html",
     "target": null
   },
   {

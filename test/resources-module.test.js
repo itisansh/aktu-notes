@@ -47,7 +47,7 @@ test('resources.json has exact 12 cards in exact section and top-to-bottom order
       { title: 'Syllabus', section: 'study', type: 'webview', target: null, url: 'https://aktu.ac.in/syllabus.html' },
       { title: 'AKTU Result', section: 'exams', type: 'result', target: 'result', url: null },
       { title: 'Admit Card', section: 'exams', type: 'webview', target: null, url: 'https://erp.aktu.ac.in' },
-      { title: 'Datesheet & Circulars', section: 'exams', type: 'webview', target: null, url: 'https://aktu.ac.in' },
+      { title: 'Datesheet & Circulars', section: 'exams', type: 'webview', target: null, url: 'https://aktu.ac.in/circulars.html' },
       { title: 'ERP Login', section: 'exams', type: 'webview', target: null, url: 'https://erp.aktu.ac.in' },
       { title: 'Pay Fees', section: 'help', type: 'webview', target: null, url: 'https://erp.aktu.ac.in' },
       { title: 'Digital Library', section: 'help', type: 'webview', target: null, url: 'https://ndl.iitkgp.ac.in' },
@@ -61,7 +61,7 @@ test('resources.json has exact 12 cards in exact section and top-to-bottom order
   assert.equal(items[1].subtitle, 'Unit 1 free, Unit 2+ needs login');
   assert.equal(items[2].subtitle, 'Free for everyone');
   assert.equal(items[5].subtitle, 'Admit Card is inside ERP — Download from ERP');
-  assert.equal(items[6].subtitle, 'Check aktu.ac.in — verify before trusting forwards');
+  assert.equal(items[6].subtitle, 'Official AKTU datesheets and university circulars');
   assert.equal(items[8].isPayment, true);
   assert.equal(items[8].subtitle, 'Pay only on erp.aktu.ac.in');
   assert.equal(items[10].subtitle, 'Admission — for new applicants, not current students');
@@ -82,23 +82,24 @@ test('groupResourcesBySection produces Study, Exams, Fees & Help in order', () =
   );
 });
 
-test('ALLOWED_RESOURCE_URLS permits only the 6 §1 URLs and rejects unapproved URLs', () => {
+test('ALLOWED_RESOURCE_URLS permits only the approved resource URLs and rejects unapproved URLs', () => {
   assert.deepEqual(ALLOWED_RESOURCE_URL_LIST, [
     'https://erp.aktu.ac.in',
     'https://aktu.ac.in',
     'https://aktu.ac.in/syllabus.html',
+    'https://aktu.ac.in/circulars.html',
     'https://aktu.ac.in/old-question-paper.html',
     'https://ndl.iitkgp.ac.in',
     'https://uptac.admissions.nic.in'
   ]);
-  assert.equal(ALLOWED_RESOURCE_URLS.size, 6);
+  assert.equal(ALLOWED_RESOURCE_URLS.size, 7);
 
   for (const url of ALLOWED_RESOURCE_URL_LIST) {
     assert.equal(isAllowedResourceUrl(url), true, `Expected ${url} to be allowed`);
   }
   assert.equal(isAllowedResourceUrl('https://erp.aktu.ac.in/'), true);
 
-  assert.equal(isAllowedResourceUrl('https://aktu.ac.in/circulars.html'), false);
+  assert.equal(isAllowedResourceUrl('https://aktu.ac.in/circulars.html'), true);
   assert.equal(isAllowedResourceUrl('https://oneview.aktu.ac.in/WebPages/AKTU/OneView.aspx'), false);
   assert.equal(isAllowedResourceUrl('http://erp.aktu.ac.in'), false);
   assert.equal(isAllowedResourceUrl('https://erp.aktu.ac.in?foo=bar'), false);
@@ -140,7 +141,7 @@ test('parseResourcesConfig rejects malformed items and unapproved URLs', () => {
           title: 'Bad',
           subtitle: 'Bad',
           type: 'webview',
-          url: 'https://aktu.ac.in/circulars.html',
+          url: 'https://aktu.ac.in/not-approved.html',
           target: null
         }
       ]),

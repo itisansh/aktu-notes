@@ -33,6 +33,7 @@ export const ALLOWED_RESOURCE_URL_LIST = [
   'https://erp.aktu.ac.in',
   'https://aktu.ac.in',
   'https://aktu.ac.in/syllabus.html',
+  'https://aktu.ac.in/circulars.html',
   'https://aktu.ac.in/old-question-paper.html',
   'https://ndl.iitkgp.ac.in',
   'https://uptac.admissions.nic.in'

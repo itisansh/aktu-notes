@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
+const ts=createRequire(import.meta.url)('typescript');
+const source=ts.createSourceFile('AnnouncementSection.tsx',readFileSync(new URL('../components/AnnouncementSection.tsx',import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+const component=source.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='AnnouncementSection');
+const effect=component.body.statements.find(n=>n.getText(source).startsWith('useEffect(')).getText(source);
+async function simulate({online, cached, fail=false, unmount=false}) {
+ let feed=null,loading=true,error='',calls=0,cleanup,signal;
+ runInNewContext(ts.transpileModule(effect,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,{
+  useEffect: fn=>{cleanup=fn();},AbortController,online,revision:0,
+  setFeed: value=>{feed=typeof value==='function'?value(feed):value;},setLoading:value=>{loading=value;},setError:value=>{error=value;},
+  loadCachedAnnouncements:async()=>cached,
+  fetchAnnouncements:async s=>{calls++;signal=s;if(fail)throw Error('offline');return {...cached,stale:false};}
+ });
+ if(unmount)cleanup();
+ await new Promise(resolve=>setImmediate(resolve));
+ return {feed,loading,error,calls,signal};
+}
+const cached={items:[{id:'one',title:'Existing notice'}],lastUpdated:'2026-12-09T00:00:00Z',stale:true};
+test('offline launch reads saved announcements without fetching',async()=>{
+ const state=await simulate({online:false,cached});assert.deepEqual(state.feed.items,cached.items);assert.equal(state.feed.stale,true);assert.equal(state.calls,0);assert.equal(state.loading,false);
+});
+test('failed refresh retains cached announcements and exposes stale status',async()=>{
+ const state=await simulate({online:true,cached,fail:true});assert.deepEqual(state.feed.items,cached.items);assert.equal(state.feed.stale,true);assert.match(state.error,/refresh/);assert.equal(state.loading,false);
+});
+test('successful refresh replaces stale status; unmounted component does not update state',async()=>{
+ const state=await simulate({online:true,cached});assert.equal(state.feed.stale,false);assert.equal(state.error,'');
+ const stopped=await simulate({online:true,cached,unmount:true});assert.equal(stopped.feed,null);assert.equal(stopped.calls,0);
+});

@@ -1,3 +1,4 @@
+import { startAnnouncementCollector } from './src/services/announcements.service.js';
 import { connectDatabase } from './src/database/db.js';
 import { createApp } from './src/app.js';
 import { createAuth, authSettings } from './src/services/auth.service.js';
@@ -7,6 +8,7 @@ import { startResultTempPdfSweeper } from './src/services/result-temp-cleanup.se
 let stage = 'server configuration';
 let server;
 let resultSweeper;
+let announcementCollector;
 let closeConnection = async () => {};
 
 try {
@@ -31,13 +33,17 @@ try {
   server = app.listen(
     port,
     '0.0.0.0',
-    () => console.log(`Database connected. AKTU Notes listening on port ${port}`)
+    () => {
+      console.log(`Database connected. AKTU Notes listening on port ${port}`);
+      announcementCollector = startAnnouncementCollector(app.locals.announcements);
+    }
   );
 
   let stopping = false;
   const shutdown = ({ exitCode } = {}) => {
     if (stopping) return;
     stopping = true;
+    announcementCollector?.stop();
     resultSweeper?.stop();
     if (exitCode !== undefined) process.exitCode = exitCode;
     const timeout = setTimeout(() => process.exit(1), 10000).unref();
@@ -57,6 +63,7 @@ try {
   process.on('SIGTERM', () => shutdown());
   process.on('SIGINT', () => shutdown());
 } catch (error) {
+  announcementCollector?.stop();
   resultSweeper?.stop();
   await new Promise(resolve => (server ? server.close(resolve) : resolve()));
   await closeConnection();

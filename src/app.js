@@ -1,4 +1,5 @@
 import express from 'express';
+import { createAnnouncementService } from './services/announcements.service.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createHealthRouter } from './routes/health.routes.js';
 import { createCatalogueRouter } from './routes/catalogue.routes.js';
@@ -27,6 +28,14 @@ export function createApp(connection, auth, providers = {}, options = {}) {
     app.use('/api', createAuthRouter(auth, providers));
   }
   app.use('/', createHealthRouter(connection, options));
+  const announcements = options.announcements || createAnnouncementService(connection);
+  app.locals.announcements = announcements;
+  app.get('/api/announcements', async (_req, res, next) => {
+    try {
+      res.set('Cache-Control', 'public, max-age=60');
+      res.json(await announcements.read());
+    } catch (error) { next(error); }
+  });
   app.use('/api/result', createResultRouter(options));
   app.use('/api', createCatalogueRouter(connection, auth, options));
 

@@ -20,13 +20,14 @@
     "dev": "node --env-file-if-exists=.env --watch server.js",
     "check:db": "node --env-file-if-exists=.env src/scripts/check-db.js",
     "test": "node --test test/*.test.js",
-    "test:backend": "node --test test/auth.test.js test/browse-educators.test.js test/catalogue.test.js test/email.test.js test/foundation.test.js test/material-import.test.js test/result-api.test.js test/result-pdf.test.js test/storage-startup.test.js",
+    "test:backend": "node --test test/announcements.test.js test/auth.test.js test/browse-educators.test.js test/catalogue.test.js test/email.test.js test/foundation.test.js test/material-import.test.js test/result-api.test.js test/result-pdf.test.js test/storage-startup.test.js",
     "check:render": "node --env-file-if-exists=.env src/scripts/check-render.js"
   },
   "dependencies": {
     "@better-auth/expo": "1.7.29",
     "@better-auth/mongo-adapter": "1.7.29",
     "better-auth": "1.7.29",
+    "cheerio": "1.1.2",
     "express": "5.3.0",
     "mongodb": "7.10.0",
     "mongoose": "9.13.2",
