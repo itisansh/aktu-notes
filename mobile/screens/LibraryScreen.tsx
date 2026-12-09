@@ -201,6 +201,7 @@ function LibraryContent({
   const [relevantLoading, setRelevantLoading] = useState(false);
   const [relevantError, setRelevantError] = useState(false);
   const [showResults, setShowResults] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [showResources, setShowResources] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
@@ -1339,6 +1340,15 @@ function LibraryContent({
     </View>
   );
 
+  function openProfileActions() {
+    if (busy) return;
+    Alert.alert('Profile', owner ? accountEmail : 'Guest account', [
+      { text: 'Edit profile', onPress: () => setEditingProfile(true) },
+      { text: owner ? 'Sign out' : 'Sign in', onPress: owner ? signOut : onSignIn, style: owner ? 'destructive' : 'default' },
+      { text: 'Cancel', style: 'cancel' }
+    ]);
+  }
+
   const pageHeader = (<>
       <View style={s.header}>
         <BrandMark size={46} theme={prefs.theme} />
@@ -1627,173 +1637,25 @@ function LibraryContent({
             scrollEventThrottle={16}
             contentContainerStyle={s.profileBody}
           >
-          <View style={[s.formCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-            <View style={s.formField}>
-              <Text style={[s.fieldLabel, { color: palette.faint }]}>NAME</Text>
-              <TextInput
-                accessibilityLabel="Name"
-                placeholder="Your name"
-                placeholderTextColor={palette.faint}
-                value={owner ? accountName : prefs.displayName}
-                editable={!owner}
-                onChangeText={(value) => onUpdatePref('displayName', value)}
-                style={[
-                  s.input,
-                  {
-                    backgroundColor: palette.panel,
-                    borderColor: palette.line,
-                    color: owner ? palette.muted : palette.text
-                  }
-                ]}
-              />
-            </View>
-
-            <View style={s.formField}>
-              <Text style={[s.fieldLabel, { color: palette.faint }]}>ACADEMIC YEAR</Text>
-              <View style={s.segRow}>
-                {(['1', '2', '3', '4'] as const).map((yr) => {
-                  const active = prefs.year === yr;
-                  return (
-                    <Pressable
-                      key={yr}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      onPress={() => {
-                        onUpdatePref('year', yr);
-                        if (prefs.semester !== null && !yearSemesters(yr).includes(prefs.semester)) {
-                          onUpdatePref('semester', null);
-                        }
-                        setBrowse((prev) => ({ ...prev, browseYear: yr, semester: null }));
-                      }}
-                      style={[
-                        s.segBtn,
-                        {
-                          backgroundColor: active ? palette.ink : palette.panel,
-                          borderColor: active ? palette.ink : palette.line
-                        }
-                      ]}
-                    >
-                      <Text style={[s.segBtnText, { color: active ? palette.inkText : palette.muted }]}>
-                        {YEAR_LABELS[yr]}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+          <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft, padding: 18, gap: 14 }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Profile options" accessibilityHint="Tap or hold to open profile actions" onPress={openProfileActions} onLongPress={openProfileActions} style={[s.row, { alignItems: 'center' }]}>
+              <View style={{ width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.ink }}>
+                <Text style={{ color: palette.inkText, fontSize: 24, fontWeight: '800' }}>{(prefs.displayName || accountName).trim()[0] || 'A'}</Text>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: prefs.year === '' }}
-                onPress={() => {
-                  onUpdatePref('year', '');
-                  onUpdatePref('semester', null);
-                  setBrowse((prev) => ({ ...prev, browseYear: null, semester: null }));
-                }}
-                style={[
-                  s.askYearPill,
-                  {
-                    backgroundColor: prefs.year === '' ? palette.ink : palette.panel,
-                    borderColor: prefs.year === '' ? palette.ink : palette.line
-                  }
-                ]}
-              >
-                <Text style={[s.segBtnText, { color: prefs.year === '' ? palette.inkText : palette.muted }]}>
-                  {prefs.year === '' ? '✓ Ask year when browsing' : 'Ask year every time in Browse'}
-                </Text>
-              </Pressable>
-            </View>
-
-            <View style={s.formField}>
-              <DropdownField
-                label="Branch"
-                value={prefs.branch}
-                options={BRANCH_OPTIONS.map((item) => ({ value: item.value, label: item.label }))}
-                palette={palette}
-                onSelect={(value) => onUpdatePref('branch', value)}
-              />
-            </View>
-
-            <View style={s.formField}>
-              <DropdownField
-                label="Preferred Semester"
-                value={prefs.semester === null ? '' : String(prefs.semester)}
-                options={profileSemesterOptions}
-                palette={palette}
-                onSelect={(value) => onUpdatePref('semester', value ? Number(value) : null)}
-              />
-            </View>
-
-            <View style={s.formField}>
-              <DropdownField
-                label="Preferred Educator"
-                value={prefs.preferredSource}
-                options={profileEducatorOptions}
-                palette={palette}
-                onSelect={(value) => onUpdatePref('preferredSource', value)}
-              />
-            </View>
-
-            <View style={s.formField}>
-              <DropdownField
-                label="Preferred Study Focus"
-                value={prefs.preferredType}
-                options={typeOptions.map((opt) =>
-                  opt.value === '' ? { ...opt, value: 'all', label: 'All study materials' } : opt
-                )}
-                palette={palette}
-                onSelect={(value) => onUpdatePref('preferredType', (value || 'all') as PreferredMaterialType)}
-              />
-            </View>
-
-            <View style={s.formField}>
-              <Text style={[s.fieldLabel, { color: palette.faint }]}>APPEARANCE</Text>
-              <View style={s.segRow}>
-                {(['light', 'dark'] as const).map((mode) => {
-                  const active = prefs.theme === mode;
-                  return (
-                    <Pressable
-                      key={mode}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      onPress={() => onUpdatePref('theme', mode)}
-                      style={[
-                        s.segBtn,
-                        {
-                          backgroundColor: active ? palette.ink : palette.panel,
-                          borderColor: active ? palette.ink : palette.line
-                        }
-                      ]}
-                    >
-                      <Text style={[s.segBtnText, { color: active ? palette.inkText : palette.muted }]}>
-                        {mode === 'light' ? 'Light' : 'Dark'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+              <View style={s.grow}>
+                <Text style={[s.setRowTitle, { color: palette.text }]}>{prefs.displayName || accountName}</Text>
+                <Text style={[s.setRowCopy, { color: palette.muted }]}>{owner ? accountEmail : 'Guest account'}</Text>
               </View>
+              <Text style={{ color: palette.text, fontSize: 24 }}>⋯</Text>
+            </Pressable>
+            <Text style={[s.muted, { color: palette.muted }]}>{profileSummary}</Text>
+            <View style={s.row}>
+              <Action label="Edit profile" secondary theme={prefs.theme} onPress={() => setEditingProfile(true)} />
+              <Action label="My notes" secondary theme={prefs.theme} onPress={openRelevantInBrowse} />
             </View>
-
-            <Text style={[s.muted, { color: palette.muted }]}>
-              Academic year, semester, branch, and educator preferences customize the Relevant for You section on Home and prefill Browse filters.
-            </Text>
           </View>
 
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-            <View style={s.setRow}>
-              <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
-                <UserIcon color={palette.text} size={20} />
-              </View>
-              <View style={s.grow}>
-                <Text style={[s.setRowTitle, { color: palette.text }]}>
-                  {owner ? accountName : 'Guest mode'}
-                </Text>
-                <Text style={[s.setRowCopy, { color: palette.muted }]}>
-                  {!owner
-                    ? 'Browsing free — Unit 1 notes of every subject are free as a guest; Unit 2+ needs an account.'
-                    : `${accountEmail ? `${accountEmail} · ` : ''}${online ? 'Online · Full catalogue access' : 'Offline · Saved PDFs only'}`}
-                </Text>
-              </View>
-            </View>
-
             <Pressable
               accessibilityRole="button"
               onPress={() => handleTabSelect('downloads')}
@@ -2179,6 +2041,169 @@ function LibraryContent({
 
         <GlassTabBar tabs={tabs} activeKey={tab} onSelect={handleTabSelect} theme={prefs.theme} />
       </SafeAreaView>
+
+      <Modal visible={editingProfile} animationType="slide" onRequestClose={() => setEditingProfile(false)}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: palette.panel }}>
+          <View style={s.header}>
+            <Text style={[s.title, s.grow, { color: palette.text }]}>Edit profile</Text>
+            <Action label="Done" theme={prefs.theme} onPress={() => setEditingProfile(false)} />
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.profileBody, { paddingBottom: 32 }]}>
+            <Text style={[s.muted, { color: palette.muted }]}>Preferences save automatically on this device.</Text>
+          <View style={[s.formCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <View style={s.formField}>
+              <Text style={[s.fieldLabel, { color: palette.faint }]}>DISPLAY NAME</Text>
+              <TextInput
+                accessibilityLabel="Display name"
+                placeholder={accountName || 'Your name'}
+                placeholderTextColor={palette.faint}
+                value={prefs.displayName}
+
+                onChangeText={(value) => onUpdatePref('displayName', value)}
+                style={[
+                  s.input,
+                  {
+                    backgroundColor: palette.panel,
+                    borderColor: palette.line,
+                    color: palette.text
+                  }
+                ]}
+              />
+            </View>
+
+            <View style={s.formField}>
+              <Text style={[s.fieldLabel, { color: palette.faint }]}>ACADEMIC YEAR</Text>
+              <View style={s.segRow}>
+                {(['1', '2', '3', '4'] as const).map((yr) => {
+                  const active = prefs.year === yr;
+                  return (
+                    <Pressable
+                      key={yr}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => {
+                        onUpdatePref('year', yr);
+                        if (prefs.semester !== null && !yearSemesters(yr).includes(prefs.semester)) {
+                          onUpdatePref('semester', null);
+                        }
+                        setBrowse((prev) => ({ ...prev, browseYear: yr, semester: null }));
+                      }}
+                      style={[
+                        s.segBtn,
+                        {
+                          backgroundColor: active ? palette.ink : palette.panel,
+                          borderColor: active ? palette.ink : palette.line
+                        }
+                      ]}
+                    >
+                      <Text style={[s.segBtnText, { color: active ? palette.inkText : palette.muted }]}>
+                        {YEAR_LABELS[yr]}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: prefs.year === '' }}
+                onPress={() => {
+                  onUpdatePref('year', '');
+                  onUpdatePref('semester', null);
+                  setBrowse((prev) => ({ ...prev, browseYear: null, semester: null }));
+                }}
+                style={[
+                  s.askYearPill,
+                  {
+                    backgroundColor: prefs.year === '' ? palette.ink : palette.panel,
+                    borderColor: prefs.year === '' ? palette.ink : palette.line
+                  }
+                ]}
+              >
+                <Text style={[s.segBtnText, { color: prefs.year === '' ? palette.inkText : palette.muted }]}>
+                  {prefs.year === '' ? '✓ Ask year when browsing' : 'Ask year every time in Browse'}
+                </Text>
+              </Pressable>
+            </View>
+
+            <View style={s.formField}>
+              <DropdownField
+                label="Branch"
+                value={prefs.branch}
+                options={BRANCH_OPTIONS.map((item) => ({ value: item.value, label: item.label }))}
+                palette={palette}
+                onSelect={(value) => onUpdatePref('branch', value)}
+              />
+            </View>
+
+            <View style={s.formField}>
+              <DropdownField
+                label="Preferred Semester"
+                value={prefs.semester === null ? '' : String(prefs.semester)}
+                options={profileSemesterOptions}
+                palette={palette}
+                onSelect={(value) => onUpdatePref('semester', value ? Number(value) : null)}
+              />
+            </View>
+
+            <View style={s.formField}>
+              <DropdownField
+                label="Preferred Educator"
+                value={prefs.preferredSource}
+                options={profileEducatorOptions}
+                palette={palette}
+                onSelect={(value) => onUpdatePref('preferredSource', value)}
+              />
+            </View>
+
+            <View style={s.formField}>
+              <DropdownField
+                label="Preferred Study Focus"
+                value={prefs.preferredType}
+                options={typeOptions.map((opt) =>
+                  opt.value === '' ? { ...opt, value: 'all', label: 'All study materials' } : opt
+                )}
+                palette={palette}
+                onSelect={(value) => onUpdatePref('preferredType', (value || 'all') as PreferredMaterialType)}
+              />
+            </View>
+
+            <View style={s.formField}>
+              <Text style={[s.fieldLabel, { color: palette.faint }]}>APPEARANCE</Text>
+              <View style={s.segRow}>
+                {(['light', 'dark'] as const).map((mode) => {
+                  const active = prefs.theme === mode;
+                  return (
+                    <Pressable
+                      key={mode}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => onUpdatePref('theme', mode)}
+                      style={[
+                        s.segBtn,
+                        {
+                          backgroundColor: active ? palette.ink : palette.panel,
+                          borderColor: active ? palette.ink : palette.line
+                        }
+                      ]}
+                    >
+                      <Text style={[s.segBtnText, { color: active ? palette.inkText : palette.muted }]}>
+                        {mode === 'light' ? 'Light' : 'Dark'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <Text style={[s.muted, { color: palette.muted }]}>
+              Academic year, semester, branch, and educator preferences customize the Relevant for You section on Home and prefill Browse filters.
+            </Text>
+          </View>
+
+
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
 
       <Modal
         visible={Boolean(inspectedMaterial)}
