@@ -582,22 +582,21 @@ function LibraryContent({
     if (showResults || showResources || showCalculator || showSubjectSyllabus) return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (reader) return false;
-      if (!isBrowseTab || isDashboard) return false;
-      const previous = stepBackBrowseFlow(browse);
+      if (isDashboard) return false;
+      const previous = isBrowseTab ? stepBackBrowseFlow(browse) : null;
       if (previous) {
         setBrowse(previous);
         clearBrowseSearch();
         return true;
       }
-      if (tab === 'home') {
-        setBrowse(createInitialBrowseState(prefs.year));
-        clearBrowseSearch();
-        return true;
-      }
-      return false;
+      setTab('home');
+      setBrowse(createInitialBrowseState(prefs.year));
+      clearBrowseSearch();
+      expand();
+      return true;
     });
     return () => listener.remove();
-  }, [showResults, showResources, showCalculator, showSubjectSyllabus, reader, isBrowseTab, isDashboard, browse, tab, prefs.year, clearBrowseSearch]);
+  }, [showResults, showResources, showCalculator, showSubjectSyllabus, reader, isBrowseTab, isDashboard, browse, tab, prefs.year, clearBrowseSearch, expand]);
 
   const tabs: GlassTabConfig[] = useMemo(
     () => [
@@ -873,6 +872,13 @@ function LibraryContent({
     return parts.length ? parts.join(' · ') : 'All B.Tech materials';
   }, [prefs.year, prefs.semester, prefs.branch, prefs.preferredSource]);
 
+  const openSection = (nextSection: MaterialSection) => {
+    setBrowse(enterBrowseSection(nextSection, prefs.year));
+    setNotesStyle('all');
+    setHighlightFilter('all');
+    clearBrowseSearch();
+  };
+
   if (showResults) {
     return (
       <ResultsScreen
@@ -911,10 +917,7 @@ function LibraryContent({
         theme={prefs.theme}
         onClose={() => setShowResources(false)}
         onOpenCalculator={() => setShowCalculator(true)}
-        onOpenResult={() => {
-          setShowResources(false);
-          setShowResults(true);
-        }}
+        onOpenResult={() => setShowResults(true)}
         onOpenNotes={() => {
           setShowResources(false);
           if (!online) {
@@ -974,13 +977,6 @@ function LibraryContent({
       semester: prefs.semester,
       subject: null
     });
-    clearBrowseSearch();
-  };
-
-  const openSection = (nextSection: MaterialSection) => {
-    setBrowse(enterBrowseSection(nextSection, prefs.year));
-    setNotesStyle('all');
-    setHighlightFilter('all');
     clearBrowseSearch();
   };
 

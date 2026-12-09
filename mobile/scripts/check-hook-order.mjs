@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
 
 const mobileRequire = createRequire(new URL('../package.json', import.meta.url));
 const ts = mobileRequire('typescript');
@@ -38,4 +39,93 @@ test('guard detects the hook-order crash present in the older APK', () => {
     const saved = useMemo(() => [], []);
     return <Library />;
   }`), /useMemo can be skipped/);
+});
+
+
+function libraryStatements() {
+  const text = readFileSync(new URL('../screens/LibraryScreen.tsx', import.meta.url), 'utf8');
+  const source = ts.createSourceFile('LibraryScreen.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const component = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'LibraryContent');
+  return component.body.statements.map(node => node.getText(source));
+}
+
+function evaluate(code, context) {
+  return runInNewContext(ts.transpileModule(code, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 } }).outputText, context);
+}
+
+test('Resources native callbacks execute after the Resources early return', () => {
+  const statements = libraryStatements().filter(text => text.startsWith('const openSection =') || text.startsWith('if (showResources)'));
+  for (const [action, section] of [['onOpenNotes', 'notes'], ['onOpenPyq', 'pyq'], ['onOpenCalculator', 'calculator'], ['onOpenResult', 'result']]) {
+    for (const online of [true, false]) {
+      const changes = {};
+      const props = evaluate('(function () { ' + statements.join('\n') + ' })()', {
+        React: { createElement: (_, props) => props }, ResourcesScreen: {}, showResources: true,
+        prefs: { theme: 'light', year: '3' }, online,
+        setShowResources: value => { changes.resources = value; },
+        setShowCalculator: value => { changes.calculator = value; }, setShowResults: value => { changes.result = value; }, setNotice: () => {},
+        setTab: value => { changes.tab = value; }, setBrowse: value => { changes.browse = value; },
+        enterBrowseSection: (section, year) => ({ section, year }),
+        setNotesStyle: () => {}, setHighlightFilter: () => {}, clearBrowseSearch: () => {}
+      });
+      assert.doesNotThrow(() => props[action]());
+      if (section === 'calculator' || section === 'result') {
+        assert.equal(changes[section], true);
+        assert.equal(changes.resources, undefined, 'Back should return to Resources');
+      } else if (!online) {
+        assert.equal(changes.resources, false);
+        assert.equal(changes.tab, 'downloads');
+        assert.equal(changes.browse, undefined);
+      } else {
+        assert.equal(changes.resources, false);
+        assert.equal(changes.tab, 'home');
+        assert.equal(changes.browse.section, section);
+      }
+    }
+  }
+});
+
+test('hardware Back returns non-Home tabs to Home and exits only at Home root', () => {
+  const effect = libraryStatements().find(text => text.startsWith('useEffect(') && text.includes('hardwareBackPress'));
+  for (const tab of ['home', 'search', 'downloads', 'profile']) {
+    let handler;
+    let nextTab = tab;
+    evaluate(effect, {
+      useEffect: fn => fn(), BackHandler: { addEventListener: (_, fn) => { handler = fn; return { remove() {} }; } },
+      showResults: false, showResources: false, showCalculator: false, showSubjectSyllabus: false,
+      reader: null, isBrowseTab: tab === 'home' || tab === 'search', isDashboard: tab === 'home',
+      browse: {}, tab, prefs: { year: '3' }, clearBrowseSearch() {}, expand() {},
+      stepBackBrowseFlow: () => null, createInitialBrowseState: () => ({}), setBrowse() {},
+      setTab: value => { nextTab = value; }
+    });
+    assert.equal(handler(), tab !== 'home', tab);
+    assert.equal(nextTab, 'home', tab);
+  }
+});
+
+
+test('nested screens own Back and browse steps unwind before Home', () => {
+  const effect = libraryStatements().find(text => text.startsWith('useEffect(') && text.includes('hardwareBackPress'));
+  for (const overlay of ['showResults', 'showResources', 'showCalculator', 'showSubjectSyllabus', 'reader', 'browse']) {
+    let handler;
+    let removed = false;
+    let changedBrowse;
+    const previous = { step: 'subjects' };
+    const context = {
+      useEffect: fn => { const cleanup = fn(); cleanup?.(); },
+      BackHandler: { addEventListener: (_, fn) => { handler = fn; return { remove() { removed = true; } }; } },
+      showResults: false, showResources: false, showCalculator: false, showSubjectSyllabus: false,
+      reader: null, isBrowseTab: true, isDashboard: false, browse: {}, tab: 'search', prefs: { year: '3' },
+      clearBrowseSearch() {}, expand() {}, stepBackBrowseFlow: () => previous,
+      createInitialBrowseState: () => ({}), setBrowse: value => { changedBrowse = value; },
+      setTab: () => { throw new Error('Nested Back must not change tabs'); }
+    };
+    if (overlay !== 'browse') context[overlay] = true;
+    evaluate(effect, context);
+    if (overlay.startsWith('show')) assert.equal(handler, undefined);
+    else {
+      assert.equal(removed, true);
+      assert.equal(handler(), overlay === 'browse');
+      if (overlay === 'browse') assert.equal(changedBrowse, previous);
+    }
+  }
 });
