@@ -11,6 +11,11 @@ import { importMaterials } from '../src/services/material-import.service.js';
 import { testConnection } from './helpers/models.js';
 import { LibraryRepository } from '../mobile/services/library-repository.ts';
 import { PrivateDownloads } from '../mobile/services/private-downloads.ts';
+import { GuestSessions } from '../mobile/services/guest-session.ts';
+import { loadBrowseCatalogue } from '../mobile/services/browse-catalogue.ts';
+import { OFFICIAL_RESULT_URL, ALLOWED_RESOURCE_URLS } from '../mobile/services/resources.ts';
+import { parseAnnouncementFeed } from '../mobile/services/announcements-model.ts';
+import { parseAnnouncements } from '../src/services/announcements.service.js';
 import {
   enterBrowseSection,
   selectBrowseYear,
@@ -75,6 +80,8 @@ test('Phase 7 end-to-end journey: launch, auth/guest, educator, year, subject, P
 
   await writeFile(join(uploadDir, 'bitwise', 'mlt-u1.pdf'), unit1Bytes);
   await writeFile(join(uploadDir, 'bitwise', 'mlt-u2.pdf'), unit2Bytes);
+  await writeFile(join(uploadDir, 'bitwise', 'mlt-u1-handwritten.pdf'), unit1Bytes);
+  await writeFile(join(uploadDir, 'bitwise', 'mlt-u1-one-shot.pdf'), unit1Bytes);
   await writeFile(join(uploadDir, 'multi', 'mlt-u1.pdf'), unit1Bytes);
 
   const connection = testConnection();
@@ -109,6 +116,24 @@ test('Phase 7 end-to-end journey: launch, auth/guest, educator, year, subject, P
         subject: mltSubject
       },
       {
+        file: 'bitwise/mlt-u1-handwritten.pdf',
+        title: 'Machine Learning Techniques — Unit 1 Handwritten',
+        type: 'handwritten',
+        source: 'Bitwise Learning',
+        unit: '1',
+        status: 'published',
+        subject: mltSubject
+      },
+      {
+        file: 'bitwise/mlt-u1-one-shot.pdf',
+        title: 'Machine Learning Techniques — Unit 1 One Shot',
+        type: 'notes',
+        source: 'Bitwise Learning',
+        unit: '1',
+        status: 'published',
+        subject: mltSubject
+      },
+      {
         file: 'multi/mlt-u1.pdf',
         title: 'Machine Learning Techniques — Unit 1: MLT Unit-1 Notes',
         type: 'notes',
@@ -131,7 +156,13 @@ test('Phase 7 end-to-end journey: launch, auth/guest, educator, year, subject, P
           : null
     }
   };
-  const server = createApp(connection, auth, { email: true, google: true }, { env }).listen(0, '127.0.0.1');
+  const feed = {
+    items: parseAnnouncements(await readFile(new URL('./fixtures/aktu-circulars.html', import.meta.url), 'utf8')),
+    lastUpdated: '2026-12-09T12:00:00Z', stale: false
+  };
+  const server = createApp(connection, auth, { email: true, google: true }, {
+    env, announcements: { read: async () => feed }
+  }).listen(0, '127.0.0.1');
   await new Promise(resolveListen => server.once('listening', resolveListen));
   const origin = `http://127.0.0.1:${server.address().port}`;
 
@@ -212,7 +243,7 @@ test('Phase 7 end-to-end journey: launch, auth/guest, educator, year, subject, P
   assert.equal((await meRes.json()).user.id, userId);
 
   // 3. Browse flow without selected year -> Educator -> Year -> Subject -> Notes
-  const sourcesJson = await (await fetch(`${origin}/api/sources?type=notes`)).json();
+  const sourcesJson = await (await fetch(`${origin}/api/sources?type=notes,handwritten`)).json();
   assert.ok(sourcesJson.items.some(item => item.source === 'Bitwise Learning'));
 
   const browse0 = enterBrowseSection('notes', prefs.year);
@@ -229,13 +260,30 @@ test('Phase 7 end-to-end journey: launch, auth/guest, educator, year, subject, P
   const mlt = subjJson.items[0];
   assert.equal(mlt.code, 'MLT');
 
-  const matsJson = await (
-    await fetch(`${origin}/api/materials?subjectId=${mlt._id}&type=notes&source=${encodeURIComponent('Bitwise Learning')}`)
-  ).json();
-  assert.equal(matsJson.total, 2);
+  const getPage = async (path, query) => {
+    const params = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]));
+    const response = await fetch(`${origin}/api/${path}?${params}`);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const catalogue = {
+    materials: query => getPage('materials', query),
+    subjects: query => getPage('subjects', query)
+  };
+  const options = { section: 'notes', subjectId: mlt._id, source: 'Bitwise Learning', year: 3, semester: 5, branch: 'CSE', style: 'all', page: 1 };
+  const matsJson = await loadBrowseCatalogue(options, catalogue);
+  assert.equal(matsJson.total, 4);
   assert.ok(matsJson.items.every(m => m.source === 'Bitwise Learning'));
+  assert.ok(matsJson.items.some(m => m.type === 'handwritten'));
+  assert.equal((await loadBrowseCatalogue({ ...options, style: 'handwritten' }, catalogue)).total, 1);
+  assert.equal((await loadBrowseCatalogue({ ...options, style: 'one-shot' }, catalogue)).total, 1);
+  assert.equal((await loadBrowseCatalogue(options, catalogue)).total, 4);
+  const relevant = await catalogue.materials(relevantMaterialQuery({ ...prefs, year: '3', semester: 5 }));
+  assert.equal(relevant.items.length, 3);
+  assert.equal(relevant.total, 4);
+  assert.ok(relevant.items.every(m => m.source === 'Bitwise Learning' && m.branches.includes('CSE')));
 
-  const unit1 = matsJson.items.find(m => m.unit === '1');
+  const unit1 = matsJson.items.find(m => m.title.includes('COMPLETE NOTES') && m.unit === '1');
   const unit2 = matsJson.items.find(m => m.unit === '2');
 
   // Verify simplified display title, full filename, and page labels
@@ -269,6 +317,24 @@ test('Phase 7 end-to-end journey: launch, auth/guest, educator, year, subject, P
   assert.equal(await repo.page(userId, unit2), 2);
   assert.deepEqual(await repo.bookmarks(userId, unit2), [2]);
 
+  // A fresh guest session removes abandoned guest history, preserving signed-in downloads.
+  await repo.savePage('guest', unit1, 2);
+  const guests = new GuestSessions(() => downloadManager.clearGuestSessions(), owner => downloadManager.retireGuestSession(owner));
+  const firstGuest = await guests.begin();
+  assert.equal((await repo.list('guest')).length, 0);
+  await repo.savePage(firstGuest.owner, unit1, 2);
+  assert.equal(await repo.page(firstGuest.owner, unit1), 2);
+  const restartedGuests = new GuestSessions(() => downloadManager.clearGuestSessions(), owner => downloadManager.retireGuestSession(owner));
+  const nextGuest = await restartedGuests.begin();
+  assert.notEqual(nextGuest.owner, firstGuest.owner);
+  assert.equal((await repo.list(nextGuest.owner)).length, 0);
+  assert.equal((await repo.list(firstGuest.owner)).length, 0);
+  await repo.savePage(firstGuest.owner, unit1, 3);
+  assert.equal((await repo.list(firstGuest.owner)).length, 0);
+  assert.equal(await repo.page(userId, unit2), 2);
+  assert.equal(await downloadManager.readable(userId, unit2, false), savedPath);
+  await Promise.all([firstGuest.close(), nextGuest.close()]);
+
   // 7. Return to Browse step-by-step
   const inMaterials = { ...browse2, subject: mlt, step: 'materials' };
   const backToSubjects = stepBackBrowseFlow(inMaterials);
@@ -282,32 +348,14 @@ test('Phase 7 end-to-end journey: launch, auth/guest, educator, year, subject, P
   await downloadManager.clearAccount(userId);
   assert.equal((await downloadManager.list(userId)).length, 0);
 
-  // 9. Results endpoint health & validation
+  // 9. Current Results uses the official viewer; cached announcements parse on the mobile side.
   allowNetwork = true;
-  const statusJson = await (await fetch(`${origin}/api/result/health`)).json();
-  assert.deepEqual(statusJson, {
-    official: 'unknown',
-    noDobProvider: 'not-configured',
-    providerUrlConfigured: false
-  });
-  assert.equal(
-    (
-      await fetch(`${origin}/api/result/no-dob`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rollNo: 'abc' })
-      })
-    ).status,
-    400
-  );
-  assert.equal(
-    (
-      await fetch(`${origin}/api/result/no-dob`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rollNo: '2200560100001' })
-      })
-    ).status,
-    502
-  );
+  assert.ok(ALLOWED_RESOURCE_URLS.has(OFFICIAL_RESULT_URL));
+  const resultScreen = await readFile(new URL('../mobile/screens/ResultsScreen.tsx', import.meta.url), 'utf8');
+  assert.match(resultScreen, /ResourceWebViewScreen/);
+  assert.match(resultScreen, /url=\{OFFICIAL_RESULT_URL\}/);
+  assert.doesNotMatch(resultScreen, /TextInput|rollNo|dob/i);
+  const notices = await fetch(`${origin}/api/announcements`);
+  assert.equal(notices.status, 200);
+  assert.deepEqual(parseAnnouncementFeed(await notices.json()), feed);
 });
