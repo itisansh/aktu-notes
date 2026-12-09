@@ -129,3 +129,35 @@ test('nested screens own Back and browse steps unwind before Home', () => {
     }
   }
 });
+
+
+test('guest setup resolving after unmount is disposed without showing a stale library', async () => {
+  const text=readFileSync(new URL('../screens/LibraryScreen.tsx',import.meta.url),'utf8');
+  const source=ts.createSourceFile('LibraryScreen.tsx',text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+  const component=source.statements.find(node=>ts.isFunctionDeclaration(node)&&node.name?.text==='GuestLibrarySession');
+  const effect=component.body.statements.find(node=>node.getText(source).startsWith('useEffect(')).getText(source);
+  let resolve;let cleanup;let owner=null;let closed=0;
+  evaluate(effect, {
+    useEffect:fn=>{cleanup=fn();},attempt:0,setFailed() {},setSessionOwner:value=>{owner=value;},
+    beginGuestLibrarySession:()=>new Promise(done=>{resolve=done;})
+  });
+  assert.equal(owner,null);
+  cleanup();
+  resolve({owner:'retired-guest',close:async()=>{closed++;}});
+  await new Promise(done=>setImmediate(done));
+  assert.equal(owner,null);assert.equal(closed,1);
+});
+
+test('guest setup failure does not display any previous guest library', async () => {
+  const text=readFileSync(new URL('../screens/LibraryScreen.tsx',import.meta.url),'utf8');
+  const source=ts.createSourceFile('LibraryScreen.tsx',text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+  const component=source.statements.find(node=>ts.isFunctionDeclaration(node)&&node.name?.text==='GuestLibrarySession');
+  const effect=component.body.statements.find(node=>node.getText(source).startsWith('useEffect(')).getText(source);
+  let failed=false;let owner=null;
+  evaluate(effect, {
+    useEffect:fn=>fn(),attempt:0,setFailed:value=>{failed=value;},setSessionOwner:value=>{owner=value;},
+    beginGuestLibrarySession:async()=>{throw Error('storage unavailable');}
+  });
+  await new Promise(done=>setImmediate(done));
+  assert.equal(failed,true);assert.equal(owner,null);
+});

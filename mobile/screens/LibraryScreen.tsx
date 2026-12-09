@@ -41,6 +41,7 @@ import CalculatorScreen from './CalculatorScreen';
 import { ApiError, fetchMaterials, fetchSources, fetchSubjects } from '../services/api';
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
+import { beginGuestLibrarySession } from '../services/guest-session-storage';
 import {
   apiSearchQuery,
   combineSourceSummaries,
@@ -71,7 +72,7 @@ import {
   formatPageCount,
   formatSimpleMaterialTitle
 } from '../services/material-labels';
-import { displaySize, GUEST_ACCOUNT_ID, isGuestFreeMaterial, LibraryError, readableMaterial } from '../services/types';
+import { displaySize, isGuestFreeMaterial, LibraryError, readableMaterial } from '../services/types';
 import type { CataloguePage, LocalDocument, Material, ReadableMaterial, SourceSummary, Subject } from '../services/types';
 import { BRANCH_OPTIONS, relevantMaterialQuery } from '../services/preferences';
 import type { PreferredMaterialType, UserPreferences } from '../services/preferences';
@@ -96,7 +97,7 @@ const SECTION_META: Record<
   syllabus: { title: 'Syllabus', icon: '≡', colorKey: 'purple', copy: 'Subject-wise syllabus' }
 };
 
-export default function LibraryScreen(props: {
+type LibraryScreenProps = {
   owner: string;
   accountName: string;
   accountEmail: string;
@@ -110,16 +111,43 @@ export default function LibraryScreen(props: {
   onDismissUpdate?: () => void;
   onSignIn: () => void;
   onSignOut: () => Promise<void>;
-}) {
+};
+
+export default function LibraryScreen(props: LibraryScreenProps) {
   return (
     <TabBarProvider>
-      <LibraryContent {...props} />
+      {props.owner ? <LibraryContent key={props.owner} {...props} /> : <GuestLibrarySession {...props} />}
     </TabBarProvider>
   );
 }
 
+function GuestLibrarySession(props: LibraryScreenProps) {
+  const [sessionOwner, setSessionOwner] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const palette = getTheme(props.prefs.theme);
+  useEffect(() => {
+    let active = true;
+    let close: (() => Promise<void>) | undefined;
+    setFailed(false);
+    void beginGuestLibrarySession().then(session => {
+      close = session.close;
+      if (active) setSessionOwner(session.owner);
+      else void session.close().catch(() => {});
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; if (close) void close().catch(() => {}); };
+  }, [attempt]);
+  if (!sessionOwner) return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: palette.panel }}>
+      {failed ? <><Text style={{ color: palette.muted }}>Could not start a fresh guest session.</Text><Action label="Retry" theme={props.prefs.theme} onPress={() => setAttempt(value => value + 1)} /></> : <ActivityIndicator accessibilityLabel="Starting guest session" color={palette.accent} />}
+    </View>
+  );
+  return <LibraryContent key={sessionOwner} {...props} guestOwner={sessionOwner} />;
+}
+
 function LibraryContent({
   owner,
+  guestOwner,
   accountName,
   accountEmail,
   online,
@@ -132,21 +160,7 @@ function LibraryContent({
   onDismissUpdate,
   onSignIn,
   onSignOut
-}: {
-  owner: string;
-  accountName: string;
-  accountEmail: string;
-  online: boolean;
-  prefs: UserPreferences;
-  onUpdatePref: <K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => void;
-  externalNotice: string;
-  onClearExternalNotice: () => void;
-  appUpdate?: Extract<AppUpdateState, { status: 'optional' }> | null;
-  onOpenUpdate?: () => void;
-  onDismissUpdate?: () => void;
-  onSignIn: () => void;
-  onSignOut: () => Promise<void>;
-}) {
+}: LibraryScreenProps & { guestOwner?: string }) {
   const palette = getTheme(prefs.theme);
   const openInfo = useProjectInfo();
   const [tab, setTab] = useState<TabKey>(online ? 'home' : 'downloads');
@@ -243,7 +257,7 @@ function LibraryContent({
   const materialsView = browseStep === 'materials' && !!subject;
   const showEducatorFilter = !section || sectionHasEducator(section);
   const isDashboard = tab === 'home' && !section && !subject && !search;
-  const readerOwner = owner || GUEST_ACCOUNT_ID;
+  const readerOwner = owner || guestOwner!;
   const scope = `${browseStep}:${section || 'all'}:${selectedSource || 'all'}:${subject?._id || 'subjects'}:${browseYear || 'none'}:${semester ?? 'all'}:${search}:${page}`;
 
   useEffect(() => {
@@ -260,13 +274,13 @@ function LibraryContent({
           (await libraryStore()).list(owner, 'saved'),
           (await libraryStore()).list(owner)
         ])
-      : [[], [], await (await libraryStore()).list(GUEST_ACCOUNT_ID)];
+      : [[], [], await (await libraryStore()).list(readerOwner)];
     if (alive.current) {
       setLocal(downloaded);
       setSavedDocs(saved);
       setRecent(history.filter((item) => item.lastRead > 0).slice(0, 6));
     }
-  }, [owner]);
+  }, [owner, readerOwner]);
   useEffect(() => {
     alive.current = true;
     void refresh().catch(() => setNotice('Could not load Library. Please try again.'));

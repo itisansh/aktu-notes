@@ -1,4 +1,4 @@
-import { accountId, readableMaterial } from './types.ts';
+import { accountId, isGuestAccountId, readableMaterial } from './types.ts';
 import type { LocalDocument, ReadableMaterial } from './types.ts';
 
 export type SqlValue = string | number | null;
@@ -13,6 +13,16 @@ type StoredDocument = { metadata: string; offline: number; page: number; last_re
 export class LibraryRepository {
   constructor(privateStore: SqlStore) { this.store = privateStore; }
   private store: SqlStore;
+  private retiredGuests = new Set<string>();
+  retireGuest(owner: string) {
+    if (!isGuestAccountId(owner)) throw Error('Only guest sessions can be retired.');
+    this.retiredGuests.add(accountId(owner));
+  }
+  async guestOwners(): Promise<string[]> {
+    await this.writes.catch(() => {});
+    return (await this.store.all<{ owner: string }>('SELECT DISTINCT owner FROM documents'))
+      .map(row => row.owner).filter(isGuestAccountId);
+  }
   private writes: Promise<unknown> = Promise.resolve();
   private write<T>(action: () => Promise<T>): Promise<T> {
     const next = this.writes.catch(() => {}).then(action);
@@ -41,6 +51,7 @@ export class LibraryRepository {
     `);
   }
   private async rememberRow(owner: string, input: ReadableMaterial) {
+    if (this.retiredGuests.has(accountId(owner))) return;
     const material = readableMaterial(input);
     await this.store.run(`INSERT INTO documents(owner,id,hash,metadata) VALUES(?,?,?,?)
       ON CONFLICT(owner,id,hash) DO UPDATE SET metadata=excluded.metadata`,
@@ -89,6 +100,7 @@ export class LibraryRepository {
   async toggleBookmark(owner: string, material: ReadableMaterial, page: number) {
     if (!Number.isInteger(page) || page < 1 || page > material.pageCount) throw Error('Invalid page');
     await this.write(async () => {
+      if (this.retiredGuests.has(accountId(owner))) return;
       await this.rememberRow(owner, material);
       await this.store.transaction(async db => {
       const existing = await db.all('SELECT page FROM bookmarks WHERE owner=? AND id=? AND hash=? AND page=?', [accountId(owner), material._id, material.contentHash, page]);

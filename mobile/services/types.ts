@@ -22,7 +22,11 @@ export type LocalDocument = { material: ReadableMaterial; offline: boolean; page
 export type CataloguePage<T> = { items: T[]; total: number; page: number; limit: number };
 export class LibraryError extends Error {}
 
+// Legacy shared owner is accepted only for migration/cleanup. New sessions get unique IDs.
 export const GUEST_ACCOUNT_ID = 'guest';
+export function isGuestAccountId(value: string): boolean {
+  return value === GUEST_ACCOUNT_ID || /^guest-[a-f0-9]{32}$/.test(value);
+}
 
 export function isGuestFreeMaterial(material: Pick<Material, 'type' | 'unit'>): boolean {
   if (material.type !== 'notes' && material.type !== 'handwritten') return false;
@@ -30,7 +34,7 @@ export function isGuestFreeMaterial(material: Pick<Material, 'type' | 'unit'>): 
 }
 
 export function accountId(value: string): string {
-  if (value === GUEST_ACCOUNT_ID) return GUEST_ACCOUNT_ID;
+  if (isGuestAccountId(value)) return value;
   if (!/^[a-f\d]{24}$/i.test(value)) throw new LibraryError('Your account could not be verified. Please sign in again.');
   return value.toLowerCase();
 }

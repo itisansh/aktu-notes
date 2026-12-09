@@ -1,4 +1,4 @@
-import { accountId, documentName, LibraryError, readableMaterial } from './types.ts';
+import { accountId, documentName, GUEST_ACCOUNT_ID, isGuestAccountId, LibraryError, readableMaterial } from './types.ts';
 import type { LocalDocument, ReadableMaterial } from './types.ts';
 import type { LibraryRepository } from './library-repository.ts';
 
@@ -23,6 +23,7 @@ export class PrivateDownloads {
   private jobs = new Map<string, { owner: string; signal: AbortController; promise: Promise<string> }>();
   private saves = new Map<string, { owner: string; promise: Promise<string> }>();
   private clearing = new Set<string>();
+  private retiredGuests = new Set<string>();
   private initialized = new Map<string, Promise<void>>();
   private generations = new Map<string, number>();
 
@@ -35,7 +36,7 @@ export class PrivateDownloads {
   private path(owner: string, material: ReadableMaterial, cache = false) { return `${this.root(owner, cache)}/${documentName(material)}`; }
   private key(owner: string, material: ReadableMaterial) { return `${accountId(owner)}:${documentName(material)}`; }
   private available(owner: string, signal?: AbortSignal, generation?: number) {
-    if (this.clearing.has(accountId(owner)) || signal?.aborted || (generation !== undefined && generation !== (this.generations.get(accountId(owner)) || 0))) throw new LibraryError('Download cancelled.');
+    if (this.retiredGuests.has(accountId(owner)) || this.clearing.has(accountId(owner)) || signal?.aborted || (generation !== undefined && generation !== (this.generations.get(accountId(owner)) || 0))) throw new LibraryError('Download cancelled.');
   }
   private async verify(path: string, material: ReadableMaterial): Promise<boolean> {
     return await this.files.exists(path) && await this.files.size(path) === material.size && await this.files.hash(path) === material.contentHash;
@@ -159,6 +160,23 @@ export class PrivateDownloads {
   }
   async release(owner: string, material: ReadableMaterial) { await this.files.remove(this.path(owner, material, true)); }
   cancel(owner: string) { for (const job of this.jobs.values()) if (job.owner === accountId(owner)) job.signal.abort(); }
+  async retireGuestSession(owner: string) {
+    if (!isGuestAccountId(owner)) throw new LibraryError('Only guest sessions can be retired.');
+    this.retiredGuests.add(owner);
+    this.store.retireGuest(owner);
+    await this.clearAccount(owner);
+  }
+  // Run once before the first new guest session. Never remove signed-in account folders.
+  async clearGuestSessions() {
+    const owners = new Set([GUEST_ACCOUNT_ID, ...await this.store.guestOwners()]);
+    for (const base of [this.files.documents, this.files.cache]) {
+      const root = base + '/aktu-notes/accounts';
+      if (await this.files.exists(root)) {
+        for (const name of await this.files.list(root)) if (isGuestAccountId(name)) owners.add(name);
+      }
+    }
+    for (const owner of owners) await this.retireGuestSession(owner);
+  }
   async clearAccount(owner: string) {
     const user = accountId(owner);
     this.generations.set(user, (this.generations.get(user) || 0) + 1);

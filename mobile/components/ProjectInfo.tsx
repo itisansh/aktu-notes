@@ -65,7 +65,7 @@ const privacy = [
   ],
   [
     'Downloads and reading history',
-    'Downloaded PDFs, reading positions and bookmarks are stored in app-private storage on your device, scoped to your account. Signing out removes that account’s local PDFs and saved reading data. Signing out does not delete your server account. Removing a download deletes its offline PDF; reading positions and bookmarks remain until you sign out.'
+    'Downloaded PDFs, reading positions and bookmarks are stored in app-private storage on your device, scoped to your account. Guest reading data is isolated to each guest session; old guest history and temporary files are cleared before the next guest session starts. Signing out removes that account’s local PDFs and saved reading data. Signing out does not delete your server account. Removing a download deletes its offline PDF; reading positions and bookmarks remain until you sign out.'
   ],
   [
     'Storage and retention',

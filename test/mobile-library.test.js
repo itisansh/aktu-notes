@@ -8,7 +8,8 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { LibraryRepository } from '../mobile/services/library-repository.ts';
 import { PrivateDownloads } from '../mobile/services/private-downloads.ts';
-import { GUEST_ACCOUNT_ID, isGuestFreeMaterial } from '../mobile/services/types.ts';
+import { GuestSessions, newGuestOwner } from '../mobile/services/guest-session.ts';
+import { GUEST_ACCOUNT_ID, accountId, isGuestAccountId, isGuestFreeMaterial } from '../mobile/services/types.ts';
 
 const owner = '111111111111111111111111';
 const other = '222222222222222222222222';
@@ -145,4 +146,102 @@ test('guest access helper allows only unit 1 notes/handwritten and isolates gues
   const guestPath = await f.manager.readable(GUEST_ACCOUNT_ID, { ...f.material, unit: '1' }, true);
   assert.ok(guestPath.startsWith(f.port.cache));
   assert.equal((await f.manager.list(owner)).length, 0);
+});
+
+
+test('guest sessions keep reading progress within a session and reset across login/logout boundaries', async t => {
+  const f = await fixture(t);
+  const sessions = new GuestSessions(() => f.manager.clearGuestSessions(), owner => f.manager.retireGuestSession(owner));
+  const first = await sessions.begin();
+  await f.manager.readable(first.owner, f.material, true);
+  await f.repo.savePage(first.owner, f.material, 2);
+  await f.repo.toggleBookmark(first.owner, f.material, 2);
+  assert.equal(await f.repo.page(first.owner, f.material), 2);
+  assert.deepEqual(await f.repo.bookmarks(first.owner, f.material), [2]);
+  await f.manager.save(owner, f.material);
+  await f.repo.savePage(owner, f.material, 2);
+  await first.close(); // guest -> account; later logout starts a new guest session
+  const second = await sessions.begin();
+  assert.notEqual(first.owner, second.owner);
+  assert.deepEqual(await f.repo.list(second.owner), []);
+  assert.equal(await f.repo.page(second.owner, f.material), 1);
+  assert.deepEqual(await f.repo.bookmarks(second.owner, f.material), []);
+  assert.equal((await f.manager.list(owner)).length, 1);
+  assert.equal(await f.repo.page(owner, f.material), 2);
+  // Reader unmount can save after guest cleanup. Retired sessions cannot be resurrected.
+  await f.repo.savePage(first.owner, f.material, 2);
+  await f.repo.toggleBookmark(first.owner, f.material, 1);
+  assert.deepEqual(await f.repo.list(first.owner), []);
+  await assert.rejects(f.manager.readable(first.owner, f.material, true), /cancelled/);
+  await second.close();
+});
+
+test('restart cleanup removes legacy and abandoned guest files/rows without touching signed-in accounts', async t => {
+  const f = await fixture(t);
+  const old = newGuestOwner();
+  const orphan = newGuestOwner();
+  for (const id of [GUEST_ACCOUNT_ID, old, owner, other]) {
+    await f.manager.save(id, f.material);
+    await f.repo.savePage(id, f.material, 2);
+    await f.repo.toggleBookmark(id, f.material, 2);
+  }
+  const orphanPath = f.port.cache + '/aktu-notes/accounts/' + orphan;
+  await mkdir(orphanPath, { recursive: true });
+  await writeFile(orphanPath + '/leftover.part', 'partial');
+  // New manager/controller simulates a process restart, sharing only persisted storage.
+  const manager = new PrivateDownloads(f.port, f.repo, async () => f.material);
+  const sessions = new GuestSessions(() => manager.clearGuestSessions(), id => manager.retireGuestSession(id));
+  const fresh = await sessions.begin();
+  for (const id of [GUEST_ACCOUNT_ID, old, orphan]) {
+    assert.deepEqual(await f.repo.list(id), []);
+    assert.equal(await f.port.exists(f.port.documents + '/aktu-notes/accounts/' + id), false);
+    assert.equal(await f.port.exists(f.port.cache + '/aktu-notes/accounts/' + id), false);
+  }
+  for (const id of [owner, other]) {
+    assert.equal((await manager.list(id)).length, 1);
+    assert.deepEqual(await f.repo.bookmarks(id, f.material), [2]);
+  }
+  assert.deepEqual(await f.repo.list(fresh.owner), []);
+  await fresh.close();
+});
+
+test('ending a guest session cancels an in-flight download and cannot affect the next guest', async t => {
+  const f = await fixture(t);
+  const sessions = new GuestSessions(() => f.manager.clearGuestSessions(), id => f.manager.retireGuestSession(id));
+  const first = await sessions.begin();
+  f.setMode('wait');
+  const download = f.manager.readable(first.owner, f.material, true);
+  const rejected = assert.rejects(download);
+  await f.started;
+  await first.close();
+  await rejected;
+  const second = await sessions.begin();
+  assert.deepEqual(await f.repo.list(second.owner), []);
+  assert.equal(await f.port.exists(f.port.cache + '/aktu-notes/accounts/' + first.owner), false);
+  await second.close();
+});
+
+test('guest identifiers are restricted to safe namespaces; signed-in owners cannot be retired', async t => {
+  const f = await fixture(t);
+  const guest = newGuestOwner();
+  assert.equal(isGuestAccountId(guest), true);
+  assert.equal(accountId(guest), guest);
+  for (const invalid of ['guest-../other', 'guest-123', 'guest-' + 'g'.repeat(32), 'Guest', '../guest']) {
+    assert.equal(isGuestAccountId(invalid), false);
+    assert.throws(() => accountId(invalid));
+  }
+  await assert.rejects(f.manager.retireGuestSession(owner), /Only guest/);
+  assert.throws(() => f.repo.retireGuest(owner), /Only guest/);
+});
+
+test('guest bootstrap coalesces cleanup, blocks on failure, retries and closes each session once', async () => {
+  let runs = 0, closes = 0, fail = true;
+  const sessions = new GuestSessions(async () => { runs++; if (fail) throw Error('storage failed'); }, async () => { closes++; });
+  await assert.rejects(sessions.begin(), /storage failed/);
+  fail = false;
+  const [a,b] = await Promise.all([sessions.begin(), sessions.begin()]);
+  assert.equal(runs, 2);
+  assert.notEqual(a.owner, b.owner);
+  await Promise.all([a.close(), a.close(), b.close()]);
+  assert.equal(closes, 2);
 });
