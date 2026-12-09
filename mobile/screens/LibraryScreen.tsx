@@ -1177,7 +1177,7 @@ function LibraryContent({
 
       {renderUniversalSearchBar('dashboard')}
 
-      <AnnouncementSection theme={prefs.theme} online={online} />
+
 
       <View style={s.sectionHeaderRow}>
         <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>Browse Library</Text>
@@ -1355,6 +1355,7 @@ function LibraryContent({
                   : subject?.name || selectedSource || (section ? SECTION_META[section].title : 'Browse')}
           </Text>
         </View>
+        <AnnouncementSection theme={prefs.theme} online={online} />
         <Action
           label={owner ? 'About' : 'Log in'}
           secondary

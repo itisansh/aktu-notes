@@ -30,3 +30,16 @@ test('successful refresh replaces stale status; unmounted component does not upd
  const state=await simulate({online:true,cached});assert.equal(state.feed.stale,false);assert.equal(state.error,'');
  const stopped=await simulate({online:true,cached,unmount:true});assert.equal(stopped.feed,null);assert.equal(stopped.calls,0);
 });
+
+const seenEffect=component.body.statements.find(n=>n.getText(source).startsWith('useEffect(')&&n.getText(source).includes('saveSeenAnnouncements')).getText(source);
+test('opening notifications marks loaded IDs seen; closed center preserves unread state',async()=>{
+ for (const expanded of [false,true]) {
+  let saved=null, nextSeen=null;
+  runInNewContext(ts.transpileModule(seenEffect,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,{
+   useEffect:fn=>fn(),expanded,feed:{items:[{id:'old'},{id:'new'}]},seen:['old'],
+   setSeen:ids=>{nextSeen=ids;},saveSeenAnnouncements:async ids=>{saved=ids;}
+  });
+  assert.equal(saved!==null,expanded);
+  if(expanded)assert.deepEqual(Array.from(nextSeen),['old','new']);
+ }
+});
