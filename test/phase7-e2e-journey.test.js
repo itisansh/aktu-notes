@@ -241,7 +241,7 @@ test('Phase 7 end-to-end journey: launch, auth/guest, educator, year, subject, P
   // Verify simplified display title, full filename, and page labels
   assert.equal(
     formatSimpleMaterialTitle(unit1, mlt.name),
-    'Machine Learning Techniques - Unit 1 - Bitwise Learning'
+    'MLT - Unit 1 - Bitwise Learning'
   );
   assert.equal(
     formatFullMaterialName(unit1),

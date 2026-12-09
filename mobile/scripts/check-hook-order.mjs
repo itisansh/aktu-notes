@@ -161,3 +161,15 @@ test('guest setup failure does not display any previous guest library', async ()
   await new Promise(done=>setImmediate(done));
   assert.equal(failed,true);assert.equal(owner,null);
 });
+
+
+test('Relevant View all carries the selected academic preferences into Browse', () => {
+  const statement=libraryStatements().find(text=>text.startsWith('const openRelevantInBrowse ='));
+  let state;let tab;
+  evaluate('(function () { '+statement+'; openRelevantInBrowse(); })()', {
+    prefs:{preferredType:'all',preferredSource:'Bitwise Learning',year:'3',semester:5,branch:'CSE'},
+    sectionHasEducator:()=>true,clearBrowseSearch() {},setTab:value=>{tab=value;},setBrowse:value=>{state=value;}
+  });
+  assert.equal(tab,'search');assert.equal(state.section,'notes');assert.equal(state.branch,'CSE');
+  assert.equal(state.semester,5);assert.equal(state.browseYear,'3');assert.equal(state.selectedSource,'Bitwise Learning');
+});

@@ -28,7 +28,7 @@ test('formatSimpleMaterialTitle formats subject, unit, educator, and note style 
   };
   assert.equal(
     formatSimpleMaterialTitle(mltUnit1, 'Machine Learning Techniques'),
-    'Machine Learning Techniques - Unit 1 - Bitwise Learning'
+    'MLT - Unit 1 - Bitwise Learning'
   );
   assert.equal(
     formatFullMaterialName(mltUnit1),
@@ -43,7 +43,7 @@ test('formatSimpleMaterialTitle formats subject, unit, educator, and note style 
   };
   assert.equal(
     formatSimpleMaterialTitle(handwritten),
-    'Database Management Systems - Unit 2 - Core Concepts - Handwritten'
+    'DBMS - Unit 2 - Core Concepts - Handwritten'
   );
 
   const oneShot = {
@@ -54,7 +54,7 @@ test('formatSimpleMaterialTitle formats subject, unit, educator, and note style 
   };
   assert.equal(
     formatSimpleMaterialTitle(oneShot, 'Machine Learning Techniques'),
-    'Machine Learning Techniques - Unit 3 - Bitwise Learning - One Shot'
+    'MLT - Unit 3 - Bitwise Learning - One Shot'
   );
 
   const allUnitsOneShot = {
@@ -66,7 +66,7 @@ test('formatSimpleMaterialTitle formats subject, unit, educator, and note style 
   assert.equal(formatNoteStyleTag(allUnitsOneShot), 'Handwritten · One Shot');
   assert.equal(
     formatSimpleMaterialTitle(allUnitsOneShot, 'Compiler Design'),
-    'Compiler Design - All Units - Multi Atoms - Handwritten · One Shot'
+    'CD - All Units - Multi Atoms - Handwritten · One Shot'
   );
 
   const pyq = {
@@ -111,8 +111,8 @@ test('parsePreferencesMap persists academic profile and constrains semester to s
     semester: 5,
     branch: 'CSE',
     source: 'Bitwise Learning',
-    type: 'notes',
-    limit: 6
+    type: 'notes,handwritten',
+    limit: 3
   });
 
   const mismatched = parsePreferencesMap(
@@ -129,8 +129,8 @@ test('parsePreferencesMap persists academic profile and constrains semester to s
     semester: undefined,
     branch: undefined,
     source: undefined,
-    type: undefined,
-    limit: 6
+    type: 'notes,handwritten',
+    limit: 3
   });
 });
 
@@ -149,7 +149,7 @@ test('material label edge cases handle missing metadata, long filenames, and pre
     contentHash: 'a'.repeat(64)
   };
   assert.equal(formatPageCount(underscoreFile.pageCount), '1 page');
-  assert.equal(formatSimpleMaterialTitle(underscoreFile), 'Machine Learning - Unit 4');
+  assert.equal(formatSimpleMaterialTitle(underscoreFile), 'ML - Unit 4');
   assert.equal(
     formatFullMaterialName(underscoreFile),
     'Machine_Learning_Unit_4_Very_Long_Detailed_Notes_2025.pdf'
@@ -170,7 +170,7 @@ test('Phase 3 label edge cases resolve alias+style, unit-first, bracketed tags, 
       type: 'notes',
       semester: 5
     }),
-    'Machine Learning Techniques - Bitwise Learning - One Shot'
+    'MLT - Bitwise Learning - One Shot'
   );
 
   assert.equal(
@@ -180,7 +180,7 @@ test('Phase 3 label edge cases resolve alias+style, unit-first, bracketed tags, 
       type: 'handwritten',
       semester: 3
     }),
-    'Computer Organization and Architecture - Multi Atoms - Handwritten'
+    'COA - Multi Atoms - Handwritten'
   );
 
   assert.equal(
@@ -190,7 +190,7 @@ test('Phase 3 label edge cases resolve alias+style, unit-first, bracketed tags, 
       type: 'notes',
       semester: 4
     }),
-    'Operating System - Unit 2 - Core Concepts'
+    'OS - Unit 2 - Core Concepts'
   );
 
   assert.equal(
@@ -200,7 +200,7 @@ test('Phase 3 label edge cases resolve alias+style, unit-first, bracketed tags, 
       type: 'notes',
       semester: 6
     }),
-    'Compiler Design - Unit 3 - Multi Atoms'
+    'CD - Unit 3 - Multi Atoms'
   );
 
   assert.equal(
@@ -210,7 +210,7 @@ test('Phase 3 label edge cases resolve alias+style, unit-first, bracketed tags, 
       type: 'notes',
       semester: 5
     }),
-    'Machine Learning Techniques - Bitwise Learning - One Shot'
+    'MLT - Bitwise Learning - One Shot'
   );
 
   assert.equal(
@@ -220,7 +220,7 @@ test('Phase 3 label edge cases resolve alias+style, unit-first, bracketed tags, 
       type: 'notes',
       semester: 5
     }),
-    'Database Management Systems - Bitwise Learning - Handwritten'
+    'DBMS - Bitwise Learning - Handwritten'
   );
 
   assert.equal(
@@ -230,7 +230,7 @@ test('Phase 3 label edge cases resolve alias+style, unit-first, bracketed tags, 
       type: 'notes',
       semester: 4
     }),
-    'Operating System - All Units - Multi Atoms'
+    'OS - All Units - Multi Atoms'
   );
 
   assert.equal(

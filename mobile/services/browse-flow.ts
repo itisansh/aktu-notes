@@ -187,6 +187,7 @@ export type BrowseFlowState = {
   browseYear: AcademicYear | 'all' | null;
   enteredViaYearList: boolean;
   fromDashboardHit?: boolean;
+  branch?: string;
   semester: number | null;
   subject: Subject | null;
 };

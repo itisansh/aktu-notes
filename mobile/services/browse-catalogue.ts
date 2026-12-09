@@ -1,10 +1,10 @@
 import type { CataloguePage, Material, Subject } from './types';
 import type { MaterialSection, NotesStyleFilter } from './browse-flow';
 export const BROWSE_PAGE_SIZE = 20;
-type Query = { q?: string; source?: string; year?: number; semester?: number; type?: MaterialSection | 'notes,handwritten'; page: number; limit: number; subjectId?: string; noteStyle?: 'one-shot' | 'handwritten' };
+type Query = { q?: string; branch?: string; source?: string; year?: number; semester?: number; type?: MaterialSection | 'notes,handwritten'; page: number; limit: number; subjectId?: string; noteStyle?: 'one-shot' | 'handwritten' };
 export interface BrowseCatalogueOptions {
   section: MaterialSection | null; page: number; subjectId?: string;
-  q?: string; source?: string; year?: number; semester?: number; style: NotesStyleFilter;
+  q?: string; branch?: string; source?: string; year?: number; semester?: number; style: NotesStyleFilter;
 }
 export interface BrowseCataloguePort {
   materials(query: Query): Promise<CataloguePage<Material>>;

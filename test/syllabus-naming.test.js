@@ -59,7 +59,7 @@ test('formatSimpleMaterialTitle resolves canonical names, parenthesized codes, u
       unit: '1',
       semester: 3
     }),
-    'Data Structure - Unit 1 - Core Concepts - One Shot'
+    'DS - Unit 1 - Core Concepts - One Shot'
   );
 
   assert.equal(
@@ -69,7 +69,7 @@ test('formatSimpleMaterialTitle resolves canonical names, parenthesized codes, u
       type: 'notes',
       semester: 5
     }),
-    'Machine Learning Techniques - Bitwise Learning - One Shot'
+    'MLT - Bitwise Learning - One Shot'
   );
 
   assert.equal(
@@ -79,7 +79,7 @@ test('formatSimpleMaterialTitle resolves canonical names, parenthesized codes, u
       type: 'notes',
       semester: 5
     }),
-    'Machine Learning Techniques - Bitwise Learning - One Shot'
+    'MLT - Bitwise Learning - One Shot'
   );
 
   assert.equal(
@@ -89,7 +89,7 @@ test('formatSimpleMaterialTitle resolves canonical names, parenthesized codes, u
       type: 'notes',
       semester: 4
     }),
-    'Operating System - Unit 2 - Core Concepts'
+    'OS - Unit 2 - Core Concepts'
   );
 
   assert.equal(
@@ -100,7 +100,7 @@ test('formatSimpleMaterialTitle resolves canonical names, parenthesized codes, u
       unit: '4',
       semester: 7
     }),
-    'Artificial Intelligence - Unit 4 - Core Concepts - Handwritten'
+    'AI - Unit 4 - Core Concepts - Handwritten'
   );
 
   assert.equal(

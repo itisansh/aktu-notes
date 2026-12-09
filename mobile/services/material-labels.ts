@@ -1,6 +1,17 @@
 import type { Material } from './types';
 import { findSyllabusSubject, resolveCanonicalSubjectName } from './syllabus-catalog.ts';
 
+// Explicit display aliases only. Unknown subjects retain their full name.
+const NOTE_SUBJECT_SHORT_NAMES: Record<string, string> = {
+  machinelearningtechniques: 'MLT', machinelearningandtechniques: 'MLT', machinelearning: 'ML',
+  databasemanagementsystem: 'DBMS', databasemanagementsystems: 'DBMS',
+  designandanalysisofalgorithm: 'DAA', designandanalysisofalgorithms: 'DAA',
+  webtechnology: 'WT', softwareengineering: 'SE', compilerdesign: 'CD',
+  computernetwork: 'CN', computernetworks: 'CN',
+  computerorganizationandarchitecture: 'COA', operatingsystem: 'OS', operatingsystems: 'OS',
+  datastructure: 'DS', datastructures: 'DS', artificialintelligence: 'AI'
+};
+
 const UNIT_PREFIX_RE = /^(?:unit|u)[\s_-]*\d+$/i;
 const UNIT_FIRST_RE = /^(?:unit|u)[\s_-]*\d+[\s_]*[:\-—–][\s_]*(.+)$/i;
 const TRAILING_DESCRIPTOR_RE =
@@ -149,7 +160,7 @@ export function formatNoteStyleTag(material: Pick<Material, 'title' | 'type'>): 
 
 /**
  * Formats a concise note display label:
- * "Subject Name - Unit Number - Educator Name - One Shot / Handwritten".
+ * "Subject abbreviation - Unit Number - Educator Name - One Shot / Handwritten".
  */
 export function formatSimpleMaterialTitle(
   material: Pick<Material, 'title' | 'source' | 'type' | 'unit' | 'examSession'> &
@@ -157,9 +168,14 @@ export function formatSimpleMaterialTitle(
   subjectName?: string
 ): string {
   const explicitSubject = (subjectName || '').trim();
-  const subject = explicitSubject
+  const fullSubject = explicitSubject
     ? resolveCanonicalSubjectName(explicitSubject, material.semester)
     : extractSubjectName(material);
+  const isNote = material.type === 'notes' || material.type === 'handwritten';
+  const subjectKey = fullSubject.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const subject = isNote && Object.prototype.hasOwnProperty.call(NOTE_SUBJECT_SHORT_NAMES, subjectKey)
+    ? NOTE_SUBJECT_SHORT_NAMES[subjectKey]
+    : fullSubject;
   const unitLabel = formatUnitLabel(material);
   const educator = String(material.source || '').trim();
   const styleTag = formatNoteStyleTag(material);

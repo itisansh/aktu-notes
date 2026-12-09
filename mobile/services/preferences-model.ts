@@ -93,7 +93,7 @@ export function relevantMaterialQuery(prefs: UserPreferences) {
     semester: prefs.semester ?? undefined,
     branch: prefs.branch && prefs.branch !== 'ALL' ? prefs.branch : undefined,
     source: prefs.preferredSource || undefined,
-    type: prefs.preferredType !== 'all' ? prefs.preferredType : undefined,
-    limit: 6
+    type: prefs.preferredType === 'all' || prefs.preferredType === 'notes' ? 'notes,handwritten' as const : prefs.preferredType,
+    limit: 3
   };
 }

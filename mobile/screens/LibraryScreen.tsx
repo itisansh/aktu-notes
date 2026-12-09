@@ -199,6 +199,7 @@ function LibraryContent({
   const [inspectedMaterial, setInspectedMaterial] = useState<Material | null>(null);
   const [relevantItems, setRelevantItems] = useState<Material[]>([]);
   const [relevantLoading, setRelevantLoading] = useState(false);
+  const [relevantError, setRelevantError] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const [showResources, setShowResources] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
@@ -256,7 +257,7 @@ function LibraryContent({
   const showEducatorFilter = !section || sectionHasEducator(section);
   const isDashboard = tab === 'home' && !section && !subject && !search;
   const readerOwner = owner || guestOwner!;
-  const scope = `${browseStep}:${section || 'all'}:${selectedSource || 'all'}:${subject?._id || 'subjects'}:${browseYear || 'none'}:${semester ?? 'all'}:${search}:${notesStyle}:${page}`;
+  const scope = `${browseStep}:${section || 'all'}:${selectedSource || 'all'}:${subject?._id || 'subjects'}:${browseYear || 'none'}:${semester ?? 'all'}:${search}:${notesStyle}:${page}:${browse.branch || 'all-branches'}`;
 
   useEffect(() => {
     if (externalNotice) {
@@ -372,12 +373,13 @@ function LibraryContent({
     const controller = new AbortController();
     let active = true;
     setRelevantLoading(true);
+    setRelevantError(false);
     fetchMaterials(relevantMaterialQuery(prefs), controller.signal)
       .then((res) => {
         if (active) setRelevantItems(res.items);
       })
       .catch(() => {
-        if (active) setRelevantItems([]);
+        if (active) { setRelevantItems([]); setRelevantError(true); }
       })
       .finally(() => {
         if (active) setRelevantLoading(false);
@@ -462,6 +464,7 @@ function LibraryContent({
     const apiQ = search ? apiSearchQuery(search) : undefined;
     const sharedFilters = {
       q: apiQ,
+      branch: browse.branch,
       source: selectedSource ?? undefined,
       year: yearArg,
       semester: semesterArg
@@ -504,6 +507,7 @@ function LibraryContent({
     browseStep,
     section,
     selectedSource,
+    browse.branch,
     subject,
     browseYear,
     semester,
@@ -898,6 +902,7 @@ function LibraryContent({
     setTab('search');
     setBrowse({
       section: targetType,
+      branch: prefs.branch && prefs.branch !== 'ALL' ? prefs.branch : undefined,
       step: 'subjects',
       selectedSource: sectionHasEducator(targetType) && prefs.preferredSource ? prefs.preferredSource : null,
       browseYear: prefs.year || 'all',
@@ -944,9 +949,10 @@ function LibraryContent({
     return parts.join(' › ');
   })();
 
-  const renderMaterialRow = (item: Material, keyPrefix: string) => (
+  const renderMaterialRow = (item: Material, keyPrefix: string, compact = false) => (
     <MaterialCard
       key={`${keyPrefix}-${item._id}`}
+      compact={compact}
       material={item}
       subjectName={subject?.name}
       localDoc={null}
@@ -1256,25 +1262,23 @@ function LibraryContent({
       <View style={s.sectionHeaderRow}>
         <View style={s.grow}>
           <Text style={[s.heading, { color: palette.text }]}>Relevant for You</Text>
-          <Text style={[s.muted, { color: palette.muted }]}>{profileSummary}</Text>
+          <Text numberOfLines={1} style={[s.relevantSummary, { color: palette.muted }]}>{profileSummary}</Text>
         </View>
         <Action label="Customize" secondary theme={prefs.theme} onPress={() => setTab('profile')} />
       </View>
       {relevantLoading ? (
-        <SkeletonList count={3} palette={palette} />
+        <SkeletonList count={1} palette={palette} />
       ) : relevantItems.length > 0 ? (
-        <View style={s.flowList}>
-          {relevantItems.slice(0, 4).map((item) => renderMaterialRow(item, 'rel'))}
+        <View style={s.relevantList}>
+          {relevantItems.slice(0, 3).map((item) => renderMaterialRow(item, 'rel', true))}
+          <Action label="View all" secondary theme={prefs.theme} onPress={openRelevantInBrowse} />
         </View>
       ) : (
-        <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line, gap: 8 }]}>
+        <View style={[s.relevantEmpty, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
           <Text style={[s.muted, { color: palette.muted }]}>
-            No uploads match {profileSummary} yet. Adjust your profile filters or browse all materials.
+            {relevantError ? 'Could not load recommendations.' : 'No materials match your profile yet.'}
           </Text>
-          <View style={s.row}>
-            <Action label="Adjust profile" secondary theme={prefs.theme} onPress={() => setTab('profile')} />
-            <Action label="Browse notes" secondary theme={prefs.theme} onPress={() => openSection('notes')} />
-          </View>
+          <Action label="Browse notes" secondary theme={prefs.theme} onPress={() => openSection('notes')} />
         </View>
       )}
 
@@ -2339,6 +2343,7 @@ const SubjectCard = React.memo(function SubjectCard({
 
 const MaterialCard = React.memo(function MaterialCard({
   material,
+  compact = false,
   subjectName,
   localDoc,
   stored,
@@ -2354,6 +2359,7 @@ const MaterialCard = React.memo(function MaterialCard({
   onInspect
 }: {
   material: Material;
+  compact?: boolean;
   subjectName?: string;
   localDoc: LocalDocument | null;
   stored: boolean;
@@ -2379,7 +2385,7 @@ const MaterialCard = React.memo(function MaterialCard({
   const pageLabel = formatPageCount(material.pageCount);
 
   return (
-    <View style={[s.materialRowCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+    <View style={[s.materialRowCard, compact && s.relevantRow, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open ${displayTitle}`}
@@ -2390,7 +2396,7 @@ const MaterialCard = React.memo(function MaterialCard({
         delayLongPress={320}
         style={({ pressed }) => [s.materialTapArea, pressed && !busy && { opacity: 0.72 }]}
       >
-        <View
+        {!compact && <View
           style={[
             s.thumbBadge,
             freeForGuest && !owner
@@ -2401,14 +2407,14 @@ const MaterialCard = React.memo(function MaterialCard({
           <Text style={[s.thumbText, { color: freeForGuest && !owner ? palette.greenInk : palette.muted }]}>
             {badgeText}
           </Text>
-        </View>
+        </View>}
         <View style={s.grow}>
-          <Text numberOfLines={2} style={[s.materialTitle, { color: palette.text }]}>
+          <Text numberOfLines={2} style={[s.materialTitle, compact && s.relevantTitle, { color: palette.text }]}>
             {displayTitle}
           </Text>
           <View style={s.materialMetaRow}>
             <Text numberOfLines={1} style={[s.materialMetaText, { color: palette.muted }]}>
-              {displaySize(material.size)}
+              {compact ? `Sem ${material.semester} · ` : ''}{displaySize(material.size)}
               {pageLabel ? ` · ${pageLabel}` : ''}
               {localDoc && showBookmarkStats
                 ? ` · P.${localDoc.page} · ${localDoc.bookmarkCount}★`
@@ -2630,6 +2636,11 @@ const s = StyleSheet.create({
   resumeBarTrack: { height: 4, borderRadius: 99, backgroundColor: 'rgba(255, 255, 255, 0.22)', overflow: 'hidden' },
   resumeBarFill: { height: '100%', backgroundColor: '#FFFFFF', borderRadius: 99 },
   card: { borderWidth: 1, borderRadius: 22, padding: 18, gap: 10 },
+  relevantList: { gap: 6 },
+  relevantRow: { paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12 },
+  relevantTitle: { fontSize: 13, lineHeight: 18 },
+  relevantSummary: { fontSize: 11, lineHeight: 16 },
+  relevantEmpty: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', borderWidth: 1, borderRadius: 12, padding: 10, gap: 8 },
   materialRowCard: {
     flexDirection: 'row',
     alignItems: 'center',
