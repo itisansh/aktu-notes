@@ -38,6 +38,7 @@ import { downloads } from './services/downloads';
 import { DEFAULT_PREFERENCES, loadPreferences, savePreference } from './services/preferences';
 import type { UserPreferences } from './services/preferences';
 import { getTheme } from './services/theme';
+import { clearSavedResultDetails } from './services/result-cleanup-storage';
 
 import { useFonts } from 'expo-font';
 import { Manrope_400Regular } from '@expo-google-fonts/manrope/400Regular';
@@ -63,6 +64,8 @@ export default function App() {
   const [prefsReady, setPrefsReady] = useState(false);
 
   useEffect(() => {
+    // Retry the scoped legacy cleanup on each launch; storage failures are non-fatal.
+    void clearSavedResultDetails();
     void loadPreferences()
       .then((loaded) => {
         setPrefs(loaded);

@@ -97,7 +97,6 @@ test('parsePreferencesMap persists academic profile and constrains semester to s
 
   assert.deepEqual(parsed, {
     displayName: 'Ansh',
-    rollNumber: '2200560100001',
     year: '3',
     semester: 5,
     branch: 'CSE',

@@ -66,7 +66,6 @@ import type {
   MaterialSection,
   NotesStyleFilter
 } from '../services/browse-flow';
-import { sanitizeRollInput } from '../services/result-calc';
 import {
   formatFullMaterialName,
   formatPageCount,
@@ -884,7 +883,6 @@ function LibraryContent({
     return (
       <ResultsScreen
         theme={prefs.theme}
-        initialRollNumber={prefs.rollNumber}
         online={online}
         onClose={() => setShowResults(false)}
       />
@@ -1365,9 +1363,9 @@ function LibraryContent({
             <Text style={[s.thumbText, { color: palette.accentStrong }]}>RESULT</Text>
           </View>
           <View style={s.grow}>
-            <Text style={[s.cardTitle, { color: palette.text }]}>Check AKTU Results</Text>
+            <Text style={[s.cardTitle, { color: palette.text }]}>Check AKTU Result</Text>
             <Text style={[s.muted, { color: palette.muted }]}>
-              Open AKTU Result Portal or check without DOB.
+              Open the official AKTU OneView portal.
             </Text>
           </View>
           <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
@@ -1692,20 +1690,6 @@ function LibraryContent({
                     color: owner ? palette.muted : palette.text
                   }
                 ]}
-              />
-            </View>
-
-            <View style={s.formField}>
-              <Text style={[s.fieldLabel, { color: palette.faint }]}>ROLL NUMBER — OPTIONAL</Text>
-              <TextInput
-                accessibilityLabel="Roll number"
-                placeholder="Optional — 13-digit university roll number"
-                placeholderTextColor={palette.faint}
-                keyboardType="number-pad"
-                maxLength={13}
-                value={prefs.rollNumber}
-                onChangeText={(value) => onUpdatePref('rollNumber', sanitizeRollInput(value))}
-                style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
               />
             </View>
 

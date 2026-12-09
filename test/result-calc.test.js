@@ -11,17 +11,6 @@ import {
   sgpaFromSubjects as serverSgpaFromSubjects,
   ygpaForYear as serverYgpaForYear
 } from '../src/services/result-calc.service.js';
-import {
-  collectCarryOvers as mobileCollectCarryOvers,
-  creditsSummary as mobileCreditsSummary,
-  gradeDistribution as mobileGradeDistribution,
-  requiredSgpaForTarget as mobileRequiredSgpaForTarget,
-  sanitizeRollInput,
-  sgpaFromSubjects as mobileSgpaFromSubjects,
-  sgpaTrend,
-  validateRollNumber,
-  ygpaForYear as mobileYgpaForYear
-} from '../mobile/services/result-calc.ts';
 
 function assertNoPercentageField(value, path = 'root') {
   if (!value || typeof value !== 'object') return;
@@ -41,13 +30,9 @@ test('roll number validation accepts 13 digits and rejects invalid formats', () 
   assert.equal(parseRollNo('2400540100043A'), null);
   assert.equal(maskRollNo('2400540100043'), '2400******43');
 
-  assert.equal(validateRollNumber('123').valid, false);
-  assert.equal(validateRollNumber('2400540100043').valid, true);
-  assert.equal(validateRollNumber('2400540100043A').valid, false);
-  assert.equal(sanitizeRollInput('2400-54010-0043A99'), '2400540100043');
 });
 
-test('SGPA, YGPA, credits, grade distribution, and carry-overs match between backend and mobile', () => {
+test('SGPA, YGPA, credits, grade distribution, and carry-overs retain expected backend values', () => {
   const subjects = [
     { code: 'BAS101', name: 'Engineering Physics', type: 'Theory', internal: 23, external: 33, total: 56, credits: 4, grade: 'C', gradePoint: null, backPaper: false },
     { code: 'BAS103', name: 'Engineering Mathematics-I', type: 'Theory', internal: 28, external: 52, total: 80, credits: 4, grade: 'A+', gradePoint: null, backPaper: false },
@@ -56,7 +41,6 @@ test('SGPA, YGPA, credits, grade distribution, and carry-overs match between bac
   ];
   // Hand calculation: (4*5 + 4*9 + 3*7 + 3*0) / (4+4+3+3) = (20 + 36 + 21 + 0) / 14 = 77 / 14 = 5.5
   assert.equal(serverSgpaFromSubjects(subjects), 5.5);
-  assert.equal(mobileSgpaFromSubjects(subjects), 5.5);
 
   const years = [
     {
@@ -90,27 +74,18 @@ test('SGPA, YGPA, credits, grade distribution, and carry-overs match between bac
   ];
 
   assert.equal(serverYgpaForYear(years[0]), 5.5);
-  assert.equal(mobileYgpaForYear(years[0]), 5.5);
   assert.equal(serverYgpaForYear(years[1]), 8.2);
-  assert.equal(mobileYgpaForYear(years[1]), 8.2);
 
   assert.deepEqual(serverCreditsSummary(years), { earned: 11, attempted: 14 });
-  assert.deepEqual(mobileCreditsSummary(years), { earned: 11, attempted: 14 });
 
   const dist = serverGradeDistribution(years);
-  assert.deepEqual(dist, mobileGradeDistribution(years));
   assert.equal(dist['A+'], 1);
   assert.equal(dist['B+'], 1);
   assert.equal(dist.C, 1);
   assert.equal(dist.F, 1);
 
   assert.deepEqual(serverCollectCarryOvers(years), ['BCS101']);
-  assert.deepEqual(mobileCollectCarryOvers(years), ['BCS101']);
 
-  const trend = sgpaTrend(years);
-  assert.equal(trend.points.length, 2);
-  assert.equal(trend.best?.sgpa, 8.2);
-  assert.equal(trend.worst?.sgpa, 5.5);
 });
 
 test('requiredSgpaForTarget handles achievable, already-reached, impossible, and missing data', () => {
@@ -118,20 +93,16 @@ test('requiredSgpaForTarget handles achievable, already-reached, impossible, and
   assert.equal(achievable.status, 'achievable');
   // (7.5 * 66 - 7.0 * 44) / 22 = (495 - 308) / 22 = 187 / 22 = 8.5
   assert.equal(achievable.requiredSgpa, 8.5);
-  assert.deepEqual(achievable, mobileRequiredSgpaForTarget(7.0, 44, 7.5, 22));
 
   const impossible = serverRequiredSgpaForTarget(5.0, 88, 8.0, 22);
   assert.equal(impossible.status, 'impossible');
   assert.ok(impossible.requiredSgpa > 10);
-  assert.deepEqual(impossible, mobileRequiredSgpaForTarget(5.0, 88, 8.0, 22));
 
   const reached = serverRequiredSgpaForTarget(8.1, 44, 7.5, 22);
   assert.equal(reached.status, 'already-reached');
-  assert.deepEqual(reached, mobileRequiredSgpaForTarget(8.1, 44, 7.5, 22));
 
   const missing = serverRequiredSgpaForTarget(null, 44, 7.5, 22);
   assert.equal(missing.status, 'insufficient-data');
-  assert.deepEqual(missing, mobileRequiredSgpaForTarget(null, 44, 7.5, 22));
 });
 
 test('normalizeResultPayload preserves null marks, computes missing SGPA, and omits any percentage', () => {
@@ -185,5 +156,4 @@ test('creditsSummary excludes non-earned AKTU statuses such as AB and DET', () =
     }
   ];
   assert.deepEqual(serverCreditsSummary(years), { earned: 4, attempted: 13 });
-  assert.deepEqual(mobileCreditsSummary(years), { earned: 4, attempted: 13 });
 });

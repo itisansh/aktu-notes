@@ -17,7 +17,6 @@ export const BRANCH_OPTIONS = [
 
 export interface UserPreferences {
   displayName: string;
-  rollNumber: string;
   year: AcademicYear | '';
   semester: number | null;
   branch: string;
@@ -31,7 +30,6 @@ export const MAX_CREATOR_TOAST_DISPLAYS = 2;
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   displayName: '',
-  rollNumber: '',
   year: '3',
   semester: null,
   branch: 'CSE',
@@ -76,7 +74,6 @@ export function parsePreferencesMap(map: Map<string, string>): UserPreferences {
 
   return {
     displayName: map.get('displayName') ?? '',
-    rollNumber: map.get('rollNumber') ?? '',
     year,
     semester,
     branch,

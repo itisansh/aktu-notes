@@ -91,7 +91,7 @@
      - `mobile/components/SkeletonList.tsx` (line `6`: `useReducedMotionFlag(): React.MutableRefObject<boolean>` — update return type to `React.RefObject<boolean>` if flagged by `@types/react` `19.3`).
      - `mobile/components/Typography.tsx` (line `71`: `forwardRef<NativeInput, TextInputProps>`).
      - `mobile/screens/ReaderScreen.tsx` (line `48`: `useRef<PdfRef>(null)`).
-     - `mobile/components/result/PortalWebViewModal.tsx` (line `101`: `useRef<WebViewType | null>(null)`).
+     - `mobile/screens/ResourceWebViewScreen.tsx` (line `101`: `useRef<WebViewType | null>(null)`).
      - `mobile/screens/LibraryScreen.tsx` & `mobile/screens/ResultsScreen.tsx` (all `useRef` and `Animated` ref usages).
    - Confirm zero deep imports from `react-native/Libraries/*` exist anywhere in `mobile/`.
 
@@ -99,9 +99,9 @@
    - Check `mobile/components/glass-tab-bar/GlassTabBar.tsx` (line `9` imports `runOnJS` from `'react-native-reanimated'`). If the upgraded Reanimated 4.x version deprecates or removes `runOnJS`, switch to `scheduleOnRN` from `'react-native-worklets'`.
    - Verify `useTabBarScroll.ts` (`useAnimatedScrollHandler`), `ActiveIndicator.tsx`, `TabItem.tsx`, `TabBarContext.tsx`, and `LibraryScreen.tsx` (`Animated.ScrollView`, `Animated.FlatList`) compile cleanly with `'worklet'` directives and `babel-preset-expo`.
 
-4. **Check `PortalWebViewModal.tsx` native module lookup under RN 0.88:**
-   - `mobile/components/result/PortalWebViewModal.tsx` (lines `36–52`) guards `require('react-native-webview')` behind `TurboModuleRegistry.get('RNCWebViewModule')`.
-   - Verify on a newly built dev-client that `isInAppWebViewAvailable()` returns `true` (not silently falling back to external browser because of a changed module name or bridgeless/TurboModule registration).
+4. **Check `ResourceWebViewScreen.tsx` native module lookup under RN 0.88:**
+   - `mobile/screens/ResourceWebViewScreen.tsx` (lines `36–52`) guards `require('react-native-webview')` behind `TurboModuleRegistry.get('RNCWebViewModule')`.
+   - Verify on a newly built dev-client that the in-app viewer loads (not silently falling back to external browser because of a changed module name or bridgeless/TurboModule registration).
 
 **Phase 2 verification:**
 - `npm --prefix mobile run check`
@@ -166,7 +166,7 @@
    - **Auth Flows:**
      - Google OAuth sign-in (`aktunotes://home` redirect returns to app cleanly).
      - Email Sign-Up → 6-digit OTP verification → Log In → Forgot Password → 6-digit Reset → Sign Out.
-     - Verify `SecureStore` (`auth-client.ts`, `result-dob-storage.ts`) persists and clears properly across app restart.
+     - Verify `SecureStore` (`auth-client.ts`) persists and clears properly across app restart.
    - **Browse, Search & Offline PDF Reader (`LibraryScreen.tsx`, `ReaderScreen.tsx`):**
      - Deferred source prefetch works cleanly with no startup stutter or unhandled errors.
      - `GlassTabBar` tap, drag-scrub, collapse-on-scroll (`useTabBarScroll`), and TalkBack accessibility activation work without flicker or worklet crashes.
@@ -174,9 +174,9 @@
      - Enable Airplane Mode → force-close app → reopen offline PDF from `Library → Downloaded` → verify offline reading and removal work.
      - Sign out → verify account-scoped SQLite (`expo-sqlite`) & `BlobUtil` files are cleared.
    - **AKTU Result Section (`ResultsScreen.tsx`, `PortalWebViewModal.tsx`, `ResultPdfModal.tsx`):**
-     - Save & clear 13-digit Roll No. + DOB (`SecureStore` + `SQLite` recent rolls).
-     - Tap `Open AKTU Result Portal`: verify `PortalWebViewModal` opens in-app (`isInAppWebViewAvailable() === true`), pre-fills Roll No. & DOB on `oneview.aktu.ac.in` / `erp.aktu.ac.in`, and lets user solve CAPTCHA manually.
-     - If `RESULT_NODOB_PROVIDER_URL` is configured: test instant No-DOB lookup, `YearCard` expansion, `SgpaTrend`, `Download PDF` (`ResultPdfModal`), and `Share PDF` (`MediaCollection.copyToMediaStore` + `actionViewIntent`).
+     - Verify old app-saved roll numbers and DOB are cleared during upgrade; other preferences remain intact.
+     - Tap `Check AKTU Result`: verify the official OneView portal opens, requires manual details/CAPTCHA entry, and has working Back and browser fallback actions.
+     - Check offline/loading/error states without bringing back the removed instant-result or saved-details UI.
 
 ---
 
@@ -198,4 +198,4 @@
    - Update `APK_URL` in `website/src/data/siteData.js`, run `pnpm --dir website build`, and deploy `aktu-notes-web` on Render.
 
 3. **Verify `v1.0.0` → `v1.1.0` update flow:**
-   - On a phone still running `v1.0.0`, confirm the optional update banner appears, links cleanly to the `v1.1.0` GitHub Release APK, and upgrades cleanly over `v1.0.0` without losing saved DOB/preferences.
+   - On a phone still running `v1.0.0`, confirm the optional update banner appears, links cleanly to the `v1.1.0` GitHub Release APK, and upgrades cleanly over `v1.0.0` preserving academic preferences and clearing obsolete app-saved result details.

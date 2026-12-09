@@ -29,7 +29,10 @@ interface ResourceSectionGroup {
  * Only these exact verified v1 URLs may be configured in resources.json or
  * opened initially by ResourceWebViewScreen.
  */
+export const OFFICIAL_RESULT_URL = 'https://oneview.aktu.ac.in/WebPages/AKTU/OneView.aspx';
+
 export const ALLOWED_RESOURCE_URL_LIST = [
+  OFFICIAL_RESULT_URL,
   'https://erp.aktu.ac.in',
   'https://aktu.ac.in',
   'https://aktu.ac.in/syllabus.html',

@@ -39,8 +39,8 @@
   {
     "id": "result",
     "section": "exams",
-    "title": "AKTU Result",
-    "subtitle": "View Result or Check without DOB",
+    "title": "Check AKTU Result",
+    "subtitle": "Official AKTU OneView portal",
     "type": "result",
     "url": null,
     "target": "result"

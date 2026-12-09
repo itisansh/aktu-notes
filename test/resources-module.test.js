@@ -45,7 +45,7 @@ test('resources.json has exact 12 cards in exact section and top-to-bottom order
       { title: 'Notes', section: 'study', type: 'notes', target: 'notes', url: null },
       { title: 'PYQ Papers', section: 'study', type: 'pyq', target: 'pyq', url: null },
       { title: 'Syllabus', section: 'study', type: 'webview', target: null, url: 'https://aktu.ac.in/syllabus.html' },
-      { title: 'AKTU Result', section: 'exams', type: 'result', target: 'result', url: null },
+      { title: 'Check AKTU Result', section: 'exams', type: 'result', target: 'result', url: null },
       { title: 'Admit Card', section: 'exams', type: 'webview', target: null, url: 'https://erp.aktu.ac.in' },
       { title: 'Datesheet & Circulars', section: 'exams', type: 'webview', target: null, url: 'https://aktu.ac.in/circulars.html' },
       { title: 'ERP Login', section: 'exams', type: 'webview', target: null, url: 'https://erp.aktu.ac.in' },
@@ -84,6 +84,7 @@ test('groupResourcesBySection produces Study, Exams, Fees & Help in order', () =
 
 test('ALLOWED_RESOURCE_URLS permits only the approved resource URLs and rejects unapproved URLs', () => {
   assert.deepEqual(ALLOWED_RESOURCE_URL_LIST, [
+    'https://oneview.aktu.ac.in/WebPages/AKTU/OneView.aspx',
     'https://erp.aktu.ac.in',
     'https://aktu.ac.in',
     'https://aktu.ac.in/syllabus.html',
@@ -92,7 +93,7 @@ test('ALLOWED_RESOURCE_URLS permits only the approved resource URLs and rejects 
     'https://ndl.iitkgp.ac.in',
     'https://uptac.admissions.nic.in'
   ]);
-  assert.equal(ALLOWED_RESOURCE_URLS.size, 7);
+  assert.equal(ALLOWED_RESOURCE_URLS.size, 8);
 
   for (const url of ALLOWED_RESOURCE_URL_LIST) {
     assert.equal(isAllowedResourceUrl(url), true, `Expected ${url} to be allowed`);
@@ -100,7 +101,7 @@ test('ALLOWED_RESOURCE_URLS permits only the approved resource URLs and rejects 
   assert.equal(isAllowedResourceUrl('https://erp.aktu.ac.in/'), true);
 
   assert.equal(isAllowedResourceUrl('https://aktu.ac.in/circulars.html'), true);
-  assert.equal(isAllowedResourceUrl('https://oneview.aktu.ac.in/WebPages/AKTU/OneView.aspx'), false);
+  assert.equal(isAllowedResourceUrl('https://oneview.aktu.ac.in/WebPages/AKTU/OneView.aspx'), true);
   assert.equal(isAllowedResourceUrl('http://erp.aktu.ac.in'), false);
   assert.equal(isAllowedResourceUrl('https://erp.aktu.ac.in?foo=bar'), false);
   assert.equal(isAllowedResourceUrl(`https://${['aktu-oneview', 'web.app'].join('.')}`), false);

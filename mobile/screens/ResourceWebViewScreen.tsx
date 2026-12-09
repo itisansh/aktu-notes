@@ -84,6 +84,7 @@ export default function ResourceWebViewScreen({
   url,
   note,
   isPayment = false,
+  backLabel = '← Resources',
   onClose
 }: {
   theme: ThemeMode;
@@ -91,6 +92,7 @@ export default function ResourceWebViewScreen({
   url: string;
   note?: string;
   isPayment?: boolean;
+  backLabel?: string;
   onClose: () => void;
 }) {
   const palette = getTheme(theme);
@@ -191,7 +193,7 @@ export default function ResourceWebViewScreen({
     return (
       <SafeAreaView edges={['top', 'bottom']} style={[s.root, { backgroundColor: palette.panel }]}>
         <View style={[s.topBar, { borderBottomColor: palette.lineSoft }]}>
-          <Action label="← Resources" secondary theme={theme} onPress={onClose} />
+          <Action label={backLabel} secondary theme={theme} onPress={onClose} />
           <View style={s.grow}>
             <Text numberOfLines={1} style={[s.title, { color: palette.text }]}>
               {title}
@@ -204,7 +206,7 @@ export default function ResourceWebViewScreen({
             This resource URL is not on the approved AKTU links list and cannot be opened here.
           </Text>
           <View style={s.errorActions}>
-            <Action label="Back to Resources" theme={theme} onPress={onClose} />
+            <Action label={backLabel} theme={theme} onPress={onClose} />
           </View>
         </View>
       </SafeAreaView>
@@ -231,7 +233,7 @@ export default function ResourceWebViewScreen({
       <Text style={[s.errorCopy, { color: palette.muted }]}>{WEBVIEW_ERROR_COPY}</Text>
       <View style={s.errorActions}>
         <Action label="Open in Browser" theme={theme} onPress={() => void handleOpenInBrowser()} />
-        <Action label="Back to Resources" secondary theme={theme} onPress={onClose} />
+        <Action label={backLabel} secondary theme={theme} onPress={onClose} />
       </View>
       {browserError ? (
         <Text style={[s.inlineError, { color: palette.danger }]}>{browserError}</Text>
@@ -242,7 +244,7 @@ export default function ResourceWebViewScreen({
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[s.root, { backgroundColor: palette.panel }]}>
       <View style={[s.topBar, { borderBottomColor: palette.lineSoft }]}>
-        <Action label="← Resources" secondary theme={theme} onPress={onClose} />
+        <Action label={backLabel} secondary theme={theme} onPress={onClose} />
         <View style={s.grow}>
           <Text numberOfLines={1} style={[s.title, { color: palette.text }]}>
             {title}
