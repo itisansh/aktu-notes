@@ -9,7 +9,7 @@ import type {
 
 const REQUEST_TIMEOUT_MS = 20000;
 
-type MaterialType = 'notes' | 'handwritten' | 'pyq' | 'syllabus';
+type MaterialType = 'notes' | 'handwritten' | 'pyq' | 'syllabus' | 'notes,handwritten';
 
 type SourceQuery = {
   type?: MaterialType;
@@ -32,6 +32,7 @@ type SubjectQuery = {
 };
 
 type MaterialQuery = SubjectQuery & {
+  noteStyle?: 'one-shot' | 'handwritten';
   subjectId?: string;
 };
 

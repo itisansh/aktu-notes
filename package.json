@@ -20,7 +20,7 @@
     "dev": "node --env-file-if-exists=.env --watch server.js",
     "check:db": "node --env-file-if-exists=.env src/scripts/check-db.js",
     "test": "node --test test/*.test.js",
-    "test:backend": "node --test test/announcements.test.js test/auth.test.js test/browse-educators.test.js test/catalogue.test.js test/email.test.js test/foundation.test.js test/material-import.test.js test/result-api.test.js test/result-pdf.test.js test/storage-startup.test.js",
+    "test:backend": "node --test test/phase5-notes-listing.test.js test/announcements.test.js test/auth.test.js test/browse-educators.test.js test/catalogue.test.js test/email.test.js test/foundation.test.js test/material-import.test.js test/result-api.test.js test/result-pdf.test.js test/storage-startup.test.js",
     "check:render": "node --env-file-if-exists=.env src/scripts/check-render.js"
   },
   "dependencies": {

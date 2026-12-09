@@ -4,7 +4,7 @@ import type { Material, SourceSummary, Subject } from './types';
 
 export type MaterialSection = 'notes' | 'handwritten' | 'pyq' | 'syllabus';
 export type BrowseStep = 'sources' | 'years' | 'subjects' | 'materials';
-export type NotesStyleFilter = 'all' | 'unit' | 'one-shot' | 'handwritten';
+export type NotesStyleFilter = 'all' | 'one-shot' | 'handwritten';
 
 export type EducatorPreset = {
   source: string;
@@ -26,14 +26,14 @@ const EMPTY_YEARS = (): SourceSummary['years'] => ({
 
 const EDUCATOR_PRESETS: Partial<Record<MaterialSection, EducatorPreset[]>> = {
   notes: [
-    { source: 'Multi Atoms', subtitle: 'Comprehensive AKTU unit notes', color: '#D97706' },
-    { source: 'Core Concepts', subtitle: 'Concise revision notes', color: '#16A34A' },
-    { source: 'Bitwise Learning', subtitle: 'Unit-wise notes & MLT', color: '#0284C7' }
+    { source: 'Multi Atoms', subtitle: 'All available notes, grouped by subject', color: '#D97706' },
+    { source: 'Core Concepts', subtitle: 'All available notes, grouped by subject', color: '#16A34A' },
+    { source: 'Bitwise Learning', subtitle: 'All available notes, grouped by subject', color: '#0284C7' }
   ],
   handwritten: [
-    { source: 'Multi Atoms', subtitle: 'Handwritten unit notes', color: '#D97706' },
-    { source: 'Core Concepts', subtitle: 'Handwritten revision notes', color: '#16A34A' },
-    { source: 'Bitwise Learning', subtitle: 'Handwritten notes & MLT', color: '#0284C7' }
+    { source: 'Multi Atoms', subtitle: 'Browse handwritten notes by subject', color: '#D97706' },
+    { source: 'Core Concepts', subtitle: 'Browse handwritten notes by subject', color: '#16A34A' },
+    { source: 'Bitwise Learning', subtitle: 'Browse handwritten notes by subject', color: '#0284C7' }
   ]
 };
 
@@ -91,77 +91,6 @@ export function mergeEducatorSources(
   return result;
 }
 
-const YEAR_KEYS: AcademicYear[] = ['1', '2', '3', '4'];
-
-/**
- * Combines educator source summaries across Notes and Handwritten sections so Browse -> Notes
- * surfaces typed, one-shot, and handwritten note counts together per educator.
- */
-export function combineSourceSummaries(
-  primary: SourceSummary[],
-  secondary: SourceSummary[]
-): SourceSummary[] {
-  const merged = new Map<string, SourceSummary>();
-
-  for (const item of [...primary, ...secondary]) {
-    const key = item.source.toLowerCase();
-    const existing = merged.get(key);
-    if (!existing) {
-      const years = EMPTY_YEARS();
-      for (const yr of YEAR_KEYS) {
-        years[yr] = {
-          materials: item.years[yr]?.materials ?? 0,
-          subjects: item.years[yr]?.subjects ?? 0
-        };
-      }
-      merged.set(key, {
-        source: item.source,
-        materialCount: item.materialCount,
-        subjectCount: item.subjectCount,
-        years
-      });
-      continue;
-    }
-
-    existing.materialCount += item.materialCount;
-    existing.subjectCount = Math.max(existing.subjectCount, item.subjectCount);
-    for (const yr of YEAR_KEYS) {
-      const next = item.years[yr];
-      if (!next) continue;
-      existing.years[yr] = {
-        materials: existing.years[yr].materials + next.materials,
-        subjects: Math.max(existing.years[yr].subjects, next.subjects)
-      };
-    }
-  }
-
-  return Array.from(merged.values()).sort(
-    (a, b) => b.materialCount - a.materialCount || a.source.localeCompare(b.source)
-  );
-}
-
-/**
- * Deduplicates and merges subject lists from parallel catalogue queries, summing material counts.
- */
-export function mergeSubjectLists(primary: Subject[], secondary: Subject[]): Subject[] {
-  const byId = new Map<string, Subject>();
-  for (const item of [...primary, ...secondary]) {
-    const existing = byId.get(item._id);
-    if (!existing) {
-      byId.set(item._id, { ...item });
-      continue;
-    }
-    const count = (existing.materialCount ?? 0) + (item.materialCount ?? 0);
-    byId.set(item._id, {
-      ...existing,
-      materialCount: existing.materialCount !== undefined || item.materialCount !== undefined ? count : undefined
-    });
-  }
-  return Array.from(byId.values()).sort(
-    (a, b) => a.semester - b.semester || a.name.localeCompare(b.name)
-  );
-}
-
 /**
  * Deduplicates materials by _id while preserving source order.
  */
@@ -177,15 +106,14 @@ export function mergeUniqueMaterials(primary: Material[], secondary: Material[])
 }
 
 /**
- * Filters study materials by note style (all, regular unit notes, one-shot, or handwritten).
+ * Filters study materials by note style (all, one-shot, or handwritten).
  */
 export function filterNotesByStyle(items: Material[], style: NotesStyleFilter): Material[] {
   if (style === 'all') return items;
-  if (style === 'one-shot') return items.filter((item) => isOneShotMaterial(item));
-  if (style === 'handwritten') return items.filter((item) => isHandwrittenMaterial(item));
-  return items.filter(
-    (item) => item.type === 'notes' && !isOneShotMaterial(item) && !isHandwrittenMaterial(item)
-  );
+  const notes = items.filter(item => item.type === 'notes' || item.type === 'handwritten');
+  if (style === 'one-shot') return notes.filter((item) => isOneShotMaterial(item));
+  if (style === 'handwritten') return notes.filter((item) => isHandwrittenMaterial(item));
+  return items;
 }
 
 /**

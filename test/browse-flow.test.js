@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   apiSearchQuery,
-  combineSourceSummaries,
   createGlobalSearchBrowseState,
   createInitialBrowseState,
   enterBrowseSection,
@@ -12,7 +11,6 @@ import {
   isExplicitOneShotQuery,
   mergeEducatorSources,
   mergeHighlightNotes,
-  mergeSubjectLists,
   mergeUniqueMaterials,
   selectBrowseYear,
   selectEducatorSource,
@@ -161,70 +159,7 @@ test('handwritten section lists Multi Atoms, Core Concepts, and Bitwise Learning
   assert.equal(afterYear.browseYear, '3');
 });
 
-test('combineSourceSummaries, mergeSubjectLists, filterNotesByStyle, and mergeHighlightNotes unify One Shot and Handwritten notes', () => {
-  const combined = combineSourceSummaries(
-    [
-      {
-        source: 'Multi Atoms',
-        materialCount: 5,
-        subjectCount: 2,
-        years: {
-          1: { materials: 0, subjects: 0 },
-          2: { materials: 2, subjects: 1 },
-          3: { materials: 3, subjects: 1 },
-          4: { materials: 0, subjects: 0 }
-        }
-      }
-    ],
-    [
-      {
-        source: 'Multi Atoms',
-        materialCount: 3,
-        subjectCount: 2,
-        years: {
-          1: { materials: 0, subjects: 0 },
-          2: { materials: 0, subjects: 0 },
-          3: { materials: 3, subjects: 2 },
-          4: { materials: 0, subjects: 0 }
-        }
-      },
-      {
-        source: 'Core Concepts',
-        materialCount: 2,
-        subjectCount: 1,
-        years: {
-          1: { materials: 2, subjects: 1 },
-          2: { materials: 0, subjects: 0 },
-          3: { materials: 0, subjects: 0 },
-          4: { materials: 0, subjects: 0 }
-        }
-      }
-    ]
-  );
-
-  assert.deepEqual(
-    combined.map((item) => [item.source, item.materialCount, item.subjectCount, item.years[3]]),
-    [
-      ['Multi Atoms', 8, 2, { materials: 6, subjects: 2 }],
-      ['Core Concepts', 2, 1, { materials: 0, subjects: 0 }]
-    ]
-  );
-
-  const mergedSubjects = mergeSubjectLists(
-    [{ ...sampleSubject, materialCount: 2 }],
-    [
-      { ...sampleSubject, materialCount: 1 },
-      { ...sampleSubject, _id: '507f1f77bcf86cd799439012', name: 'Compiler Design', code: 'BCS602', semester: 6, materialCount: 3 }
-    ]
-  );
-  assert.deepEqual(
-    mergedSubjects.map((s) => [s.code, s.materialCount]),
-    [
-      ['MLT', 3],
-      ['BCS602', 3]
-    ]
-  );
-
+test('style filters and highlight previews unify One Shot and Handwritten notes', () => {
   const unitNote = {
     _id: 'm1',
     title: 'MLT Unit 1 Notes',
@@ -273,7 +208,7 @@ test('combineSourceSummaries, mergeSubjectLists, filterNotesByStyle, and mergeHi
 
   const allMaterials = mergeUniqueMaterials([unitNote, oneShotNote], [oneShotNote, handwrittenNote, bothStyleNote]);
   assert.deepEqual(allMaterials.map((m) => m._id), ['m1', 'm2', 'm3', 'm4']);
-  assert.deepEqual(filterNotesByStyle(allMaterials, 'unit').map((m) => m._id), ['m1']);
+  assert.deepEqual(filterNotesByStyle(allMaterials, 'all').map((m) => m._id), ['m1', 'm2', 'm3', 'm4']);
   assert.deepEqual(filterNotesByStyle(allMaterials, 'one-shot').map((m) => m._id), ['m2', 'm4']);
   assert.deepEqual(filterNotesByStyle(allMaterials, 'handwritten').map((m) => m._id), ['m3', 'm4']);
 
@@ -281,7 +216,7 @@ test('combineSourceSummaries, mergeSubjectLists, filterNotesByStyle, and mergeHi
   const highlights = mergeHighlightNotes([unitNote, oneShotNote], [handwrittenNote, bothStyleNote], '3');
   assert.deepEqual(highlights.map((m) => m._id), ['m2', 'm4', 'm3']);
 
-  // Unit Notes style filter excludes PYQs and Syllabus when browsing mixed subject results
+  // Default combined results remain visible; note-style filters exclude unrelated paper types.
   const pyqItem = {
     _id: 'm5',
     title: 'BCS501 PYQ 2023-24',
@@ -292,7 +227,7 @@ test('combineSourceSummaries, mergeSubjectLists, filterNotesByStyle, and mergeHi
     semester: 5,
     syllabusVersion: '2024-25'
   };
-  assert.deepEqual(filterNotesByStyle([...allMaterials, pyqItem], 'unit').map((m) => m._id), ['m1']);
+  assert.deepEqual(filterNotesByStyle([...allMaterials, pyqItem], 'handwritten').map((m) => m._id), ['m3', 'm4']);
 
   // Explicit "one-shot" search normalization and filtering
   assert.equal(isExplicitOneShotQuery('one-shot'), true);

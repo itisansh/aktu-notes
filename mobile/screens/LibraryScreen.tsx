@@ -39,12 +39,12 @@ import ResourceWebViewScreen from './ResourceWebViewScreen';
 import ResultsScreen from './ResultsScreen';
 import CalculatorScreen from './CalculatorScreen';
 import { ApiError, fetchMaterials, fetchSources, fetchSubjects } from '../services/api';
+import { loadBrowseCatalogue } from '../services/browse-catalogue';
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
 import { beginGuestLibrarySession } from '../services/guest-session-storage';
 import {
   apiSearchQuery,
-  combineSourceSummaries,
   createGlobalSearchBrowseState,
   createInitialBrowseState,
   enterBrowseSection,
@@ -54,8 +54,6 @@ import {
   isExplicitOneShotQuery,
   mergeEducatorSources,
   mergeHighlightNotes,
-  mergeSubjectLists,
-  mergeUniqueMaterials,
   sectionHasEducator,
   selectBrowseYear,
   selectEducatorSource,
@@ -91,7 +89,7 @@ const SECTION_META: Record<
   MaterialSection,
   { title: string; icon: string; colorKey: 'accent' | 'green' | 'blue' | 'purple'; copy: string }
 > = {
-  notes: { title: 'Notes', icon: '▤', colorKey: 'accent', copy: 'Unit, one-shot & handwritten' },
+  notes: { title: 'Notes', icon: '▤', colorKey: 'accent', copy: 'All notes by educator & subject' },
   pyq: { title: 'AKTU PYQs', icon: '?', colorKey: 'green', copy: 'Previous year papers' },
   handwritten: { title: 'Handwritten', icon: '✎', colorKey: 'blue', copy: 'Student revision notes' },
   syllabus: { title: 'Syllabus', icon: '≡', colorKey: 'purple', copy: 'Subject-wise syllabus' }
@@ -222,7 +220,7 @@ function LibraryContent({
     const pending = sourceInFlight.current.get(sourceType);
     if (pending && !force) return pending;
 
-    const req = fetchSources({ type: sourceType })
+    const req = fetchSources({ type: sourceType === 'notes' ? 'notes,handwritten' : sourceType })
       .then((res) => {
         sourceCache.current.set(sourceType, res.items);
         if (alive.current) {
@@ -258,7 +256,7 @@ function LibraryContent({
   const showEducatorFilter = !section || sectionHasEducator(section);
   const isDashboard = tab === 'home' && !section && !subject && !search;
   const readerOwner = owner || guestOwner!;
-  const scope = `${browseStep}:${section || 'all'}:${selectedSource || 'all'}:${subject?._id || 'subjects'}:${browseYear || 'none'}:${semester ?? 'all'}:${search}:${page}`;
+  const scope = `${browseStep}:${section || 'all'}:${selectedSource || 'all'}:${subject?._id || 'subjects'}:${browseYear || 'none'}:${semester ?? 'all'}:${search}:${notesStyle}:${page}`;
 
   useEffect(() => {
     if (externalNotice) {
@@ -390,12 +388,11 @@ function LibraryContent({
     };
   }, [isDashboard, online, prefs.year, prefs.semester, prefs.branch, prefs.preferredSource, prefs.preferredType]);
 
-  // Background prefetch Notes & Handwritten educator counts so first Home -> Notes or Browse switch is instant
+  // Background prefetch combined Notes educator counts so first Home -> Notes or Browse switch is instant
   useEffect(() => {
     if (!online) return;
     const task = InteractionManager.runAfterInteractions(() => {
       if (!sourceCache.current.has('notes')) void loadSourcesOnce('notes').catch(() => {});
-      if (!sourceCache.current.has('handwritten')) void loadSourcesOnce('handwritten').catch(() => {});
     });
     return () => {
       task.cancel();
@@ -408,9 +405,6 @@ function LibraryContent({
     const targetSection = section || 'notes';
     if (browseStep === 'sources' || browseStep === 'years') return;
     if (!sourceCache.current.has(targetSection)) void loadSourcesOnce(targetSection).catch(() => {});
-    if (targetSection === 'notes' && !sourceCache.current.has('handwritten')) {
-      void loadSourcesOnce('handwritten').catch(() => {});
-    }
   }, [isBrowseTab, isDashboard, online, browseStep, section, loadSourcesOnce]);
 
   // Browse / Section catalogue fetch (sources, subjects, or materials + in-memory cache)
@@ -421,18 +415,9 @@ function LibraryContent({
     if (browseStep === 'sources' || browseStep === 'years') {
       const sourceSection = section || 'notes';
       if (!sectionHasEducator(sourceSection) && browseStep === 'sources') return;
-      const requiredTypes: MaterialSection[] =
-        sourceSection === 'notes' ? ['notes', 'handwritten'] : [sourceSection];
-      const allCached = !forceRefresh && requiredTypes.every((t) => sourceCache.current.has(t));
-      if (allCached) {
-        setSourcesBySection((prev) => {
-          let next = prev;
-          for (const t of requiredTypes) {
-            if (!next[t]) {
-              next = next === prev ? { ...prev, [t]: sourceCache.current.get(t)! } : { ...next, [t]: sourceCache.current.get(t)! };
-            }
-          }
-          return next;
+      if (!forceRefresh && sourceCache.current.has(sourceSection)) {
+        setSourcesBySection(prev => prev[sourceSection] ? prev : {
+          ...prev, [sourceSection]: sourceCache.current.get(sourceSection)!
         });
         setSourcesLoading(false);
         setNotice('');
@@ -442,7 +427,7 @@ function LibraryContent({
       let active = true;
       setSourcesLoading(true);
       setNotice('');
-      Promise.all(requiredTypes.map((t) => loadSourcesOnce(t, forceRefresh)))
+      loadSourcesOnce(sourceSection, forceRefresh)
         .catch(() => {
           if (active) setNotice('Could not reach the library. Your downloaded PDFs still work offline.');
         })
@@ -482,63 +467,13 @@ function LibraryContent({
       semester: semesterArg
     };
 
-    const fetchUnifiedMaterials = async (limit: number, subjectId?: string): Promise<Material[]> => {
-      const [notesPage, handwrittenPage] = await Promise.all([
-        fetchMaterials({ ...sharedFilters, page: 1, limit, subjectId, type: 'notes' }, controller.signal),
-        fetchMaterials({ ...sharedFilters, page: 1, limit, subjectId, type: 'handwritten' }, controller.signal)
-      ]);
-      return mergeUniqueMaterials(notesPage.items, handwrittenPage.items);
-    };
-
-    const fetchAllSubjectsForType = async (type: 'notes' | 'handwritten'): Promise<Subject[]> => {
-      const first = await fetchSubjects({ ...sharedFilters, page: 1, limit: 50, type }, controller.signal);
-      if (first.total <= 50) return first.items;
-      const totalPages = Math.min(4, Math.ceil(first.total / 50));
-      const rest = await Promise.all(
-        Array.from({ length: totalPages - 1 }, (_, i) =>
-          fetchSubjects({ ...sharedFilters, page: i + 2, limit: 50, type }, controller.signal)
-        )
-      );
-      return [...first.items, ...rest.flatMap((p) => p.items)];
-    };
-
-    const load = async (): Promise<CataloguePage<Subject | Material> & { matchedMaterials?: Material[] }> => {
-      if (materialsView) {
-        if (section === 'notes') {
-          const merged = await fetchUnifiedMaterials(50, subject?._id);
-          return { items: merged, total: merged.length, page: 1, limit: 50 };
-        }
-        return fetchMaterials(
-          { ...sharedFilters, page, limit: 20, subjectId: subject?._id, type: section ?? undefined },
-          controller.signal
-        );
-      }
-
-      const fetchMatchedMaterials = async (): Promise<Material[]> => {
-        if (!search.trim()) return [];
-        const raw =
-          section === 'notes'
-            ? await fetchUnifiedMaterials(20)
-            : (await fetchMaterials({ ...sharedFilters, page: 1, limit: 20, type: section ?? undefined }, controller.signal)).items;
-        return filterSearchMaterials(raw, search);
-      };
-
-      if (section === 'notes') {
-        const [notesItems, handwrittenItems, matchedMaterials] = await Promise.all([
-          fetchAllSubjectsForType('notes'),
-          fetchAllSubjectsForType('handwritten'),
-          fetchMatchedMaterials()
-        ]);
-        const merged = mergeSubjectLists(notesItems, handwrittenItems);
-        const start = (page - 1) * 20;
-        return { items: merged.slice(start, start + 20), total: merged.length, page, limit: 20, matchedMaterials };
-      }
-      const [subjPage, matchedMaterials] = await Promise.all([
-        fetchSubjects({ ...sharedFilters, page, limit: 20, type: section ?? undefined }, controller.signal),
-        fetchMatchedMaterials()
-      ]);
-      return { ...subjPage, matchedMaterials };
-    };
+    const load = () => loadBrowseCatalogue({
+      section, page, subjectId: materialsView ? subject?._id : undefined,
+      ...sharedFilters, style: materialsView && (!section || section === 'notes') ? notesStyle : 'all'
+    }, {
+      materials: query => fetchMaterials(query, controller.signal),
+      subjects: query => fetchSubjects(query, controller.signal)
+    });
 
     load()
       .then((data) => {
@@ -576,6 +511,7 @@ function LibraryContent({
     page,
     scope,
     materialsView,
+    notesStyle,
     cacheResult,
     loadSourcesOnce
   ]);
@@ -740,19 +676,15 @@ function LibraryContent({
     () => local.reduce((sum, item) => sum + item.material.size, 0),
     [local]
   );
-  const combinedNotesSources = useMemo(
-    () => combineSourceSummaries(sourcesBySection.notes || [], sourcesBySection.handwritten || []),
-    [sourcesBySection]
-  );
   const educatorCards = useMemo(
     () =>
       sectionHasEducator(section)
         ? mergeEducatorSources(
             section,
-            section === 'notes' ? combinedNotesSources : sourcesBySection[section!] || []
+            sourcesBySection[section!] || []
           )
         : [],
-    [section, sourcesBySection, combinedNotesSources]
+    [section, sourcesBySection]
   );
   const selectedEducatorInfo = useMemo(
     () => educatorCards.find((item) => item.source === selectedSource) || null,
@@ -771,25 +703,9 @@ function LibraryContent({
           : []
         : [];
   const showMaterialStyleFilter = materialsView && (!section || section === 'notes');
-  const records: (Subject | Material | LocalDocument)[] = useMemo(
-    () => (showMaterialStyleFilter ? filterNotesByStyle(rawRecords as Material[], notesStyle) : rawRecords),
-    [showMaterialStyleFilter, rawRecords, notesStyle]
-  );
-  const materialStyleCounts = useMemo(
-    () =>
-      showMaterialStyleFilter
-        ? {
-            all: rawRecords.length,
-            unit: filterNotesByStyle(rawRecords as Material[], 'unit').length,
-            oneShot: filterNotesByStyle(rawRecords as Material[], 'one-shot').length,
-            handwritten: filterNotesByStyle(rawRecords as Material[], 'handwritten').length
-          }
-        : null,
-    [showMaterialStyleFilter, rawRecords]
-  );
+  const records = rawRecords;
   const highlightCounts = useMemo(
     () => ({
-      all: highlightNotes.length,
       oneShot: filterNotesByStyle(highlightNotes, 'one-shot').length,
       handwritten: filterNotesByStyle(highlightNotes, 'handwritten').length
     }),
@@ -801,7 +717,8 @@ function LibraryContent({
   );
   useEffect(() => {
     setNotesStyle('all');
-  }, [subject?._id, section]);
+    setPage(1);
+  }, [subject?._id, section, selectedSource]);
   const isFetchingScope =
     isBrowseTab &&
     !isDashboard &&
@@ -813,8 +730,7 @@ function LibraryContent({
 
   const educatorOptions: DropdownOption[] = useMemo(() => {
     const baseSection = section || 'notes';
-    const rawSources =
-      baseSection === 'notes' ? combinedNotesSources : sourcesBySection[baseSection] || [];
+    const rawSources = sourcesBySection[baseSection] || [];
     const merged = mergeEducatorSources(baseSection, rawSources);
     const allKnown = new Map<string, string>();
     for (const item of merged) {
@@ -824,7 +740,7 @@ function LibraryContent({
       { value: '', label: 'All educators', subtitle: 'Search across all uploaded sources' },
       ...Array.from(allKnown.entries()).map(([src, sub]) => ({ value: src, label: src, subtitle: sub }))
     ];
-  }, [section, sourcesBySection, combinedNotesSources]);
+  }, [section, sourcesBySection]);
 
   const yearOptions: DropdownOption[] = useMemo(
     () => [
@@ -858,7 +774,7 @@ function LibraryContent({
   );
 
   const profileEducatorOptions: DropdownOption[] = useMemo(() => {
-    const merged = mergeEducatorSources('notes', combinedNotesSources);
+    const merged = mergeEducatorSources('notes', sourcesBySection.notes || []);
     return [
       { value: '', label: 'All educators', subtitle: 'Show notes from every educator' },
       ...merged.map((item) => ({
@@ -867,7 +783,7 @@ function LibraryContent({
         subtitle: item.materialCount > 0 ? `${item.materialCount} ${item.materialCount === 1 ? 'file' : 'files'}` : undefined
       }))
     ];
-  }, [combinedNotesSources]);
+  }, [sourcesBySection.notes]);
 
   const profileSemesterOptions: DropdownOption[] = useMemo(
     () => [
@@ -1977,7 +1893,7 @@ function LibraryContent({
                 <View style={s.flowList}>
                   <Text style={[s.muted, { color: palette.muted }]}>
                     {section === 'notes'
-                      ? 'Choose an educator for unit, one-shot & handwritten notes, or jump straight into One Shot & Handwritten below.'
+                      ? 'Choose an educator, then a subject to see all available notes together.'
                       : `Choose an educator to open their ${section ? SECTION_META[section].title.toLowerCase() : 'study materials'}.`}
                   </Text>
                   {educatorCards.map((item) => (
@@ -1998,7 +1914,7 @@ function LibraryContent({
                         <View style={s.grow}>
                           <Text style={[s.heading, { color: palette.text }]}>One Shot & Handwritten Notes</Text>
                           <Text style={[s.muted, { color: palette.muted }]}>
-                            Quick revision & handwritten PDFs in one place
+                            Preview · choose an educator and subject for the complete list
                           </Text>
                         </View>
                       </View>
@@ -2006,7 +1922,6 @@ function LibraryContent({
                         <View style={s.chipRow}>
                           {(
                             [
-                              ['all', `All (${highlightCounts.all})`],
                               ['one-shot', `One Shot (${highlightCounts.oneShot})`],
                               ['handwritten', `Handwritten (${highlightCounts.handwritten})`]
                             ] as const
@@ -2016,7 +1931,7 @@ function LibraryContent({
                               label={label}
                               active={highlightFilter === key}
                               palette={palette}
-                              onPress={() => setHighlightFilter(key)}
+                              onPress={() => setHighlightFilter(previous => previous === key ? 'all' : key)}
                             />
                           ))}
                         </View>
@@ -2093,15 +2008,18 @@ function LibraryContent({
                     </View>
                     <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
                   </Pressable>
-                  {materialStyleCounts && rawRecords.length > 0 && (
+                  {showMaterialStyleFilter && (
+                    <Text style={[s.muted, { color: palette.muted }]}>
+                      {notesStyle === 'all' ? 'Showing all available files.' : 'Tap the selected filter again to show all files.'}
+                    </Text>
+                  )}
+                  {showMaterialStyleFilter && (
                     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                       <View style={s.chipRow}>
                         {(
                           [
-                            ['all', `All (${materialStyleCounts.all})`],
-                            ['unit', `Unit Notes (${materialStyleCounts.unit})`],
-                            ['one-shot', `One Shot (${materialStyleCounts.oneShot})`],
-                            ['handwritten', `Handwritten (${materialStyleCounts.handwritten})`]
+                            ['handwritten', 'Handwritten'],
+                            ['one-shot', 'One Shot']
                           ] as const
                         ).map(([key, label]) => (
                           <Chip
@@ -2109,7 +2027,7 @@ function LibraryContent({
                             label={label}
                             active={notesStyle === key}
                             palette={palette}
-                            onPress={() => setNotesStyle(key)}
+                            onPress={() => { setPage(1); setNotesStyle(previous => previous === key ? 'all' : key); }}
                           />
                         ))}
                       </View>
@@ -2136,8 +2054,8 @@ function LibraryContent({
                         : owner
                           ? 'No downloaded PDFs yet. Browse materials and tap Download to read offline.'
                           : 'Sign in to download PDFs for offline reading.'
-                      : showMaterialStyleFilter && rawRecords.length > 0
-                        ? `No ${notesStyle === 'one-shot' ? 'One Shot' : notesStyle === 'handwritten' ? 'Handwritten' : 'Unit'} notes found for this subject yet.`
+                      : showMaterialStyleFilter && notesStyle !== 'all'
+                        ? `No ${notesStyle === 'one-shot' ? 'One Shot' : notesStyle === 'handwritten' ? 'Handwritten' : 'matching'} notes found for this subject yet.`
                         : selectedSource
                           ? `No ${section ? SECTION_META[section].title.toLowerCase() : 'materials'} found for ${selectedSource}${browseYear && browseYear !== 'all' ? ` in ${YEAR_LABELS[browseYear]}` : ''} yet.`
                           : 'No matching subjects or materials yet. Try another year/semester or search query.'}
@@ -2175,7 +2093,7 @@ function LibraryContent({
                 <Text style={[s.privateNote, { color: palette.muted }]}>
                   {displaySize(totalSavedBytes)} stored offline · Only inside this app
                 </Text>
-              ) : !(materialsView && section === 'notes') && (records.length > 0 || page > 1) ? (
+              ) : (records.length > 0 || page > 1 || (remote.scope === scope && (remote.matchedMaterials?.length || 0) > 0)) ? (
                 <View style={s.pagination}>
                   <Action
                     label="Previous"

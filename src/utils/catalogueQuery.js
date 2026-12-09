@@ -3,7 +3,7 @@ import { InputError } from './errors.js';
 
 const SOURCE_QUERY_KEYS = new Set(['type', 'branch', 'year', 'semester', 'syllabusVersion']);
 const SUBJECT_QUERY_KEYS = new Set(['q', 'branch', 'year', 'semester', 'syllabusVersion', 'type', 'source', 'page', 'limit']);
-const MATERIAL_QUERY_KEYS = new Set([...SUBJECT_QUERY_KEYS, 'subjectId']);
+const MATERIAL_QUERY_KEYS = new Set([...SUBJECT_QUERY_KEYS, 'subjectId', 'noteStyle']);
 const MATERIAL_TYPES = new Set(['notes', 'handwritten', 'pyq', 'syllabus']);
 
 const text = (value, max = 100) => {
@@ -32,6 +32,8 @@ const materialTypeFilter = (value) => {
 };
 
 const ONE_SHOT_TOKEN_RE = /(?:^|[\s_.:()\[\]-])one[\s_-]*shot(?=$|[\s_.:()\[\]-])/gi;
+const ONE_SHOT_TITLE_RE = /(?:^|[\s_.:()\[\]-])one[\s_-]*shot(?=$|[\s_.:()\[\]-])/i;
+const HANDWRITTEN_TITLE_RE = /(?:^|[\s_.:()\[\]-])handwritten(?=$|[\s_.:()\[\]-])/i;
 const EXACT_ONE_SHOT_RE = /^one[\s_-]*shot$/i;
 const EXACT_HANDWRITTEN_RE = /^handwritten$/i;
 
@@ -42,10 +44,10 @@ const EXACT_HANDWRITTEN_RE = /^handwritten$/i;
 export function parseCatalogueSearch(raw) {
   const trimmed = text(raw, 120);
   if (EXACT_ONE_SHOT_RE.test(trimmed)) {
-    return { kind: 'one-shot', textSearch: null, titleRegex: /one[\s_-]*shot/i };
+    return { kind: 'one-shot', textSearch: null, titleRegex: ONE_SHOT_TITLE_RE };
   }
   if (EXACT_HANDWRITTEN_RE.test(trimmed)) {
-    return { kind: 'handwritten', textSearch: null, titleRegex: /handwritten/i };
+    return { kind: 'handwritten', textSearch: null, titleRegex: HANDWRITTEN_TITLE_RE };
   }
   if (ONE_SHOT_TOKEN_RE.test(trimmed)) {
     ONE_SHOT_TOKEN_RE.lastIndex = 0;
@@ -53,7 +55,7 @@ export function parseCatalogueSearch(raw) {
     return {
       kind: 'one-shot',
       textSearch: remainder || null,
-      titleRegex: /one[\s_-]*shot/i
+      titleRegex: ONE_SHOT_TITLE_RE
     };
   }
   return { kind: 'text', textSearch: trimmed, titleRegex: null };
@@ -142,6 +144,15 @@ export function catalogueQuery(query = {}, materials = false) {
   } else {
     if (query.type !== undefined) materialTypeFilter(query.type);
     if (query.source !== undefined) text(query.source, 200);
+  }
+
+  if (materials && query.noteStyle !== undefined) {
+    if (query.noteStyle !== 'one-shot' && query.noteStyle !== 'handwritten') throw new InputError('Invalid note style');
+    const title = query.noteStyle === 'one-shot' ? ONE_SHOT_TITLE_RE : HANDWRITTEN_TITLE_RE;
+    filter.$and = [
+      { type: { $in: ['notes', 'handwritten'] } },
+      query.noteStyle === 'handwritten' ? { $or: [{ type: 'handwritten' }, { title }] } : { title }
+    ];
   }
 
   return {

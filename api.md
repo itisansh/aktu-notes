@@ -153,7 +153,7 @@ Lists published educators/sources with overall and per-year (`1`–`4`) material
 **Query Parameters:**
 | Param | Type / Constraints | Description |
 | --- | --- | --- |
-| `type` | `notes` \| `handwritten` \| `pyq` \| `syllabus` | Filter by material category |
+| `type` | `notes` \| `handwritten` \| `pyq` \| `syllabus` | Filter by category; comma-separated combinations such as `notes,handwritten` are supported |
 | `branch` | string (1–100 chars) | Uppercased branch filter |
 | `year` | integer `1–4` | Maps to semesters `[year*2 - 1, year*2]` |
 | `semester` | integer `1–8` | Must match `year` if both are supplied |
@@ -208,12 +208,15 @@ Fetches a single subject by 24-character hex MongoDB ObjectId.
 ---
 
 ### `GET /api/materials`
+Catalogue list endpoints accept comma-separated types; Notes uses `type=notes,handwritten` to include both categories.
+
 Lists **published** study materials only (`draft` and `archived` items are always excluded). Private fields (`filePath`, `uploadedBy`) are never returned.
 
 **Query Parameters:**
 Supports all `GET /api/subjects` parameters plus:
 | Param | Type / Constraints | Description |
 | --- | --- | --- |
+| `noteStyle` | `one-shot` \| `handwritten` | Optional note-style filter applied before pagination; omit it to include all styles |
 | `subjectId` | 24-hex ObjectId | Filter materials belonging to a subject |
 | `type` | `notes` \| `handwritten` \| `pyq` \| `syllabus` | Filter by material category |
 | `source` | string (1–200 chars) | Filter by exact educator/source name |
