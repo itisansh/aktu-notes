@@ -201,6 +201,7 @@ function LibraryContent({
   const [relevantLoading, setRelevantLoading] = useState(false);
   const [relevantError, setRelevantError] = useState(false);
   const [showResults, setShowResults] = useState(false);
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [showResources, setShowResources] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
   const [showSubjectSyllabus, setShowSubjectSyllabus] = useState(false);
@@ -1338,10 +1339,7 @@ function LibraryContent({
     </View>
   );
 
-  return (
-    <>
-      <SafeAreaView edges={['top', 'left', 'right']} style={[s.root, { backgroundColor: palette.panel }]}>
-        <StatusBar barStyle={prefs.theme === 'dark' ? 'light-content' : 'dark-content'} />
+  const pageHeader = (<>
       <View style={s.header}>
         <BrandMark size={46} theme={prefs.theme} />
         <View style={s.grow}>
@@ -1431,6 +1429,19 @@ function LibraryContent({
 
           {(browseStep === 'subjects' || browseStep === 'materials') && (
             <>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Browse filters"
+                accessibilityState={{ expanded: filtersExpanded }}
+                onPress={() => setFiltersExpanded(value => !value)}
+                style={[s.row, { minHeight: 44, paddingVertical: 8 }]}
+              >
+                <Text style={{ color: palette.text, fontWeight: '700' }}>
+                  Filters{hasActiveFilters ? ' · Applied' : ''}
+                </Text>
+                <Text style={{ color: palette.muted }}>{filtersExpanded ? '▴' : '▾'}</Text>
+              </Pressable>
+              {filtersExpanded && <>
               {(!subject || showEducatorFilter) && (
                 <View style={s.filterGrid}>
                   {showEducatorFilter && (
@@ -1538,10 +1549,19 @@ function LibraryContent({
                   </Svg>
                 </Pressable>
               </View>
+              </>}
             </>
           )}
         </View>
       )}
+
+  </>);
+
+  return (
+    <>
+      <SafeAreaView edges={['top', 'left', 'right']} style={[s.root, { backgroundColor: palette.panel }]}>
+        <StatusBar barStyle={prefs.theme === 'dark' ? 'light-content' : 'dark-content'} />
+      {!(isBrowseTab && !isDashboard) && pageHeader}
 
       {tab === 'downloads' && (
         <View style={s.libTabsWrap}>
@@ -1892,8 +1912,10 @@ function LibraryContent({
             }
             contentContainerStyle={s.list}
             style={{ flex: 1 }}
-            ListHeaderComponent={
-              !isDashboard && isBrowseTab && browseStep === 'sources' ? (
+            keyboardShouldPersistTaps="handled"
+            ListHeaderComponent={<>
+              {isBrowseTab && !isDashboard && <View style={{ marginHorizontal: -20 }}>{pageHeader}</View>}
+              {!isDashboard && isBrowseTab && browseStep === 'sources' ? (
                 <View style={s.flowList}>
                   <Text style={[s.muted, { color: palette.muted }]}>
                     {section === 'notes'
@@ -2038,8 +2060,8 @@ function LibraryContent({
                     </ScrollView>
                   )}
                 </View>
-              ) : null
-            }
+              ) : null}
+            </>}
             ListEmptyComponent={
               hideFlatListItems ||
               (!materialsView &&
