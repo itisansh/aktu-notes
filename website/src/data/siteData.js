@@ -1,6 +1,6 @@
 // Set this to a published GitHub release APK asset URL when the APK is ready.
 // Until then, the page links to Releases with a coming-soon status.
-export const APK_URL = null;
+export const APK_URL = 'https://github.com/itisansh/aktu-notes/releases/download/v1.0.0/aktu-notes-v1.0.0.apk';
 
 // Add reviewed contributions only after the contributor agrees to public credit.
 // Each entry: { name: 'Public credit name', notes: 2, corrections: 1 }.
