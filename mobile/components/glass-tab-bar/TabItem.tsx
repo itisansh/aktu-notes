@@ -97,11 +97,11 @@ export const TabItem = React.memo(function TabItem({
 
   const iconColor = active
     ? (isDark ? '#FFFFFF' : '#0F1115')
-    : (isDark ? 'rgba(255, 255, 255, 0.62)' : '#5B6470');
+    : (isDark ? 'rgba(244, 244, 246, 0.56)' : '#5B6470');
   const labelColor = active
     ? (isDark ? '#FFFFFF' : '#0F1115')
-    : (isDark ? 'rgba(255, 255, 255, 0.62)' : '#5B6470');
-  const cutoutColor = isDark ? '#101116' : '#E8EAED';
+    : (isDark ? 'rgba(244, 244, 246, 0.56)' : '#5B6470');
+  const cutoutColor = isDark ? '#161618' : '#E8EAED';
 
   return (
     <View
@@ -124,7 +124,13 @@ export const TabItem = React.memo(function TabItem({
     >
       <Animated.View style={[styles.content, containerStyle]}>
         {item.icon === 'profile' ? (
-          <View style={[styles.avatarCircle, active && (isDark ? styles.avatarActiveDark : styles.avatarActiveLight)]}>
+          <View
+            style={[
+              styles.avatarCircle,
+              { backgroundColor: isDark ? '#2B2B30' : '#0F1115' },
+              active && (isDark ? styles.avatarActiveDark : styles.avatarActiveLight)
+            ]}
+          >
             <Text style={styles.avatarText}>{(item.avatarText || item.label[0] || 'A').toUpperCase()}</Text>
           </View>
         ) : (
@@ -170,9 +176,8 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#D97706',
     borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.9)',
+    borderColor: 'rgba(255,255,255,0.72)',
     alignItems: 'center',
     justifyContent: 'center'
   },

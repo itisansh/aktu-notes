@@ -37,6 +37,7 @@ import {
   LockIcon,
   MoonIcon,
   RefreshIcon,
+  SearchIcon,
   ShieldCheckIcon,
   TrashIcon,
   UserIcon,
@@ -1279,8 +1280,8 @@ function LibraryContent({
 
     return (
       <>
-        <View style={[s.homeSearchBox, { backgroundColor: palette.card, borderColor: palette.line }]}>
-          <Text style={[s.searchGlyph, { color: palette.faint }]}>⌕</Text>
+        <View style={[s.homeSearchBox, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+          <SearchIcon color={palette.faint} size={17} />
           <TextInput
             accessibilityLabel="Search subjects, notes, one-shot, handwritten, and PYQs"
             placeholder="Search subjects, notes, one-shot, PYQs…"
@@ -1399,7 +1400,9 @@ function LibraryContent({
       <View style={s.entries}>
         {(['notes', 'pyq', 'handwritten', 'syllabus'] as const).map((key) => {
           const meta = SECTION_META[key];
-          const iconBg = palette[meta.colorKey];
+          const accentFg = palette[meta.colorKey];
+          const iconBg = palette.mode === 'dark' ? palette.cardAlt : accentFg;
+          const iconFg = palette.mode === 'dark' ? accentFg : '#FFFFFF';
           return (
             <Pressable
               key={key}
@@ -1413,7 +1416,7 @@ function LibraryContent({
             >
               <View style={s.entryHead}>
                 <View style={[s.entryIconBox, { backgroundColor: iconBg }]}>
-                  <Text style={s.entryIconText}>{meta.icon}</Text>
+                  <Text style={[s.entryIconText, { color: iconFg }]}>{meta.icon}</Text>
                 </View>
                 <Text style={[s.entryArrow, { color: key === 'pyq' ? palette.greenInk : palette.accentStrong }]}>
                   →
@@ -1437,7 +1440,10 @@ function LibraryContent({
             {recent.map((item, idx) => {
               const pagesLeft = Math.max(0, item.material.pageCount - item.page);
               const pct = Math.max(4, Math.min(100, Math.round((item.page / Math.max(1, item.material.pageCount)) * 100)));
-              const cardBg = idx % 2 === 0 ? '#2E2410' : '#0F2E21';
+              const cardBg =
+                palette.mode === 'dark'
+                  ? (idx % 2 === 0 ? '#18181B' : '#141A17')
+                  : (idx % 2 === 0 ? '#2E2410' : '#0F2E21');
               return (
                 <Pressable
                   key={`${item.material._id}:${item.material.contentHash}`}
@@ -1509,8 +1515,8 @@ function LibraryContent({
             pressed && { opacity: 0.86 }
           ]}
         >
-          <View style={[s.compactToolBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
-            <BellIcon color={palette.accentStrong} size={18} />
+          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+            <BellIcon color={palette.text} size={18} />
           </View>
           <View style={s.grow}>
             <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
@@ -1534,8 +1540,8 @@ function LibraryContent({
             pressed && { opacity: 0.86 }
           ]}
         >
-          <View style={[s.compactToolBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
-            <Text style={[s.compactBadgeText, { color: palette.accentStrong }]}>RES</Text>
+          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+            <Text style={[s.compactBadgeText, { color: palette.text }]}>RES</Text>
           </View>
           <View style={s.grow}>
             <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
@@ -1557,8 +1563,8 @@ function LibraryContent({
             pressed && { opacity: 0.86 }
           ]}
         >
-          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.line }]}>
-            <CalculatorIcon color={palette.blue} size={18} />
+          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+            <CalculatorIcon color={palette.text} size={18} />
           </View>
           <View style={s.grow}>
             <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
@@ -1918,7 +1924,7 @@ function LibraryContent({
 
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <ProfileSettingRow
-              icon={<DownloadIcon color={palette.text} size={20} />}
+              icon={<DownloadIcon color={palette.text} size={18} />}
               title="Downloads"
               subtitle={`${local.length} ${local.length === 1 ? 'document' : 'documents'} · ${displaySize(totalSavedBytes)} stored privately inside the app.`}
               palette={palette}
@@ -1927,7 +1933,7 @@ function LibraryContent({
 
             <View style={[s.setRow, { borderTopWidth: 1, borderTopColor: palette.lineSoft }]}>
               <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
-                <MoonIcon color={palette.text} size={20} />
+                <MoonIcon color={palette.text} size={18} />
               </View>
               <View style={s.grow}>
                 <Text style={[s.setRowTitle, { color: palette.text }]}>Appearance</Text>
@@ -1946,7 +1952,7 @@ function LibraryContent({
             <ProfileSettingRow
               divided
               disabled={busy}
-              icon={<LockIcon color={palette.text} size={20} />}
+              icon={<LockIcon color={palette.text} size={18} />}
               title={owner ? 'Sign out' : 'Sign in / Create account'}
               subtitle={owner ? 'Removes local offline PDFs on this device.' : 'Google or email — unlocks Unit 2+ notes.'}
               palette={palette}
@@ -1957,7 +1963,7 @@ function LibraryContent({
               <ProfileSettingRow
                 divided
                 disabled={busy}
-                icon={<LockIcon color={palette.text} size={20} />}
+                icon={<LockIcon color={palette.text} size={18} />}
                 title="Change / Reset password"
                 subtitle={`Send a 6-digit verification code to ${accountEmail || 'your email'}.`}
                 palette={palette}
@@ -1969,8 +1975,7 @@ function LibraryContent({
           <Text style={[s.profileSectionLabel, { color: palette.faint }]}>STUDY &amp; AKTU TOOLS</Text>
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <ProfileSettingRow
-              icon={<BellIcon color={palette.accentStrong} size={20} />}
-              tileBg={palette.bannerBg}
+              icon={<BellIcon color={palette.text} size={18} />}
               title="AKTU Announcements &amp; Circulars"
               subtitle="Live exam, result, and official circular notices."
               palette={palette}
@@ -1978,7 +1983,7 @@ function LibraryContent({
             />
             <ProfileSettingRow
               divided
-              icon={<CalendarIcon color={palette.text} size={20} />}
+              icon={<CalendarIcon color={palette.text} size={18} />}
               title="Relevant notes shortcut"
               subtitle={`Open Browse filtered to ${profileSummary}.`}
               palette={palette}
@@ -1986,8 +1991,7 @@ function LibraryContent({
             />
             <ProfileSettingRow
               divided
-              icon={<CalculatorIcon color={palette.blue} size={20} />}
-              tileBg={palette.cardAlt}
+              icon={<CalculatorIcon color={palette.text} size={18} />}
               title="AKTU Tools &amp; SGPA Calculator"
               subtitle="SGPA/CGPA calculator, ERP, admit card &amp; syllabus links."
               palette={palette}
@@ -1995,8 +1999,7 @@ function LibraryContent({
             />
             <ProfileSettingRow
               divided
-              icon={<VerifiedBadgeIcon color={palette.accentStrong} size={20} />}
-              tileBg={palette.bannerBg}
+              icon={<VerifiedBadgeIcon color={palette.text} size={18} />}
               title="Check AKTU Result"
               subtitle="Open the official AKTU OneView portal."
               palette={palette}
@@ -2007,8 +2010,7 @@ function LibraryContent({
           <Text style={[s.profileSectionLabel, { color: palette.faint }]}>SAFETY, PLAY PROTECT &amp; ABOUT</Text>
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <ProfileSettingRow
-              icon={<ShieldCheckIcon color={palette.greenInk} size={20} />}
-              tileBg="rgba(22, 163, 74, 0.12)"
+              icon={<ShieldCheckIcon color={palette.text} size={18} />}
               title="How safe this app is"
               subtitle="Zero device permissions, HTTPS-only, no ads or trackers."
               palette={palette}
@@ -2016,8 +2018,7 @@ function LibraryContent({
             />
             <ProfileSettingRow
               divided
-              icon={<ShieldCheckIcon color={palette.accentStrong} size={20} />}
-              tileBg={palette.bannerBg}
+              icon={<ShieldCheckIcon color={palette.text} size={18} />}
               title="Google Play Protect guide"
               subtitle="Why direct student APKs prompt &amp; how to scan safely."
               palette={palette}
@@ -2025,8 +2026,7 @@ function LibraryContent({
             />
             <ProfileSettingRow
               divided
-              icon={<VerifiedBadgeIcon color={palette.greenInk} size={20} />}
-              tileBg="rgba(22, 163, 74, 0.12)"
+              icon={<VerifiedBadgeIcon color={palette.text} size={18} />}
               title="Verify app &amp; certification"
               subtitle="VirusTotal (0 / 58), SHA-256 checksums &amp; GitHub Releases."
               palette={palette}
@@ -2034,7 +2034,7 @@ function LibraryContent({
             />
             <ProfileSettingRow
               divided
-              icon={<InfoCircleIcon color={palette.text} size={20} />}
+              icon={<InfoCircleIcon color={palette.text} size={18} />}
               title="About us &amp; contributors"
               subtitle="Made by Ansh &amp; Aditya · special thanks to Anshika Bajpai."
               palette={palette}
@@ -2042,7 +2042,7 @@ function LibraryContent({
             />
             <ProfileSettingRow
               divided
-              icon={<LockIcon color={palette.text} size={20} />}
+              icon={<LockIcon color={palette.text} size={18} />}
               title="Privacy &amp; materials policy"
               subtitle="Account data, private offline PDFs &amp; material ownership."
               palette={palette}
@@ -2051,17 +2051,16 @@ function LibraryContent({
             {onOpenTutorial && (
               <ProfileSettingRow
                 divided
-                icon={<InfoCircleIcon color={palette.accentStrong} size={20} />}
-                tileBg={palette.bannerBg}
+                icon={<InfoCircleIcon color={palette.text} size={18} />}
                 title="App walkthrough &amp; guide"
-                subtitle="Replay the 6-step tour of notes, tools &amp; notifications."
+                subtitle="Replay the tour of notes, tools &amp; notifications."
                 palette={palette}
                 onPress={onOpenTutorial}
               />
             )}
             <ProfileSettingRow
               divided
-              icon={<UserIcon color={palette.blue} size={20} />}
+              icon={<UserIcon color={palette.text} size={18} />}
               title="Official website (aktunotes.itsansh.xyz)"
               subtitle="Download releases, FAQ &amp; verification links."
               palette={palette}
@@ -2120,13 +2119,26 @@ function LibraryContent({
                     }}
                     style={({ pressed }) => [
                       s.card,
-                      { backgroundColor: palette.card, borderColor: palette.bannerBorder },
+                      {
+                        backgroundColor: palette.card,
+                        borderColor: palette.mode === 'dark' ? palette.lineSoft : palette.bannerBorder
+                      },
                       pressed && { opacity: 0.86 }
                     ]}
                   >
                     <View style={s.itemRow}>
-                      <View style={[s.sourceDot, { backgroundColor: palette.bannerBg, borderWidth: 1, borderColor: palette.bannerBorder }]}>
-                        <BookOpenIcon color={palette.accentStrong} size={20} />
+                      <View
+                        style={[
+                          s.sourceDot,
+                          palette.mode === 'dark'
+                            ? { backgroundColor: palette.cardAlt, borderWidth: 1, borderColor: palette.lineSoft }
+                            : { backgroundColor: palette.bannerBg, borderWidth: 1, borderColor: palette.bannerBorder }
+                        ]}
+                      >
+                        <BookOpenIcon
+                          color={palette.mode === 'dark' ? palette.text : palette.accentStrong}
+                          size={19}
+                        />
                       </View>
                       <View style={s.grow}>
                         <Text style={[s.cardTitle, { color: palette.text }]}>Browse by Subject</Text>
@@ -2134,7 +2146,7 @@ function LibraryContent({
                           Open any subject directly · notes from all educators together
                         </Text>
                       </View>
-                      <Text style={{ color: palette.accentStrong, fontWeight: '800', fontSize: 18 }}>›</Text>
+                      <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 18 }}>›</Text>
                     </View>
                   </Pressable>
 
@@ -2843,7 +2855,6 @@ const ThemeModeSwitch = React.memo(function ThemeModeSwitch({
 
 const ProfileSettingRow = React.memo(function ProfileSettingRow({
   icon,
-  tileBg,
   title,
   subtitle,
   divided = false,
@@ -2852,7 +2863,6 @@ const ProfileSettingRow = React.memo(function ProfileSettingRow({
   onPress
 }: {
   icon: React.ReactNode;
-  tileBg?: string;
   title: string;
   subtitle: string;
   divided?: boolean;
@@ -2867,11 +2877,11 @@ const ProfileSettingRow = React.memo(function ProfileSettingRow({
       onPress={onPress}
       style={({ pressed }) => [
         s.setRow,
-        divided && { borderTopWidth: 1, borderTopColor: palette.lineSoft },
+        divided && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.lineSoft },
         pressed && !disabled && { opacity: 0.78 }
       ]}
     >
-      <View style={[s.tile, { backgroundColor: tileBg ?? palette.cardAlt }]}>{icon}</View>
+      <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>{icon}</View>
       <View style={s.grow}>
         <Text style={[s.setRowTitle, { color: palette.text }]}>{title}</Text>
         <Text style={[s.setRowCopy, { color: palette.muted }]}>{subtitle}</Text>
@@ -2948,8 +2958,15 @@ const YearCard = React.memo(function YearCard({
       ]}
     >
       <View style={s.itemRow}>
-        <View style={[s.thumbBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
-          <Text style={[s.thumbText, { color: palette.accentStrong }]}>
+        <View
+          style={[
+            s.thumbBadge,
+            palette.mode === 'dark'
+              ? { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }
+              : { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }
+          ]}
+        >
+          <Text style={[s.thumbText, { color: palette.mode === 'dark' ? palette.text : palette.accentStrong }]}>
             {year}
             {suffix}
           </Text>
@@ -2983,8 +3000,17 @@ const SubjectCard = React.memo(function SubjectCard({
       style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
     >
       <View style={s.itemRow}>
-        <View style={[s.thumbBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
-          <Text style={[s.thumbText, { color: palette.accentStrong }]}>SEM {value.semester}</Text>
+        <View
+          style={[
+            s.thumbBadge,
+            palette.mode === 'dark'
+              ? { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }
+              : { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }
+          ]}
+        >
+          <Text style={[s.thumbText, { color: palette.mode === 'dark' ? palette.text : palette.accentStrong }]}>
+            SEM {value.semester}
+          </Text>
         </View>
         <View style={s.grow}>
           <Text style={[s.cardTitle, { color: palette.text }]}>{value.name}</Text>
@@ -2996,8 +3022,17 @@ const SubjectCard = React.memo(function SubjectCard({
           </Text>
         </View>
         {shortName && (
-          <View style={[s.shortBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
-            <Text style={[s.shortBadgeText, { color: palette.accentStrong }]}>{shortName}</Text>
+          <View
+            style={[
+              s.shortBadge,
+              palette.mode === 'dark'
+                ? { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }
+                : { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }
+            ]}
+          >
+            <Text style={[s.shortBadgeText, { color: palette.mode === 'dark' ? palette.text : palette.accentStrong }]}>
+              {shortName}
+            </Text>
           </View>
         )}
         <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
@@ -3177,7 +3212,7 @@ const s = StyleSheet.create({
   headerUtilityInline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerUtilityRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   grow: { flex: 1, minWidth: 0 },
-  title: { fontSize: 24, fontWeight: '800' },
+  title: { fontSize: 26, fontWeight: '800', letterSpacing: -0.4 },
   offlineBannerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3206,13 +3241,12 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 14,
+    borderRadius: 16,
+    paddingHorizontal: 15,
     height: 48,
-    gap: 8
+    gap: 10
   },
-  searchGlyph: { fontSize: 17, fontWeight: '700' },
-  homeSearchInput: { flex: 1, fontSize: 14, fontWeight: '600' },
+  homeSearchInput: { flex: 1, fontSize: 14.5, fontWeight: '500' },
   clearBtn: { padding: 6 },
   searchHitsWrap: { gap: 8 },
   browseHitsScroll: { maxHeight: 280 },
@@ -3309,28 +3343,28 @@ const s = StyleSheet.create({
   resumeCopy: { color: 'rgba(255, 255, 255, 0.82)', fontSize: 12, fontWeight: '600' },
   resumeBarTrack: { height: 4, borderRadius: 99, backgroundColor: 'rgba(255, 255, 255, 0.22)', overflow: 'hidden' },
   resumeBarFill: { height: '100%', backgroundColor: '#FFFFFF', borderRadius: 99 },
-  card: { borderWidth: 1, borderRadius: 22, padding: 18, gap: 10 },
+  card: { borderWidth: 1, borderRadius: 20, padding: 17, gap: 10 },
   compactToolsList: { gap: 8 },
   compactToolCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 12,
     borderWidth: 1,
-    borderRadius: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 12
+    borderRadius: 18,
+    paddingVertical: 12,
+    paddingHorizontal: 14
   },
   compactToolBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: 11,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'
   },
   compactBadgeText: { fontSize: 10, fontWeight: '800' },
-  compactToolTitle: { fontSize: 14, fontWeight: '700' },
-  compactToolSub: { fontSize: 11.5, fontWeight: '500', marginTop: 1 },
+  compactToolTitle: { fontSize: 14.5, fontWeight: '600' },
+  compactToolSub: { fontSize: 12, fontWeight: '400', marginTop: 1 },
   relevantList: { gap: 6 },
   compactList: { gap: 7 },
   relevantRow: { paddingVertical: 8, paddingHorizontal: 11, borderRadius: 13 },
@@ -3422,18 +3456,18 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     alignItems: 'center'
   },
-  groupCard: { borderWidth: 1, borderRadius: 24, overflow: 'hidden' },
+  groupCard: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
   themeSwitch: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 },
   themeSwitchBtn: { borderRadius: 9, paddingHorizontal: 11, paddingVertical: 6 },
   themeSwitchText: { fontSize: 12, fontWeight: '700' },
-  profileSheetCard: { borderWidth: 1, borderRadius: 24, padding: 18, gap: 14 },
+  profileSheetCard: { borderWidth: 1, borderRadius: 22, padding: 18, gap: 14 },
   profileSheetList: { borderWidth: 1, borderRadius: 18, overflow: 'hidden' },
-  profileSectionLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 1, paddingHorizontal: 6, marginTop: 4 },
-  setRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 16, paddingHorizontal: 18 },
-  tile: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  setRowTitle: { fontSize: 15, fontWeight: '700' },
-  setRowCopy: { fontSize: 12.5, fontWeight: '500', lineHeight: 18, marginTop: 2 },
-  chevGlyph: { fontSize: 20, fontWeight: '700' },
+  profileSectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.9, paddingHorizontal: 6, marginTop: 4 },
+  setRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 16 },
+  tile: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  setRowTitle: { fontSize: 15, fontWeight: '600' },
+  setRowCopy: { fontSize: 12.5, fontWeight: '400', lineHeight: 17.5, marginTop: 2 },
+  chevGlyph: { fontSize: 18, fontWeight: '600' },
   inspectWrap: { flex: 1, justifyContent: 'center', paddingHorizontal: 22 },
   inspectBackdrop: { ...StyleSheet.absoluteFillObject },
   inspectCard: { borderWidth: 1, borderRadius: 22, padding: 20, gap: 12 },

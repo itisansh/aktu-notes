@@ -86,13 +86,13 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
       <View
         style={[
           styles.clip,
-          { borderColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.9)' }
+          { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.9)' }
         ]}
       >
         <Animated.View
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: isDark ? 'rgba(255,255,255,0.13)' : '#E8EAED' },
+            { backgroundColor: isDark ? 'rgba(255,255,255,0.14)' : '#E8EAED' },
             frostOverlayStyle
           ]}
         />
@@ -106,7 +106,7 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
           <View
             style={[
               styles.topGlare,
-              { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.95)' }
+              { backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.95)' }
             ]}
           />
         </Animated.View>

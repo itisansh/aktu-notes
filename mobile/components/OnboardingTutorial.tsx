@@ -10,6 +10,7 @@ import {
   CalculatorIcon,
   DownloadIcon,
   DownloadedIcon,
+  SearchIcon,
   ShieldCheckIcon
 } from './StudyArtwork';
 import { Text } from './Typography';
@@ -115,15 +116,15 @@ export default function OnboardingTutorial({
     if (stepIndex === 1) {
       return (
         <View style={[s.canvas, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
-          <View style={[s.miniCard, { backgroundColor: palette.card, borderColor: palette.bannerBorder }]}>
-            <View style={[s.miniIcon, { backgroundColor: palette.bannerBg }]}>
-              <BookOpenIcon color={palette.accentStrong} size={16} />
+          <View style={[s.miniCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <View style={[s.miniIcon, { backgroundColor: palette.cardAlt }]}>
+              <BookOpenIcon color={palette.text} size={15} />
             </View>
             <View style={s.grow}>
               <Text style={[s.miniTitle, { color: palette.text }]}>Browse by Subject</Text>
               <Text style={[s.miniSub, { color: palette.muted }]}>All educators · Unit 1 → Unit 5</Text>
             </View>
-            <Text style={[s.chev, { color: palette.accentStrong }]}>›</Text>
+            <Text style={[s.chev, { color: palette.faint }]}>›</Text>
           </View>
           <View style={s.rowWrap}>
             {['Multi Atoms', 'Core Concepts', 'PYQ 2025-26 → 21'].map((tag) => (
@@ -139,8 +140,9 @@ export default function OnboardingTutorial({
     if (stepIndex === 2) {
       return (
         <View style={[s.canvas, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
-          <View style={[s.searchBarMock, { backgroundColor: palette.card, borderColor: palette.line }]}>
-            <Text style={[s.miniSub, { color: palette.faint }]}>Search BCS501, one-shot, PYQs…</Text>
+          <View style={[s.searchBarMock, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <SearchIcon color={palette.faint} size={14} />
+            <Text style={[s.miniSub, { color: palette.faint, marginTop: 0 }]}>Search BCS501, one-shot, PYQs…</Text>
           </View>
           <View style={[s.miniCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <View style={s.grow}>
@@ -162,9 +164,9 @@ export default function OnboardingTutorial({
       return (
         <View style={[s.canvas, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
           {[
-            { icon: <BellIcon color={palette.accentStrong} size={15} />, title: 'Official AKTU Announcements', sub: 'Live circulars · aktu.ac.in' },
-            { icon: <Text style={[s.badgeCode, { color: palette.accentStrong }]}>RES</Text>, title: 'Check AKTU Result', sub: 'Official OneView portal' },
-            { icon: <CalculatorIcon color={palette.blue} size={15} />, title: 'Resources & SGPA Calculator', sub: 'SGPA/CGPA · ERP · Admit Card' }
+            { icon: <BellIcon color={palette.text} size={15} />, title: 'Official AKTU Announcements', sub: 'Live circulars · aktu.ac.in' },
+            { icon: <Text style={[s.badgeCode, { color: palette.text }]}>RES</Text>, title: 'Check AKTU Result', sub: 'Official OneView portal' },
+            { icon: <CalculatorIcon color={palette.text} size={15} />, title: 'Resources & SGPA Calculator', sub: 'SGPA/CGPA · ERP · Admit Card' }
           ].map((row) => (
             <View key={row.title} style={[s.miniCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
               <View style={[s.miniIcon, { backgroundColor: palette.cardAlt }]}>{row.icon}</View>
@@ -198,8 +200,8 @@ export default function OnboardingTutorial({
           ))}
         </View>
         <View style={[s.miniCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-          <View style={[s.miniIcon, { backgroundColor: 'rgba(22, 163, 74, 0.12)' }]}>
-            <ShieldCheckIcon color={palette.greenInk} size={16} />
+          <View style={[s.miniIcon, { backgroundColor: palette.cardAlt }]}>
+            <ShieldCheckIcon color={palette.text} size={16} />
           </View>
           <View style={s.grow}>
             <Text style={[s.miniTitle, { color: palette.text }]}>Play Protect &amp; Verify App</Text>
@@ -461,8 +463,11 @@ const s = StyleSheet.create({
     fontWeight: '700'
   },
   searchBarMock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 11,
     paddingHorizontal: 10,
     paddingVertical: 8
   },

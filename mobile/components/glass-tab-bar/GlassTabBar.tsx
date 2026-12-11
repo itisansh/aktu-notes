@@ -236,7 +236,7 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
                 StyleSheet.absoluteFill,
                 styles.strokeRing,
                 {
-                  borderColor: isDark ? 'rgba(255,255,255,0.09)' : 'rgba(15,17,21,0.08)',
+                  borderColor: isDark ? 'rgba(255,255,255,0.13)' : 'rgba(15,17,21,0.08)',
                   backgroundColor: isDark ? 'transparent' : 'rgba(255,255,255,0.06)'
                 }
               ]}
@@ -244,7 +244,7 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
             <View
               style={[
                 styles.topEdgeHighlight,
-                { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.9)' }
+                { backgroundColor: isDark ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.9)' }
               ]}
             />
           </View>
@@ -312,10 +312,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.96)'
   },
   darkIosOverlay: {
-    backgroundColor: 'rgba(16, 17, 22, 0.84)'
+    backgroundColor: 'rgba(22, 22, 24, 0.88)'
   },
   darkAndroidFallback: {
-    backgroundColor: 'rgba(16, 17, 22, 0.96)'
+    backgroundColor: 'rgba(22, 22, 24, 0.94)'
   },
   strokeRing: {
     ...StyleSheet.absoluteFillObject,

@@ -14,19 +14,25 @@ function accentForResource(item: ResourceItem, palette: ThemePalette): { fg: str
       bg: palette.cardAlt
     };
   }
+  if (palette.mode === 'dark') {
+    return {
+      fg: palette.text,
+      bg: palette.cardAlt
+    };
+  }
   if (item.section === 'study') {
-    if (item.id === 'pyq') return { fg: palette.greenInk, bg: palette.mode === 'dark' ? 'rgba(22, 163, 74, 0.16)' : 'rgba(22, 163, 74, 0.12)' };
-    if (item.id === 'syllabus') return { fg: palette.purple, bg: palette.mode === 'dark' ? 'rgba(167, 139, 250, 0.16)' : 'rgba(124, 58, 237, 0.10)' };
+    if (item.id === 'pyq') return { fg: palette.greenInk, bg: 'rgba(22, 163, 74, 0.12)' };
+    if (item.id === 'syllabus') return { fg: palette.purple, bg: 'rgba(124, 58, 237, 0.10)' };
     return { fg: palette.accentStrong, bg: palette.bannerBg };
   }
   if (item.section === 'exams') {
-    if (item.id === 'result') return { fg: palette.blue, bg: palette.mode === 'dark' ? 'rgba(56, 189, 248, 0.16)' : 'rgba(2, 132, 199, 0.10)' };
+    if (item.id === 'result') return { fg: palette.blue, bg: 'rgba(2, 132, 199, 0.10)' };
     return { fg: palette.accentStrong, bg: palette.bannerBg };
   }
   if (item.id === 'pay-fees') {
-    return { fg: palette.greenInk, bg: palette.mode === 'dark' ? 'rgba(22, 163, 74, 0.16)' : 'rgba(22, 163, 74, 0.12)' };
+    return { fg: palette.greenInk, bg: 'rgba(22, 163, 74, 0.12)' };
   }
-  return { fg: palette.blue, bg: palette.mode === 'dark' ? 'rgba(56, 189, 248, 0.16)' : 'rgba(2, 132, 199, 0.10)' };
+  return { fg: palette.blue, bg: 'rgba(2, 132, 199, 0.10)' };
 }
 
 function ResourceGlyph({ item, color }: { item: ResourceItem; color: string }) {
