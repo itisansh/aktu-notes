@@ -3,61 +3,50 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Action from './Action';
 import { BrandMark } from './BrandMark';
-import { BellIcon, CalculatorIcon, CalendarIcon, DownloadIcon, MoonIcon, ShieldCheckIcon } from './StudyArtwork';
+import {
+  BackIcon,
+  BellIcon,
+  BookOpenIcon,
+  CalculatorIcon,
+  DownloadIcon,
+  DownloadedIcon,
+  ShieldCheckIcon
+} from './StudyArtwork';
 import { Text } from './Typography';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
 
 type TutorialStep = {
-  kicker: string;
+  step: string;
   title: string;
   body: string;
-  highlight: string;
-  badge: string;
 };
 
 const STEPS: readonly TutorialStep[] = [
   {
-    kicker: 'STEP 1 OF 6 · TOP BAR',
-    title: 'Namaste! Meet your quick top bar',
-    body: 'Right below your greeting, you have quick access to Official AKTU notifications, About, and an instant Light / AMOLED Black Dark Mode switch.',
-    highlight: 'Official AKTU notifications come directly from the bell button at the top.',
-    badge: 'Top Controls'
+    step: '1 / 5 · TOP BAR',
+    title: 'Notifications, About & Theme',
+    body: 'Official AKTU notices come from the bell right below your greeting (red dot = unread). Next to it are About and the Light / AMOLED Dark toggle.'
   },
   {
-    kicker: 'STEP 2 OF 6 · OFFICIAL CIRCULARS',
-    title: 'Official AKTU Notifications',
-    body: 'Tap "Official AKTU" (top bell or the Announcements card on Home) to read live exam schedules, result circulars, and general notices from aktu.ac.in.',
-    highlight: 'Filter circulars by All, Exams, Results, or General anytime.',
-    badge: 'aktu.ac.in'
+    step: '2 / 5 · BROWSE',
+    title: 'Browse by Subject or Educator',
+    body: 'Open Notes or Browse to view notes by Subject (all educators combined, Unit 1→5) or filter by educator. PYQs are ordered latest year first.'
   },
   {
-    kicker: 'STEP 3 OF 6 · NOTES & PYQS',
-    title: 'Unit 1→5 Notes & Latest PYQs',
-    body: 'Browse by Notes, Handwritten, AKTU PYQs, or Syllabus. Notes are ordered cleanly from Unit 1 to Unit 5, and PYQs start from the latest exam year down to the oldest.',
-    highlight: 'Pick an educator like Multi Atoms, Core Concepts, or Bitwise Learning.',
-    badge: 'Ordered cleanly'
+    step: '3 / 5 · READ & SAVE',
+    title: 'Search, Read & Save Offline',
+    body: 'Search subject codes, "one shot", or "PYQ". Tap any note to open the PDF reader, or tap Download to save it privately in Library for offline use.'
   },
   {
-    kicker: 'STEP 4 OF 6 · SEARCH & OFFLINE',
-    title: 'Instant Search & Private Downloads',
-    body: 'Search subject codes (like BCS501), "one shot", or "DBMS PYQ" from Home or Browse. Download PDFs inside the app to read offline with saved pages & bookmarks.',
-    highlight: 'Unit 1 notes are free in Guest mode — sign in to unlock Unit 2+ and downloads.',
-    badge: 'Offline ready'
+    step: '4 / 5 · TOOLS',
+    title: 'Announcements, Result & SGPA',
+    body: 'At the bottom of Home, check live Official AKTU circulars, open the official OneView Result portal, or calculate SGPA & CGPA offline.'
   },
   {
-    kicker: 'STEP 5 OF 6 · AKTU TOOLS',
-    title: 'Result Portal, SGPA & Resources',
-    body: 'At the bottom of Home, check Official AKTU Announcements, open the official OneView Result portal, calculate SGPA/CGPA offline, or jump to ERP & Admit Cards.',
-    highlight: 'Compact quick-access cards keep everything one tap away.',
-    badge: 'Tools & Result'
-  },
-  {
-    kicker: 'STEP 6 OF 6 · PROFILE & SAFETY',
-    title: 'Personalize & Verify App Safety',
-    body: 'Set your Year, Branch, and Semester in Profile to customize "Relevant for You". You can also read our Google Play Protect guide, 0/58 VirusTotal report, and SHA-256 verification.',
-    highlight: 'Zero sensitive permissions, zero ads, and 100% open source.',
-    badge: 'Verified safe'
+    step: '5 / 5 · PROFILE',
+    title: 'Customize Electives & Verify Safety',
+    body: 'Pick your Year, Branch, Semester, and Electives in Profile to personalize Home. You can also inspect Play Protect info & 0/58 VirusTotal verification.'
   }
 ];
 
@@ -79,70 +68,142 @@ export default function OnboardingTutorial({
     if (visible) setStepIndex(0);
   }, [visible]);
 
-  const step = STEPS[stepIndex];
+  const current = STEPS[stepIndex];
   const isLast = stepIndex === STEPS.length - 1;
 
-  const renderStepVisual = () => {
+  const renderVisual = () => {
     if (stepIndex === 0) {
       return (
-        <View style={[s.previewBox, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
-          <View style={s.previewRow}>
-            <BrandMark size={30} theme={theme} />
-            <Text style={[s.previewTitle, { color: palette.text }]}>Namaste, Student</Text>
+        <View style={[s.canvas, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
+          <View style={s.rowCenter}>
+            <BrandMark size={28} theme={theme} />
+            <Text style={[s.mockHeading, { color: palette.text }]}>Namaste, Guest</Text>
           </View>
-          <View style={s.previewStrip}>
-            <View style={[s.previewPill, { backgroundColor: palette.card, borderColor: palette.bannerBorder }]}>
-              <BellIcon color={palette.accentStrong} size={15} />
-              <Text style={[s.previewPillText, { color: palette.text }]}>Official AKTU</Text>
-            </View>
-            <View style={[s.previewPill, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-              <Text style={[s.previewPillText, { color: palette.text }]}>About</Text>
-            </View>
-            {onToggleTheme ? (
-              <View style={[s.themeSwitch, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-                {(['light', 'dark'] as const).map((mode) => {
-                  const active = theme === mode;
-                  return (
-                    <Pressable
-                      key={mode}
-                      accessibilityRole="button"
-                      onPress={() => onToggleTheme(mode)}
-                      style={[s.themeSwitchBtn, active && { backgroundColor: palette.ink }]}
-                    >
-                      <Text style={[s.themeSwitchText, { color: active ? palette.inkText : palette.muted }]}>
-                        {mode === 'light' ? 'Light' : 'Dark'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+          <View style={s.rowWrap}>
+            <View style={[s.pill, { backgroundColor: palette.card, borderColor: '#EF4444' }]}>
+              <View style={s.bellWrap}>
+                <BellIcon color={palette.text} size={14} />
+                <View style={[s.redDot, { borderColor: palette.card }]} />
               </View>
-            ) : (
-              <View style={[s.previewPill, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-                <MoonIcon color={palette.text} size={14} />
-                <Text style={[s.previewPillText, { color: palette.text }]}>Light / Dark</Text>
-              </View>
-            )}
+              <Text style={[s.pillText, { color: palette.text }]}>Official AKTU</Text>
+            </View>
+            <View style={[s.pill, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+              <Text style={[s.pillText, { color: palette.text }]}>About</Text>
+            </View>
+            <View style={[s.switchBox, { backgroundColor: palette.card, borderColor: palette.lineSoft, marginLeft: 'auto' }]}>
+              {(['light', 'dark'] as const).map((mode) => {
+                const active = theme === mode;
+                return (
+                  <Pressable
+                    key={mode}
+                    accessibilityRole="button"
+                    onPress={() => onToggleTheme?.(mode)}
+                    style={[s.switchBtn, active && { backgroundColor: palette.ink }]}
+                  >
+                    <Text style={[s.switchText, { color: active ? palette.inkText : palette.muted }]}>
+                      {mode === 'light' ? 'Light' : 'Dark'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </View>
       );
     }
 
-    const iconMap = [
-      <BellIcon key="1" color={palette.accentStrong} size={24} />,
-      <BellIcon key="2" color={palette.accentStrong} size={24} />,
-      <CalendarIcon key="3" color={palette.blue} size={24} />,
-      <DownloadIcon key="4" color={palette.greenInk} size={24} />,
-      <CalculatorIcon key="5" color={palette.accentStrong} size={24} />,
-      <ShieldCheckIcon key="6" color={palette.greenInk} size={24} />
-    ];
+    if (stepIndex === 1) {
+      return (
+        <View style={[s.canvas, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
+          <View style={[s.miniCard, { backgroundColor: palette.card, borderColor: palette.bannerBorder }]}>
+            <View style={[s.miniIcon, { backgroundColor: palette.bannerBg }]}>
+              <BookOpenIcon color={palette.accentStrong} size={16} />
+            </View>
+            <View style={s.grow}>
+              <Text style={[s.miniTitle, { color: palette.text }]}>Browse by Subject</Text>
+              <Text style={[s.miniSub, { color: palette.muted }]}>All educators · Unit 1 → Unit 5</Text>
+            </View>
+            <Text style={[s.chev, { color: palette.accentStrong }]}>›</Text>
+          </View>
+          <View style={s.rowWrap}>
+            {['Multi Atoms', 'Core Concepts', 'PYQ 2025-26 → 21'].map((tag) => (
+              <View key={tag} style={[s.tagChip, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+                <Text style={[s.tagText, { color: palette.muted }]}>{tag}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      );
+    }
+
+    if (stepIndex === 2) {
+      return (
+        <View style={[s.canvas, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
+          <View style={[s.searchBarMock, { backgroundColor: palette.card, borderColor: palette.line }]}>
+            <Text style={[s.miniSub, { color: palette.faint }]}>Search BCS501, one-shot, PYQs…</Text>
+          </View>
+          <View style={[s.miniCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <View style={s.grow}>
+              <Text style={[s.miniTitle, { color: palette.text }]}>DBMS · Unit 1 · Multi Atoms</Text>
+              <Text style={[s.miniSub, { color: palette.muted }]}>Sem 5 · 1.8 MB · 24 pages</Text>
+            </View>
+            <View style={[s.dlBtn, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+              <DownloadIcon color={palette.text} size={14} />
+            </View>
+            <View style={[s.dlBtn, { backgroundColor: 'rgba(22, 163, 74, 0.14)', borderColor: 'rgba(22, 163, 74, 0.35)' }]}>
+              <DownloadedIcon color={palette.greenInk} size={14} />
+            </View>
+          </View>
+        </View>
+      );
+    }
+
+    if (stepIndex === 3) {
+      return (
+        <View style={[s.canvas, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
+          {[
+            { icon: <BellIcon color={palette.accentStrong} size={15} />, title: 'Official AKTU Announcements', sub: 'Live circulars · aktu.ac.in' },
+            { icon: <Text style={[s.badgeCode, { color: palette.accentStrong }]}>RES</Text>, title: 'Check AKTU Result', sub: 'Official OneView portal' },
+            { icon: <CalculatorIcon color={palette.blue} size={15} />, title: 'Resources & SGPA Calculator', sub: 'SGPA/CGPA · ERP · Admit Card' }
+          ].map((row) => (
+            <View key={row.title} style={[s.miniCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+              <View style={[s.miniIcon, { backgroundColor: palette.cardAlt }]}>{row.icon}</View>
+              <View style={s.grow}>
+                <Text style={[s.miniTitle, { color: palette.text }]} numberOfLines={1}>{row.title}</Text>
+                <Text style={[s.miniSub, { color: palette.muted }]} numberOfLines={1}>{row.sub}</Text>
+              </View>
+              <Text style={[s.chev, { color: palette.faint }]}>›</Text>
+            </View>
+          ))}
+        </View>
+      );
+    }
 
     return (
-      <View style={[s.previewBox, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
-        <View style={s.previewRow}>
-          <View style={[s.iconTile, { backgroundColor: palette.cardAlt }]}>{iconMap[stepIndex]}</View>
+      <View style={[s.canvas, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
+        <View style={s.rowWrap}>
+          {['3rd Year', 'CSE', 'BCS055 · MLT', 'BCS054 · OOSD'].map((chip, idx) => (
+            <View
+              key={chip}
+              style={[
+                s.tagChip,
+                {
+                  backgroundColor: idx === 0 ? palette.ink : palette.card,
+                  borderColor: idx === 0 ? palette.ink : palette.lineSoft
+                }
+              ]}
+            >
+              <Text style={[s.tagText, { color: idx === 0 ? palette.inkText : palette.text }]}>{chip}</Text>
+            </View>
+          ))}
+        </View>
+        <View style={[s.miniCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+          <View style={[s.miniIcon, { backgroundColor: 'rgba(22, 163, 74, 0.12)' }]}>
+            <ShieldCheckIcon color={palette.greenInk} size={16} />
+          </View>
           <View style={s.grow}>
-            <Text style={[s.previewTitle, { color: palette.text }]}>{step.badge}</Text>
-            <Text style={[s.previewSub, { color: palette.muted }]}>{step.highlight}</Text>
+            <Text style={[s.miniTitle, { color: palette.text }]}>Play Protect &amp; Verify App</Text>
+            <Text style={[s.miniSub, { color: palette.muted }]}>0/58 VirusTotal · Zero permissions</Text>
           </View>
         </View>
       </View>
@@ -154,36 +215,34 @@ export default function OnboardingTutorial({
       <SafeAreaView style={[s.backdrop, { backgroundColor: palette.overlay }]}>
         <View style={[s.sheet, { backgroundColor: palette.card, borderColor: palette.line }]}>
           <View style={s.topRow}>
-            <View style={s.brandInline}>
-              <BrandMark size={30} theme={theme} />
-              <Text style={[s.kicker, { color: palette.accentStrong }]}>{step.kicker}</Text>
-            </View>
+            <Text style={[s.kicker, { color: palette.accentStrong }]}>{current.step}</Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Skip tutorial"
+              hitSlop={6}
               onPress={onDone}
               style={({ pressed }) => [
                 s.skipBtn,
-                { backgroundColor: palette.cardAlt, borderColor: palette.line },
-                pressed && { opacity: 0.75 }
+                { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                pressed && { opacity: 0.72 }
               ]}
             >
               <Text style={[s.skipText, { color: palette.text }]}>Skip</Text>
             </Pressable>
           </View>
 
-          <View style={s.dotsRow}>
+          <View style={s.progressTrack}>
             {STEPS.map((item, idx) => (
               <Pressable
-                key={item.kicker}
+                key={item.step}
                 accessibilityRole="button"
                 accessibilityLabel={`Go to step ${idx + 1}`}
                 onPress={() => setStepIndex(idx)}
                 style={[
-                  s.dot,
+                  s.progressSeg,
                   {
-                    backgroundColor: idx === stepIndex ? palette.accentStrong : palette.cardAlt,
-                    width: idx === stepIndex ? 24 : 8
+                    backgroundColor:
+                      idx <= stepIndex ? palette.accentStrong : palette.cardAlt
                   }
                 ]}
               />
@@ -191,28 +250,32 @@ export default function OnboardingTutorial({
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scrollBody}>
-            <Text style={[s.title, { color: palette.text }]}>{step.title}</Text>
-            <Text style={[s.body, { color: palette.muted }]}>{step.body}</Text>
-            {renderStepVisual()}
-            {stepIndex === 0 && (
-              <View style={[s.tipBox, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
-                <Text style={[s.tipText, { color: palette.bannerText }]}>
-                  {step.highlight}
-                </Text>
-              </View>
-            )}
+            <Text style={[s.title, { color: palette.text }]}>{current.title}</Text>
+            <Text style={[s.body, { color: palette.muted }]}>{current.body}</Text>
+            {renderVisual()}
           </ScrollView>
 
           <View style={s.footerRow}>
-            <Action
-              label="Back"
-              secondary
-              theme={theme}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Previous step"
+              hitSlop={6}
               disabled={stepIndex === 0}
               onPress={() => setStepIndex((prev) => Math.max(0, prev - 1))}
-            />
+              style={({ pressed }) => [
+                s.backBtn,
+                {
+                  backgroundColor: palette.cardAlt,
+                  borderColor: palette.lineSoft,
+                  opacity: stepIndex === 0 ? 0.35 : 1
+                },
+                pressed && stepIndex > 0 && { opacity: 0.72 }
+              ]}
+            >
+              <BackIcon color={palette.text} size={18} />
+            </Pressable>
             <Action
-              label={isLast ? 'Start studying →' : 'Next →'}
+              label={isLast ? 'Start studying' : 'Next'}
               theme={theme}
               onPress={() => {
                 if (isLast) onDone();
@@ -235,13 +298,13 @@ const s = StyleSheet.create({
   },
   sheet: {
     width: '100%',
-    maxWidth: 520,
-    maxHeight: '88%',
+    maxWidth: 460,
+    maxHeight: '86%',
     alignSelf: 'center',
     borderWidth: 1,
-    borderRadius: 26,
-    padding: 20,
-    gap: 14
+    borderRadius: 24,
+    padding: 18,
+    gap: 12
   },
   topRow: {
     flexDirection: 'row',
@@ -249,134 +312,180 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10
   },
-  brandInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-    minWidth: 0
-  },
   kicker: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 0.9,
-    flexShrink: 1
+    letterSpacing: 0.8
   },
   skipBtn: {
-    minHeight: 38,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center'
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1
   },
   skipText: {
-    fontSize: 13,
+    fontSize: 12.5,
+    fontWeight: '700'
+  },
+  progressTrack: {
+    flexDirection: 'row',
+    gap: 5
+  },
+  progressSeg: {
+    flex: 1,
+    height: 4,
+    borderRadius: 99
+  },
+  scrollBody: {
+    gap: 10
+  },
+  title: {
+    fontSize: 20,
+    fontWeight: '800',
+    lineHeight: 26
+  },
+  body: {
+    fontSize: 13.5,
+    lineHeight: 20
+  },
+  canvas: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 12,
+    gap: 8,
+    marginTop: 2
+  },
+  rowCenter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8
+  },
+  rowWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6
+  },
+  mockHeading: {
+    fontSize: 15,
     fontWeight: '800'
   },
-  dotsRow: {
+  pill: {
+    height: 32,
+    borderRadius: 9,
+    borderWidth: 1,
+    paddingHorizontal: 9,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6
   },
-  dot: {
-    height: 8,
-    borderRadius: 99
-  },
-  scrollBody: {
-    gap: 12
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '800',
-    lineHeight: 28
-  },
-  body: {
-    fontSize: 14.5,
-    lineHeight: 22
-  },
-  previewBox: {
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 14,
-    gap: 10
-  },
-  previewRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12
-  },
-  previewStrip: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 8
-  },
-  previewPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 7
-  },
-  previewPillText: {
-    fontSize: 12,
-    fontWeight: '700'
-  },
-  themeSwitch: {
-    flexDirection: 'row',
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 2,
-    gap: 2
-  },
-  themeSwitchBtn: {
-    borderRadius: 8,
-    paddingHorizontal: 9,
-    paddingVertical: 5
-  },
-  themeSwitchText: {
+  pillText: {
     fontSize: 11.5,
     fontWeight: '700'
   },
-  iconTile: {
-    width: 44,
-    height: 44,
-    borderRadius: 13,
+  bellWrap: {
+    position: 'relative',
     alignItems: 'center',
     justifyContent: 'center'
+  },
+  redDot: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#EF4444',
+    borderWidth: 1.5
+  },
+  switchBox: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: 9,
+    padding: 2,
+    gap: 2
+  },
+  switchBtn: {
+    borderRadius: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 4
+  },
+  switchText: {
+    fontSize: 11,
+    fontWeight: '700'
+  },
+  miniCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 10
+  },
+  miniIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  badgeCode: {
+    fontSize: 9.5,
+    fontWeight: '800'
   },
   grow: {
     flex: 1,
     minWidth: 0
   },
-  previewTitle: {
-    fontSize: 14.5,
+  miniTitle: {
+    fontSize: 12.5,
+    fontWeight: '700'
+  },
+  miniSub: {
+    fontSize: 11,
+    marginTop: 1
+  },
+  chev: {
+    fontSize: 16,
     fontWeight: '800'
   },
-  previewSub: {
-    fontSize: 12.5,
-    lineHeight: 18,
-    marginTop: 2
-  },
-  tipBox: {
+  tagChip: {
     borderWidth: 1,
-    borderRadius: 14,
-    padding: 12
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 5
   },
-  tipText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    lineHeight: 18
+  tagText: {
+    fontSize: 11,
+    fontWeight: '700'
+  },
+  searchBarMock: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8
+  },
+  dlBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 10,
-    paddingTop: 2
+    gap: 10
+  },
+  backBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
   }
 });
