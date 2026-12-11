@@ -9,15 +9,25 @@ const Action = React.memo(function Action({
   onPress,
   disabled = false,
   secondary = false,
+  destructive = false,
   theme = 'light'
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   secondary?: boolean;
+  destructive?: boolean;
   theme?: ThemeMode;
 }) {
   const palette = getTheme(theme);
+  const bg = secondary
+    ? palette.cardAlt
+    : destructive
+      ? palette.mode === 'dark'
+        ? '#DC2626'
+        : palette.danger
+      : palette.ink;
+  const fg = secondary ? (destructive ? palette.danger : palette.text) : destructive ? '#FFFFFF' : palette.inkText;
   return (
     <Pressable
       accessibilityRole="button"
@@ -25,13 +35,13 @@ const Action = React.memo(function Action({
       onPress={onPress}
       style={({ pressed }) => [
         s.button,
-        { backgroundColor: secondary ? palette.cardAlt : palette.ink },
+        { backgroundColor: bg },
         secondary && { borderWidth: 1, borderColor: palette.lineSoft },
         pressed && !disabled && { opacity: 0.78 },
         disabled && s.disabled
       ]}
     >
-      <Text style={[s.label, { color: secondary ? palette.text : palette.inkText }]}>{label}</Text>
+      <Text style={[s.label, { color: fg }]}>{label}</Text>
     </Pressable>
   );
 });

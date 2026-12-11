@@ -1,7 +1,6 @@
 import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   BackHandler,
   InteractionManager,
   KeyboardAvoidingView,
@@ -76,7 +75,7 @@ import {
   formatSubjectShortName
 } from '../services/material-labels';
 import { displaySize, isGuestFreeMaterial, LibraryError, readableMaterial } from '../services/types';
-import type { CataloguePage, LocalDocument, Material, ReadableMaterial, SourceSummary, Subject } from '../services/types';
+import type { LocalDocument, Material, ReadableMaterial, SourceSummary, Subject } from '../services/types';
 import { BRANCH_OPTIONS, relevantMaterialQuery } from '../services/preferences';
 import type { PreferredMaterialType, UserPreferences } from '../services/preferences';
 import type { AppUpdateState } from '../services/app-update';
@@ -211,6 +210,14 @@ function LibraryContent({
   const [relevantError, setRelevantError] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
+  const [profileActionsOpen, setProfileActionsOpen] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    destructive?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [showResources, setShowResources] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
@@ -270,29 +277,29 @@ function LibraryContent({
   const readerOwner = owner || guestOwner!;
   const scope = `${browseStep}:${section || 'all'}:${selectedSource || 'all'}:${subject?._id || 'subjects'}:${browseYear || 'none'}:${semester ?? 'all'}:${search}:${notesStyle}:${page}:${browse.branch || 'all-branches'}`;
 
+  const buildBrowseParams = useCallback(
+    (targetPage: number, forMaterialsOnly: boolean) => ({
+      section,
+      page: targetPage,
+      subjectId: forMaterialsOnly ? subject?._id : undefined,
+      q: search ? parseSectionSearchQuery(search, section).query || apiSearchQuery(search) : undefined,
+      branch: browse.branch,
+      source: selectedSource ?? undefined,
+      year: !subject && semester === null && browseYear && browseYear !== 'all' ? Number(browseYear) : undefined,
+      semester: !subject && semester !== null ? semester : undefined,
+      style: forMaterialsOnly && (!section || section === 'notes') ? notesStyle : ('all' as const)
+    }),
+    [section, subject, search, browse.branch, selectedSource, semester, browseYear, notesStyle]
+  );
+
   const loadMoreMaterials = useCallback(() => {
     if (!online || !isBrowseTab || isDashboard || !materialsView || loading || loadingMore || page !== 1) return;
     if (remote.scope !== scope || remote.items.length >= remote.total) return;
 
     const nextPage = Math.floor(remote.items.length / 20) + 1;
-    const yearArg =
-      !subject && semester === null && browseYear && browseYear !== 'all' ? Number(browseYear) : undefined;
-    const semesterArg = !subject && semester !== null ? semester : undefined;
-    const apiQ = search ? parseSectionSearchQuery(search, section).query || apiSearchQuery(search) : undefined;
-
     setLoadingMore(true);
     void loadBrowseCatalogue(
-      {
-        section,
-        page: nextPage,
-        subjectId: subject?._id,
-        q: apiQ,
-        branch: browse.branch,
-        source: selectedSource ?? undefined,
-        year: yearArg,
-        semester: semesterArg,
-        style: !section || section === 'notes' ? notesStyle : 'all'
-      },
+      buildBrowseParams(nextPage, true),
       {
         materials: (query) => fetchMaterials(query),
         subjects: (query) => fetchSubjects(query)
@@ -325,14 +332,7 @@ function LibraryContent({
     remote.items.length,
     remote.total,
     scope,
-    subject,
-    semester,
-    browseYear,
-    search,
-    section,
-    browse.branch,
-    selectedSource,
-    notesStyle,
+    buildBrowseParams,
     cacheResult
   ]);
 
@@ -536,23 +536,7 @@ function LibraryContent({
     setLoading(true);
     setNotice('');
 
-    const yearArg =
-      !subject && semester === null && browseYear && browseYear !== 'all' ? Number(browseYear) : undefined;
-    const semesterArg = !subject && semester !== null ? semester : undefined;
-
-    const apiQ = search ? parseSectionSearchQuery(search, section).query || apiSearchQuery(search) : undefined;
-    const sharedFilters = {
-      q: apiQ,
-      branch: browse.branch,
-      source: selectedSource ?? undefined,
-      year: yearArg,
-      semester: semesterArg
-    };
-
-    const load = () => loadBrowseCatalogue({
-      section, page, subjectId: materialsView ? subject?._id : undefined,
-      ...sharedFilters, style: materialsView && (!section || section === 'notes') ? notesStyle : 'all'
-    }, {
+    const load = () => loadBrowseCatalogue(buildBrowseParams(page, materialsView), {
       materials: query => fetchMaterials(query, controller.signal),
       subjects: query => fetchSubjects(query, controller.signal)
     });
@@ -716,25 +700,28 @@ function LibraryContent({
     });
   }, [owner, onSignIn, run, refresh]);
 
-  const remove = useCallback((material: ReadableMaterial) =>
-    Alert.alert('Remove download?', 'You can download it again when online.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: () =>
-          void run(async () => {
-            await (await downloads()).remove(owner, material);
-            await refresh();
-          })
-      }
-    ]), [owner, run, refresh]);
+  const remove = useCallback((material: ReadableMaterial) => {
+    setConfirmDialog({
+      title: 'Remove download?',
+      message: 'You can download it again when online.',
+      confirmLabel: 'Remove',
+      destructive: true,
+      onConfirm: () =>
+        void run(async () => {
+          await (await downloads()).remove(owner, material);
+          await refresh();
+        })
+    });
+  }, [owner, run, refresh]);
 
   function signOut() {
-    Alert.alert('Sign out?', 'Your offline PDFs and saved reading data on this phone will be removed.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', onPress: () => void run(onSignOut) }
-    ]);
+    setConfirmDialog({
+      title: 'Sign out?',
+      message: 'Your offline PDFs and saved reading data on this phone will be removed.',
+      confirmLabel: 'Sign out',
+      destructive: true,
+      onConfirm: () => void run(onSignOut)
+    });
   }
 
   const closeReader = useCallback(() => {
@@ -1454,11 +1441,7 @@ function LibraryContent({
 
   function openProfileActions() {
     if (busy) return;
-    Alert.alert('Profile', owner ? accountEmail : 'Guest account', [
-      { text: 'Edit profile', onPress: () => setEditingProfile(true) },
-      { text: owner ? 'Sign out' : 'Sign in', onPress: owner ? signOut : onSignIn, style: owner ? 'destructive' : 'default' },
-      { text: 'Cancel', style: 'cancel' }
-    ]);
+    setProfileActionsOpen(true);
   }
 
   const pageHeader = (<>
@@ -1773,7 +1756,6 @@ function LibraryContent({
               onPress={() => handleTabSelect('downloads')}
               style={({ pressed }) => [
                 s.setRow,
-                { borderTopWidth: 1, borderTopColor: palette.lineSoft },
                 pressed && { opacity: 0.78 }
               ]}
             >
@@ -1788,6 +1770,40 @@ function LibraryContent({
               </View>
               <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
             </Pressable>
+
+            <View style={[s.setRow, { borderTopWidth: 1, borderTopColor: palette.lineSoft }]}>
+              <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
+                <MoonIcon color={palette.text} size={20} />
+              </View>
+              <View style={s.grow}>
+                <Text style={[s.setRowTitle, { color: palette.text }]}>Appearance</Text>
+                <Text style={[s.setRowCopy, { color: palette.muted }]}>
+                  {prefs.theme === 'dark' ? 'Dark theme active' : 'Light theme active'}
+                </Text>
+              </View>
+              <View style={[s.themeSwitch, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
+                {(['light', 'dark'] as const).map((mode) => {
+                  const active = prefs.theme === mode;
+                  return (
+                    <Pressable
+                      key={mode}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${mode === 'light' ? 'Light' : 'Dark'} theme`}
+                      accessibilityState={{ selected: active }}
+                      onPress={() => onUpdatePref('theme', mode)}
+                      style={[
+                        s.themeSwitchBtn,
+                        active && { backgroundColor: palette.ink }
+                      ]}
+                    >
+                      <Text style={[s.themeSwitchText, { color: active ? palette.inkText : palette.muted }]}>
+                        {mode === 'light' ? 'Light' : 'Dark'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
 
             <Pressable
               accessibilityRole="button"
@@ -2345,34 +2361,6 @@ function LibraryContent({
               />
             </View>
 
-            <View style={s.formField}>
-              <Text style={[s.fieldLabel, { color: palette.faint }]}>APPEARANCE</Text>
-              <View style={s.segRow}>
-                {(['light', 'dark'] as const).map((mode) => {
-                  const active = prefs.theme === mode;
-                  return (
-                    <Pressable
-                      key={mode}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      onPress={() => onUpdatePref('theme', mode)}
-                      style={[
-                        s.segBtn,
-                        {
-                          backgroundColor: active ? palette.ink : palette.panel,
-                          borderColor: active ? palette.ink : palette.line
-                        }
-                      ]}
-                    >
-                      <Text style={[s.segBtnText, { color: active ? palette.inkText : palette.muted }]}>
-                        {mode === 'light' ? 'Light' : 'Dark'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-
             <Text style={[s.muted, { color: palette.muted }]}>
               Academic year, semester, branch, and educator preferences customize the Relevant for You section on Home and prefill Browse filters.
             </Text>
@@ -2382,6 +2370,147 @@ function LibraryContent({
           </ScrollView>
           </KeyboardAvoidingView>
         </SafeAreaView>
+      </Modal>
+
+      <Modal
+        visible={profileActionsOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setProfileActionsOpen(false)}
+      >
+        <View style={s.inspectWrap}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close profile menu"
+            onPress={() => setProfileActionsOpen(false)}
+            style={[s.inspectBackdrop, { backgroundColor: palette.overlay }]}
+          />
+          <View style={[s.profileSheetCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <View style={s.itemRow}>
+              <View style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.ink }}>
+                <Text style={{ color: palette.inkText, fontSize: 19, fontWeight: '800' }}>
+                  {(prefs.displayName || accountName).trim()[0] || 'A'}
+                </Text>
+              </View>
+              <View style={s.grow}>
+                <Text style={[s.setRowTitle, { color: palette.text }]} numberOfLines={1}>
+                  {prefs.displayName || accountName}
+                </Text>
+                <Text style={[s.setRowCopy, { color: palette.muted }]} numberOfLines={1}>
+                  {owner ? accountEmail : 'Guest account'}
+                </Text>
+              </View>
+            </View>
+
+            <View style={[s.profileSheetList, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setProfileActionsOpen(false);
+                  setEditingProfile(true);
+                }}
+                style={({ pressed }) => [s.setRow, pressed && { opacity: 0.78 }]}
+              >
+                <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
+                  <UserIcon color={palette.text} size={19} />
+                </View>
+                <View style={s.grow}>
+                  <Text style={[s.setRowTitle, { color: palette.text }]}>Edit profile</Text>
+                  <Text style={[s.setRowCopy, { color: palette.muted }]}>Name, year, branch &amp; semester</Text>
+                </View>
+                <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
+              </Pressable>
+
+              {owner && onChangePassword && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setProfileActionsOpen(false);
+                    onChangePassword();
+                  }}
+                  style={({ pressed }) => [
+                    s.setRow,
+                    { borderTopWidth: 1, borderTopColor: palette.lineSoft },
+                    pressed && { opacity: 0.78 }
+                  ]}
+                >
+                  <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
+                    <LockIcon color={palette.text} size={19} />
+                  </View>
+                  <View style={s.grow}>
+                    <Text style={[s.setRowTitle, { color: palette.text }]}>Change / Reset password</Text>
+                    <Text style={[s.setRowCopy, { color: palette.muted }]}>Verify via 6-digit email code</Text>
+                  </View>
+                  <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
+                </Pressable>
+              )}
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setProfileActionsOpen(false);
+                  if (owner) signOut();
+                  else onSignIn();
+                }}
+                style={({ pressed }) => [
+                  s.setRow,
+                  { borderTopWidth: 1, borderTopColor: palette.lineSoft },
+                  pressed && { opacity: 0.78 }
+                ]}
+              >
+                <View style={[s.tile, { backgroundColor: owner ? 'rgba(185, 28, 28, 0.12)' : palette.cardAlt }]}>
+                  <LockIcon color={owner ? palette.danger : palette.text} size={19} />
+                </View>
+                <View style={s.grow}>
+                  <Text style={[s.setRowTitle, { color: owner ? palette.danger : palette.text }]}>
+                    {owner ? 'Sign out' : 'Sign in / Create account'}
+                  </Text>
+                  <Text style={[s.setRowCopy, { color: palette.muted }]}>
+                    {owner ? 'Clears offline PDFs on this device' : 'Sync bookmarks & offline downloads'}
+                  </Text>
+                </View>
+                <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
+              </Pressable>
+            </View>
+
+            <Action label="Cancel" secondary theme={prefs.theme} onPress={() => setProfileActionsOpen(false)} />
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={Boolean(confirmDialog)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfirmDialog(null)}
+      >
+        <View style={s.inspectWrap}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss dialog"
+            onPress={() => setConfirmDialog(null)}
+            style={[s.inspectBackdrop, { backgroundColor: palette.overlay }]}
+          />
+          {confirmDialog && (
+            <View style={[s.inspectCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+              <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>{confirmDialog.title}</Text>
+              <Text style={[s.muted, { color: palette.muted }]}>{confirmDialog.message}</Text>
+              <View style={s.row}>
+                <Action label="Cancel" secondary theme={prefs.theme} onPress={() => setConfirmDialog(null)} />
+                <Action
+                  label={confirmDialog.confirmLabel}
+                  destructive={confirmDialog.destructive}
+                  theme={prefs.theme}
+                  onPress={() => {
+                    const action = confirmDialog.onConfirm;
+                    setConfirmDialog(null);
+                    action();
+                  }}
+                />
+              </View>
+            </View>
+          )}
+        </View>
       </Modal>
 
       <Modal
@@ -2938,6 +3067,11 @@ const s = StyleSheet.create({
     alignItems: 'center'
   },
   groupCard: { borderWidth: 1, borderRadius: 24, overflow: 'hidden' },
+  themeSwitch: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 },
+  themeSwitchBtn: { borderRadius: 9, paddingHorizontal: 11, paddingVertical: 6 },
+  themeSwitchText: { fontSize: 12, fontWeight: '700' },
+  profileSheetCard: { borderWidth: 1, borderRadius: 24, padding: 18, gap: 14 },
+  profileSheetList: { borderWidth: 1, borderRadius: 18, overflow: 'hidden' },
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 16, paddingHorizontal: 18 },
   tile: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   setRowTitle: { fontSize: 15, fontWeight: '700' },
