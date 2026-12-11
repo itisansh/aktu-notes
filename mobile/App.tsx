@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -22,6 +22,7 @@ import { authClient, apiURL, apiUrlError } from './auth-client';
 import LibraryScreen from './screens/LibraryScreen';
 import ProjectInfo from './components/ProjectInfo';
 import OnboardingTutorial from './components/OnboardingTutorial';
+import type { TutorialRect, TutorialTargetId } from './components/OnboardingTutorial';
 import { BrandMark } from './components/BrandMark';
 import {
   formatCooldown,
@@ -65,6 +66,7 @@ export default function App() {
   const [prefsReady, setPrefsReady] = useState(false);
   const [onboardingSeen, setOnboardingSeen] = useState(true);
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const tutorialMeasureRef = useRef<((id: TutorialTargetId) => Promise<TutorialRect | null>) | null>(null);
 
   useEffect(() => {
     // Retry the scoped legacy cleanup on each launch; storage failures are non-fatal.
@@ -72,8 +74,13 @@ export default function App() {
     void Promise.all([loadPreferences(), loadOnboardingSeen()])
       .then(([loaded, seen]) => {
         setPrefs(loaded);
-        setOnboardingSeen(seen);
-        if (!seen) setTutorialOpen(true);
+        if (!seen) {
+          setTutorialOpen(true);
+          setOnboardingSeen(true);
+          void saveOnboardingSeen(true);
+        } else {
+          setOnboardingSeen(true);
+        }
         setPrefsReady(true);
       })
       .catch(() => setPrefsReady(true));
@@ -127,12 +134,19 @@ export default function App() {
           shownCount={prefs.creatorToastCount}
           onShown={handleCreatorToastShown}
         >
-          <AccountApp prefs={prefs} onUpdatePref={updatePref} onOpenTutorial={() => setTutorialOpen(true)} />
+          <AccountApp
+            prefs={prefs}
+            onUpdatePref={updatePref}
+            onOpenTutorial={() => setTutorialOpen(true)}
+            tutorialMeasureRef={tutorialMeasureRef}
+          />
           <OnboardingTutorial
             visible={tutorialOpen}
             theme={prefs.theme}
             onDone={dismissTutorial}
-            onToggleTheme={(mode) => updatePref('theme', mode)}
+            measureTarget={(id) =>
+              tutorialMeasureRef.current ? tutorialMeasureRef.current(id) : Promise.resolve(null)
+            }
           />
         </ProjectInfo>
       </SafeAreaProvider>
@@ -143,11 +157,13 @@ export default function App() {
 function AccountApp({
   prefs,
   onUpdatePref,
-  onOpenTutorial
+  onOpenTutorial,
+  tutorialMeasureRef
 }: {
   prefs: UserPreferences;
   onUpdatePref: <K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => void;
   onOpenTutorial: () => void;
+  tutorialMeasureRef: React.MutableRefObject<((id: TutorialTargetId) => Promise<TutorialRect | null>) | null>;
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -508,6 +524,7 @@ function AccountApp({
           setAuthOpen(true);
         }}
         onOpenTutorial={onOpenTutorial}
+        tutorialMeasureRef={tutorialMeasureRef}
         onChangePassword={() => {
           change('forgot');
           if (session?.user?.email) setEmail(session.user.email);
@@ -572,7 +589,7 @@ function AccountApp({
             ]}
           >
             <View style={[s.handle, { backgroundColor: palette.line }]} />
-            <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
               <View style={s.sheetTop}>
                 {mode === 'login' || mode === 'signup' ? (
                   <View style={[s.tabs, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>

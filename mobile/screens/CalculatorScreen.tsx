@@ -328,7 +328,7 @@ export default function CalculatorScreen({
         style={s.root}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
         <Text style={[s.subtitle, { color: palette.muted }]}>
           AKTU 10-point credit-weighted scale. Works completely offline on your device.
         </Text>

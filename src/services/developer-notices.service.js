@@ -4,10 +4,10 @@ export const MAX_DEVELOPER_NOTICES = 50;
 export const DEVELOPER_NOTICE_TAGS = ['Update', 'Notes', 'Fix', 'Alert'];
 
 export const DEFAULT_WELCOME_NOTICE = Object.freeze({
-  id: 'welcome-v1-0-2',
-  title: 'Welcome to AKTU Notes v1.0.2',
-  body: 'Subject-wise notes browsing, compact subject cards, DMCA details, and direct developer updates are now live.',
-  tag: 'Update',
+  id: 'aktu-3rd-year-notes-v3',
+  title: 'AKTU 3rd Year notes are live',
+  body: 'All AKTU 3rd Year notes are now available. Notes for 1st, 2nd & 4th years are coming soon.',
+  tag: 'Notes',
   createdAt: '2026-12-11T00:00:00.000Z',
   url: 'https://aktunotes.itsansh.xyz'
 });

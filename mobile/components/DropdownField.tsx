@@ -79,7 +79,7 @@ export default function DropdownField({
               </Pressable>
             </View>
 
-            <ScrollView style={s.optionList} bounces={false}>
+            <ScrollView showsVerticalScrollIndicator={false} style={s.optionList} bounces={false}>
               {options.map((opt) => {
                 const active = opt.value === value;
                 return (

@@ -14,15 +14,16 @@ import {
   useWindowDimensions,
   View
 } from 'react-native';
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { StyleProp, TextInput as RNTextInput, ViewStyle } from 'react-native';
 import { Text, TextInput } from '../components/Typography';
 import Animated from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProjectLinks, useProjectInfo } from '../components/ProjectInfo';
 import Action from '../components/Action';
 import AnnouncementSection from '../components/AnnouncementSection';
 import DeveloperNotificationBell from '../components/DeveloperNotificationBell';
 import { BrandMark } from '../components/BrandMark';
+import type { TutorialRect, TutorialTargetId } from '../components/OnboardingTutorial';
 import DropdownField from '../components/DropdownField';
 import type { DropdownOption } from '../components/DropdownField';
 import { FadeSlideIn, SkeletonList } from '../components/SkeletonList';
@@ -131,6 +132,7 @@ type LibraryScreenProps = {
   onSignIn: () => void;
   onChangePassword?: () => void;
   onOpenTutorial?: () => void;
+  tutorialMeasureRef?: React.MutableRefObject<((id: TutorialTargetId) => Promise<TutorialRect | null>) | null>;
   onSignOut: () => Promise<void>;
 };
 
@@ -182,10 +184,12 @@ function LibraryContent({
   onSignIn,
   onChangePassword,
   onOpenTutorial,
+  tutorialMeasureRef,
   onSignOut
 }: LibraryScreenProps & { guestOwner?: string }) {
   const palette = getTheme(prefs.theme);
-  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const openInfo = useProjectInfo();
   const [tab, setTab] = useState<TabKey>(online ? 'home' : 'downloads');
   const [libTab, setLibTab] = useState<LibraryViewTab>('downloaded');
@@ -246,6 +250,7 @@ function LibraryContent({
     latest: null,
     unreadCount: 0
   });
+  const [devPillDismissed, setDevPillDismissed] = useState(false);
   const [electives, setElectives] = useState<string[]>([]);
   const alive = useRef(true);
   const catalogueCache = useRef(
@@ -258,7 +263,17 @@ function LibraryContent({
   const openAnnouncementsRef = useRef<(() => void) | null>(null);
   const openDevNoticesRef = useRef<(() => void) | null>(null);
   const lastHandledRevision = useRef(0);
-  const { scrollHandler, expand } = useTabBarScroll();
+  const lastBrowseTapRef = useRef(0);
+  const browseSearchInputRef = useRef<RNTextInput | null>(null);
+  const dashboardScrollRef = useRef<React.ComponentRef<typeof Animated.ScrollView> | null>(null);
+  const officialBellRef = useRef<View | null>(null);
+  const devBellRef = useRef<View | null>(null);
+  const themeSwitchRef = useRef<View | null>(null);
+  const searchBarRef = useRef<View | null>(null);
+  const browseGridRef = useRef<View | null>(null);
+  const toolsStackRef = useRef<View | null>(null);
+  const profileTabSpotRef = useRef<View | null>(null);
+  const { scrollHandler, expand, handleTouchStart, handleTouchMove, handleTouchEnd } = useTabBarScroll();
   const handleDevLatestChange = useCallback(
     (info: { latest: DeveloperNotice | null; unreadCount: number }) => setDevNoticeState(info),
     []
@@ -715,6 +730,41 @@ function LibraryContent({
     [accountName]
   );
 
+  useEffect(() => {
+    if (!tutorialMeasureRef) return;
+    tutorialMeasureRef.current = async (id: TutorialTargetId): Promise<TutorialRect | null> => {
+      if (tab !== 'home') setTab('home');
+      const scrollNode = dashboardScrollRef.current as unknown as { scrollTo?: (opts: { y: number; animated: boolean }) => void } | null;
+      if (scrollNode?.scrollTo) {
+        const y = id === 'browse-library' ? 180 : id === 'tools-about' ? 520 : 0;
+        scrollNode.scrollTo({ y, animated: true });
+        await new Promise((resolve) => setTimeout(resolve, 180));
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      }
+      const targetMap: Record<TutorialTargetId, View | null> = {
+        'official-bell': officialBellRef.current,
+        'dev-bell': devBellRef.current,
+        'theme-switch': themeSwitchRef.current,
+        'search-bar': searchBarRef.current,
+        'browse-library': browseGridRef.current,
+        'tools-about': toolsStackRef.current,
+        'profile-tab': profileTabSpotRef.current
+      };
+      const node = targetMap[id];
+      if (!node || typeof node.measureInWindow !== 'function') return null;
+      return new Promise((resolve) => {
+        node.measureInWindow((x, y, width, height) => {
+          if (width > 0 && height > 0) resolve({ x, y, width, height });
+          else resolve(null);
+        });
+      });
+    };
+    return () => {
+      tutorialMeasureRef.current = null;
+    };
+  }, [tutorialMeasureRef, tab]);
+
   const handleTabSelect = useCallback(
     (nextKey: string) => {
       const next = nextKey as TabKey;
@@ -723,6 +773,24 @@ function LibraryContent({
         setTab('downloads');
         setNotice('You are offline. Showing your Library.');
         return;
+      }
+      if (next === 'search') {
+        const now = Date.now();
+        const isDoubleTap = now - lastBrowseTapRef.current < 420;
+        lastBrowseTapRef.current = now;
+        if (isDoubleTap) {
+          if (tab !== 'search') {
+            setTab('search');
+            setBrowse(enterBrowseSection('notes', prefs.year));
+            setNotesStyle('all');
+            setHighlightFilter('all');
+            clearBrowseSearch();
+          }
+          setTimeout(() => {
+            browseSearchInputRef.current?.focus();
+          }, 90);
+          return;
+        }
       }
       if (next === 'home' && tab === 'home' && !section && !subject && !search) return;
       if (
@@ -1291,9 +1359,14 @@ function LibraryContent({
 
     return (
       <>
-        <View style={[s.homeSearchBox, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+        <View
+          ref={context === 'dashboard' ? searchBarRef : undefined}
+          collapsable={false}
+          style={[s.homeSearchBox, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
+        >
           <SearchIcon color={palette.faint} size={17} />
           <TextInput
+            ref={context === 'browse' ? browseSearchInputRef : undefined}
             accessibilityLabel="Search subjects, notes, one-shot, handwritten, and PYQs"
             placeholder="Search subjects, notes, one-shot, PYQs…"
             placeholderTextColor={palette.faint}
@@ -1341,7 +1414,12 @@ function LibraryContent({
             </View>
           );
           return context === 'browse' ? (
-            <ScrollView style={s.browseHitsScroll} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              style={s.browseHitsScroll}
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+            >
               {hitsList}
             </ScrollView>
           ) : (
@@ -1400,8 +1478,36 @@ function LibraryContent({
 
       {renderUniversalSearchBar('dashboard')}
 
+      {devNoticeState.latest && devNoticeState.unreadCount > 0 && !devPillDismissed && (
+        <View style={[s.devMiniPill, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => openDevNoticesRef.current?.()}
+            style={({ pressed }) => [s.devMiniTap, pressed && { opacity: 0.78 }]}
+          >
+            <View style={s.devMiniDot} />
+            <View style={s.grow}>
+              <Text numberOfLines={1} style={[s.devMiniTitle, { color: palette.text }]}>
+                {devNoticeState.latest.title}
+              </Text>
+              <Text numberOfLines={1} style={[s.devMiniSub, { color: palette.muted }]}>
+                {devNoticeState.latest.body}
+              </Text>
+            </View>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss developer notice"
+            hitSlop={8}
+            onPress={() => setDevPillDismissed(true)}
+            style={s.devMiniClose}
+          >
+            <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 13 }}>×</Text>
+          </Pressable>
+        </View>
+      )}
 
-
+      <View ref={browseGridRef} collapsable={false} style={{ gap: 10 }}>
       <View style={s.sectionHeaderRow}>
         <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>Browse Library</Text>
         <Text style={[s.entryMetaTag, { color: palette.muted }]}>
@@ -1442,6 +1548,7 @@ function LibraryContent({
             </Pressable>
           );
         })}
+      </View>
       </View>
 
       {recent.length > 0 && (
@@ -1515,6 +1622,7 @@ function LibraryContent({
         </View>
       )}
 
+      <View ref={toolsStackRef} collapsable={false} style={{ gap: 10 }}>
       <Text style={[s.heading, { color: palette.text }]}>AKTU Tools &amp; Circulars</Text>
       <View style={s.compactToolsList}>
         <Pressable
@@ -1637,6 +1745,7 @@ function LibraryContent({
           <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
         </Pressable>
       </View>
+      </View>
 
       <Pressable accessibilityRole="button" onPress={() => openInfo('about')}>
         <Text style={[s.credit, { color: palette.muted }]}>
@@ -1671,20 +1780,24 @@ function LibraryContent({
           </View>
         </View>
         <View style={isDashboard ? s.headerUtilityRow : s.headerUtilityInline}>
-          <AnnouncementSection
-            theme={prefs.theme}
-            online={online}
-            openTriggerRef={openAnnouncementsRef}
-            showOfficialLabel={isDashboard}
-            onLatestItem={setLatestNotice}
-          />
-          <DeveloperNotificationBell
-            theme={prefs.theme}
-            online={online}
-            openTriggerRef={openDevNoticesRef}
-            showLabel={isDashboard}
-            onLatestChange={handleDevLatestChange}
-          />
+          <View ref={officialBellRef} collapsable={false}>
+            <AnnouncementSection
+              theme={prefs.theme}
+              online={online}
+              openTriggerRef={openAnnouncementsRef}
+              showOfficialLabel={isDashboard}
+              onLatestItem={setLatestNotice}
+            />
+          </View>
+          <View ref={devBellRef} collapsable={false}>
+            <DeveloperNotificationBell
+              theme={prefs.theme}
+              online={online}
+              openTriggerRef={openDevNoticesRef}
+              showLabel={isDashboard}
+              onLatestChange={handleDevLatestChange}
+            />
+          </View>
           <Pressable
             accessibilityRole="button"
             disabled={busy}
@@ -1702,13 +1815,14 @@ function LibraryContent({
             <Text style={[s.headerUtilityBtnText, { color: palette.text }]}>About</Text>
           </Pressable>
           {isDashboard && (
-            <ThemeModeSwitch
-              theme={prefs.theme}
-              palette={palette}
-              bg={palette.card}
-              style={{ marginLeft: 'auto' }}
-              onChange={(mode) => onUpdatePref('theme', mode)}
-            />
+            <View ref={themeSwitchRef} collapsable={false} style={{ marginLeft: 'auto' }}>
+              <ThemeModeSwitch
+                theme={prefs.theme}
+                palette={palette}
+                bg={palette.card}
+                onChange={(mode) => onUpdatePref('theme', mode)}
+              />
+            </View>
           )}
         </View>
       </View>
@@ -1786,18 +1900,62 @@ function LibraryContent({
 
           {(browseStep === 'subjects' || browseStep === 'materials') && (
             <>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Browse filters"
-                accessibilityState={{ expanded: filtersExpanded }}
-                onPress={() => setFiltersExpanded(value => !value)}
-                style={[s.row, { minHeight: 44, paddingVertical: 8 }]}
-              >
-                <Text style={{ color: palette.text, fontWeight: '700' }}>
-                  Filters{hasActiveFilters ? ' · Applied' : ''}
-                </Text>
-                <Text style={{ color: palette.muted }}>{filtersExpanded ? '▴' : '▾'}</Text>
-              </Pressable>
+              <View style={s.filtersHeaderRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Browse filters"
+                  accessibilityState={{ expanded: filtersExpanded }}
+                  onPress={() => setFiltersExpanded(value => !value)}
+                  style={({ pressed }) => [
+                    s.filterActionPill,
+                    { backgroundColor: palette.card, borderColor: palette.lineSoft },
+                    pressed && { opacity: 0.78 }
+                  ]}
+                >
+                  <Text style={[s.filterActionText, { color: palette.text }]}>
+                    Filters{hasActiveFilters ? ' · Applied' : ''}
+                  </Text>
+                  <Text style={{ color: palette.muted, fontSize: 12 }}>{filtersExpanded ? '▴' : '▾'}</Text>
+                </Pressable>
+
+                {(() => {
+                  const targetYear =
+                    browseYear && browseYear !== 'all'
+                      ? browseYear
+                      : subject
+                        ? (String(Math.min(4, Math.max(1, Math.ceil(subject.semester / 2)))) as AcademicYear)
+                        : prefs.year;
+                  return (
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={busy}
+                      onPress={() => {
+                        if (section === 'syllabus') {
+                          setShowSubjectSyllabus(true);
+                          return;
+                        }
+                        setBrowse(enterBrowseSection('syllabus', targetYear));
+                        setNotesStyle('all');
+                        clearBrowseSearch();
+                        setPage(1);
+                      }}
+                      style={({ pressed }) => [
+                        s.filterActionPill,
+                        { backgroundColor: palette.card, borderColor: palette.lineSoft },
+                        pressed && !busy && { opacity: 0.78 }
+                      ]}
+                    >
+                      <Text style={[s.filterActionText, { color: palette.text }]} numberOfLines={1}>
+                        {section === 'syllabus'
+                          ? 'Official AKTU ↗'
+                          : targetYear
+                            ? `${YEAR_LABELS[targetYear]} Syllabus`
+                            : 'Syllabus'}
+                      </Text>
+                    </Pressable>
+                  );
+                })()}
+              </View>
               {filtersExpanded && <>
               {(!subject || showEducatorFilter) && (
                 <View style={s.filterGrid}>
@@ -1976,9 +2134,15 @@ function LibraryContent({
       {tab === 'profile' ? (
         <FadeSlideIn transitionKey="profile" style={{ flex: 1 }}>
           <Animated.ScrollView
+            showsVerticalScrollIndicator={false}
+            overScrollMode="always"
             onScroll={scrollHandler}
             scrollEventThrottle={16}
-            contentContainerStyle={s.profileBody}
+            onTouchStart={(e) => handleTouchStart(e.nativeEvent.pageY)}
+            onTouchMove={(e) => handleTouchMove(e.nativeEvent.pageY)}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchEnd}
+            contentContainerStyle={[s.profileBody, { minHeight: windowHeight + 44 }]}
           >
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft, padding: 18, gap: 14 }]}>
             <Pressable accessibilityRole="button" accessibilityLabel="Profile options" accessibilityHint="Tap or hold to open profile actions" onPress={openProfileActions} onLongPress={openProfileActions} style={[s.row, { alignItems: 'center' }]}>
@@ -2170,8 +2334,14 @@ function LibraryContent({
       ) : null}
 
       <Animated.ScrollView
+        ref={dashboardScrollRef}
+        showsVerticalScrollIndicator={false}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
+        onTouchStart={(e) => handleTouchStart(e.nativeEvent.pageY)}
+        onTouchMove={(e) => handleTouchMove(e.nativeEvent.pageY)}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchEnd}
         bounces
         overScrollMode="always"
         contentContainerStyle={[s.list, { minHeight: windowHeight + 44 }]}
@@ -2187,8 +2357,14 @@ function LibraryContent({
         >
           <Animated.FlatList<Subject | Material | LocalDocument>
             data={hideFlatListItems ? [] : records}
+            showsVerticalScrollIndicator={false}
+            overScrollMode="always"
             onScroll={scrollHandler}
             scrollEventThrottle={16}
+            onTouchStart={(e) => handleTouchStart(e.nativeEvent.pageY)}
+            onTouchMove={(e) => handleTouchMove(e.nativeEvent.pageY)}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchEnd}
             onEndReached={loadMoreMaterials}
             onEndReachedThreshold={0.4}
             removeClippedSubviews
@@ -2199,7 +2375,7 @@ function LibraryContent({
             keyExtractor={(item) =>
               'material' in item ? `${item.material._id}:${item.material.contentHash}` : item._id
             }
-            contentContainerStyle={s.list}
+            contentContainerStyle={[s.list, { minHeight: windowHeight + 44 }]}
             style={{ flex: 1 }}
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={<>
@@ -2353,23 +2529,6 @@ function LibraryContent({
                 </View>
               ) : !isDashboard && isBrowseTab && materialsView ? (
                 <View style={s.flowList}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setShowSubjectSyllabus(true)}
-                    style={({ pressed }) => [
-                      s.hitRow,
-                      { backgroundColor: palette.card, borderColor: palette.lineSoft },
-                      pressed && { opacity: 0.86 }
-                    ]}
-                  >
-                    <View style={s.grow}>
-                      <Text style={[s.hitTitle, { color: palette.text }]}>Syllabus — aktu.ac.in</Text>
-                      <Text style={[s.hitMeta, { color: palette.muted }]}>
-                        Open official AKTU syllabus page in WebView
-                      </Text>
-                    </View>
-                    <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
-                  </Pressable>
                   {showMaterialStyleFilter && (
                     <Text style={[s.muted, { color: palette.muted }]}>
                       {notesStyle === 'all' ? 'Showing all available files.' : 'Tap the selected filter again to show all files.'}
@@ -2527,6 +2686,25 @@ function LibraryContent({
         </FadeSlideIn>
       )}
 
+        {(() => {
+          const dockWidth = Math.max(240, Math.min(windowWidth - 32, 520));
+          const dockLeft = (windowWidth - dockWidth) / 2;
+          const slotW = (dockWidth - 16) / 4;
+          return (
+            <View
+              ref={profileTabSpotRef}
+              collapsable={false}
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                bottom: Math.max(insets.bottom, 0) + 14,
+                left: dockLeft + 8 + slotW * 3,
+                width: slotW,
+                height: 60
+              }}
+            />
+          );
+        })()}
         <GlassTabBar tabs={tabs} activeKey={tab} onSelect={handleTabSelect} theme={prefs.theme} />
       </SafeAreaView>
 
@@ -2540,7 +2718,7 @@ function LibraryContent({
               <Text style={[s.title, s.grow, { color: palette.text }]}>Edit profile</Text>
               <Action label="Done" theme={prefs.theme} onPress={() => setEditingProfile(false)} />
             </View>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.profileBody, { paddingBottom: 32 }]}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.profileBody, { paddingBottom: 32 }]}>
             <Text style={[s.muted, { color: palette.muted }]}>Preferences save automatically on this device.</Text>
           <View style={[s.formCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <View style={s.formField}>
@@ -3359,9 +3537,41 @@ const s = StyleSheet.create({
   },
   homeSearchInput: { flex: 1, fontSize: 14.5, fontWeight: '500' },
   clearBtn: { padding: 6 },
-  searchHitsWrap: { gap: 8 },
+  searchHitsWrap: { gap: 10 },
   browseHitsScroll: { maxHeight: 280 },
-  highlightSection: { gap: 10, marginTop: 6 },
+  highlightSection: { gap: 12, marginTop: 10 },
+  devMiniPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 15,
+    paddingLeft: 12,
+    paddingRight: 8,
+    paddingVertical: 9,
+    gap: 8
+  },
+  devMiniTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
+  devMiniDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#EF4444' },
+  devMiniTitle: { fontSize: 13, fontWeight: '700' },
+  devMiniSub: { fontSize: 11.5, fontWeight: '400', marginTop: 1 },
+  devMiniClose: { padding: 6 },
+  filtersHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 2
+  },
+  filterActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 9
+  },
+  filterActionText: { fontSize: 13, fontWeight: '700' },
   hitRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3405,7 +3615,7 @@ const s = StyleSheet.create({
   subjectTitle: { fontSize: 13.5, fontWeight: '700', lineHeight: 18.5 },
   subjectMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 3 },
   subjectMeta: { fontSize: 11.5, fontWeight: '500', flexShrink: 1 },
-  searchBox: { paddingHorizontal: 20, gap: 10, paddingBottom: 4 },
+  searchBox: { paddingHorizontal: 20, gap: 12, paddingBottom: 10 },
   navRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   crumb: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },
   crumbText: { fontSize: 12, fontWeight: '700' },
@@ -3420,8 +3630,8 @@ const s = StyleSheet.create({
   pillTabs: { flexDirection: 'row', gap: 8 },
   pillTab: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
   pillTabText: { fontSize: 13, fontWeight: '700' },
-  list: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 116, gap: 11 },
-  profileBody: { padding: 20, paddingBottom: 116, gap: 15 },
+  list: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 116, gap: 12 },
+  profileBody: { padding: 20, paddingBottom: 116, gap: 16 },
   dashboard: { gap: 15 },
   entries: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   entry: {
@@ -3506,8 +3716,8 @@ const s = StyleSheet.create({
   compactBadgeText: { fontSize: 10, fontWeight: '800' },
   compactToolTitle: { fontSize: 14.5, fontWeight: '600' },
   compactToolSub: { fontSize: 12, fontWeight: '400', marginTop: 1 },
-  relevantList: { gap: 9 },
-  compactList: { gap: 7 },
+  relevantList: { gap: 10 },
+  compactList: { gap: 10 },
   relevantRow: { paddingVertical: 8, paddingHorizontal: 11, borderRadius: 13 },
   relevantTitle: { fontSize: 13, lineHeight: 17.5 },
   relevantMetaText: { fontSize: 11 },
@@ -3585,7 +3795,7 @@ const s = StyleSheet.create({
   segBtnText: { fontSize: 12.5, fontWeight: '700' },
   emptyDashed: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 16, padding: 18 },
   emptyActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  flowList: { gap: 13 },
+  flowList: { gap: 14, paddingBottom: 6 },
   filterGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   formCard: { borderWidth: 1, borderRadius: 24, padding: 20, gap: 15 },

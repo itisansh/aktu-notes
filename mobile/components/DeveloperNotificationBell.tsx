@@ -246,7 +246,7 @@ export default function DeveloperNotificationBell({
             })}
           </View>
 
-          <ScrollView contentContainerStyle={s.list}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.list}>
             {loading && <ActivityIndicator color={palette.accentStrong} />}
             {items.map((item) => (
               <View

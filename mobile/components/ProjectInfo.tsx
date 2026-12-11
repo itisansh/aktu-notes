@@ -365,7 +365,7 @@ export default function ProjectInfo({
       )}
       <Modal visible={page !== null} animationType="slide" onRequestClose={() => setPage(null)}>
         <SafeAreaView style={[s.root, { backgroundColor: palette.panel }]}>
-          <ScrollView contentContainerStyle={s.body}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.body}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Back"
