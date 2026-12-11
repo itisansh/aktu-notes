@@ -16,11 +16,11 @@ test('note display abbreviates known subjects while preserving metadata, file id
  }
 });
 
-test('unknown subject labels, PYQ titles and syllabus titles retain full names',()=>{
+test('unknown subject labels and syllabus titles retain full names while PYQs abbreviate known subjects',()=>{
  const base={title:'Special Topics in Learning — Unit 2',type:'notes',unit:'2',source:'Educator'};
  assert.equal(formatSimpleMaterialTitle(base),'Special Topics in Learning - Unit 2 - Educator');
  assert.equal(formatSimpleMaterialTitle({...base,title:'Constructor — Unit 2'}),'Constructor - Unit 2 - Educator');
- assert.equal(formatSimpleMaterialTitle({title:'BCS501 PYQ 2024-25',type:'pyq',source:'AKTU',examSession:'2024-25'},'Database Management Systems'),'Database Management Systems - PYQ 2024-25 - AKTU');
+ assert.equal(formatSimpleMaterialTitle({title:'BCS501 PYQ 2024-25',type:'pyq',source:'AKTU',examSession:'2024-25'},'Database Management Systems'),'DBMS - PYQ 2024-25 - AKTU');
  assert.equal(formatSimpleMaterialTitle({title:'Compiler Design Syllabus',type:'syllabus',source:'AKTU'},'Compiler Design'),'Compiler Design - Syllabus - AKTU');
 });
 

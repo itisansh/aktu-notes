@@ -56,6 +56,7 @@ import {
   isExplicitOneShotQuery,
   mergeEducatorSources,
   mergeHighlightNotes,
+  parseSectionSearchQuery,
   sectionHasEducator,
   selectBrowseYear,
   selectEducatorSource,
@@ -70,7 +71,8 @@ import type {
 import {
   formatFullMaterialName,
   formatPageCount,
-  formatSimpleMaterialTitle
+  formatSimpleMaterialTitle,
+  formatSubjectShortName
 } from '../services/material-labels';
 import { displaySize, isGuestFreeMaterial, LibraryError, readableMaterial } from '../services/types';
 import type { CataloguePage, LocalDocument, Material, ReadableMaterial, SourceSummary, Subject } from '../services/types';
@@ -197,6 +199,7 @@ function LibraryContent({
   const [savedDocs, setSavedDocs] = useState<LocalDocument[]>([]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [fraction, setFraction] = useState(0);
   const [notice, setNotice] = useState('');
   const [reader, setReader] = useState<{ material: ReadableMaterial; path: string } | null>(null);
@@ -265,6 +268,72 @@ function LibraryContent({
   const readerOwner = owner || guestOwner!;
   const scope = `${browseStep}:${section || 'all'}:${selectedSource || 'all'}:${subject?._id || 'subjects'}:${browseYear || 'none'}:${semester ?? 'all'}:${search}:${notesStyle}:${page}:${browse.branch || 'all-branches'}`;
 
+  const loadMoreMaterials = useCallback(() => {
+    if (!online || !isBrowseTab || isDashboard || !materialsView || loading || loadingMore || page !== 1) return;
+    if (remote.scope !== scope || remote.items.length >= remote.total) return;
+
+    const nextPage = Math.floor(remote.items.length / 20) + 1;
+    const yearArg =
+      !subject && semester === null && browseYear && browseYear !== 'all' ? Number(browseYear) : undefined;
+    const semesterArg = !subject && semester !== null ? semester : undefined;
+    const apiQ = search ? parseSectionSearchQuery(search, section).query || apiSearchQuery(search) : undefined;
+
+    setLoadingMore(true);
+    void loadBrowseCatalogue(
+      {
+        section,
+        page: nextPage,
+        subjectId: subject?._id,
+        q: apiQ,
+        branch: browse.branch,
+        source: selectedSource ?? undefined,
+        year: yearArg,
+        semester: semesterArg,
+        style: !section || section === 'notes' ? notesStyle : 'all'
+      },
+      {
+        materials: (query) => fetchMaterials(query),
+        subjects: (query) => fetchSubjects(query)
+      }
+    )
+      .then((data) => {
+        if (!alive.current) return;
+        setRemote((prev) => {
+          if (prev.scope !== scope) return prev;
+          const seen = new Set(prev.items.map((item) => String(item._id)));
+          const appended = [...prev.items, ...data.items.filter((item) => !seen.has(String(item._id)))];
+          const updated = { scope, items: appended, total: data.total, matchedMaterials: prev.matchedMaterials || [] };
+          cacheResult(scope, { items: updated.items, total: updated.total, matchedMaterials: updated.matchedMaterials });
+          return updated;
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive.current) setLoadingMore(false);
+      });
+  }, [
+    online,
+    isBrowseTab,
+    isDashboard,
+    materialsView,
+    loading,
+    loadingMore,
+    page,
+    remote.scope,
+    remote.items.length,
+    remote.total,
+    scope,
+    subject,
+    semester,
+    browseYear,
+    search,
+    section,
+    browse.branch,
+    selectedSource,
+    notesStyle,
+    cacheResult
+  ]);
+
   useEffect(() => {
     if (externalNotice) {
       setNotice(externalNotice);
@@ -309,10 +378,12 @@ function LibraryContent({
     let active = true;
     setUniversalSearching(true);
     const timer = setTimeout(() => {
-      const apiQ = apiSearchQuery(trimmed);
+      const parsed = parseSectionSearchQuery(trimmed, isDashboard ? null : section);
+      const searchType = parsed.targetSection === 'notes' ? 'notes,handwritten' : parsed.targetSection ?? undefined;
+      const apiQ = parsed.query || undefined;
       Promise.all([
-        fetchSubjects({ q: apiQ, limit: 4 }, controller.signal),
-        fetchMaterials({ q: apiQ, limit: 12 }, controller.signal)
+        fetchSubjects({ q: apiQ, type: searchType, limit: 10 }, controller.signal),
+        fetchMaterials({ q: apiQ, type: searchType, limit: 30 }, controller.signal)
       ])
         .then(([subjRes, matRes]) => {
           if (!active) return;
@@ -320,7 +391,7 @@ function LibraryContent({
           const hits: HomeSearchHit[] = [
             ...subjRes.items.map((item) => ({ kind: 'subject' as const, item })),
             ...filteredMaterials.map((item) => ({ kind: 'material' as const, item }))
-          ].slice(0, 8);
+          ].slice(0, 20);
           setUniversalHits(hits);
         })
         .catch(() => {
@@ -335,7 +406,7 @@ function LibraryContent({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [universalQuery, universalDropdownOpen, isDashboard, isBrowseTab, online]);
+  }, [universalQuery, universalDropdownOpen, isDashboard, isBrowseTab, online, section]);
 
   // Load One Shot & Handwritten notes together for the Browse Notes dashboard (cached per year & refresh)
   useEffect(() => {
@@ -467,7 +538,7 @@ function LibraryContent({
       !subject && semester === null && browseYear && browseYear !== 'all' ? Number(browseYear) : undefined;
     const semesterArg = !subject && semester !== null ? semester : undefined;
 
-    const apiQ = search ? apiSearchQuery(search) : undefined;
+    const apiQ = search ? parseSectionSearchQuery(search, section).query || apiSearchQuery(search) : undefined;
     const sharedFilters = {
       q: apiQ,
       branch: browse.branch,
@@ -978,13 +1049,36 @@ function LibraryContent({
 
   const renderUniversalSearchBar = (context: 'dashboard' | 'browse') => {
     const trimmed = universalQuery.trim();
+    const parsedSearch = parseSectionSearchQuery(trimmed, context === 'dashboard' ? null : section);
     const showHits = universalDropdownOpen && trimmed.length > 0;
     const goGlobalBrowse = () => {
       if (!trimmed) return;
       setUniversalDropdownOpen(false);
       setTab('search');
-      setBrowse(createGlobalSearchBrowseState());
-      setSearch(trimmed);
+      const targetSection = parsedSearch.targetSection;
+      const subjectHits = universalHits.filter((hit): hit is Extract<HomeSearchHit, { kind: 'subject' }> => hit.kind === 'subject');
+      if (targetSection === 'pyq' && subjectHits.length === 1) {
+        setBrowse({
+          section: 'pyq',
+          step: 'materials',
+          selectedSource: null,
+          browseYear: 'all',
+          enteredViaYearList: false,
+          fromDashboardHit: context === 'dashboard',
+          semester: null,
+          subject: subjectHits[0].item
+        });
+        setNotesStyle('all');
+        setSearch('');
+        setPage(1);
+        return;
+      }
+      setBrowse({
+        ...createGlobalSearchBrowseState(),
+        section: targetSection,
+        selectedSource: sectionHasEducator(targetSection) ? selectedSource : null
+      });
+      setSearch(parsedSearch.query || trimmed);
       setPage(1);
       setRevision((v) => v + 1);
     };
@@ -998,17 +1092,20 @@ function LibraryContent({
         </Text>
       </View>
     ) : (
-      universalHits.map((hit) =>
-        hit.kind === 'subject' ? (
+      universalHits.map((hit) => {
+        if (hit.kind === 'subject') {
+          const shortName = formatSubjectShortName(hit.item.name, hit.item.semester);
+          const targetSection = parsedSearch.targetSection;
+          return (
           <Pressable
             key={`subj-${hit.item._id}`}
             accessibilityRole="button"
             onPress={() => {
               setTab('search');
               setBrowse({
-                section: null,
+                section: targetSection,
                 step: 'materials',
-                selectedSource: null,
+                selectedSource: sectionHasEducator(targetSection) ? selectedSource : null,
                 browseYear: prefs.year || null,
                 enteredViaYearList: false,
                 fromDashboardHit: context === 'dashboard',
@@ -1021,7 +1118,9 @@ function LibraryContent({
             style={[s.hitRow, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
           >
             <View style={[s.thumbBadge, { backgroundColor: palette.cardAlt, borderColor: palette.line }]}>
-              <Text style={[s.thumbText, { color: palette.muted }]}>SUBJ</Text>
+              <Text style={[s.thumbText, { color: palette.muted }]}>
+                {targetSection === 'pyq' ? 'PYQ' : 'SUBJ'}
+              </Text>
             </View>
             <View style={s.grow}>
               <Text style={[s.hitTitle, { color: palette.text }]}>{hit.item.name}</Text>
@@ -1029,9 +1128,16 @@ function LibraryContent({
                 {hit.item.code} · Sem {hit.item.semester} · {hit.item.syllabusVersion}
               </Text>
             </View>
+            {shortName && (
+              <View style={[s.shortBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+                <Text style={[s.shortBadgeText, { color: palette.accentStrong }]}>{shortName}</Text>
+              </View>
+            )}
             <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
           </Pressable>
-        ) : (
+          );
+        }
+        return (
           <Pressable
             key={`mat-${hit.item._id}`}
             accessibilityRole="button"
@@ -1067,8 +1173,8 @@ function LibraryContent({
               <LockIcon color={palette.accentStrong} size={16} />
             )}
           </Pressable>
-        )
-      )
+        );
+      })
     );
 
     return (
@@ -1817,6 +1923,8 @@ function LibraryContent({
             data={hideFlatListItems ? [] : records}
             onScroll={scrollHandler}
             scrollEventThrottle={16}
+            onEndReached={loadMoreMaterials}
+            onEndReachedThreshold={0.4}
             removeClippedSubviews
             initialNumToRender={8}
             maxToRenderPerBatch={8}
@@ -2035,6 +2143,18 @@ function LibraryContent({
                   {displaySize(totalSavedBytes)} stored offline · Only inside this app
                 </Text>
               ) : (records.length > 0 || page > 1 || (remote.scope === scope && (remote.matchedMaterials?.length || 0) > 0)) ? (
+                materialsView && page === 1 && remote.items.length >= remote.total ? (
+                  <Text style={[s.privateNote, { color: palette.muted }]}>
+                    Showing all {remote.items.length} {remote.items.length === 1 ? 'file' : 'files'}
+                  </Text>
+                ) : materialsView && page === 1 && loadingMore ? (
+                  <View style={s.status}>
+                    <ActivityIndicator color={palette.accent} />
+                    <Text style={[s.muted, { color: palette.muted }]}>
+                      Loading more ({remote.items.length} of {remote.total})…
+                    </Text>
+                  </View>
+                ) : (
                 <View style={s.pagination}>
                   <Action
                     label="Previous"
@@ -2048,10 +2168,11 @@ function LibraryContent({
                     label="Next"
                     secondary
                     theme={prefs.theme}
-                    disabled={busy || loading || page * 20 >= remote.total}
+                    disabled={busy || loading || remote.items.length >= remote.total}
                     onPress={() => setPage((value) => value + 1)}
                   />
                 </View>
+                )
               ) : null
             }
             renderItem={({ item }) => {
@@ -2421,6 +2542,7 @@ const SubjectCard = React.memo(function SubjectCard({
   palette: ThemePalette;
   onSelect: (value: Subject) => void;
 }) {
+  const shortName = formatSubjectShortName(value.name, value.semester);
   return (
     <Pressable
       accessibilityRole="button"
@@ -2440,6 +2562,11 @@ const SubjectCard = React.memo(function SubjectCard({
               : ''}
           </Text>
         </View>
+        {shortName && (
+          <View style={[s.shortBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+            <Text style={[s.shortBadgeText, { color: palette.accentStrong }]}>{shortName}</Text>
+          </View>
+        )}
         <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
       </View>
     </Pressable>
@@ -2672,6 +2799,8 @@ const s = StyleSheet.create({
   thumbText: { fontSize: 10.5, fontWeight: '800', textAlign: 'center' },
   freePill: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
   freePillText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
+  shortBadge: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  shortBadgeText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.4 },
   searchBox: { paddingHorizontal: 20, gap: 10, paddingBottom: 4 },
   navRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   crumb: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },

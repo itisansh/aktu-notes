@@ -12,6 +12,7 @@ import {
   mergeEducatorSources,
   mergeHighlightNotes,
   mergeUniqueMaterials,
+  parseSectionSearchQuery,
   selectBrowseYear,
   selectEducatorSource,
   stepBackBrowseFlow
@@ -238,4 +239,9 @@ test('style filters and highlight previews unify One Shot and Handwritten notes'
   assert.equal(apiSearchQuery('DBMS one-shot'), 'DBMS one shot');
   assert.deepEqual(filterSearchMaterials(allMaterials, 'one-shot').map((m) => m._id), ['m2', 'm4']);
   assert.deepEqual(filterSearchMaterials(allMaterials, 'handwritten').map((m) => m._id), ['m3', 'm4']);
+
+  assert.deepEqual(parseSectionSearchQuery('DBMS PYQ', null), { query: 'DBMS', targetSection: 'pyq' });
+  assert.deepEqual(parseSectionSearchQuery('DBMS PYQs', 'pyq'), { query: 'DBMS', targetSection: 'pyq' });
+  assert.deepEqual(parseSectionSearchQuery('DBMS', 'pyq'), { query: 'DBMS', targetSection: 'pyq' });
+  assert.deepEqual(parseSectionSearchQuery('DBMS syllabus', null), { query: 'DBMS', targetSection: 'syllabus' });
 });

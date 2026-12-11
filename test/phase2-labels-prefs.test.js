@@ -4,7 +4,8 @@ import {
   formatFullMaterialName,
   formatNoteStyleTag,
   formatPageCount,
-  formatSimpleMaterialTitle
+  formatSimpleMaterialTitle,
+  formatSubjectShortName
 } from '../mobile/services/material-labels.ts';
 import {
   parsePreferencesMap,
@@ -77,8 +78,20 @@ test('formatSimpleMaterialTitle formats subject, unit, educator, and note style 
   };
   assert.equal(
     formatSimpleMaterialTitle(pyq, 'Database Management Systems'),
-    'Database Management Systems - PYQ 2023-24 - AKTU'
+    'DBMS - PYQ 2023-24 - AKTU'
   );
+  assert.equal(
+    formatSimpleMaterialTitle({ title: 'Unit 1 Notes', source: 'Multi Atoms', type: 'notes', unit: '1', semester: 5 }, 'Data Analytics'),
+    'DA - Unit 1 - Multi Atoms'
+  );
+  assert.equal(
+    formatSimpleMaterialTitle({ title: 'Unit 2 Notes', source: 'Core Concepts', type: 'notes', unit: '2', semester: 5 }, 'Object Oriented System Design with C++'),
+    'OOSD - Unit 2 - Core Concepts'
+  );
+  assert.equal(formatSubjectShortName('Data Analytics', 5), 'DA');
+  assert.equal(formatSubjectShortName('Object Oriented System Design with C++', 5), 'OOSD');
+  assert.equal(formatSubjectShortName('Database Management Systems', 5), 'DBMS');
+  assert.equal(formatSubjectShortName('Unknown Subject Name'), null);
 });
 
 test('parsePreferencesMap persists academic profile and constrains semester to selected year', () => {
@@ -240,6 +253,6 @@ test('Phase 3 label edge cases resolve alias+style, unit-first, bracketed tags, 
       type: 'pyq',
       semester: 5
     }),
-    'Database Management Systems - PYQ 2023-24 - AKTU'
+    'DBMS - PYQ 2023-24 - AKTU'
   );
 });

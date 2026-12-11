@@ -111,7 +111,29 @@ test('formatSimpleMaterialTitle resolves canonical names, parenthesized codes, u
       examSession: '2023-24',
       semester: 5
     }),
-    'Database Management Systems - PYQ 2023-24 - AKTU'
+    'DBMS - PYQ 2023-24 - AKTU'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle({
+      title: 'BCS052 Unit 1 Notes',
+      source: 'Multi Atoms',
+      type: 'notes',
+      unit: '1',
+      semester: 5
+    }),
+    'DA - Unit 1 - Multi Atoms'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle({
+      title: 'BCS054 Unit 3 Notes',
+      source: 'Core Concepts',
+      type: 'notes',
+      unit: '3',
+      semester: 5
+    }),
+    'OOSD - Unit 3 - Core Concepts'
   );
 
   assert.equal(resolveCanonicalSubjectName('BCS-063', 6), 'Blockchain Architecture Design');

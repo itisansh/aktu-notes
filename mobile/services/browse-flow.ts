@@ -142,6 +142,29 @@ export function apiSearchQuery(raw: string): string {
 }
 
 /**
+ * Parses a user search string alongside the active section so queries like
+ * "DBMS PYQ" (or searching "DBMS" inside the PYQ section) target PYQs cleanly.
+ */
+export function parseSectionSearchQuery(
+  raw: string,
+  activeSection: MaterialSection | null
+): { query: string; targetSection: MaterialSection | null } {
+  const normalized = apiSearchQuery(raw);
+  const hasPyqKeyword = /\bpyqs?\b/i.test(normalized);
+  const hasSyllabusKeyword = /\bsyllabus\b/i.test(normalized);
+
+  if (activeSection === 'pyq' || (activeSection === null && hasPyqKeyword)) {
+    const stripped = normalized.replace(/\bpyqs?\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    return { query: stripped, targetSection: 'pyq' };
+  }
+  if (activeSection === 'syllabus' || (activeSection === null && hasSyllabusKeyword)) {
+    const stripped = normalized.replace(/\bsyllabus\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    return { query: stripped, targetSection: 'syllabus' };
+  }
+  return { query: normalized, targetSection: activeSection };
+}
+
+/**
  * Refines returned material search hits when the user explicitly queried "one-shot" or "handwritten".
  */
 export function filterSearchMaterials(items: Material[], rawQuery: string): Material[] {

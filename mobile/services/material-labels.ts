@@ -3,14 +3,95 @@ import { findSyllabusSubject, resolveCanonicalSubjectName } from './syllabus-cat
 
 // Explicit display aliases only. Unknown subjects retain their full name.
 const NOTE_SUBJECT_SHORT_NAMES: Record<string, string> = {
-  machinelearningtechniques: 'MLT', machinelearningandtechniques: 'MLT', machinelearning: 'ML',
-  databasemanagementsystem: 'DBMS', databasemanagementsystems: 'DBMS',
-  designandanalysisofalgorithm: 'DAA', designandanalysisofalgorithms: 'DAA',
-  webtechnology: 'WT', softwareengineering: 'SE', compilerdesign: 'CD',
-  computernetwork: 'CN', computernetworks: 'CN',
-  computerorganizationandarchitecture: 'COA', operatingsystem: 'OS', operatingsystems: 'OS',
-  datastructure: 'DS', datastructures: 'DS', artificialintelligence: 'AI'
+  // Sem 1 & 2
+  fundamentalsofelectricalengineering: 'BEE',
+  fundamentalsofelectronicsengineering: 'ECE',
+  fundamentalsofmechanicalengineering: 'FME',
+  introductiontoindianknowledgesystem: 'IKS',
+  environmentsustainability: 'EVS',
+  environmentandsustainability: 'EVS',
+  essentialsofdatastructures: 'EDS',
+  programmingforproblemsolving: 'PPS',
+  // Sem 3 & 4
+  datastructure: 'DS',
+  datastructures: 'DS',
+  datastructurelab: 'DS Lab',
+  datastructureslab: 'DS Lab',
+  computerorganizationandarchitecture: 'COA',
+  computerorganizationandarchitecturelab: 'COA Lab',
+  discretestructurestheoryoflogic: 'DSTL',
+  discretestructuresandtheoryoflogic: 'DSTL',
+  webdesigningworkshop: 'WDW',
+  cybersecurity: 'CS',
+  pythonprogramming: 'Python',
+  universalhumanvalueandprofessionalethics: 'UHV',
+  technicalcommunication: 'TC',
+  operatingsystem: 'OS',
+  operatingsystems: 'OS',
+  operatingsystemlab: 'OS Lab',
+  theoryofautomataandformallanguages: 'TAFL',
+  objectorientedprogrammingwithjava: 'OOPJ',
+  objectorientedprogrammingwithjavalab: 'OOPJ Lab',
+  // Sem 5 & 6
+  databasemanagementsystem: 'DBMS',
+  databasemanagementsystems: 'DBMS',
+  databasemanagementsystemslab: 'DBMS Lab',
+  webtechnology: 'WT',
+  webtechnologylab: 'WT Lab',
+  designandanalysisofalgorithm: 'DAA',
+  designandanalysisofalgorithms: 'DAA',
+  designandanalysisofalgorithmlab: 'DAA Lab',
+  statisticalcomputing: 'SC',
+  dataanalytics: 'DA',
+  computergraphics: 'CG',
+  objectorientedsystemdesignwithc: 'OOSD',
+  objectorientedsystemdesign: 'OOSD',
+  machinelearningtechniques: 'MLT',
+  machinelearningandtechniques: 'MLT',
+  machinelearning: 'ML',
+  applicationofsoftcomputing: 'ASC',
+  imageprocessing: 'IP',
+  datawarehousinganddatamining: 'DWDM',
+  constitutionofindia: 'COI',
+  essenceofindiantraditionalknowledge: 'EITK',
+  softwareengineering: 'SE',
+  softwareengineeringlab: 'SE Lab',
+  compilerdesign: 'CD',
+  compilerdesignlab: 'CD Lab',
+  computernetwork: 'CN',
+  computernetworks: 'CN',
+  computernetworkslab: 'CN Lab',
+  bigdata: 'BD',
+  augmentedvirtualreality: 'ARVR',
+  augmentedandvirtualreality: 'ARVR',
+  blockchainarchitecturedesign: 'BAD',
+  datacompression: 'DC',
+  basicsofdatabasemanagementsystem: 'Basics of DBMS',
+  softwareprojectmanagement: 'SPM',
+  // Sem 7 & 8
+  artificialintelligence: 'AI',
+  artificialintelligencelab: 'AI Lab',
+  internetofthings: 'IoT',
+  cloudcomputing: 'CC',
+  cryptographyandnetworksecurity: 'CNS',
+  cryptographynetworksecurity: 'CNS',
+  designdevelopmentofapplications: 'DDA',
+  designanddevelopmentofapplications: 'DDA'
 };
+
+/**
+ * Returns the concise display abbreviation for a subject name (or null if none is defined).
+ */
+export function formatSubjectShortName(subjectName: string, semester?: number): string | null {
+  const cleaned = String(subjectName || '').trim();
+  if (!cleaned) return null;
+  const canonical = resolveCanonicalSubjectName(cleaned, semester);
+  const key = canonical.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (Object.prototype.hasOwnProperty.call(NOTE_SUBJECT_SHORT_NAMES, key)) {
+    return NOTE_SUBJECT_SHORT_NAMES[key];
+  }
+  return null;
+}
 
 const UNIT_PREFIX_RE = /^(?:unit|u)[\s_-]*\d+$/i;
 const UNIT_FIRST_RE = /^(?:unit|u)[\s_-]*\d+[\s_]*[:\-—–][\s_]*(.+)$/i;
@@ -171,11 +252,10 @@ export function formatSimpleMaterialTitle(
   const fullSubject = explicitSubject
     ? resolveCanonicalSubjectName(explicitSubject, material.semester)
     : extractSubjectName(material);
-  const isNote = material.type === 'notes' || material.type === 'handwritten';
-  const subjectKey = fullSubject.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const subject = isNote && Object.prototype.hasOwnProperty.call(NOTE_SUBJECT_SHORT_NAMES, subjectKey)
-    ? NOTE_SUBJECT_SHORT_NAMES[subjectKey]
-    : fullSubject;
+  const useShortName =
+    material.type === 'notes' || material.type === 'handwritten' || material.type === 'pyq';
+  const shortSubject = useShortName ? formatSubjectShortName(fullSubject, material.semester) : null;
+  const subject = shortSubject || fullSubject;
   const unitLabel = formatUnitLabel(material);
   const educator = String(material.source || '').trim();
   const styleTag = formatNoteStyleTag(material);
