@@ -21,7 +21,7 @@
     "@config-plugins/react-native-blob-util": "13.0.0",
     "@config-plugins/react-native-pdf": "13.0.0",
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",
-    "@expo-google-fonts/manrope": "^0.4.3",
+    "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
     "better-auth": "1.7.29",
     "expo": "~55.0.0",
     "expo-blur": "~55.0.18",

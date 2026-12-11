@@ -3,29 +3,29 @@ import { Text as NativeText, TextInput as NativeInput, StyleSheet } from 'react-
 import type { TextProps, TextInputProps, TextStyle } from 'react-native';
 
 const families: Record<number, string> = {
-  400: 'Manrope_400Regular',
-  500: 'Manrope_500Medium',
-  600: 'Manrope_600SemiBold',
-  700: 'Manrope_700Bold',
-  800: 'Manrope_800ExtraBold'
+  400: 'PlusJakartaSans_400Regular',
+  500: 'PlusJakartaSans_500Medium',
+  600: 'PlusJakartaSans_600SemiBold',
+  700: 'PlusJakartaSans_700Bold',
+  800: 'PlusJakartaSans_800ExtraBold'
 };
 
-type ResolvedFont = { fontFamily: string; fontWeight: 'normal' };
+type ResolvedFont = { fontFamily: string; fontWeight: 'normal'; includeFontPadding: false };
 
 const resolvedByNumber = new Map<number, ResolvedFont>();
 const resolvedByObject = new WeakMap<object, ResolvedFont>();
 
 const prebuiltFonts: Record<number, ResolvedFont> = {
-  400: { fontFamily: families[400], fontWeight: 'normal' },
-  500: { fontFamily: families[500], fontWeight: 'normal' },
-  600: { fontFamily: families[600], fontWeight: 'normal' },
-  700: { fontFamily: families[700], fontWeight: 'normal' },
-  800: { fontFamily: families[800], fontWeight: 'normal' }
+  400: { fontFamily: families[400], fontWeight: 'normal', includeFontPadding: false },
+  500: { fontFamily: families[500], fontWeight: 'normal', includeFontPadding: false },
+  600: { fontFamily: families[600], fontWeight: 'normal', includeFontPadding: false },
+  700: { fontFamily: families[700], fontWeight: 'normal', includeFontPadding: false },
+  800: { fontFamily: families[800], fontWeight: 'normal', includeFontPadding: false }
 };
 
 function resolveFromFlat(value: TextStyle | undefined): ResolvedFont {
   if (value?.fontFamily) {
-    return { fontFamily: value.fontFamily, fontWeight: 'normal' };
+    return { fontFamily: value.fontFamily, fontWeight: 'normal', includeFontPadding: false };
   }
   const weight = value?.fontWeight === 'bold' ? 700 : Number(value?.fontWeight) || 400;
   const bundledWeight = Math.min(800, Math.max(400, Math.round(weight / 100) * 100));

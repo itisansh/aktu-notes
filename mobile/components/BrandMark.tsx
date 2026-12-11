@@ -14,7 +14,7 @@ const PALETTES = {
     bar: '#D97706'
   },
   onDark: {
-    tile: '#14161D',
+    tile: '#151517',
     letter: '#FFFFFF',
     notes: '#F59E0B',
     apage: '#FFFFFF',
@@ -85,7 +85,7 @@ export const BrandMark = React.memo(function BrandMark({
           <SvgText
             x="192"
             y="268"
-            fontFamily="Manrope_800ExtraBold"
+            fontFamily="PlusJakartaSans_800ExtraBold"
             fontSize={90}
             fontWeight="800"
             fill={colors.letter}
@@ -96,7 +96,7 @@ export const BrandMark = React.memo(function BrandMark({
             x="262"
             y="340"
             textAnchor="middle"
-            fontFamily="Manrope_800ExtraBold"
+            fontFamily="PlusJakartaSans_800ExtraBold"
             fontSize={50}
             fontWeight="800"
             letterSpacing={13}

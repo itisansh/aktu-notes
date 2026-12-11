@@ -133,7 +133,7 @@ export default function AnnouncementSection({
       </Pressable>
       <Modal visible={expanded} animationType="slide" onRequestClose={() => setExpanded(false)}>
         <SafeAreaView style={[s.root, { backgroundColor: palette.panel }]}>
-          <View style={s.row}>
+          <View style={s.headerRow}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Back"
@@ -155,8 +155,24 @@ export default function AnnouncementSection({
             </Text>
           </View>
           <Text style={[s.meta, { color: palette.muted }]}>{status}</Text>
-          <View style={[s.row, { flexWrap: 'wrap' }]}>
-            {['All','Exams','Results','General'].map(value => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: category === value }} onPress={() => setCategory(value)} style={[s.filter, { backgroundColor: category === value ? palette.ink : palette.cardAlt }]}><Text style={{ color: category === value ? palette.inkText : palette.text }}>{value}</Text></Pressable>)}
+          <View style={s.filterRow}>
+            {['All','Exams','Results','General'].map(value => (
+              <Pressable
+                key={value}
+                accessibilityRole="button"
+                accessibilityState={{ selected: category === value }}
+                onPress={() => setCategory(value)}
+                style={[
+                  s.filter,
+                  {
+                    backgroundColor: category === value ? palette.ink : palette.card,
+                    borderColor: category === value ? palette.ink : palette.lineSoft
+                  }
+                ]}
+              >
+                <Text style={[s.filterText, { color: category === value ? palette.inkText : palette.muted }]}>{value}</Text>
+              </Pressable>
+            ))}
           </View>
           <Text style={[s.meta, { color: palette.muted }]}>Categories are automatic. Titles and departments are from AKTU.</Text>
           <ScrollView contentContainerStyle={s.list}>{loading && <ActivityIndicator color={palette.accentStrong} />}{list()}</ScrollView>
@@ -168,7 +184,7 @@ export default function AnnouncementSection({
   );
 }
 const s = StyleSheet.create({
-  bell: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  bell: { width: 38, height: 38, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   backIconBtn: { width: 38, height: 38, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   bellLabeled: {
     height: 38,
@@ -190,10 +206,15 @@ const s = StyleSheet.create({
     backgroundColor: '#EF4444',
     borderWidth: 2
   },
-  bellLabelText: { fontSize: 12.5, fontWeight: '800' },
+  bellLabelText: { fontSize: 12.5, fontWeight: '700' },
   officialBadge: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },
   officialBadgeText: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.6 },
-  root: { flex: 1, padding: 18, gap: 12 }, list: { gap: 10 }, row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  root: { flex: 1, padding: 18, gap: 12 }, list: { gap: 10 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   heading: { fontSize: 18, fontWeight: '800', flexShrink: 1 }, meta: { fontSize: 11, lineHeight: 16 },
-  title: { fontSize: 14, lineHeight: 21, fontWeight: '700' }, card: { padding: 12, borderWidth: 1, borderRadius: 16, gap: 5 }, filter: { padding: 10, borderRadius: 12 }
+  title: { fontSize: 14, lineHeight: 21, fontWeight: '700' }, card: { padding: 14, borderWidth: 1, borderRadius: 18, gap: 5 },
+  filter: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  filterText: { fontSize: 12.5, fontWeight: '700' }
 });

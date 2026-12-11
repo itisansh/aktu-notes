@@ -1595,7 +1595,7 @@ function LibraryContent({
   const topHeader = (<>
       <View style={[s.header, isDashboard && s.headerStacked]}>
         <View style={isDashboard ? s.headerBrandFull : s.headerBrandInline}>
-          <BrandMark size={44} theme={prefs.theme} />
+          <BrandMark size={isDashboard ? 42 : 38} theme={prefs.theme} />
           <View style={s.grow}>
             <Text style={[s.title, { color: palette.text }]} numberOfLines={1}>
               {tab === 'home'
@@ -1618,13 +1618,22 @@ function LibraryContent({
             showOfficialLabel={isDashboard}
             onLatestItem={setLatestNotice}
           />
-          <Action
-            label="About"
-            secondary
-            theme={prefs.theme}
-            onPress={() => openInfo('about')}
+          <Pressable
+            accessibilityRole="button"
             disabled={busy}
-          />
+            onPress={() => openInfo('about')}
+            style={({ pressed }) => [
+              s.headerUtilityBtn,
+              {
+                backgroundColor: palette.card,
+                borderColor: palette.lineSoft,
+                opacity: busy ? 0.45 : 1
+              },
+              pressed && !busy && { opacity: 0.78 }
+            ]}
+          >
+            <Text style={[s.headerUtilityBtnText, { color: palette.text }]}>About</Text>
+          </Pressable>
           {isDashboard && (
             <ThemeModeSwitch
               theme={prefs.theme}
@@ -3211,6 +3220,15 @@ const s = StyleSheet.create({
   headerBrandFull: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   headerUtilityInline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerUtilityRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  headerUtilityBtn: {
+    height: 38,
+    borderRadius: 11,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  headerUtilityBtnText: { fontSize: 12.5, fontWeight: '700' },
   grow: { flex: 1, minWidth: 0 },
   title: { fontSize: 26, fontWeight: '800', letterSpacing: -0.4 },
   offlineBannerRow: {
@@ -3457,8 +3475,8 @@ const s = StyleSheet.create({
     alignItems: 'center'
   },
   groupCard: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
-  themeSwitch: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 },
-  themeSwitchBtn: { borderRadius: 9, paddingHorizontal: 11, paddingVertical: 6 },
+  themeSwitch: { flexDirection: 'row', alignItems: 'center', height: 38, borderWidth: 1, borderRadius: 11, padding: 3, gap: 3 },
+  themeSwitchBtn: { borderRadius: 8, paddingHorizontal: 10, height: 30, alignItems: 'center', justifyContent: 'center' },
   themeSwitchText: { fontSize: 12, fontWeight: '700' },
   profileSheetCard: { borderWidth: 1, borderRadius: 22, padding: 18, gap: 14 },
   profileSheetList: { borderWidth: 1, borderRadius: 18, overflow: 'hidden' },

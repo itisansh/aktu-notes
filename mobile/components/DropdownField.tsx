@@ -94,7 +94,7 @@ export default function DropdownField({
                     style={({ pressed }) => [
                       s.optionRow,
                       { borderBottomColor: palette.lineSoft },
-                      active && { backgroundColor: palette.bannerBg },
+                      active && { backgroundColor: palette.mode === 'dark' ? palette.cardAlt : palette.bannerBg },
                       pressed && { opacity: 0.78 }
                     ]}
                   >
@@ -102,7 +102,7 @@ export default function DropdownField({
                       <Text
                         style={[
                           s.optionLabel,
-                          { color: active ? palette.accentStrong : palette.text }
+                          { color: active ? (palette.mode === 'dark' ? palette.text : palette.accentStrong) : palette.text }
                         ]}
                       >
                         {opt.label}
@@ -111,7 +111,7 @@ export default function DropdownField({
                         <Text style={[s.optionSub, { color: palette.muted }]}>{opt.subtitle}</Text>
                       )}
                     </View>
-                    {active && <Text style={[s.check, { color: palette.accentStrong }]}>✓</Text>}
+                    {active && <Text style={[s.check, { color: palette.mode === 'dark' ? palette.text : palette.accentStrong }]}>✓</Text>}
                   </Pressable>
                 );
               })}
