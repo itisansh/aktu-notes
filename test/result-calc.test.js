@@ -26,9 +26,9 @@ function assertNoPercentageField(value, path = 'root') {
 
 test('roll number validation accepts 13 digits and rejects invalid formats', () => {
   assert.equal(parseRollNo('123'), null);
-  assert.equal(parseRollNo('2400540100043'), '2400540100043');
-  assert.equal(parseRollNo('2400540100043A'), null);
-  assert.equal(maskRollNo('2400540100043'), '2400******43');
+  assert.equal(parseRollNo('9900000100001'), '9900000100001');
+  assert.equal(parseRollNo('9900000100001A'), null);
+  assert.equal(maskRollNo('9900000100001'), '9900******01');
 
 });
 
@@ -108,10 +108,10 @@ test('requiredSgpaForTarget handles achievable, already-reached, impossible, and
 test('normalizeResultPayload preserves null marks, computes missing SGPA, and omits any percentage', () => {
   const normalized = normalizeResultPayload(
     {
-      rollNo: '2400540100043',
-      name: 'ANSH TEST',
+      rollNo: '9900000100001',
+      name: 'SAMPLE STUDENT',
       percentage: 78.5,
-      institute: { code: '054', name: 'BBDNITM' },
+      institute: { code: '999', name: 'SAMPLE INSTITUTE' },
       course: { code: '04', name: 'B.TECH', branchCode: '10', branchName: 'CSE' },
       years: [
         {
@@ -128,7 +128,7 @@ test('normalizeResultPayload preserves null marks, computes missing SGPA, and om
       ],
       overall: { percentage: 78.5 }
     },
-    '2400540100043'
+    '9900000100001'
   );
 
   assert.ok(normalized);

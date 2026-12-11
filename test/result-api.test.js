@@ -46,14 +46,14 @@ test('GET /api/result/health and POST /api/result/no-dob handle unconfigured pro
   const bad2 = await fetch(`${srv.origin}/api/result/no-dob`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rollNo: '2400540100043A' })
+    body: JSON.stringify({ rollNo: '9900000100001A' })
   });
   assert.equal(bad2.status, 400);
 
   const downRes = await fetch(`${srv.origin}/api/result/no-dob`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rollNo: '2400540100043' })
+    body: JSON.stringify({ rollNo: '9900000100001' })
   });
   assert.equal(downRes.status, 502);
   const downBody = await downRes.json();
@@ -71,11 +71,11 @@ test('POST /api/result/no-dob normalizes provider response, caches for 10 min, a
       providerCalls += 1;
       return new Response(
         JSON.stringify({
-          rollNo: '2400540100043',
+          rollNo: '9900000100001',
           name: 'PRIYA SHARMA',
-          dob: '14/08/2005',
+          dob: '01/01/2000',
           percentage: 82.4,
-          institute: { code: '054', name: 'BBDNITM LUCKNOW' },
+          institute: { code: '999', name: 'SAMPLE INSTITUTE' },
           course: { code: '04', name: 'B.TECH', branchCode: '10', branchName: 'CSE' },
           years: [
             {
@@ -106,13 +106,13 @@ test('POST /api/result/no-dob normalizes provider response, caches for 10 min, a
   const first = await fetch(`${srv.origin}/api/result/no-dob`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rollNo: '2400540100043' })
+    body: JSON.stringify({ rollNo: '9900000100001' })
   });
   assert.equal(first.status, 200);
   const firstJson = await first.json();
-  assert.equal(firstJson.rollNo, '2400540100043');
+  assert.equal(firstJson.rollNo, '9900000100001');
   assert.equal(firstJson.name, 'PRIYA SHARMA');
-  assert.equal(firstJson.dob, '14/08/2005');
+  assert.equal(firstJson.dob, '01/01/2000');
   assert.equal(firstJson.overall.cgpa, 9);
   assert.equal(firstJson.percentage, undefined);
   assert.equal(providerCalls, 1);
@@ -120,15 +120,15 @@ test('POST /api/result/no-dob normalizes provider response, caches for 10 min, a
   const second = await fetch(`${srv.origin}/api/result/no-dob`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rollNo: '2400540100043' })
+    body: JSON.stringify({ rollNo: '9900000100001' })
   });
   assert.equal(second.status, 200);
   assert.equal(providerCalls, 1);
 
   assert.equal(logs.length, 1);
-  assert.match(logs[0], /2400\*\*\*\*\*\*43/);
-  assert.equal(logs[0].includes('2400540100043'), false);
-  assert.equal(logs[0].includes('14/08/2005'), false);
+  assert.match(logs[0], /9900\*\*\*\*\*\*01/);
+  assert.equal(logs[0].includes('9900000100001'), false);
+  assert.equal(logs[0].includes('01/01/2000'), false);
   assert.equal(logs[0].includes('PRIYA SHARMA'), false);
 });
 
@@ -152,7 +152,7 @@ test('POST /api/result/no-dob handles NO_RESULT (404) and provider 5xx/timeout (
   const notFoundRes = await fetch(`${srv.origin}/api/result/no-dob`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rollNo: '2400540100044' })
+    body: JSON.stringify({ rollNo: '9900000100002' })
   });
   assert.equal(notFoundRes.status, 404);
   assert.equal((await notFoundRes.json()).error, 'NO_RESULT');
@@ -161,7 +161,7 @@ test('POST /api/result/no-dob handles NO_RESULT (404) and provider 5xx/timeout (
   const downRes = await fetch(`${srv.origin}/api/result/no-dob`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rollNo: '2400540100044' })
+    body: JSON.stringify({ rollNo: '9900000100002' })
   });
   assert.equal(downRes.status, 502);
   assert.equal((await downRes.json()).error, 'PROVIDER_DOWN');
@@ -177,7 +177,7 @@ test('Rate limiter enforces 10/min per IP (11th returns 429), 5s distinct-roll c
     fetchImpl: async () =>
       new Response(
         JSON.stringify({
-          rollNo: '2400540100043',
+          rollNo: '9900000100001',
           name: 'STUDENT',
           years: []
         }),
@@ -190,7 +190,7 @@ test('Rate limiter enforces 10/min per IP (11th returns 429), 5s distinct-roll c
     const res = await fetch(`${srv.origin}/api/result/no-dob`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ rollNo: '2400540100043' })
+      body: JSON.stringify({ rollNo: '9900000100001' })
     });
     assert.equal(res.status, 200, `Request ${i} should succeed`);
   }
@@ -198,7 +198,7 @@ test('Rate limiter enforces 10/min per IP (11th returns 429), 5s distinct-roll c
   const eleventh = await fetch(`${srv.origin}/api/result/no-dob`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rollNo: '2400540100043' })
+    body: JSON.stringify({ rollNo: '9900000100001' })
   });
   assert.equal(eleventh.status, 429);
   const body = await eleventh.json();
@@ -208,18 +208,18 @@ test('Rate limiter enforces 10/min per IP (11th returns 429), 5s distinct-roll c
   let fakeNow = 1_000_000;
   const guard = createResultGuard({ now: () => fakeNow });
 
-  assert.equal(guard.checkLookupLimit('1.2.3.4', '2400540100001', { isCached: false }).allowed, true);
-  const cooldownBlocked = guard.checkLookupLimit('1.2.3.4', '2400540100002', { isCached: false });
+  assert.equal(guard.checkLookupLimit('1.2.3.4', '9900000100001', { isCached: false }).allowed, true);
+  const cooldownBlocked = guard.checkLookupLimit('1.2.3.4', '9900000100002', { isCached: false });
   assert.equal(cooldownBlocked.allowed, false);
   assert.equal(cooldownBlocked.retryAfterSeconds, 5);
 
   for (let i = 2; i <= 20; i += 1) {
     fakeNow += 61_000;
-    const roll = `24005401000${String(i).padStart(2, '0')}`;
+    const roll = `99000001000${String(i).padStart(2, '0')}`;
     assert.equal(guard.checkLookupLimit('1.2.3.4', roll, { isCached: false }).allowed, true);
   }
   fakeNow += 61_000;
-  const dailyBlocked = guard.checkLookupLimit('1.2.3.4', '2400540100099', { isCached: false });
+  const dailyBlocked = guard.checkLookupLimit('1.2.3.4', '9900000100099', { isCached: false });
   assert.equal(dailyBlocked.allowed, false);
   assert.ok(dailyBlocked.retryAfterSeconds >= 1);
 });
@@ -235,7 +235,7 @@ test('GET provider mode appends rollNo cleanly even with query params and URL fr
     fetchImpl: async (url) => {
       seenUrls.push(String(url));
       return new Response(
-        JSON.stringify({ rollNo: '2400540100043', name: 'STUDENT', years: [] }),
+        JSON.stringify({ rollNo: '9900000100001', name: 'STUDENT', years: [] }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -245,11 +245,11 @@ test('GET provider mode appends rollNo cleanly even with query params and URL fr
   const res = await fetch(`${srv.origin}/api/result/no-dob`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rollNo: '2400540100043' })
+    body: JSON.stringify({ rollNo: '9900000100001' })
   });
   assert.equal(res.status, 200);
   assert.equal(seenUrls.length, 1);
   const parsed = new URL(seenUrls[0]);
   assert.equal(parsed.searchParams.get('mode'), 'fast');
-  assert.equal(parsed.searchParams.get('rollNo'), '2400540100043');
+  assert.equal(parsed.searchParams.get('rollNo'), '9900000100001');
 });

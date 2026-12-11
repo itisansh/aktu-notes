@@ -38,8 +38,8 @@ test('GET /api/result/no-dob/pdf returns directUrl without writing server files 
     fetchImpl: async () =>
       new Response(
         JSON.stringify({
-          rollNo: '2400540100043',
-          name: 'ANSH STUDENT',
+          rollNo: '9900000100001',
+          name: 'SAMPLE STUDENT',
           directUrl: 'https://oneview.aktu.ac.in/WebPages/AKTU/OVEngine.aspx?enc=abc123',
           years: []
         }),
@@ -54,7 +54,7 @@ test('GET /api/result/no-dob/pdf returns directUrl without writing server files 
   const badRes = await fetch(`${srv.origin}/api/result/no-dob/pdf?rollNo=123`);
   assert.equal(badRes.status, 400);
 
-  const res = await fetch(`${srv.origin}/api/result/no-dob/pdf?rollNo=2400540100043`);
+  const res = await fetch(`${srv.origin}/api/result/no-dob/pdf?rollNo=9900000100001`);
   assert.equal(res.status, 200);
   const json = await res.json();
   assert.deepEqual(json, {
@@ -80,13 +80,13 @@ test('GET /api/result/no-dob/pdf writes temp PDF only, skips MongoDB and UPLOAD_
     fetchImpl: async () =>
       new Response(
         JSON.stringify({
-          rollNo: '2400540100043',
-          enrollmentNo: '2400540100043-01',
-          name: 'ADITYA STUDENT',
+          rollNo: '9900000100001',
+          enrollmentNo: '9900000100001-01',
+          name: 'SAMPLE STUDENT',
           hindiName: 'आदित्य',
-          fatherName: 'RAJESH KUMAR',
+          fatherName: 'PARENT NAME',
           gender: 'M',
-          institute: { code: '054', name: 'BBDNITM LUCKNOW' },
+          institute: { code: '999', name: 'SAMPLE INSTITUTE' },
           course: { code: '04', name: 'B.TECH', branchCode: '10', branchName: 'COMPUTER SCIENCE AND ENGINEERING' },
           years: [
             {
@@ -114,11 +114,11 @@ test('GET /api/result/no-dob/pdf writes temp PDF only, skips MongoDB and UPLOAD_
     await rm(uploadRoot, { recursive: true, force: true });
   });
 
-  const res = await fetch(`${srv.origin}/api/result/no-dob/pdf?rollNo=2400540100043`);
+  const res = await fetch(`${srv.origin}/api/result/no-dob/pdf?rollNo=9900000100001`);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('content-type'), 'application/pdf');
   assert.equal(res.headers.get('cache-control'), 'no-store');
-  assert.match(res.headers.get('content-disposition') || '', /AKTU-Result-2400540100043\.pdf/);
+  assert.match(res.headers.get('content-disposition') || '', /AKTU-Result-9900000100001\.pdf/);
   assert.ok(res.headers.get('x-temp-file-expires-at'));
 
   const bytes = Buffer.from(await res.arrayBuffer());
@@ -131,7 +131,7 @@ test('GET /api/result/no-dob/pdf writes temp PDF only, skips MongoDB and UPLOAD_
 
   const tmpFiles = await readdir(tempRoot);
   assert.equal(tmpFiles.length, 1);
-  assert.match(tmpFiles[0], /^AKTU-Result-2400540100043-[a-f0-9]+\.pdf$/);
+  assert.match(tmpFiles[0], /^AKTU-Result-9900000100001-[a-f0-9]+\.pdf$/);
 
   // Sweep before TTL leaves file intact
   const sweepLogs = [];
@@ -158,8 +158,8 @@ test('enforceTempPdfCapacity evicts oldest PDFs and PDF rate limit blocks 6th ro
   const capDir = await mkdtemp(join(tmpdir(), 'aktu-pdf-cap-'));
   t.after(async () => rm(capDir, { recursive: true, force: true }));
 
-  const f1 = join(capDir, 'AKTU-Result-2400540100001-a.pdf');
-  const f2 = join(capDir, 'AKTU-Result-2400540100002-b.pdf');
+  const f1 = join(capDir, 'AKTU-Result-9900000100001-a.pdf');
+  const f2 = join(capDir, 'AKTU-Result-9900000100002-b.pdf');
   await writeFile(f1, Buffer.alloc(1024, 1));
   await writeFile(f2, Buffer.alloc(1024, 2));
   await utimes(f1, new Date(1000), new Date(1000));
@@ -172,7 +172,7 @@ test('enforceTempPdfCapacity evicts oldest PDFs and PDF rate limit blocks 6th ro
     incomingBytes: 1000
   });
   assert.equal(capResult.evicted, 1);
-  assert.deepEqual(await readdir(capDir), ['AKTU-Result-2400540100002-b.pdf']);
+  assert.deepEqual(await readdir(capDir), ['AKTU-Result-9900000100002-b.pdf']);
 
   const tempRoot = await mkdtemp(join(tmpdir(), 'aktu-pdf-rl-'));
   let fakeNow = 20_000_000;
@@ -184,7 +184,7 @@ test('enforceTempPdfCapacity evicts oldest PDFs and PDF rate limit blocks 6th ro
     fetchImpl: async () =>
       new Response(
         JSON.stringify({
-          rollNo: '2400540100043',
+          rollNo: '9900000100001',
           name: 'STUDENT',
           directUrl: 'https://oneview.aktu.ac.in/WebPages/AKTU/OVEngine.aspx?enc=ok',
           years: []
@@ -199,12 +199,12 @@ test('enforceTempPdfCapacity evicts oldest PDFs and PDF rate limit blocks 6th ro
 
   for (let i = 1; i <= 5; i += 1) {
     fakeNow += 15_000;
-    const res = await fetch(`${srv.origin}/api/result/no-dob/pdf?rollNo=2400540100043`);
+    const res = await fetch(`${srv.origin}/api/result/no-dob/pdf?rollNo=9900000100001`);
     assert.equal(res.status, 200, `PDF attempt ${i} should succeed`);
   }
 
   fakeNow += 15_000;
-  const sixth = await fetch(`${srv.origin}/api/result/no-dob/pdf?rollNo=2400540100043`);
+  const sixth = await fetch(`${srv.origin}/api/result/no-dob/pdf?rollNo=9900000100001`);
   assert.equal(sixth.status, 429);
   const body = await sixth.json();
   assert.equal(body.error, 'RATE_LIMITED');
@@ -213,13 +213,13 @@ test('enforceTempPdfCapacity evicts oldest PDFs and PDF rate limit blocks 6th ro
 
 test('buildResultPdfBytes handles long sessions, DOB label, and long division strings cleanly', async () => {
   const bytes = await buildResultPdfBytes({
-    rollNo: '2400540100043',
-    enrollmentNo: '2400540100043-ENRL',
+    rollNo: '9900000100001',
+    enrollmentNo: '9900000100001-ENRL',
     name: 'LONG STUDENT NAME FOR LAYOUT CHECK',
     fatherName: 'FATHER NAME',
     gender: 'F',
-    dob: '14/08/2005',
-    institute: { code: '054', name: 'VERY LONG INSTITUTE NAME OF ENGINEERING AND TECHNOLOGY' },
+    dob: '01/01/2000',
+    institute: { code: '999', name: 'VERY LONG INSTITUTE NAME OF ENGINEERING AND TECHNOLOGY' },
     course: { name: 'B.TECH', branchName: 'COMPUTER SCIENCE AND ENGINEERING' },
     overall: { cgpa: 8.75, totalCreditsEarned: 88, totalCarryOvers: 0, division: 'FIRST DIVISION WITH HONOURS' },
     years: [
