@@ -3,7 +3,7 @@ export const COLLAPSE_WIDTH_RATIO = 0.72;
 export const EXPANDED_HEIGHT = 72;
 export const COLLAPSED_HEIGHT = 56;
 
-export function lerp(a: number, b: number, t: number): number {
+function lerp(a: number, b: number, t: number): number {
   'worklet';
   return a + (b - a) * t;
 }
@@ -17,7 +17,7 @@ export function computeShellWidth(
   return lerp(fullBarWidth, fullBarWidth * ratio, collapseProgress);
 }
 
-export function computeFallbackTabCenter(
+function computeFallbackTabCenter(
   pos: number,
   tabCount: number,
   shellWidth: number,
@@ -30,7 +30,7 @@ export function computeFallbackTabCenter(
   return horizontalPadding + (pos + 0.5) * slotW;
 }
 
-export function interpolateTabCenter(
+function interpolateTabCenter(
   centers: readonly number[],
   pos: number,
   tabCount: number,

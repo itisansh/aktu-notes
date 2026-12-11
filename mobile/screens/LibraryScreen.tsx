@@ -62,7 +62,7 @@ import ResourceWebViewScreen from './ResourceWebViewScreen';
 import ResultsScreen from './ResultsScreen';
 import CalculatorScreen from './CalculatorScreen';
 import { ApiError, fetchMaterials, fetchSources, fetchSubjects } from '../services/api';
-import { loadBrowseCatalogue } from '../services/browse-catalogue';
+import { BROWSE_PAGE_SIZE, loadBrowseCatalogue } from '../services/browse-catalogue';
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
 import { beginGuestLibrarySession } from '../services/guest-session-storage';
@@ -390,7 +390,7 @@ function LibraryContent({
     if (!online || !isBrowseTab || isDashboard || !materialsView || loading || loadingMore || page !== 1) return;
     if (remote.scope !== scope || remote.items.length >= remote.total) return;
 
-    const nextPage = Math.floor(remote.items.length / 20) + 1;
+    const nextPage = Math.floor(remote.items.length / BROWSE_PAGE_SIZE) + 1;
     setLoadingMore(true);
     void loadBrowseCatalogue(
       buildBrowseParams(nextPage, true),
@@ -956,7 +956,7 @@ function LibraryContent({
   const libraryRecords = libTab === 'saved' ? savedDocs : local;
   const isFlowSelectionView = isBrowseTab && (browseStep === 'sources' || browseStep === 'years');
   const hideFlatListItems = isDashboard || isFlowSelectionView;
-  const rawRecords: (Subject | Material | LocalDocument)[] =
+  const records: (Subject | Material | LocalDocument)[] =
     tab === 'downloads'
       ? libraryRecords
       : browseStep === 'subjects' || browseStep === 'materials'
@@ -965,7 +965,6 @@ function LibraryContent({
           : []
         : [];
   const showMaterialStyleFilter = materialsView && (!section || section === 'notes');
-  const records = rawRecords;
   const highlightCounts = useMemo(
     () => ({
       oneShot: filterNotesByStyle(highlightNotes, 'one-shot').length,
@@ -1502,11 +1501,22 @@ function LibraryContent({
       {renderUniversalSearchBar('dashboard')}
 
       {devNoticeState.latest && devNoticeState.unreadCount > 0 && !devPillDismissed && (
-        <View style={[s.devMiniPill, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+        <View
+          style={[
+            s.devMiniPill,
+            {
+              backgroundColor: palette.card,
+              borderColor: palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : palette.lineSoft
+            }
+          ]}
+        >
           <Pressable
             accessibilityRole="button"
             onPress={() => openDevNoticesRef.current?.()}
-            style={({ pressed }) => [s.devMiniTap, pressed && { opacity: 0.78 }]}
+            style={({ pressed }) => [
+              s.devMiniTap,
+              pressed && { opacity: 0.84, transform: [{ scale: 0.985 }] }
+            ]}
           >
             <View style={s.devMiniDot} />
             <View style={s.grow}>
@@ -1523,9 +1533,13 @@ function LibraryContent({
             accessibilityLabel="Dismiss developer notice"
             hitSlop={8}
             onPress={() => setDevPillDismissed(true)}
-            style={s.devMiniClose}
+            style={({ pressed }) => [
+              s.devMiniClose,
+              { backgroundColor: palette.cardAlt },
+              pressed && { opacity: 0.72, transform: [{ scale: 0.9 }] }
+            ]}
           >
-            <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 13 }}>×</Text>
+            <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 12 }}>×</Text>
           </Pressable>
         </View>
       )}
@@ -3574,17 +3588,28 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 15,
-    paddingLeft: 12,
+    borderRadius: 24,
+    paddingLeft: 13,
     paddingRight: 8,
     paddingVertical: 9,
-    gap: 8
+    gap: 8,
+    shadowColor: '#0F1115',
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3
   },
   devMiniTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
   devMiniDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#EF4444' },
   devMiniTitle: { fontSize: 13, fontWeight: '700' },
   devMiniSub: { fontSize: 11.5, fontWeight: '400', marginTop: 1 },
-  devMiniClose: { padding: 6 },
+  devMiniClose: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   filtersHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',

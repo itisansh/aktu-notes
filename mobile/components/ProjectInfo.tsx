@@ -223,9 +223,12 @@ export default function ProjectInfo({
   const [page, setPage] = useState<Page | null>(null);
   const [visible, setVisible] = useState(false);
   const checkedLaunch = useRef(false);
+  const mountedRef = useRef(true);
   const reducedMotion = useRef(false);
-  const position = useRef(new Animated.ValueXY({ x: 0, y: -64 })).current;
+  const toastTokenRef = useRef(0);
+  const position = useRef(new Animated.ValueXY({ x: 0, y: -84 })).current;
   const opacity = useRef(new Animated.Value(0)).current;
+  const scale = useRef(new Animated.Value(0.84)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const launchDelay = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const onShownRef = useRef(onShown);
@@ -235,15 +238,26 @@ export default function ProjectInfo({
   const insets = useSafeAreaInsets();
   const palette = getTheme(theme);
 
-  const dismiss = useCallback(() => {
+  const clearTimers = useCallback(() => {
     clearTimeout(timer.current);
     clearTimeout(launchDelay.current);
-    const duration = reducedMotion.current ? 0 : 200;
+  }, []);
+
+  const dismiss = useCallback((exitTarget: { x: number; y: number } = { x: 0, y: -84 }) => {
+    const token = ++toastTokenRef.current;
+    clearTimers();
+    const duration = reducedMotion.current ? 0 : 210;
     Animated.parallel([
       Animated.timing(position, {
-        toValue: { x: 0, y: -64 },
+        toValue: exitTarget,
         duration,
         easing: Easing.in(Easing.cubic),
+        useNativeDriver: true
+      }),
+      Animated.timing(scale, {
+        toValue: 0.88,
+        duration,
+        easing: Easing.in(Easing.quad),
         useNativeDriver: true
       }),
       Animated.timing(opacity, {
@@ -251,44 +265,90 @@ export default function ProjectInfo({
         duration,
         useNativeDriver: true
       })
-    ]).start(() => setVisible(false));
-  }, [opacity, position]);
+    ]).start(() => {
+      if (mountedRef.current && toastTokenRef.current === token) {
+        setVisible(false);
+      }
+    });
+  }, [clearTimers, opacity, position, scale]);
+
+  const scheduleAutoDismiss = useCallback((delayMs = 4800) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => dismiss(), delayMs);
+  }, [dismiss]);
+
+  const springBubbleHome = useCallback(() => {
+    Animated.parallel([
+      Animated.spring(position, {
+        toValue: { x: 0, y: 0 },
+        bounciness: 11,
+        speed: 13,
+        useNativeDriver: true
+      }),
+      Animated.spring(scale, {
+        toValue: 1,
+        bounciness: 12,
+        speed: 14,
+        useNativeDriver: true
+      })
+    ]).start();
+  }, [position, scale]);
 
   const show = useCallback(() => {
+    const token = ++toastTokenRef.current;
     clearTimeout(timer.current);
-    position.setValue({ x: 0, y: -64 });
+    position.setValue({ x: 0, y: -84 });
+    scale.setValue(0.84);
     opacity.setValue(0);
     setVisible(true);
     void AccessibilityInfo.isReduceMotionEnabled()
       .then((reduced) => {
+        if (!mountedRef.current || toastTokenRef.current !== token) return;
         reducedMotion.current = reduced;
+        if (reduced) {
+          position.setValue({ x: 0, y: 0 });
+          scale.setValue(1);
+          opacity.setValue(1);
+          return;
+        }
         Animated.parallel([
-          Animated.timing(position, {
+          Animated.spring(position, {
             toValue: { x: 0, y: 0 },
-            duration: reduced ? 0 : 320,
-            easing: Easing.out(Easing.cubic),
+            bounciness: 12,
+            speed: 12,
+            useNativeDriver: true
+          }),
+          Animated.spring(scale, {
+            toValue: 1,
+            bounciness: 14,
+            speed: 13,
             useNativeDriver: true
           }),
           Animated.timing(opacity, {
             toValue: 1,
-            duration: reduced ? 0 : 260,
+            duration: 180,
+            easing: Easing.out(Easing.quad),
             useNativeDriver: true
           })
         ]).start();
       })
       .catch(() => {
+        if (!mountedRef.current || toastTokenRef.current !== token) return;
         opacity.setValue(1);
+        scale.setValue(1);
         position.setValue({ x: 0, y: 0 });
       });
-    timer.current = setTimeout(dismiss, 4500);
-  }, [dismiss, opacity, position]);
+    scheduleAutoDismiss(4800);
+  }, [opacity, position, scale, scheduleAutoDismiss]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
-      clearTimeout(timer.current);
-      clearTimeout(launchDelay.current);
+      mountedRef.current = false;
+      toastTokenRef.current += 1;
+      clearTimers();
     };
-  }, []);
+  }, [clearTimers]);
 
   useEffect(() => {
     if (!ready || checkedLaunch.current) return;
@@ -304,13 +364,38 @@ export default function ProjectInfo({
 
   const swipe = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 || g.dy < -10,
-      onPanResponderMove: (_, g) => position.setValue({ x: g.dx, y: Math.min(0, g.dy) }),
-      onPanResponderRelease: (_, g) => {
-        if (Math.abs(g.dx) > 55 || g.dy < -28 || Math.abs(g.vx) > 0.5 || g.vy < -0.5) dismiss();
-        else Animated.spring(position, { toValue: { x: 0, y: 0 }, useNativeDriver: true }).start();
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8 || Math.abs(g.dy) > 8,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        clearTimeout(timer.current);
+        Animated.spring(scale, {
+          toValue: 0.965,
+          bounciness: 8,
+          speed: 24,
+          useNativeDriver: true
+        }).start();
       },
-      onPanResponderTerminate: () => position.setValue({ x: 0, y: 0 })
+      onPanResponderMove: (_, g) => {
+        const dampedY = g.dy > 0 ? Math.min(18, g.dy * 0.28) : g.dy;
+        position.setValue({ x: g.dx, y: dampedY });
+      },
+      onPanResponderRelease: (_, g) => {
+        if (Math.abs(g.dx) > 55 || Math.abs(g.vx) > 0.5) {
+          const dir = Math.sign(g.dx || g.vx || 1);
+          dismiss({ x: dir * 220, y: -10 });
+          return;
+        }
+        if (g.dy < -26 || g.vy < -0.5) {
+          dismiss({ x: g.dx * 0.4, y: -84 });
+          return;
+        }
+        springBubbleHome();
+        scheduleAutoDismiss(3600);
+      },
+      onPanResponderTerminate: () => {
+        springBubbleHome();
+        scheduleAutoDismiss(3600);
+      }
     })
   ).current;
 
@@ -330,16 +415,35 @@ export default function ProjectInfo({
             {
               top: insets.top + 8,
               opacity,
-              transform: position.getTranslateTransform(),
+              transform: [...position.getTranslateTransform(), { scale }],
               backgroundColor: palette.card,
-              borderColor: palette.line
+              borderColor: palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.14)' : palette.line,
+              shadowOpacity: palette.mode === 'dark' ? 0.36 : 0.14
             }
           ]}
         >
           <Pressable
             accessibilityRole="button"
             accessibilityHint="Opens About us. Swipe left, right, or up to dismiss."
-            style={s.toastContent}
+            style={({ pressed }) => [s.toastContent, pressed && { opacity: 0.88 }]}
+            onPressIn={() => {
+              clearTimeout(timer.current);
+              Animated.spring(scale, {
+                toValue: 0.97,
+                bounciness: 8,
+                speed: 24,
+                useNativeDriver: true
+              }).start();
+            }}
+            onPressOut={() => {
+              Animated.spring(scale, {
+                toValue: 1,
+                bounciness: 12,
+                speed: 14,
+                useNativeDriver: true
+              }).start();
+              if (visible && !page) scheduleAutoDismiss(4000);
+            }}
             onPress={() => open('about')}
           >
             <BrandMark size={32} theme={theme} />
@@ -356,8 +460,12 @@ export default function ProjectInfo({
             accessibilityRole="button"
             accessibilityLabel="Dismiss notification"
             hitSlop={8}
-            style={[s.toastClose, { backgroundColor: palette.cardAlt }]}
-            onPress={dismiss}
+            style={({ pressed }) => [
+              s.toastClose,
+              { backgroundColor: palette.cardAlt },
+              pressed && { opacity: 0.72, transform: [{ scale: 0.9 }] }
+            ]}
+            onPress={() => dismiss()}
           >
             <Text style={[s.toastCloseText, { color: palette.muted }]}>✕</Text>
           </Pressable>
@@ -487,17 +595,17 @@ const s = StyleSheet.create({
     maxWidth: 640,
     alignSelf: 'center',
     borderWidth: 1,
-    borderRadius: 18,
-    paddingVertical: 12,
+    borderRadius: 28,
+    paddingVertical: 11,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    elevation: 4,
+    elevation: 8,
     shadowColor: '#0F1115',
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
     zIndex: 100
   },
   toastContent: {

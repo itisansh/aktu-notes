@@ -2,7 +2,7 @@ export const MIN_READER_ZOOM = 0.5;
 export const DEFAULT_READER_ZOOM = 1;
 export const MAX_READER_ZOOM = 2.5;
 export const READER_ZOOM_STEP = 0.25;
-export const ZOOM_EPSILON = 0.02;
+const ZOOM_EPSILON = 0.02;
 
 /**
  * Clamps a zoom factor to the reader's sensible [MIN_READER_ZOOM, MAX_READER_ZOOM] range.
