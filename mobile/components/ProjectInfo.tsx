@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Linking, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './Typography';
 import { BrandMark } from './BrandMark';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +7,16 @@ import { shouldShowCreatorToast } from '../services/preferences-model';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
 
-type Page = 'about' | 'privacy';
+type Page = 'about' | 'privacy' | 'safety';
+
+const SAFETY_LINKS = [
+  { label: 'Official website (aktunotes.itsansh.xyz) ↗', url: 'https://aktunotes.itsansh.xyz' },
+  { label: 'GitHub Releases & source code ↗', url: 'https://github.com/itisansh/aktu-notes/releases' },
+  {
+    label: 'VirusTotal scan (v1.0.0 · 0 / 58) ↗',
+    url: 'https://www.virustotal.com/gui/file/d5f77da869a30ad2fad55513626c22537824d5293b77bedbde8ed1f70f39cd2'
+  }
+] as const;
 
 const InfoContext = createContext<(page: Page) => void>(() => {});
 export const useProjectInfo = () => useContext(InfoContext);
@@ -22,6 +31,9 @@ export function ProjectLinks({ theme = 'light' }: { theme?: ThemeMode }) {
       </Pressable>
       <Pressable accessibilityRole="button" onPress={() => open('privacy')} style={s.link}>
         <Text style={[s.linkText, { color: palette.muted }]}>Privacy & materials</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => open('safety')} style={s.link}>
+        <Text style={[s.linkText, { color: palette.muted }]}>Safety & VirusTotal</Text>
       </Pressable>
     </View>
   );
@@ -85,6 +97,21 @@ const privacy = [
   ]
 ] as const;
 
+const safety = [
+  [
+    'VirusTotal verification (0 / 58)',
+    'The signed v1.0.0 release APK was scanned across 58 antivirus engines on VirusTotal with 0 detections (100% clean). Every release publishes its SHA-256 checksum on GitHub Releases so you can verify the exact APK before or after installing.'
+  ],
+  [
+    'Zero sensitive device permissions',
+    'AKTU Notes asks for zero permissions to access your files, photos, media, contacts, SMS, camera, microphone, or location. External storage and screen-overlay permissions are explicitly blocked in the Android manifest.'
+  ],
+  [
+    'No ads, no trackers, open source',
+    'There are no ad networks, background trackers, or hidden data collectors. Offline PDFs live strictly in app-private storage (cleared on sign-out), and you can inspect every line of code on GitHub or our website.'
+  ]
+] as const;
+
 export default function ProjectInfo({
   children,
   theme = 'light',
@@ -102,7 +129,7 @@ export default function ProjectInfo({
   const [visible, setVisible] = useState(false);
   const checkedLaunch = useRef(false);
   const reducedMotion = useRef(false);
-  const position = useRef(new Animated.ValueXY({ x: 0, y: -16 })).current;
+  const position = useRef(new Animated.ValueXY({ x: 0, y: -64 })).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const insets = useSafeAreaInsets();
@@ -110,10 +137,10 @@ export default function ProjectInfo({
 
   const dismiss = useCallback(() => {
     clearTimeout(timer.current);
-    const duration = reducedMotion.current ? 0 : 180;
+    const duration = reducedMotion.current ? 0 : 200;
     Animated.parallel([
       Animated.timing(position, {
-        toValue: { x: 0, y: -14 },
+        toValue: { x: 0, y: -64 },
         duration,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: true
@@ -128,7 +155,7 @@ export default function ProjectInfo({
 
   const show = useCallback(() => {
     clearTimeout(timer.current);
-    position.setValue({ x: 0, y: -16 });
+    position.setValue({ x: 0, y: -64 });
     opacity.setValue(0);
     setVisible(true);
     void AccessibilityInfo.isReduceMotionEnabled()
@@ -137,13 +164,13 @@ export default function ProjectInfo({
         Animated.parallel([
           Animated.timing(position, {
             toValue: { x: 0, y: 0 },
-            duration: reduced ? 0 : 280,
+            duration: reduced ? 0 : 320,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: true
           }),
           Animated.timing(opacity, {
             toValue: 1,
-            duration: reduced ? 0 : 240,
+            duration: reduced ? 0 : 260,
             useNativeDriver: true
           })
         ]).start();
@@ -169,10 +196,10 @@ export default function ProjectInfo({
 
   const swipe = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy),
-      onPanResponderMove: (_, g) => position.setValue({ x: g.dx, y: 0 }),
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 || g.dy < -10,
+      onPanResponderMove: (_, g) => position.setValue({ x: g.dx, y: Math.min(0, g.dy) }),
       onPanResponderRelease: (_, g) => {
-        if (Math.abs(g.dx) > 55 || Math.abs(g.vx) > 0.5) dismiss();
+        if (Math.abs(g.dx) > 55 || g.dy < -28 || Math.abs(g.vx) > 0.5 || g.vy < -0.5) dismiss();
         else Animated.spring(position, { toValue: { x: 0, y: 0 }, useNativeDriver: true }).start();
       },
       onPanResponderTerminate: () => position.setValue({ x: 0, y: 0 })
@@ -197,20 +224,20 @@ export default function ProjectInfo({
               opacity,
               transform: position.getTranslateTransform(),
               backgroundColor: palette.card,
-              borderColor: palette.lineSoft
+              borderColor: palette.line
             }
           ]}
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityHint="Opens About us. Swipe left or right to dismiss."
+            accessibilityHint="Opens About us. Swipe left, right, or up to dismiss."
             style={s.toastContent}
             onPress={() => open('about')}
           >
             <BrandMark size={32} theme={theme} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[s.toastName, { color: palette.text }]} numberOfLines={1}>
-                Built by Ansh & Aditya
+                Open-source app by Ansh &amp; Aditya
               </Text>
               <Text style={[s.small, { color: palette.muted }]} numberOfLines={1}>
                 Free student project · Tap to read About →
@@ -219,7 +246,7 @@ export default function ProjectInfo({
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Dismiss creator message"
+            accessibilityLabel="Dismiss notification"
             hitSlop={8}
             style={[s.toastClose, { backgroundColor: palette.cardAlt }]}
             onPress={dismiss}
@@ -239,19 +266,46 @@ export default function ProjectInfo({
               <Text style={[s.kicker, { color: palette.accentStrong }]}>ALWAYS FREE · STUDENT PROJECT</Text>
             </View>
             <Text style={[s.title, { color: palette.text }]}>
-              {page === 'about' ? 'A little about us.' : 'Privacy & materials'}
+              {page === 'about'
+                ? 'A little about us.'
+                : page === 'safety'
+                  ? 'App safety & verification'
+                  : 'Privacy & materials'}
             </Text>
             <Text style={[s.subtitle, { color: palette.muted }]}>
               {page === 'about'
                 ? 'Made with love by Ansh Vishwakarma and Aditya Chaubey.'
-                : 'Your study space, explained clearly.'}
+                : page === 'safety'
+                  ? 'Zero device permissions, open source, and independently verifiable.'
+                  : 'Your study space, explained clearly.'}
             </Text>
-            {(page === 'about' ? about : privacy).map(([title, body]) => (
+            {(page === 'about' ? about : page === 'safety' ? safety : privacy).map(([title, body]) => (
               <View key={title} style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
                 <Text style={[s.heading, { color: palette.text }]}>{title}</Text>
                 <Text style={[s.copy, { color: palette.muted }]}>{body}</Text>
               </View>
             ))}
+            {page === 'safety' && (
+              <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+                <Text style={[s.heading, { color: palette.text }]}>Verify on your own</Text>
+                <View style={s.safetyLinks}>
+                  {SAFETY_LINKS.map((item) => (
+                    <Pressable
+                      key={item.url}
+                      accessibilityRole="link"
+                      onPress={() => void Linking.openURL(item.url).catch(() => {})}
+                      style={({ pressed }) => [
+                        s.safetyBtn,
+                        { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                        pressed && { opacity: 0.78 }
+                      ]}
+                    >
+                      <Text style={[s.safetyBtnText, { color: palette.text }]}>{item.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            )}
             <ProjectLinks theme={theme} />
           </ScrollView>
         </SafeAreaView>
@@ -281,7 +335,7 @@ const s = StyleSheet.create({
     maxWidth: 640,
     alignSelf: 'center',
     borderWidth: 1,
-    borderRadius: 24,
+    borderRadius: 18,
     paddingVertical: 12,
     paddingHorizontal: 14,
     flexDirection: 'row',
@@ -302,6 +356,7 @@ const s = StyleSheet.create({
     minWidth: 0
   },
   toastClose: {
+    marginLeft: 'auto',
     width: 32,
     height: 32,
     borderRadius: 16,
@@ -310,5 +365,13 @@ const s = StyleSheet.create({
   },
   toastCloseText: { fontSize: 13, fontWeight: '700' },
   toastName: { fontSize: 14, fontWeight: '800' },
-  small: { fontSize: 12, marginTop: 1, fontWeight: '600' }
+  small: { fontSize: 12, marginTop: 1, fontWeight: '600' },
+  safetyLinks: { gap: 8, marginTop: 4 },
+  safetyBtn: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12
+  },
+  safetyBtnText: { fontSize: 13.5, fontWeight: '700' }
 });

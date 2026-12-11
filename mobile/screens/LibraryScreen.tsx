@@ -11,6 +11,7 @@ import {
   ScrollView,
   StatusBar,
   StyleSheet,
+  useWindowDimensions,
   View
 } from 'react-native';
 import { Text, TextInput } from '../components/Typography';
@@ -166,6 +167,7 @@ function LibraryContent({
   onSignOut
 }: LibraryScreenProps & { guestOwner?: string }) {
   const palette = getTheme(prefs.theme);
+  const { height: windowHeight } = useWindowDimensions();
   const openInfo = useProjectInfo();
   const [tab, setTab] = useState<TabKey>(online ? 'home' : 'downloads');
   const [libTab, setLibTab] = useState<LibraryViewTab>('downloaded');
@@ -1875,29 +1877,26 @@ function LibraryContent({
               <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
             </Pressable>
 
-            {owner && onChangePassword && (
-              <Pressable
-                accessibilityRole="button"
-                disabled={busy}
-                onPress={onChangePassword}
-                style={({ pressed }) => [
-                  s.setRow,
-                  { borderTopWidth: 1, borderTopColor: palette.lineSoft },
-                  pressed && !busy && { opacity: 0.78 }
-                ]}
-              >
-                <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
-                  <LockIcon color={palette.text} size={20} />
-                </View>
-                <View style={s.grow}>
-                  <Text style={[s.setRowTitle, { color: palette.text }]}>Change / Reset password</Text>
-                  <Text style={[s.setRowCopy, { color: palette.muted }]}>
-                    Send a 6-digit verification code to {accountEmail || 'your email'}.
-                  </Text>
-                </View>
-                <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
-              </Pressable>
-            )}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openInfo('safety')}
+              style={({ pressed }) => [
+                s.setRow,
+                { borderTopWidth: 1, borderTopColor: palette.lineSoft },
+                pressed && { opacity: 0.78 }
+              ]}
+            >
+              <View style={[s.tile, { backgroundColor: 'rgba(22, 163, 74, 0.12)' }]}>
+                <Text style={{ color: palette.greenInk, fontSize: 17, fontWeight: '800' }}>✓</Text>
+              </View>
+              <View style={s.grow}>
+                <Text style={[s.setRowTitle, { color: palette.text }]}>App safety &amp; verification</Text>
+                <Text style={[s.setRowCopy, { color: palette.muted }]}>
+                  0/58 VirusTotal clean · Zero device permissions · Verify on website.
+                </Text>
+              </View>
+              <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
+            </Pressable>
           </View>
 
           <ProjectLinks theme={prefs.theme} />
@@ -1908,7 +1907,9 @@ function LibraryContent({
       <Animated.ScrollView
         onScroll={scrollHandler}
         scrollEventThrottle={16}
-        contentContainerStyle={s.list}
+        bounces
+        overScrollMode="always"
+        contentContainerStyle={[s.list, { minHeight: windowHeight + 44 }]}
         style={{ flex: 1, display: isDashboard ? 'flex' : 'none' }}
       >
         {renderDashboardHeader()}
@@ -2805,7 +2806,7 @@ const s = StyleSheet.create({
   navRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   crumb: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },
   crumbText: { fontSize: 12, fontWeight: '700' },
-  heading: { fontSize: 17.5, fontWeight: '800', marginTop: 4 },
+  heading: { fontSize: 16.5, fontWeight: '800', marginTop: 2 },
   input: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 13, paddingVertical: 12, fontSize: 14.5 },
   chipRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 },
@@ -2816,17 +2817,17 @@ const s = StyleSheet.create({
   pillTabs: { flexDirection: 'row', gap: 8 },
   pillTab: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
   pillTabText: { fontSize: 13, fontWeight: '700' },
-  list: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 112, gap: 12 },
+  list: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 112, gap: 10 },
   profileBody: { padding: 20, paddingBottom: 112, gap: 14 },
-  dashboard: { gap: 13 },
-  entries: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  dashboard: { gap: 10 },
+  entries: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   entry: {
     flexGrow: 1,
     flexBasis: 142,
     borderWidth: 1,
-    borderRadius: 18,
-    padding: 14,
-    gap: 6
+    borderRadius: 16,
+    padding: 12,
+    gap: 5
   },
   entryHead: {
     flexDirection: 'row',
@@ -2835,25 +2836,25 @@ const s = StyleSheet.create({
     marginBottom: 2
   },
   entryIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  entryIconText: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
+  entryIconText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   entryArrow: { fontSize: 15, fontWeight: '800' },
-  entryCopy: { fontSize: 12.5, lineHeight: 17, fontWeight: '500' },
+  entryCopy: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
   entryMetaTag: { fontSize: 12, fontWeight: '700' },
-  credit: { textAlign: 'center', lineHeight: 22, padding: 8, fontSize: 13 },
+  credit: { textAlign: 'center', lineHeight: 20, padding: 6, fontSize: 12.5 },
   resume: {
-    width: 252,
-    minHeight: 156,
-    marginRight: 13,
+    width: 244,
+    minHeight: 138,
+    marginRight: 12,
     borderRadius: 16,
-    padding: 16,
+    padding: 14,
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 6,
     overflow: 'hidden'
   },
   resumeTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
