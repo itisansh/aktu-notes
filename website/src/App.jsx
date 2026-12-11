@@ -3,7 +3,7 @@ import BrandLogo from './components/BrandLogo.jsx';
 import Footer from './components/Footer.jsx';
 import Header from './components/Header.jsx';
 import PhonePreview from './components/PhonePreview.jsx';
-import { APK_URL, CONTRIBUTORS } from './data/siteData.js';
+import { APK_URL, CONTRIBUTORS, RELEASE_INFO } from './data/siteData.js';
 
 const PrivacyPage = lazy(() => import('./components/PrivacyPage.jsx'));
 
@@ -19,9 +19,9 @@ const primaryBtnClass =
   'group inline-flex items-center justify-center gap-2.5 rounded-[14px] border border-white/10 bg-[#0f1115] px-6 py-3 text-base font-bold tracking-[-0.01em] text-white shadow-[0_6px_18px_rgba(15,17,21,0.14)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#232730] hover:shadow-[0_10px_24px_rgba(15,17,21,0.2)]';
 
 const FOLDER_ROWS = [
-  { label: 'Notes', offset: '', shift: 'group-hover:translate-x-1' },
-  { label: 'Previous year papers', offset: 'ml-2.5', shift: 'group-hover:translate-x-[7px]' },
-  { label: 'Syllabus', offset: 'ml-5', shift: 'group-hover:translate-x-2.5' },
+  { label: 'Notes & One-Shot', tag: 'Unit PDFs', offset: '', shift: 'group-hover:translate-x-1' },
+  { label: 'Handwritten & PYQs', tag: 'Exams', offset: 'ml-2.5', shift: 'group-hover:translate-x-[7px]' },
+  { label: 'Subject Syllabus', tag: 'AKTU', offset: 'ml-5', shift: 'group-hover:translate-x-2.5' },
 ];
 
 const TRUST_ITEMS = [
@@ -157,8 +157,7 @@ export default function App() {
     {
       num: '01 / FIND',
       title: 'Find what you need in two taps.',
-      desc: 'Filter notes, handwritten material, previous year papers, and syllabuses by year, semester, and subject.',
-      className: 'md:col-span-2 lg:col-span-1',
+      desc: 'Filter notes, one-shots, handwritten sets, previous year papers, and syllabuses by year, semester, and educator.',
       icon: (
         <>
           <circle cx="11" cy="11" r="7" />
@@ -174,7 +173,7 @@ export default function App() {
             >
               <span className="text-sm text-[#d97706]">▣</span>
               <span>{row.label}</span>
-              <span className="ml-auto text-[#6e7582]">↗</span>
+              <span className="ml-auto text-[11.5px] font-extrabold tracking-wide uppercase text-[#6e7582]">{row.tag}</span>
             </div>
           ))}
         </div>
@@ -183,7 +182,7 @@ export default function App() {
     {
       num: '02 / READ',
       title: 'Pick up where you left off.',
-      desc: 'Continuous PDF scrolling, zoom, bookmarks, and automatically saved reading positions.',
+      desc: 'Continuous PDF scrolling, zoom controls, light or dark reading pages, bookmarks, and saved reading positions.',
       icon: (
         <>
           <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z" />
@@ -206,7 +205,7 @@ export default function App() {
     {
       num: '03 / KEEP',
       title: 'Good notes, even offline.',
-      desc: 'Download PDFs inside the app and read offline — stored privately in your account.',
+      desc: 'Download verified PDFs inside the app and read anywhere — stored privately in your account.',
       icon: (
         <>
           <path d="M12 3v12" />
@@ -222,8 +221,40 @@ export default function App() {
             </span>
             <div>
               <strong className="block text-[16px] font-bold">Saved offline</strong>
-              <small className="mt-0.5 block text-[13.5px] text-[#525965]">Ready when Wi-Fi isn’t</small>
+              <small className="mt-0.5 block text-[13.5px] text-[#525965]">SHA-256 verified · Ready without Wi-Fi</small>
             </div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      num: '04 / TOOLS & ALERTS',
+      title: 'Circulars & AKTU tools built in.',
+      desc: 'Automatic AKTU circular alerts, an offline SGPA/CGPA calculator, and direct access to official Result, ERP & Admit Card portals.',
+      icon: (
+        <>
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+          <path d="M10 21h4" />
+        </>
+      ),
+      visual: (
+        <div aria-hidden="true" className="mt-auto grid gap-2.5 pt-6">
+          <div className="flex items-center justify-between gap-3 rounded-[14px] border border-black/10 bg-[#f8f8f6] px-4 py-3 transition-colors group-hover:border-amber-600/35 group-hover:bg-[#fffcf7]">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#d97706]" />
+              <div className="min-w-0">
+                <strong className="block truncate text-[14px] font-bold">AKTU Circulars</strong>
+                <small className="block truncate text-[12px] text-[#525965]">Practical dates, exams &amp; results</small>
+              </div>
+            </div>
+            <span className="shrink-0 rounded-lg bg-amber-500/12 px-2 py-1 text-[11px] font-extrabold text-[#b45309]">AUTO</span>
+          </div>
+          <div className="flex items-center justify-between gap-3 rounded-[14px] border border-black/10 bg-[#f8f8f6] px-4 py-3">
+            <div>
+              <strong className="block text-[14px] font-bold">SGPA Calculator &amp; OneView</strong>
+              <small className="block text-[12px] text-[#525965]">Instant grade points · Official portal</small>
+            </div>
+            <span className="shrink-0 font-mono text-[14px] font-extrabold text-[#15803d]">8.73</span>
           </div>
         </div>
       ),
@@ -233,12 +264,22 @@ export default function App() {
   const faqs = [
     {
       q: 'Is AKTU Notes free?',
-      a: 'Yes. It’s a free student side project — browse study material and download available PDFs after signing in at zero cost.',
+      a: 'Yes. It’s a free student side project — browse study material, use the SGPA/CGPA calculator, read AKTU circulars, and download available PDFs after signing in at zero cost.',
     },
     {
       q: 'Can I download the Android APK yet?',
       a: APK_URL ? (
-        'Yes. Use the Download Android APK button below to get the app from our official GitHub release.'
+        <>
+          Yes —{' '}
+          <a className={inlineLinkClass} href={APK_URL}>
+            download {RELEASE_INFO.version} ({RELEASE_INFO.size})
+          </a>{' '}
+          directly or inspect the build details on{' '}
+          <a className={inlineLinkClass} href={RELEASE_INFO.releaseUrl} target="_blank" rel="noreferrer">
+            GitHub Releases
+          </a>
+          .
+        </>
       ) : (
         <>
           The Android APK is coming soon via{' '}
@@ -248,6 +289,10 @@ export default function App() {
           . The phone above is an interactive sample preview.
         </>
       ),
+    },
+    {
+      q: 'How do AKTU circulars and tools work?',
+      a: 'The notification center syncs official notices published on AKTU’s circulars portal and caches them offline on your device. Official Result, Admit Card, ERP, and Fee links open AKTU’s own websites directly inside the app.',
     },
     {
       q: 'What data does the app store?',
@@ -296,17 +341,17 @@ export default function App() {
           {/* Hero */}
           <section
             aria-labelledby="hero-title"
-            className="mx-auto grid w-full max-w-[1080px] grid-cols-1 items-start gap-12 px-4 pt-5 pb-12 sm:px-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-center lg:gap-12 lg:pt-6 lg:pb-14"
+            className="mx-auto grid w-full max-w-[1080px] grid-cols-1 items-start gap-12 px-4 pt-5 pb-12 sm:px-7 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] lg:items-center lg:gap-12 lg:pt-6 lg:pb-14"
           >
             <div className="min-w-0 pb-2 lg:pb-6">
-              <div className="inline-flex items-center gap-2 text-[12px] font-extrabold tracking-[0.08em] uppercase text-[#b45309] sm:gap-2.5 sm:text-[13px] sm:tracking-[0.1em]">
+              <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-black/10 bg-white/85 px-3.5 py-1.5 text-[11.5px] font-extrabold tracking-[0.07em] uppercase text-[#b45309] shadow-xs sm:text-[12.5px]">
                 <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#15803d] shadow-[0_0_0_4px_rgba(21,128,61,0.14)]" />
-                FREE &amp; OPEN-SOURCE PROJECT
+                {APK_URL ? `${RELEASE_INFO.version} LIVE · ANDROID APK` : 'FREE & OPEN-SOURCE PROJECT'}
               </div>
 
               <h1
                 id="hero-title"
-                className="mt-5 mb-6 font-serif text-[clamp(2.65rem,11.2vw,3.25rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#0f1115] sm:mt-4 sm:text-[clamp(3rem,4.8vw,4.25rem)]"
+                className="mt-5 mb-6 font-serif text-[clamp(2.65rem,11.2vw,3.25rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#0f1115] sm:mt-5 sm:text-[clamp(3rem,4.8vw,4.25rem)]"
               >
                 Less searching.
                 <br />
@@ -320,27 +365,31 @@ export default function App() {
                 </span>
               </h1>
 
-              <p className="mb-7 max-w-[44ch] text-[16px] leading-[1.68] text-[#525965] sm:mb-8 sm:text-[18px]">
-                Notes, previous year papers, and syllabuses for AKTU B.Tech — sorted by year and subject in one calm app.
+              <p className="mb-7 max-w-[46ch] text-[16px] leading-[1.68] text-[#525965] sm:mb-8 sm:text-[18px]">
+                Notes, handwritten sets, previous year papers, SGPA tools, and official AKTU circulars — sorted by year and subject in one calm app.
               </p>
 
-              <div className="flex flex-col items-start gap-4.5 sm:flex-row sm:items-center sm:gap-5">
-                <a href="/demo" onClick={(e) => navigate('/demo', e)} className={`${primaryBtnClass} min-h-[48px] px-5.5 text-[15px] sm:min-h-[50px] sm:px-6 sm:text-base`}>
-                  Try the preview
-                  <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5">→</span>
-                </a>
+              <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5">
                 <a
                   href="/download"
                   onClick={(e) => navigate('/download', e)}
+                  className={`${primaryBtnClass} min-h-[48px] px-5.5 text-[15px] sm:min-h-[50px] sm:px-6 sm:text-base`}
+                >
+                  {APK_URL ? `Download APK (${RELEASE_INFO.version})` : 'Android APK coming soon'}
+                  <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-y-0.5">↓</span>
+                </a>
+                <a
+                  href="/demo"
+                  onClick={(e) => navigate('/demo', e)}
                   className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[15px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309] sm:text-[15.5px]"
                 >
-                  {APK_URL ? 'Download Android APK' : 'Android APK coming soon'}
-                  <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-y-0.5">↓</span>
+                  Try the live preview
+                  <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5">→</span>
                 </a>
               </div>
 
               <ul aria-label="Highlights" className="mt-7 mb-1 flex list-none flex-wrap gap-x-4 gap-y-2.5 p-0 sm:gap-x-5">
-                {['Free PDFs', 'Offline reader', 'Open source'].map((item) => (
+                {['Free PDFs', 'Offline reader', 'AKTU circulars', 'Open source'].map((item) => (
                   <li key={item} className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-[#525965] sm:text-[15px]">
                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-4 w-4 shrink-0 text-[#15803d]">
                       <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
@@ -359,7 +408,7 @@ export default function App() {
             </div>
 
             <div id="demo" className="relative flex w-full min-w-0 scroll-mt-24 flex-col items-center">
-              <div className="mb-4">
+              <div className="mb-3.5">
                 <span className={eyebrowClass}>
                   <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#d97706] shadow-[0_0_0_4px_rgba(217,119,6,0.15)]" />
                   INTERACTIVE PREVIEW
@@ -367,12 +416,12 @@ export default function App() {
               </div>
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute top-7 -z-10 h-[580px] w-full max-w-[460px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(217,119,6,0.14)_0%,rgba(255,255,255,0.65)_48%,transparent_72%)]"
+                className="pointer-events-none absolute top-7 -z-10 h-[580px] w-full max-w-[460px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(217,119,6,0.15)_0%,rgba(255,255,255,0.65)_48%,transparent_72%)]"
               />
               <PhonePreview />
               <p className="mt-3 mb-0 text-center text-sm font-semibold text-[#525965]">
                 <span aria-hidden="true" className="mr-1 text-[#b45309]">↕</span>
-                Tap tabs and scroll inside — placeholder sample data only.
+                Tap the bell, SGPA tool, or tabs — placeholder sample data only.
               </p>
             </div>
           </section>
@@ -386,6 +435,8 @@ export default function App() {
               <p className="m-0 text-[17px] font-bold tracking-[-0.01em]">Read without clutter</p>
               <span aria-hidden="true" className="text-base text-black/20">/</span>
               <p className="m-0 text-[17px] font-bold tracking-[-0.01em]">Save offline</p>
+              <span aria-hidden="true" className="text-base text-black/20">/</span>
+              <p className="m-0 text-[17px] font-bold tracking-[-0.01em]">Never miss a circular</p>
             </div>
           </Reveal>
 
@@ -398,14 +449,14 @@ export default function App() {
                   Your study material.<br />Finally in one place.
                 </h2>
               </div>
-              <p className="mt-4 max-w-[38ch] text-[16.5px] leading-[1.68] text-[#525965] sm:text-[17px] md:mt-0">
-                From Unit 1 lectures to night-before-exam PYQs — less folder hunting, more focus.
+              <p className="mt-4 max-w-[40ch] text-[16.5px] leading-[1.68] text-[#525965] sm:text-[17px] md:mt-0">
+                From Unit 1 lectures and handwritten revision sets to night-before-exam PYQs and official AKTU notices.
               </p>
             </Reveal>
 
-            <div ref={featuresRef} className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <div ref={featuresRef} className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {features.map((f) => (
-                <article key={f.num} className={`${featureCardClass} ${f.className || ''}`}>
+                <article key={f.num} className={featureCardClass}>
                   <div className="mb-5 flex items-center justify-between sm:mb-6">
                     <span className="text-[13px] font-extrabold tracking-[0.08em] text-[#6e7582]">{f.num}</span>
                     <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-xl border border-black/10 bg-[#f5f5f2] text-[#0f1115] transition-colors duration-200 group-hover:border-[#0f1115] group-hover:bg-[#0f1115] group-hover:text-white">
@@ -431,10 +482,16 @@ export default function App() {
                 <p className="mt-4.5 mb-6 max-w-[38ch] text-[16.5px] leading-[1.68] text-[#525965] sm:text-[17px]">
                   No ads, no trackers, and no black box. Inspect how everything works right on GitHub.
                 </p>
-                <a href="https://github.com/itisansh/aktu-notes" className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[15.5px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309]">
-                  View source on GitHub
-                  <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
-                </a>
+                <div className="flex flex-wrap items-center gap-5">
+                  <a href="https://github.com/itisansh/aktu-notes" target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[15.5px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309]">
+                    View source on GitHub
+                    <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
+                  </a>
+                  <a href={RELEASE_INFO.releaseUrl} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[15.5px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309]">
+                    Release {RELEASE_INFO.version}
+                    <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
+                  </a>
+                </div>
                 <div className="mt-7 flex items-center gap-2.5 text-[13px] font-extrabold tracking-[0.08em] text-[#525965]">
                   <span aria-hidden="true" className="rounded-lg border border-black/10 bg-white px-2.5 py-1 text-sm font-extrabold text-[#0f1115]">&lt;/&gt;</span>
                   PUBLIC APP &amp; BACKEND CODE
@@ -566,26 +623,36 @@ export default function App() {
           {/* Download CTA */}
           <section id="download" aria-labelledby="download-title" className={`${sectionClass} pb-14 md:pb-20`}>
             <Reveal className="group relative flex flex-col items-start justify-between gap-9 overflow-hidden rounded-[24px] border border-[#e2d5be] bg-gradient-to-br from-[#f3e9d8] to-[#efe9df] p-6 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] sm:rounded-[26px] sm:p-10 md:flex-row md:items-center lg:p-13">
-              <div className="max-w-[580px]">
-                <span className={eyebrowClass}>ANDROID RELEASE</span>
+              <div className="max-w-[600px]">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className={eyebrowClass}>ANDROID RELEASE · {RELEASE_INFO.version}</span>
+                  <span className="rounded-full border border-[#d97706]/30 bg-white/70 px-2.5 py-0.5 text-[11.5px] font-extrabold text-[#574e42]">
+                    {RELEASE_INFO.size} · {RELEASE_INFO.minAndroid}
+                  </span>
+                </div>
                 <h2 id="download-title" className="mt-3 font-serif text-[clamp(2.1rem,3.6vw,2.85rem)] font-bold leading-[1.12] tracking-[-0.02em]">
                   Next semester,<br />come prepared.
                 </h2>
                 <p className="mt-4.5 mb-7 max-w-[48ch] text-[17px] leading-[1.65] text-[#574e42] sm:text-[18px]">
                   {APK_URL
-                    ? 'AKTU Notes for Android is ready. Download the APK from our official GitHub release.'
+                    ? 'AKTU Notes for Android is ready. Download the signed APK from our official GitHub release.'
                     : 'AKTU Notes for Android is almost ready. Grab the APK from GitHub Releases when it drops.'}
                 </p>
-                <div className="flex flex-wrap items-center gap-4.5">
+                <div className="flex flex-wrap items-center gap-4">
                   <a id="apk-link" href={APK_URL || 'https://github.com/itisansh/aktu-notes/releases'} className={`${primaryBtnClass} min-h-[50px]`}>
                     {APK_URL ? 'Download Android APK ↓' : 'Check GitHub Releases'}
                     {!APK_URL && (
                       <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
                     )}
                   </a>
-                  <span id="release-status" className="text-[13px] font-extrabold tracking-[0.08em] text-[#6a5b45]">
-                    {APK_URL ? 'ANDROID APK · FREE DOWNLOAD' : 'ANDROID APK · COMING SOON'}
-                  </span>
+                  <a
+                    href={RELEASE_INFO.releaseUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-[50px] items-center gap-1.5 rounded-[14px] border border-black/15 bg-white/75 px-4.5 py-2.5 text-[14.5px] font-bold text-[#0f1115] transition-colors hover:border-black/35 hover:bg-white"
+                  >
+                    Release notes ↗
+                  </a>
                 </div>
                 <p className="mt-5 mb-0 border-l-2 border-[#d97706]/55 pl-3.5 text-[13.5px] leading-[1.6] text-[#574e42] sm:text-[14px]">
                   <strong className="font-bold text-[#0f1115]">Install note:</strong> Because this free student app isn’t on the Play Store yet,

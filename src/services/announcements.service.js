@@ -48,7 +48,12 @@ export function parseAnnouncements(html) {
 async function fetchCirculars(fetchImpl, signal) {
   const response = await fetchImpl(CIRCULARS_SOURCE, {
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(45000)]) : AbortSignal.timeout(45000),
-    redirect: 'error', headers: { Accept: 'text/html', 'User-Agent': 'AKTU-Notes-Announcements/1.0' }
+    redirect: 'error',
+    headers: {
+      Accept: 'text/html',
+      'User-Agent': 'AKTU-Notes-Announcements/1.0',
+      Cookie: 'AspxAutoDetectCookieSupport=1'
+    }
   });
   if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) throw new Error('AKTU source unavailable.');
   let size = 0;

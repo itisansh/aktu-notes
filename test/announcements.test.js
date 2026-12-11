@@ -49,7 +49,7 @@ test('deduplication, sorting and maximum 200 items are stable', () => {
 test('sync is atomic, revises existing notices, coalesces requests and retains cache on failure', async () => {
   const db=store(); let html=fixture; let calls=0; let clock=new Date('2026-12-09T12:00:00Z');
   const service=createAnnouncementService(db.connection,{now:()=>clock, fetchImpl:async(url,options)=>{
-    assert.equal(url,CIRCULARS_SOURCE); assert.equal(options.redirect,'error'); calls++; return response(html);
+    assert.equal(url,CIRCULARS_SOURCE); assert.equal(options.redirect,'error'); assert.equal(options.headers.Cookie,'AspxAutoDetectCookieSupport=1'); calls++; return response(html);
   }});
   assert.equal((await service.read()).stale,true);
   await Promise.all([service.refresh(),service.refresh()]); assert.equal(calls,1);

@@ -1,6 +1,12 @@
-// Set this to a published GitHub release APK asset URL when the APK is ready.
-// Until then, the page links to Releases with a coming-soon status.
+// Official GitHub Release asset URL for AKTU Notes Android APK.
 export const APK_URL = 'https://github.com/itisansh/aktu-notes/releases/download/v1.0.0/aktu-notes-v1.0.0.apk';
+
+export const RELEASE_INFO = {
+  version: 'v1.0.0',
+  size: '52.6 MB',
+  minAndroid: 'Android 7.0+',
+  releaseUrl: 'https://github.com/itisansh/aktu-notes/releases/tag/v1.0.0',
+};
 
 // Add reviewed contributions only after the contributor agrees to public credit.
 // Each entry: { name: 'Public credit name', notes: 2, corrections: 1 }.
@@ -94,6 +100,53 @@ export const DEMO_PYQS = {
     { name: 'Machine Learning', code: 'BCS701', sems: [7], papers: 4 },
     { name: 'Distributed Systems', code: 'BCS702', sems: [7, 8], papers: 4 },
   ],
+};
+
+export const DEMO_ANNOUNCEMENTS = [
+  {
+    id: 'prac-2026',
+    category: 'Exams',
+    publishedAt: '2026-12-11',
+    department: 'Controller of Exam',
+    title: 'Conduct of Practical / Project Examinations Session 2026-27 & online marks upload schedule.',
+  },
+  {
+    id: 'exam-form-2026',
+    category: 'Exams',
+    publishedAt: '2026-12-10',
+    department: 'Examination',
+    title: 'Extension of dates for Odd Semester Examination Forms & Fee Submission (2026-27).',
+  },
+  {
+    id: 'result-update-2026',
+    category: 'Results',
+    publishedAt: '2026-12-08',
+    department: 'Evaluation Cell',
+    title: 'Declaration of B.Tech Carry-Over & Scrutiny Result updates on AKTU OneView portal.',
+  },
+  {
+    id: 'kts-quiz-2026',
+    category: 'General',
+    publishedAt: '2026-12-07',
+    department: 'Registrar Office',
+    title: 'Participation notice for students in Academic & Cultural Quiz initiatives.',
+  },
+];
+
+export const DEMO_SGPA_SUBJECTS = [
+  { code: 'BCS501', name: 'DBMS', credits: 4, grade: 'A+' },
+  { code: 'BCS502', name: 'Web Technology', credits: 4, grade: 'A' },
+  { code: 'BCS503', name: 'DAA', credits: 4, grade: 'A+' },
+  { code: 'BNC501', name: 'Constitution / Soft Skills', credits: 3, grade: 'O' },
+];
+
+export const GRADE_POINTS = {
+  O: 10,
+  'A+': 9,
+  A: 8,
+  'B+': 7,
+  B: 6,
+  C: 5,
 };
 
 export const READER_SAMPLE_PAGES = [

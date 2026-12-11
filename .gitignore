@@ -40,8 +40,10 @@ coverage/
 .DS_Store
 Thumbs.db
 guides/
+artifacts/
 remaining-tasks.md
 notes-sync/
 
 modify.md
 result-section-build-prompt.md
+docs/resources-module-build-prompt.md

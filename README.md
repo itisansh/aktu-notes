@@ -2,7 +2,7 @@
 
 ## Static website
 
-The public landing page is in [`website/`](website/README.md) (React + Vite + Tailwind CSS), configured in `render.yaml` as the `aktu-notes-web` Render Static Site alongside the API. It includes an interactive phone preview, app information, privacy details, and GitHub Releases links. The Android APK is marked as coming soon until a real release asset URL is set in `website/src/data/siteData.js`.
+The public landing page is in [`website/`](website/README.md) (React + Vite + Tailwind CSS), configured in `render.yaml` as the `aktu-notes-web` Render Static Site alongside the API. It includes an interactive phone preview, app information, privacy details, and direct links to the published Android APK release (`v1.0.0`).
 
 Free study materials for university students. React Native (Expo) app with a Node.js 24, Express and Mongoose backend connected to MongoDB Atlas. Owners transfer PDFs directly to a Render persistent disk and register them with a command. Catalogue, authentication, file registration, the native PDF reader and app-private offline downloads are implemented. Deployment and native device verification remain pending.
 
@@ -77,7 +77,7 @@ Run `npm run check:auth` for the integration check. It creates a temporary accou
 - Optional: `npm run check:email -- --remote` reads domain status from Resend. A sending-only key cannot read domain settings; check the dashboard instead of broadening your production key's permissions.
 - `npm run check:auth` exercises the Express routes, email links and app redirects with captured test messages. Actual inbox delivery and Google sign-in still require a manual test after configuration.
 
-The design reference is in `artifacts/`; the actual React Native app is in `mobile/`. The backend follows the shared `routes → controllers → services`, `models`, `middlewares`, `database`, `scripts` and `utils` folders.
+The React Native app lives in `mobile/`. The backend follows the shared `routes → controllers → services`, `models`, `middlewares`, `database`, `scripts` and `utils` folders.
 
 ### Mobile app
 
@@ -92,7 +92,7 @@ Only the backend URL belongs in the mobile environment. Google client secrets, t
 
 1. Attach a persistent disk at `/var/data` and set backend `UPLOAD_DIR=/var/data/notes`.
 2. In the service's Shell, run `mkdir -p /var/data/notes`, then transfer PDFs into that directory with SSH/SFTP/SCP. Preserve your chosen subfolders and filenames.
-3. Copy [artifacts/materials.example.json](artifacts/materials.example.json) to a private manifest and fill in real subject/material details. Each `file` is relative to `UPLOAD_DIR`. A PDF's `type` is `notes`, `handwritten` or `pyq`.
+3. Create a private manifest JSON (e.g. from your local `artifacts/materials.example.json` template) and fill in real subject/material details. Each `file` is relative to `UPLOAD_DIR`. A PDF's `type` is `notes`, `handwritten` or `pyq`.
 4. In the service's normal Shell, run `npm run setup:catalogue` once, then `npm run import:materials -- /var/data/materials.json --dry-run`.
 5. Run `npm run import:materials -- /var/data/materials.json` to register. Entries default to `draft`; set their manifest `status` to `published` when ready, or `archived` to withdraw them, and rerun.
 

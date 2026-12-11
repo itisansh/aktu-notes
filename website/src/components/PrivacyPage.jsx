@@ -18,7 +18,7 @@ export default function PrivacyPage() {
   return (
     <main id="main" className="mx-auto w-full max-w-[780px] px-4 sm:px-7 pt-10 pb-20">
       <span className="inline-flex items-center gap-2 text-[13px] font-extrabold tracking-[0.1em] uppercase text-[#b45309]">
-        UPDATED 6 DECEMBER 2026
+        UPDATED 11 DECEMBER 2026
       </span>
       <h1 className="mt-3.5 mb-4 font-serif text-[clamp(2.6rem,8vw,3.4rem)] font-bold leading-[1.08] tracking-[-0.02em] text-[#0f1115]">
         Privacy &amp; materials
@@ -89,6 +89,13 @@ export default function PrivacyPage() {
           hnkhbno@gmail.com
         </a>{' '}
         with the material’s title, your relationship to the rights holder and the requested action.
+      </Section>
+
+      <Section title="AKTU circulars and external links">
+        The notification center reads a public announcement feed synced from AKTU’s official
+        circulars portal and caches notices locally in a separate database without student account
+        data. Official Result, Admit Card, ERP, Fee, and Syllabus links open AKTU’s own websites
+        directly inside the app or your browser.
       </Section>
 
       <Section title="Open code and questions">

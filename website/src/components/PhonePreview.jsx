@@ -1,24 +1,28 @@
 import { useMemo, useRef, useState } from 'react';
 import BrandLogo from './BrandLogo.jsx';
 import {
+  DEMO_ANNOUNCEMENTS,
   DEMO_PYQS,
+  DEMO_SGPA_SUBJECTS,
   DEMO_SOURCES,
   DEMO_SUBJECTS,
+  GRADE_POINTS,
   READER_SAMPLE_PAGES,
   YEAR_LABEL,
   YEAR_SEM,
 } from '../data/siteData.js';
 
 const UNIT_STEPS = [
-  ['U1', 'Foundations'],
-  ['U2', 'Core Concepts'],
-  ['U3', 'Problem Solving'],
-  ['U4', 'Applications'],
-  ['U5', 'Revision'],
+  ['U1', 'Foundations', 'Regular'],
+  ['U2', 'Core Concepts', 'One Shot'],
+  ['U3', 'Problem Solving', 'Handwritten'],
+  ['U4', 'Applications', 'One Shot'],
+  ['U5', 'Revision', 'Handwritten'],
 ];
 
 const YEAR_KEYS = ['1', '2', '3', '4'];
 const PAPER_YEARS = ['2024–25', '2023–24', '2022–23', '2021–22'];
+const GRADE_OPTIONS = Object.keys(GRADE_POINTS);
 const SCROLL_WRAP = 'no-scrollbar absolute inset-0 overflow-y-auto px-[18px] pt-3 pb-24';
 
 const yearSems = (year) => {
@@ -129,7 +133,7 @@ function YearSemFilters({ year, sem, onYearChange, onSemChange, theme }) {
 
 function RowCard({ thumb, thumbAmber, title, badge, meta, locked, onClick, theme }) {
   return (
-    <button type="button" onClick={onClick} className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3.5 text-left shadow-sm ${theme.surface}`}>
+    <button type="button" onClick={onClick} className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3.5 text-left shadow-sm transition-transform active:scale-[0.99] ${theme.surface}`}>
       <div
         className={`grid h-[52px] w-[44px] shrink-0 place-items-center rounded-lg border text-center text-[10.5px] font-bold leading-tight ${
           thumbAmber ? 'border-amber-700/30 bg-amber-400/15 text-[#B45309]' : theme.thumbBg
@@ -166,16 +170,23 @@ export default function PhonePreview() {
   const [darkTheme, setDarkTheme] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
 
+  const [notifSeen, setNotifSeen] = useState(false);
+  const [notifCat, setNotifCat] = useState('All');
+
   const [searchQuery, setSearchQuery] = useState('');
   const [currentSource, setCurrentSource] = useState('Multi Atmos');
   const [notesYear, setNotesYear] = useState('3');
   const [notesSem, setNotesSem] = useState('All');
+  const [noteStyle, setNoteStyle] = useState('All');
   const [currentSubject, setCurrentSubject] = useState({ full: 'Database Management Systems', abbr: 'DBMS', notes: 24 });
 
   const [pyqYear, setPyqYear] = useState('3');
   const [pyqSem, setPyqSem] = useState('All');
   const [pyqSubject, setPyqSubject] = useState(DEMO_PYQS['3'][0]);
   const [pyqPaperSem, setPyqPaperSem] = useState('All');
+
+  const [sgpaRows, setSgpaRows] = useState(DEMO_SGPA_SUBJECTS);
+  const [resultModalOpen, setResultModalOpen] = useState(false);
 
   const [readerTitle, setReaderTitle] = useState('DBMS — Unit 3: Normalization');
   const [readerSource, setReaderSource] = useState('Multi Atmos');
@@ -210,6 +221,27 @@ export default function PhonePreview() {
     [notesYear, notesSem]
   );
 
+  const filteredUnits = useMemo(
+    () => UNIT_STEPS.filter(([, , style]) => noteStyle === 'All' || style === noteStyle),
+    [noteStyle]
+  );
+
+  const filteredNotices = useMemo(
+    () => DEMO_ANNOUNCEMENTS.filter((item) => notifCat === 'All' || item.category === notifCat),
+    [notifCat]
+  );
+
+  const sgpaValue = useMemo(() => {
+    const totals = sgpaRows.reduce(
+      (acc, row) => {
+        const gp = GRADE_POINTS[row.grade] ?? 0;
+        return { credits: acc.credits + row.credits, points: acc.points + row.credits * gp };
+      },
+      { credits: 0, points: 0 }
+    );
+    return totals.credits ? (totals.points / totals.credits).toFixed(2) : '0.00';
+  }, [sgpaRows]);
+
   const pyqSubjectList = useMemo(
     () => (DEMO_PYQS[pyqYear] || []).filter((it) => pyqSem === 'All' || it.sems.includes(pyqSem)),
     [pyqYear, pyqSem]
@@ -233,8 +265,23 @@ export default function PhonePreview() {
     if (readerScrollRef.current) readerScrollRef.current.scrollTop = 0;
   };
 
+  const openNotifications = () => {
+    setNotifSeen(true);
+    setScreen('notifications');
+  };
+
   const toggleItem = (setter) =>
     setter((prev) => (prev.includes(readerTitle) ? prev.filter((x) => x !== readerTitle) : [...prev, readerTitle]));
+
+  const cycleGrade = (code) => {
+    setSgpaRows((prev) =>
+      prev.map((row) => {
+        if (row.code !== code) return row;
+        const nextIdx = (GRADE_OPTIONS.indexOf(row.grade) + 1) % GRADE_OPTIONS.length;
+        return { ...row, grade: GRADE_OPTIONS[nextIdx] };
+      })
+    );
+  };
 
   const handleReaderScroll = () => {
     const box = readerScrollRef.current;
@@ -248,7 +295,7 @@ export default function PhonePreview() {
   };
 
   const activeTabIndex =
-    screen === 'home' || screen === 'pyqsubjects' || screen === 'pyqpapers'
+    screen === 'home' || screen === 'pyqsubjects' || screen === 'pyqpapers' || screen === 'notifications' || screen === 'calculator'
       ? 0
       : screen === 'library'
       ? 2
@@ -259,6 +306,15 @@ export default function PhonePreview() {
   const isSaved = savedItems.includes(readerTitle);
   const isDownloaded = downloadedItems.includes(readerTitle);
   const libItems = libTab === 'saved' ? savedItems : downloadedItems;
+
+  const quickJumps = [
+    { key: 'home', label: 'Home' },
+    { key: 'notifications', label: 'Circulars' },
+    { key: 'sources', label: 'Notes' },
+    { key: 'reader', label: 'Reader' },
+    { key: 'calculator', label: 'SGPA' },
+    { key: 'profile', label: 'Profile' },
+  ];
 
   return (
     <div className="mx-auto w-full max-w-[392px] font-sans select-none">
@@ -296,34 +352,58 @@ export default function PhonePreview() {
           <div className="relative isolate flex-1 overflow-hidden">
             {screen === 'home' && (
               <div className={SCROLL_WRAP}>
-                <div className="mb-3 flex items-center gap-2.5">
-                  <BrandLogo className="h-[34px] w-[34px] shrink-0" />
-                  <p className={`m-0 text-[11px] leading-[1.45] ${theme.muted}`}>
-                    Education should be free.
-                    <br />
-                    Interactive sample preview.
-                  </p>
+                <div className="mb-3 flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <BrandLogo className="h-[34px] w-[34px] shrink-0" />
+                    <p className={`m-0 text-[11px] leading-[1.45] ${theme.muted}`}>
+                      Education should be free.
+                      <br />
+                      Interactive sample preview.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openNotifications}
+                    aria-label={notifSeen ? 'Notifications' : 'Notifications, unread circulars'}
+                    className={`relative grid h-[38px] w-[38px] shrink-0 cursor-pointer place-items-center rounded-[13px] border shadow-sm transition-transform active:scale-95 ${theme.surface}`}
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="h-[19px] w-[19px]">
+                      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+                    </svg>
+                    {!notifSeen && (
+                      <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#D97706] ring-2 ring-white" />
+                    )}
+                  </button>
                 </div>
 
                 <div className="my-1.5">
                   <h3 className="m-0 mb-1 text-2xl font-extrabold leading-tight tracking-[-0.02em]">
                     Namaste, {firstName}
                   </h3>
-                  <p className={`m-0 text-[14px] font-semibold leading-[1.5] ${theme.muted}`}>
-                    Notes and AKTU previous year papers — sorted like folders.
+                  <p className={`m-0 text-[13.5px] font-semibold leading-[1.45] ${theme.muted}`}>
+                    Notes, one-shots, PYQs &amp; AKTU circulars in one place.
                   </p>
                 </div>
 
                 <div className="mb-3 flex flex-wrap gap-2">
-                  <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${darkTheme ? 'bg-[#34363D]' : 'bg-[#0F1115]'} text-white`}>
-                    {YEAR_LABEL[profileYear]}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = String((Number(profileYear) % 4) + 1);
+                      setProfileYear(next);
+                      setNotesYear(next);
+                      setPyqYear(next);
+                    }}
+                    className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold ${darkTheme ? 'bg-[#34363D]' : 'bg-[#0F1115]'} text-white`}
+                  >
+                    {YEAR_LABEL[profileYear]} ↻
+                  </button>
                   <span className={`rounded-full border px-3 py-1.5 text-xs font-bold shadow-sm ${theme.surface}`}>
                     {YEAR_SEM[profileYear]}
                   </span>
                 </div>
 
-                <div className={`mb-2 flex h-[46px] w-full items-center gap-2.5 rounded-[14px] border px-3.5 shadow-sm ${theme.surface}`}>
+                <div className={`mb-2 flex h-[44px] w-full items-center gap-2.5 rounded-[14px] border px-3.5 shadow-sm ${theme.surface}`}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={`h-[17px] w-[17px] shrink-0 ${theme.faint}`}>
                     <circle cx="11" cy="11" r="7" />
                     <path d="m20 20-3.5-3.5" />
@@ -332,9 +412,9 @@ export default function PhonePreview() {
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search subjects, notes, PYQs…"
+                    placeholder="Search subjects, notes, one-shot, PYQs…"
                     aria-label="Search subjects, notes and PYQs"
-                    className="min-w-0 flex-1 border-0 bg-transparent text-[13.5px] font-semibold outline-none placeholder:text-[#8A919E]"
+                    className="min-w-0 flex-1 border-0 bg-transparent text-[13px] font-semibold outline-none placeholder:text-[#8A919E]"
                   />
                 </div>
 
@@ -357,6 +437,7 @@ export default function PhonePreview() {
                             if (m.kind === 'Notes') {
                               setNotesYear(m.year);
                               setNotesSem('All');
+                              setNoteStyle('All');
                               setCurrentSubject({ full: m.item.name, abbr: m.item.abbr || 'UNIT', notes: m.item.notes });
                               setScreen('notes');
                             } else {
@@ -373,14 +454,14 @@ export default function PhonePreview() {
                 )}
 
                 <div className="mt-4 mb-2.5 flex items-center justify-between">
-                  <h4 className="m-0 text-[15.5px] font-extrabold">Browse Library</h4>
+                  <h4 className="m-0 text-[15px] font-extrabold">Browse Library</h4>
                   <span className={`text-xs font-bold ${theme.muted}`}>{YEAR_LABEL[profileYear]}</span>
                 </div>
-                <div className="grid auto-rows-fr grid-cols-2 gap-3">
+                <div className="grid auto-rows-fr grid-cols-2 gap-2.5">
                   {[
                     {
                       title: 'Notes',
-                      desc: 'Subjects sorted by source.',
+                      desc: 'Unit & one-shot notes.',
                       iconBg: 'bg-[#D97706]',
                       tagColor: 'text-[#B45309]',
                       icon: (
@@ -389,11 +470,14 @@ export default function PhonePreview() {
                           <path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" />
                         </>
                       ),
-                      onClick: () => setScreen('sources'),
+                      onClick: () => {
+                        setNoteStyle('All');
+                        setScreen('sources');
+                      },
                     },
                     {
                       title: 'AKTU PYQs',
-                      desc: 'Previous year exam papers.',
+                      desc: 'Previous year papers.',
                       iconBg: 'bg-[#16A34A]',
                       tagColor: 'text-[#15803D]',
                       icon: (
@@ -409,28 +493,90 @@ export default function PhonePreview() {
                         setScreen('pyqsubjects');
                       },
                     },
+                    {
+                      title: 'Handwritten',
+                      desc: 'Student revision sets.',
+                      iconBg: 'bg-[#0284C7]',
+                      tagColor: 'text-[#0369A1]',
+                      icon: (
+                        <>
+                          <path d="M12 20h9" />
+                          <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                        </>
+                      ),
+                      onClick: () => {
+                        setNotesYear(profileYear);
+                        setNoteStyle('Handwritten');
+                        setScreen('notes');
+                      },
+                    },
+                    {
+                      title: 'Syllabus',
+                      desc: 'Subject-wise PDFs.',
+                      iconBg: 'bg-[#7C3AED]',
+                      tagColor: 'text-[#6D28D9]',
+                      icon: (
+                        <>
+                          <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+                        </>
+                      ),
+                      onClick: () => {
+                        setNotesYear(profileYear);
+                        setNotesSem('All');
+                        setScreen('subjects');
+                      },
+                    },
                   ].map((card) => (
                     <button
                       key={card.title}
                       type="button"
                       onClick={card.onClick}
-                      className={`flex h-full cursor-pointer flex-col rounded-[20px] border p-4 text-left shadow-sm transition-transform active:scale-[0.98] ${theme.surface}`}
+                      className={`flex h-full cursor-pointer flex-col rounded-[18px] border p-3.5 text-left shadow-sm transition-transform active:scale-[0.98] ${theme.surface}`}
                     >
-                      <span className={`mb-2.5 grid h-10 w-10 place-items-center rounded-xl text-white ${card.iconBg}`}>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                      <span className={`mb-2 grid h-9 w-9 place-items-center rounded-xl text-white ${card.iconBg}`}>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]">
                           {card.icon}
                         </svg>
                       </span>
-                      <h4 className="m-0 mb-1 text-[16px] font-extrabold">{card.title}</h4>
-                      <p className={`m-0 text-[13px] font-semibold leading-[1.45] ${theme.muted}`}>{card.desc}</p>
-                      <span className={`mt-auto block pt-3 text-[11.5px] font-bold ${card.tagColor}`}>
-                        {YEAR_LABEL[profileYear].toUpperCase()} · {YEAR_SEM[profileYear].toUpperCase()} →
-                      </span>
+                      <h4 className="m-0 mb-0.5 text-[15px] font-extrabold">{card.title}</h4>
+                      <p className={`m-0 text-[12px] font-semibold leading-[1.35] ${theme.muted}`}>{card.desc}</p>
                     </button>
                   ))}
                 </div>
 
-                <h4 className="mt-5 mb-3 text-[15.5px] font-extrabold">Continue Reading</h4>
+                <h4 className="mt-4.5 mb-2.5 text-[15px] font-extrabold">AKTU Tools</h4>
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setResultModalOpen(true)}
+                    className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 text-left shadow-sm transition-transform active:scale-[0.99] ${theme.surface}`}
+                  >
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-500/15 text-sm font-extrabold text-[#B45309]">
+                      R
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="m-0 text-[13.5px] font-extrabold">Check AKTU Result</h4>
+                      <p className={`m-0 text-[11.5px] font-semibold ${theme.muted}`}>Official OneView portal inside app</p>
+                    </div>
+                    <Chevron className={`h-4 w-4 shrink-0 ${theme.faint}`} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setScreen('calculator')}
+                    className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 text-left shadow-sm transition-transform active:scale-[0.99] ${theme.surface}`}
+                  >
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-xs font-extrabold text-emerald-700">
+                      SGPA
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="m-0 text-[13.5px] font-extrabold">SGPA &amp; CGPA Calculator</h4>
+                      <p className={`m-0 text-[11.5px] font-semibold ${theme.muted}`}>Try live grade calculation ({sgpaValue})</p>
+                    </div>
+                    <Chevron className={`h-4 w-4 shrink-0 ${theme.faint}`} />
+                  </button>
+                </div>
+
+                <h4 className="mt-4.5 mb-2.5 text-[15px] font-extrabold">Continue Reading</h4>
                 <div className="no-scrollbar -mx-[18px] flex gap-3 overflow-x-auto px-[18px] pb-2">
                   {[
                     {
@@ -456,7 +602,7 @@ export default function PhonePreview() {
                       key={c.title}
                       type="button"
                       onClick={c.onClick}
-                      className={`relative h-[148px] w-[234px] shrink-0 cursor-pointer overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br ${c.bg} p-0 text-left text-white`}
+                      className={`relative h-[142px] w-[228px] shrink-0 cursor-pointer overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br ${c.bg} p-0 text-left text-white`}
                     >
                       <span className="absolute top-2.5 right-2.5 z-10 rounded-md border border-white/15 bg-black/70 px-2 py-0.5 text-[11px] font-bold">
                         {c.badge}
@@ -464,8 +610,8 @@ export default function PhonePreview() {
                       <span className="absolute inset-0 bg-gradient-to-b from-black/5 via-black/40 to-black/85" />
                       <span className="absolute inset-x-3.5 bottom-3 z-10">
                         <small className="mb-0.5 block text-[11px] font-bold tracking-wider text-white/80">{c.unit}</small>
-                        <h4 className="m-0 text-[17px] font-extrabold leading-tight">{c.title}</h4>
-                        <p className="m-0 mt-0.5 text-[13px] font-semibold text-white/85">{c.sub}</p>
+                        <h4 className="m-0 text-[16.5px] font-extrabold leading-tight">{c.title}</h4>
+                        <p className="m-0 mt-0.5 text-[12.5px] font-semibold text-white/85">{c.sub}</p>
                       </span>
                       <span className="absolute inset-x-3.5 bottom-0 z-10 h-1 overflow-hidden rounded-full bg-white/20">
                         <i className="block h-full rounded-full bg-white" style={{ width: c.pct }} />
@@ -473,6 +619,80 @@ export default function PhonePreview() {
                     </button>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {screen === 'notifications' && (
+              <div className={SCROLL_WRAP}>
+                <ScreenHeader title="Notifications" subtitle="AKTU official circulars feed" onBack={() => setScreen('home')} theme={theme} />
+                <div className="mb-3 flex flex-wrap gap-1.5">
+                  {['All', 'Exams', 'Results', 'General'].map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setNotifCat(cat)}
+                      className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-bold ${
+                        notifCat === cat ? theme.chipOn : theme.chipOff
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+                <div className="space-y-2.5">
+                  {filteredNotices.map((notice) => (
+                    <div key={notice.id} className={`rounded-2xl border p-3.5 shadow-sm ${theme.surface}`}>
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold text-[#B45309]">
+                          {notice.publishedAt} · {notice.department}
+                        </span>
+                        <span className="rounded bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-bold text-[#B45309]">
+                          {notice.category}
+                        </span>
+                      </div>
+                      <p className="m-0 text-[13px] font-bold leading-snug">{notice.title}</p>
+                      <span className={`mt-1.5 block text-[11px] font-semibold ${theme.muted}`}>Official AKTU PDF ↗</span>
+                    </div>
+                  ))}
+                </div>
+                <p className={`mt-3 text-[11px] leading-relaxed ${theme.muted}`}>
+                  Sample preview · In the Android app, notices sync automatically from aktu.ac.in every 30 minutes and cache offline.
+                </p>
+              </div>
+            )}
+
+            {screen === 'calculator' && (
+              <div className={SCROLL_WRAP}>
+                <ScreenHeader title="SGPA Calculator" subtitle="Tap any grade to recalculate" onBack={() => setScreen('home')} theme={theme} />
+                <div className={`mb-3.5 flex items-center justify-between rounded-2xl border p-4 shadow-sm ${theme.surface}`}>
+                  <div>
+                    <span className={`block text-[10.5px] font-extrabold tracking-wider uppercase ${theme.faint}`}>Estimated SGPA</span>
+                    <strong className="text-[28px] font-extrabold tracking-tight text-[#B45309] tabular-nums">{sgpaValue}</strong>
+                  </div>
+                  <span className="rounded-xl bg-emerald-500/12 px-3 py-1.5 text-xs font-extrabold text-emerald-700">
+                    {sgpaRows.reduce((a, b) => a + b.credits, 0)} Credits
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {sgpaRows.map((row) => (
+                    <div key={row.code} className={`flex items-center justify-between gap-2 rounded-2xl border p-3 shadow-sm ${theme.surface}`}>
+                      <div className="min-w-0">
+                        <h4 className="m-0 truncate text-[13.5px] font-bold">{row.name}</h4>
+                        <small className={`text-[11px] font-semibold ${theme.muted}`}>{row.code} · {row.credits} credits</small>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => cycleGrade(row.code)}
+                        className={`min-w-[54px] cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-extrabold ${theme.chipOn}`}
+                      >
+                        {row.grade}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <p className={`mt-3 text-[11px] leading-relaxed ${theme.muted}`}>
+                  Uses AKTU 10-point grading scale (O=10, A+=9, A=8, B+=7, B=6, C=5).
+                </p>
               </div>
             )}
 
@@ -564,6 +784,7 @@ export default function PhonePreview() {
                         theme={theme}
                         onClick={() => {
                           setCurrentSubject({ full: it.name, abbr, notes: it.notes });
+                          setNoteStyle('All');
                           setScreen('notes');
                         }}
                       />
@@ -575,17 +796,29 @@ export default function PhonePreview() {
 
             {screen === 'notes' && (
               <div className={SCROLL_WRAP}>
-                <ScreenHeader title="Notes" subtitle={`${UNIT_STEPS.length} unit files · ${currentSource}`} onBack={() => setScreen('subjects')} smallTitle theme={theme} />
+                <ScreenHeader title="Notes" subtitle={`${filteredUnits.length} unit files · ${currentSource}`} onBack={() => setScreen('subjects')} smallTitle theme={theme} />
                 <Crumb parts={[currentSource, YEAR_LABEL[notesYear], currentSubject.full]} theme={theme} />
+                <FilterChips
+                  label="Note style"
+                  value={noteStyle}
+                  onChange={setNoteStyle}
+                  options={[
+                    { value: 'All', label: 'All' },
+                    { value: 'One Shot', label: 'One Shot' },
+                    { value: 'Handwritten', label: 'Handwritten' },
+                  ]}
+                  theme={theme}
+                />
                 <div className="space-y-2.5">
-                  {UNIT_STEPS.map(([unit, topic], idx) => {
-                    const title = `${currentSubject.abbr} Unit ${idx + 1} — ${topic}`;
+                  {filteredUnits.map(([unit, topic, style]) => {
+                    const title = `${currentSubject.abbr} ${unit} — ${topic}`;
                     const locked = !signedIn && unit !== 'U1';
                     return (
                       <RowCard
                         key={unit}
                         thumb={unit}
                         title={title}
+                        badge={style !== 'Regular' ? style : null}
                         meta={locked ? 'Locked · tap to preview sign-in' : 'Free unit · tap to read'}
                         locked={locked}
                         theme={theme}
@@ -910,6 +1143,22 @@ export default function PhonePreview() {
             </>
           )}
 
+          {resultModalOpen && (
+            <>
+              <div onClick={() => setResultModalOpen(false)} className="absolute inset-0 z-40 bg-black/40" />
+              <div role="dialog" aria-label="AKTU Result portal info" className={`absolute inset-x-3 bottom-[84px] z-50 rounded-[22px] border p-4 shadow-2xl ${theme.surface}`}>
+                <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-black/15" />
+                <h3 className="m-0 mb-1.5 text-center text-base font-extrabold">AKTU OneView Result</h3>
+                <p className={`m-0 mb-3 text-center text-[12.5px] leading-snug ${theme.muted}`}>
+                  In the Android app, Check AKTU Result opens erp.aktu.ac.in directly in an in-app browser so you can enter your Roll No. &amp; CAPTCHA safely.
+                </p>
+                <button type="button" onClick={() => setResultModalOpen(false)} className={`w-full cursor-pointer rounded-xl border py-2 text-xs font-extrabold ${theme.chipOn}`}>
+                  Got it
+                </button>
+              </div>
+            </>
+          )}
+
           <nav
             aria-label="App tabs"
             className={`absolute bottom-2.5 left-1/2 z-30 grid h-[62px] w-[calc(100%-32px)] -translate-x-1/2 transform-gpu grid-cols-4 items-stretch rounded-full border p-1 backdrop-blur-xl transition-colors ${
@@ -980,6 +1229,31 @@ export default function PhonePreview() {
             ))}
           </nav>
         </div>
+      </div>
+
+      <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Jump to preview screen">
+        {quickJumps.map((item) => {
+          const active =
+            screen === item.key ||
+            (item.key === 'sources' && (screen === 'subjects' || screen === 'notes'));
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => {
+                if (item.key === 'notifications') setNotifSeen(true);
+                setScreen(item.key);
+              }}
+              className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11.5px] font-bold transition-colors ${
+                active
+                  ? 'border-[#0f1115] bg-[#0f1115] text-white'
+                  : 'border-black/10 bg-white/80 text-[#525965] hover:border-black/25 hover:text-[#0f1115]'
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
