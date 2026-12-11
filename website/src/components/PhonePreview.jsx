@@ -32,6 +32,11 @@ const yearSems = (year) => {
 
 const semText = (sems) => sems.map((s) => `Sem ${s}`).join(' · ');
 
+const formatNoticeDate = (isoDate) => {
+  const parts = String(isoDate).split('-');
+  return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : isoDate;
+};
+
 const getTheme = (dark) => ({
   surface: dark ? 'bg-[#1B1C20] text-[#F4F5F7] border-white/10' : 'bg-white text-[#0F1115] border-black/[0.07]',
   muted: dark ? 'text-[#A1A6B0]' : 'text-[#5B6470]',
@@ -644,7 +649,7 @@ export default function PhonePreview() {
                     <div key={notice.id} className={`rounded-2xl border p-3.5 shadow-sm ${theme.surface}`}>
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="text-[11px] font-extrabold text-[#B45309]">
-                          {notice.publishedAt} · {notice.department}
+                          {formatNoticeDate(notice.publishedAt)} · {notice.department}
                         </span>
                         <span className="rounded bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-bold text-[#B45309]">
                           {notice.category}
