@@ -1576,6 +1576,29 @@ function LibraryContent({
           </View>
           <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
         </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => openInfo('about')}
+          style={({ pressed }) => [
+            s.compactToolCard,
+            { backgroundColor: palette.card, borderColor: palette.lineSoft },
+            pressed && { opacity: 0.86 }
+          ]}
+        >
+          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+            <InfoCircleIcon color={palette.text} size={18} />
+          </View>
+          <View style={s.grow}>
+            <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
+              About AKTU Notes
+            </Text>
+            <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
+              Creators, contributors, Safety, Play Protect &amp; DMCA
+            </Text>
+          </View>
+          <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+        </Pressable>
       </View>
 
       <Pressable accessibilityRole="button" onPress={() => openInfo('about')}>
@@ -3014,12 +3037,16 @@ const SubjectCard = React.memo(function SubjectCard({
     <Pressable
       accessibilityRole="button"
       onPress={() => onSelect(value)}
-      style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
+      style={({ pressed }) => [
+        s.subjectCard,
+        { backgroundColor: palette.card, borderColor: palette.lineSoft },
+        pressed && { opacity: 0.84 }
+      ]}
     >
-      <View style={s.itemRow}>
+      <View style={s.subjectRow}>
         <View
           style={[
-            s.thumbBadge,
+            s.subjectSemBadge,
             palette.mode === 'dark'
               ? { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }
               : { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }
@@ -3030,29 +3057,31 @@ const SubjectCard = React.memo(function SubjectCard({
           </Text>
         </View>
         <View style={s.grow}>
-          <Text style={[s.cardTitle, { color: palette.text }]}>{value.name}</Text>
-          <Text style={[s.muted, { color: palette.muted }]}>
-            {value.code} · {value.syllabusVersion}
-            {typeof value.materialCount === 'number'
-              ? ` · ${value.materialCount} ${value.materialCount === 1 ? 'file' : 'files'}`
-              : ''}
-          </Text>
-        </View>
-        {shortName && (
-          <View
-            style={[
-              s.shortBadge,
-              palette.mode === 'dark'
-                ? { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }
-                : { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }
-            ]}
-          >
-            <Text style={[s.shortBadgeText, { color: palette.mode === 'dark' ? palette.text : palette.accentStrong }]}>
-              {shortName}
+          <Text style={[s.subjectTitle, { color: palette.text }]}>{value.name}</Text>
+          <View style={s.subjectMetaRow}>
+            <Text style={[s.subjectMeta, { color: palette.muted }]}>
+              {value.code} · {value.syllabusVersion}
+              {typeof value.materialCount === 'number'
+                ? ` · ${value.materialCount} ${value.materialCount === 1 ? 'file' : 'files'}`
+                : ''}
             </Text>
+            {shortName && (
+              <View
+                style={[
+                  s.shortBadge,
+                  palette.mode === 'dark'
+                    ? { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }
+                    : { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }
+                ]}
+              >
+                <Text style={[s.shortBadgeText, { color: palette.mode === 'dark' ? palette.text : palette.accentStrong }]}>
+                  {shortName}
+                </Text>
+              </View>
+            )}
           </View>
-        )}
-        <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+        </View>
+        <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 16 }}>›</Text>
       </View>
     </Pressable>
   );
@@ -3299,13 +3328,32 @@ const s = StyleSheet.create({
   thumbText: { fontSize: 10.5, fontWeight: '800', textAlign: 'center' },
   freePill: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
   freePillText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
-  shortBadge: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-  shortBadgeText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.4 },
+  shortBadge: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  shortBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
+  subjectCard: {
+    borderWidth: 1,
+    borderRadius: 15,
+    paddingVertical: 10,
+    paddingHorizontal: 12
+  },
+  subjectRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  subjectSemBadge: {
+    minWidth: 46,
+    paddingHorizontal: 7,
+    paddingVertical: 6,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  subjectTitle: { fontSize: 13.5, fontWeight: '700', lineHeight: 18.5 },
+  subjectMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 3 },
+  subjectMeta: { fontSize: 11.5, fontWeight: '500', flexShrink: 1 },
   searchBox: { paddingHorizontal: 20, gap: 10, paddingBottom: 4 },
   navRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   crumb: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },
   crumbText: { fontSize: 12, fontWeight: '700' },
-  heading: { fontSize: 16.5, fontWeight: '800', marginTop: 2 },
+  heading: { fontSize: 16.5, fontWeight: '800', marginTop: 4 },
   input: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 13, paddingVertical: 12, fontSize: 14.5 },
   chipRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 },
@@ -3316,10 +3364,10 @@ const s = StyleSheet.create({
   pillTabs: { flexDirection: 'row', gap: 8 },
   pillTab: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
   pillTabText: { fontSize: 13, fontWeight: '700' },
-  list: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 112, gap: 10 },
-  profileBody: { padding: 20, paddingBottom: 112, gap: 14 },
-  dashboard: { gap: 10 },
-  entries: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+  list: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 116, gap: 11 },
+  profileBody: { padding: 20, paddingBottom: 116, gap: 15 },
+  dashboard: { gap: 15 },
+  entries: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   entry: {
     flexGrow: 1,
     flexBasis: 142,
@@ -3370,7 +3418,7 @@ const s = StyleSheet.create({
   resumeBarTrack: { height: 4, borderRadius: 99, backgroundColor: 'rgba(255, 255, 255, 0.22)', overflow: 'hidden' },
   resumeBarFill: { height: '100%', backgroundColor: '#FFFFFF', borderRadius: 99 },
   card: { borderWidth: 1, borderRadius: 20, padding: 17, gap: 10 },
-  compactToolsList: { gap: 8 },
+  compactToolsList: { gap: 11 },
   compactToolCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3391,7 +3439,7 @@ const s = StyleSheet.create({
   compactBadgeText: { fontSize: 10, fontWeight: '800' },
   compactToolTitle: { fontSize: 14.5, fontWeight: '600' },
   compactToolSub: { fontSize: 12, fontWeight: '400', marginTop: 1 },
-  relevantList: { gap: 6 },
+  relevantList: { gap: 9 },
   compactList: { gap: 7 },
   relevantRow: { paddingVertical: 8, paddingHorizontal: 11, borderRadius: 13 },
   relevantTitle: { fontSize: 13, lineHeight: 17.5 },
