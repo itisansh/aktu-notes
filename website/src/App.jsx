@@ -371,8 +371,9 @@ export default function App() {
 
               <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5">
                 <a
-                  href="/download"
-                  onClick={(e) => navigate('/download', e)}
+                  href={APK_URL || '/download'}
+                  download={APK_URL ? 'aktu-notes-v1.0.0.apk' : undefined}
+                  onClick={APK_URL ? undefined : (e) => navigate('/download', e)}
                   className={`${primaryBtnClass} min-h-[48px] px-5.5 text-[15px] sm:min-h-[50px] sm:px-6 sm:text-base`}
                 >
                   {APK_URL ? `Download APK (${RELEASE_INFO.version})` : 'Android APK coming soon'}
@@ -639,7 +640,12 @@ export default function App() {
                     : 'AKTU Notes for Android is almost ready. Grab the APK from GitHub Releases when it drops.'}
                 </p>
                 <div className="flex flex-wrap items-center gap-4">
-                  <a id="apk-link" href={APK_URL || 'https://github.com/itisansh/aktu-notes/releases'} className={`${primaryBtnClass} min-h-[50px]`}>
+                  <a
+                    id="apk-link"
+                    href={APK_URL || 'https://github.com/itisansh/aktu-notes/releases'}
+                    download={APK_URL ? 'aktu-notes-v1.0.0.apk' : undefined}
+                    className={`${primaryBtnClass} min-h-[50px]`}
+                  >
                     {APK_URL ? 'Download Android APK ↓' : 'Check GitHub Releases'}
                     {!APK_URL && (
                       <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import BrandLogo from './BrandLogo.jsx';
-import { RELEASE_INFO } from '../data/siteData.js';
+import { APK_URL, RELEASE_INFO } from '../data/siteData.js';
 
 const NAV_LINKS = [
   { to: '/features', label: 'The app' },
@@ -77,8 +77,9 @@ export default function Header({ onNavigate, isPrivacy }) {
 
             <div className="flex items-center gap-2">
               <a
-                href="/download"
-                onClick={(e) => handleLinkClick('/download', e)}
+                href={APK_URL || '/download'}
+                download={APK_URL ? 'aktu-notes-v1.0.0.apk' : undefined}
+                onClick={APK_URL ? undefined : (e) => handleLinkClick('/download', e)}
                 className="group inline-flex min-h-[40px] sm:min-h-[42px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/10 bg-[#0f1115] px-3.5 sm:px-4.5 py-2 text-[14px] sm:text-[15px] font-bold tracking-[-0.01em] text-white shadow-[0_6px_18px_rgba(15,17,21,0.14)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#232730] hover:shadow-[0_10px_24px_rgba(15,17,21,0.2)]"
               >
                 Get APK
