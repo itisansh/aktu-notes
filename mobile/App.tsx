@@ -92,6 +92,14 @@ export default function App() {
     void savePreference(key, value);
   }, []);
 
+  const handleCreatorToastShown = useCallback(() => {
+    setPrefs((prev) => {
+      const nextCount = prev.creatorToastCount + 1;
+      void savePreference('creatorToastCount', nextCount);
+      return { ...prev, creatorToastCount: nextCount };
+    });
+  }, []);
+
   const palette = getTheme(prefs.theme);
 
   if ((!fontsReady && !fontError) || !prefsReady) {
@@ -117,7 +125,7 @@ export default function App() {
           theme={prefs.theme}
           ready={prefsReady && !tutorialOpen}
           shownCount={prefs.creatorToastCount}
-          onShown={() => updatePref('creatorToastCount', prefs.creatorToastCount + 1)}
+          onShown={handleCreatorToastShown}
         >
           <AccountApp prefs={prefs} onUpdatePref={updatePref} onOpenTutorial={() => setTutorialOpen(true)} />
           <OnboardingTutorial
@@ -587,7 +595,7 @@ function AccountApp({
                     accessibilityRole="button"
                     accessibilityLabel="Back"
                     hitSlop={8}
-                    onPress={() => change(mode === 'verify' ? verifyReturnMode : 'login')}
+                    onPress={() => change(mode === 'verify' ? verifyReturnMode : mode === 'reset' && !token ? 'forgot' : 'login')}
                     style={({ pressed }) => [
                       s.backPill,
                       { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },

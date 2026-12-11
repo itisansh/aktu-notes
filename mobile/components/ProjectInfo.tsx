@@ -9,7 +9,7 @@ import { shouldShowCreatorToast } from '../services/preferences-model';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
 
-export type ProjectInfoPage = 'about' | 'privacy' | 'safety' | 'play-protect' | 'verify';
+export type ProjectInfoPage = 'about' | 'privacy' | 'dmca' | 'safety' | 'play-protect' | 'verify';
 type Page = ProjectInfoPage;
 
 const SAFETY_LINKS = [
@@ -35,6 +35,9 @@ export function ProjectLinks({ theme = 'light' }: { theme?: ThemeMode }) {
       </Pressable>
       <Pressable accessibilityRole="button" onPress={() => open('privacy')} style={s.link}>
         <Text style={[s.linkText, { color: palette.muted }]}>Privacy</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => open('dmca')} style={s.link}>
+        <Text style={[s.linkText, { color: palette.muted }]}>DMCA</Text>
       </Pressable>
       <Pressable accessibilityRole="button" onPress={() => open('safety')} style={s.link}>
         <Text style={[s.linkText, { color: palette.muted }]}>Safety</Text>
@@ -64,7 +67,7 @@ const about = [
   ],
   [
     'A special thank you',
-    'Special thanks to Anshika Bajpai for providing essential notes and study material, and for helping us build our study-material collection. Her contribution helped bring this library together.'
+    'Special thanks to Anshika Bajpai for providing free notes, and to Mohd. Aamir for app testing and suggestions.'
   ],
   [
     'Made for learning',
@@ -104,6 +107,21 @@ const privacy = [
   [
     'Future changes',
     'If the app’s data practices change, this policy should be updated with a new date. Review this page for the current description of how the app works.'
+  ]
+] as const;
+
+const dmca = [
+  [
+    'Educational index & non-commercial purpose',
+    'AKTU Notes is a free, non-commercial student study index organizing publicly shared notes, previous year papers, and official AKTU resources for engineering students. We run zero ads, paywalls, or paid downloads.'
+  ],
+  [
+    'Submit a DMCA / content removal request',
+    'If you are a copyright owner or authorized agent and believe any material indexed in this app infringes your copyright, email hnkhbno@gmail.com with the subject "DMCA Takedown Request" and include: (1) details of the copyrighted work, (2) the exact title, subject code, and educator listing in AKTU Notes, (3) proof of ownership or authorization, and (4) your contact email and a good-faith statement.'
+  ],
+  [
+    'Review & note-preservation policy',
+    'Every verified notice sent to hnkhbno@gmail.com is reviewed promptly. Standard educational study listings, official public AKTU syllabi/circulars, and attributed student references remain available unless a valid, verified takedown request from the rightful copyright holder requires removal or attribution updates.'
   ]
 ] as const;
 
@@ -167,6 +185,11 @@ const PAGE_META: Record<Page, { title: string; subtitle: string; sections: reado
     subtitle: 'Your study space, explained clearly.',
     sections: privacy
   },
+  dmca: {
+    title: 'DMCA & Copyright',
+    subtitle: 'Report copyright concerns to hnkhbno@gmail.com.',
+    sections: dmca
+  },
   safety: {
     title: 'How safe is this app?',
     subtitle: 'Zero device permissions, HTTPS-only, no trackers, and open source.',
@@ -204,11 +227,17 @@ export default function ProjectInfo({
   const position = useRef(new Animated.ValueXY({ x: 0, y: -64 })).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const launchDelay = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const onShownRef = useRef(onShown);
+  onShownRef.current = onShown;
+  const shownCountRef = useRef(shownCount);
+  shownCountRef.current = shownCount;
   const insets = useSafeAreaInsets();
   const palette = getTheme(theme);
 
   const dismiss = useCallback(() => {
     clearTimeout(timer.current);
+    clearTimeout(launchDelay.current);
     const duration = reducedMotion.current ? 0 : 200;
     Animated.parallel([
       Animated.timing(position, {
@@ -255,16 +284,23 @@ export default function ProjectInfo({
   }, [dismiss, opacity, position]);
 
   useEffect(() => {
-    if (!ready || checkedLaunch.current) return;
-    checkedLaunch.current = true;
-    if (shouldShowCreatorToast(shownCount)) {
-      onShown?.();
-      show();
-    }
     return () => {
       clearTimeout(timer.current);
+      clearTimeout(launchDelay.current);
     };
-  }, [ready, shownCount, onShown, show]);
+  }, []);
+
+  useEffect(() => {
+    if (!ready || checkedLaunch.current) return;
+    checkedLaunch.current = true;
+    if (shouldShowCreatorToast(shownCountRef.current)) {
+      onShownRef.current?.();
+      clearTimeout(launchDelay.current);
+      launchDelay.current = setTimeout(() => {
+        show();
+      }, 280);
+    }
+  }, [ready, show]);
 
   const swipe = useRef(
     PanResponder.create({
@@ -309,10 +345,10 @@ export default function ProjectInfo({
             <BrandMark size={32} theme={theme} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[s.toastName, { color: palette.text }]} numberOfLines={1}>
-                Open-source app by Ansh &amp; Aditya
+                Made with love by Ansh &amp; Aditya ♥
               </Text>
               <Text style={[s.small, { color: palette.muted }]} numberOfLines={1}>
-                Free student project · Tap to read About →
+                Free open-source student project · Tap About →
               </Text>
             </View>
           </Pressable>
@@ -357,7 +393,7 @@ export default function ProjectInfo({
               <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
                 <Text style={[s.heading, { color: palette.text }]}>Installed app certificate info</Text>
                 <Text style={[s.copy, { color: palette.muted }]}>
-                  App: {Constants.expoConfig?.name || 'AKTU Notes'} · v{Constants.expoConfig?.version || '1.0.1'}{'\n'}
+                  App: {Constants.expoConfig?.name || 'AKTU Notes'} · v{Constants.expoConfig?.version || '1.0.2'}{'\n'}
                   Package ID: {Constants.expoConfig?.android?.package || 'xyz.itsansh.aktunotes'}{'\n'}
                   Sensitive Permissions: 0 (Storage, Camera, Mic, Contacts & Location blocked){'\n'}
                   Network Policy: HTTPS-only (cleartext traffic disabled)
@@ -370,6 +406,29 @@ export default function ProjectInfo({
                 <Text style={[s.copy, { color: palette.muted }]}>{body}</Text>
               </View>
             ))}
+            {page === 'dmca' && (
+              <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+                <Text style={[s.heading, { color: palette.text }]}>Contact DMCA team</Text>
+                <Text style={[s.copy, { color: palette.muted }]}>
+                  Send verified copyright notices or content-removal requests directly to hnkhbno@gmail.com.
+                </Text>
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={() =>
+                    void Linking.openURL(
+                      'mailto:hnkhbno@gmail.com?subject=DMCA%20Takedown%20Request%20-%20AKTU%20Notes'
+                    ).catch(() => {})
+                  }
+                  style={({ pressed }) => [
+                    s.safetyBtn,
+                    { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft, marginTop: 4 },
+                    pressed && { opacity: 0.78 }
+                  ]}
+                >
+                  <Text style={[s.safetyBtnText, { color: palette.text }]}>Email hnkhbno@gmail.com ↗</Text>
+                </Pressable>
+              </View>
+            )}
             {(page === 'safety' || page === 'play-protect' || page === 'verify') && (
               <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
                 <Text style={[s.heading, { color: palette.text }]}>Verify independently</Text>

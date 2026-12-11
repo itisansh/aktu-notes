@@ -2045,7 +2045,7 @@ function LibraryContent({
               divided
               icon={<InfoCircleIcon color={palette.text} size={18} />}
               title="About us &amp; contributors"
-              subtitle="Made by Ansh &amp; Aditya · special thanks to Anshika Bajpai."
+              subtitle="Ansh &amp; Aditya · Thanks: Anshika Bajpai (free notes) &amp; Mohd. Aamir (testing)."
               palette={palette}
               onPress={() => openInfo('about')}
             />
@@ -2056,6 +2056,14 @@ function LibraryContent({
               subtitle="Account data, private offline PDFs &amp; material ownership."
               palette={palette}
               onPress={() => openInfo('privacy')}
+            />
+            <ProfileSettingRow
+              divided
+              icon={<ShieldCheckIcon color={palette.text} size={18} />}
+              title="DMCA &amp; Copyright policy"
+              subtitle="Content-removal requests via hnkhbno@gmail.com."
+              palette={palette}
+              onPress={() => openInfo('dmca')}
             />
             {onOpenTutorial && (
               <ProfileSettingRow

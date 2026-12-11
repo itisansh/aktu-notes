@@ -344,7 +344,7 @@ test('sign-up sends 1 OTP email, resend sends 1 new OTP invalidating the old one
     assert.equal(me.status, 200);
     assert.equal((await me.json()).user.email, 'otp@example.com');
 
-    // Forgot password / change password sends a 6-digit reset OTP, updates password, and revokes old session
+    // Forgot password / change password sends a 6-digit reset OTP; resending sends 1 new OTP and invalidates old one
     const forgot = await fetch(`${base}/api/auth/email-otp/request-password-reset`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'expo-origin': 'aktunotes://' },
@@ -353,8 +353,27 @@ test('sign-up sends 1 OTP email, resend sends 1 new OTP invalidating the old one
     assert.equal(forgot.status, 200);
     assert.equal(mails.length, 3);
     assert.equal(mails[2].subject, 'Your AKTU Notes password reset code');
-    const resetOtp = mails[2].text.match(/\b(\d{6})\b/)?.[1];
-    assert.ok(resetOtp, 'Expected 6-digit OTP in password reset email');
+    const firstResetOtp = mails[2].text.match(/\b(\d{6})\b/)?.[1];
+    assert.ok(firstResetOtp, 'Expected 6-digit OTP in password reset email');
+
+    const resendReset = await fetch(`${base}/api/auth/email-otp/request-password-reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'expo-origin': 'aktunotes://' },
+      body: JSON.stringify({ email: 'otp@example.com' })
+    });
+    assert.equal(resendReset.status, 200);
+    assert.equal(mails.length, 4);
+    assert.equal(mails[3].subject, 'Your AKTU Notes password reset code');
+    const resetOtp = mails[3].text.match(/\b(\d{6})\b/)?.[1];
+    assert.ok(resetOtp, 'Expected 6-digit OTP in resent password reset email');
+    if (resetOtp !== firstResetOtp) {
+      const staleReset = await fetch(`${base}/api/auth/email-otp/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'expo-origin': 'aktunotes://' },
+        body: JSON.stringify({ email: 'otp@example.com', otp: firstResetOtp, password: 'NewValidPassword456!' })
+      });
+      assert.equal(staleReset.status, 400);
+    }
 
     const reset = await fetch(`${base}/api/auth/email-otp/reset-password`, {
       method: 'POST',
