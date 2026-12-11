@@ -3,18 +3,31 @@ import { apiEndpoint } from './api';
 import { fetchWithTimeout } from './fetch-with-timeout';
 import { parseAnnouncementFeed } from './announcements-model';
 import type { AnnouncementFeed } from './announcements-model';
-async function cacheDb() {
-  const db = await SQLite.openDatabaseAsync('aktu-public-announcements.db', { useNewConnection: true });
-  await db.execAsync('CREATE TABLE IF NOT EXISTS feed (id INTEGER PRIMARY KEY, value TEXT NOT NULL)');
-  return db;
+
+let dbPromise: Promise<SQLite.SQLiteDatabase> | undefined;
+
+async function cacheDb(): Promise<SQLite.SQLiteDatabase> {
+  if (!dbPromise) {
+    dbPromise = (async () => {
+      const db = await SQLite.openDatabaseAsync('aktu-public-announcements.db');
+      await db.execAsync(
+        'CREATE TABLE IF NOT EXISTS feed (id INTEGER PRIMARY KEY, value TEXT NOT NULL);' +
+        'CREATE TABLE IF NOT EXISTS notification_state (id INTEGER PRIMARY KEY, value TEXT NOT NULL);'
+      );
+      return db;
+    })().catch((err) => {
+      dbPromise = undefined;
+      throw err;
+    });
+  }
+  return dbPromise;
 }
+
 export async function loadCachedAnnouncements(): Promise<AnnouncementFeed | null> {
   try {
     const db = await cacheDb();
-    try {
-      const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM feed WHERE id = 1');
-      return row ? { ...parseAnnouncementFeed(JSON.parse(row.value)), stale: true } : null;
-    } finally { await db.closeAsync(); }
+    const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM feed WHERE id = 1');
+    return row ? { ...parseAnnouncementFeed(JSON.parse(row.value)), stale: true } : null;
   } catch { return null; }
 }
 export async function fetchAnnouncements(signal: AbortSignal): Promise<AnnouncementFeed> {
@@ -24,26 +37,22 @@ export async function fetchAnnouncements(signal: AbortSignal): Promise<Announcem
   if (!feed.lastUpdated) throw new Error('Announcements not synced yet');
   try {
     const db = await cacheDb();
-    try { await db.runAsync('INSERT OR REPLACE INTO feed (id,value) VALUES (1,?)', [JSON.stringify(feed)]); }
-    finally { await db.closeAsync(); }
+    await db.runAsync('INSERT OR REPLACE INTO feed (id,value) VALUES (1,?)', [JSON.stringify(feed)]);
   } catch { /* A cache write must not prevent displaying fresh notices. */ }
   return feed;
 }
 
 export async function loadSeenAnnouncements(): Promise<string[]> {
-  const db = await cacheDb();
   try {
-    await db.execAsync('CREATE TABLE IF NOT EXISTS notification_state (id INTEGER PRIMARY KEY, value TEXT NOT NULL)');
+    const db = await cacheDb();
     const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM notification_state WHERE id = 1');
     const ids: unknown = row ? JSON.parse(row.value) : [];
     return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string').slice(0, 200) : [];
   } catch { return []; }
-  finally { await db.closeAsync(); }
 }
 export async function saveSeenAnnouncements(ids: string[]): Promise<void> {
-  const db = await cacheDb();
   try {
-    await db.execAsync('CREATE TABLE IF NOT EXISTS notification_state (id INTEGER PRIMARY KEY, value TEXT NOT NULL)');
+    const db = await cacheDb();
     await db.runAsync('INSERT OR REPLACE INTO notification_state (id,value) VALUES (1,?)', [JSON.stringify(ids.slice(0, 200))]);
-  } finally { await db.closeAsync(); }
+  } catch { /* Non-fatal if notification state persistence fails. */ }
 }

@@ -21,6 +21,7 @@ import { useNetworkState } from 'expo-network';
 import { authClient, apiURL, apiUrlError } from './auth-client';
 import LibraryScreen from './screens/LibraryScreen';
 import ProjectInfo from './components/ProjectInfo';
+import OnboardingTutorial from './components/OnboardingTutorial';
 import { BrandMark } from './components/BrandMark';
 import {
   formatCooldown,
@@ -35,7 +36,7 @@ import type { AuthMode } from './services/account-recovery';
 import { fetchAppUpdate, validApkDownloadUrl } from './services/app-update';
 import type { AppUpdateState } from './services/app-update';
 import { downloads } from './services/downloads';
-import { DEFAULT_PREFERENCES, loadPreferences, savePreference } from './services/preferences';
+import { DEFAULT_PREFERENCES, loadOnboardingSeen, loadPreferences, saveOnboardingSeen, savePreference } from './services/preferences';
 import type { UserPreferences } from './services/preferences';
 import { getTheme } from './services/theme';
 import { clearSavedResultDetails } from './services/result-cleanup-storage';
@@ -62,17 +63,29 @@ export default function App() {
   });
   const [prefs, setPrefs] = useState<UserPreferences>(DEFAULT_PREFERENCES);
   const [prefsReady, setPrefsReady] = useState(false);
+  const [onboardingSeen, setOnboardingSeen] = useState(true);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
 
   useEffect(() => {
     // Retry the scoped legacy cleanup on each launch; storage failures are non-fatal.
     void clearSavedResultDetails();
-    void loadPreferences()
-      .then((loaded) => {
+    void Promise.all([loadPreferences(), loadOnboardingSeen()])
+      .then(([loaded, seen]) => {
         setPrefs(loaded);
+        setOnboardingSeen(seen);
+        if (!seen) setTutorialOpen(true);
         setPrefsReady(true);
       })
       .catch(() => setPrefsReady(true));
   }, []);
+
+  const dismissTutorial = useCallback(() => {
+    setTutorialOpen(false);
+    if (!onboardingSeen) {
+      setOnboardingSeen(true);
+      void saveOnboardingSeen(true);
+    }
+  }, [onboardingSeen]);
 
   const updatePref = useCallback(<K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => {
     setPrefs((prev) => ({ ...prev, [key]: value }));
@@ -102,11 +115,17 @@ export default function App() {
       <SafeAreaProvider>
         <ProjectInfo
           theme={prefs.theme}
-          ready={prefsReady}
+          ready={prefsReady && !tutorialOpen}
           shownCount={prefs.creatorToastCount}
           onShown={() => updatePref('creatorToastCount', prefs.creatorToastCount + 1)}
         >
-          <AccountApp prefs={prefs} onUpdatePref={updatePref} />
+          <AccountApp prefs={prefs} onUpdatePref={updatePref} onOpenTutorial={() => setTutorialOpen(true)} />
+          <OnboardingTutorial
+            visible={tutorialOpen}
+            theme={prefs.theme}
+            onDone={dismissTutorial}
+            onToggleTheme={(mode) => updatePref('theme', mode)}
+          />
         </ProjectInfo>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -115,10 +134,12 @@ export default function App() {
 
 function AccountApp({
   prefs,
-  onUpdatePref
+  onUpdatePref,
+  onOpenTutorial
 }: {
   prefs: UserPreferences;
   onUpdatePref: <K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => void;
+  onOpenTutorial: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -478,6 +499,7 @@ function AccountApp({
           change('login');
           setAuthOpen(true);
         }}
+        onOpenTutorial={onOpenTutorial}
         onChangePassword={() => {
           change('forgot');
           if (session?.user?.email) setEmail(session.user.email);

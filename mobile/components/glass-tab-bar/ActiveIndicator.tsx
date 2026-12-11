@@ -76,7 +76,7 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
     opacity: interpolate(
       pressProgress.value,
       [0, 1],
-      [isDark ? 0.18 : 0.85, isDark ? 0.28 : 0.96],
+      [isDark ? 0.85 : 0.85, isDark ? 1 : 0.96],
       Extrapolation.CLAMP
     )
   }));
@@ -86,13 +86,13 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
       <View
         style={[
           styles.clip,
-          { borderColor: isDark ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.9)' }
+          { borderColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.9)' }
         ]}
       >
         <Animated.View
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: isDark ? '#FFFFFF' : '#E8EAED' },
+            { backgroundColor: isDark ? 'rgba(255,255,255,0.13)' : '#E8EAED' },
             frostOverlayStyle
           ]}
         />
@@ -100,13 +100,13 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
           <View
             style={[
               styles.rimBorder,
-              { backgroundColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,17,21,0.03)' }
+              { backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,17,21,0.03)' }
             ]}
           />
           <View
             style={[
               styles.topGlare,
-              { backgroundColor: isDark ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.95)' }
+              { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.95)' }
             ]}
           />
         </Animated.View>

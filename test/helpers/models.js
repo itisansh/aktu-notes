@@ -137,7 +137,17 @@ export function testConnection() {
       let selection; let offset = 0; let limit = items.length;
       const chain = {
         select: value => { selection = value; return chain; },
-        sort: order => { items = items.toSorted((a, b) => order._id * String(a._id).localeCompare(String(b._id))); return chain; },
+        sort: order => {
+          const entries = Object.entries(order || {});
+          items = items.toSorted((a, b) => {
+            for (const [field, dir] of entries) {
+              const cmp = compareValues(getPath(a, field), getPath(b, field));
+              if (cmp !== 0) return cmp * dir;
+            }
+            return 0;
+          });
+          return chain;
+        },
         skip: value => { offset = value; return chain; },
         limit: value => { limit = value; return chain; },
         lean: async () => single ? project(items[0], selection) : items.slice(offset, offset + limit).map(item => project(item, selection))

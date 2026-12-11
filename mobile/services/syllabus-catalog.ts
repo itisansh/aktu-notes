@@ -1213,3 +1213,43 @@ export function resolveCanonicalSubjectName(rawLabel: string, semester?: number)
 
   return trimmed;
 }
+
+const ELECTIVE_CODE_RE = /^(?:BCS|KCS|BOE|KOE)0\d+$/i;
+
+/**
+ * Returns AKTU departmental and open elective subjects, optionally filtered by year/semester.
+ */
+export function getElectiveSubjects(year?: string, semester?: number | null): SyllabusSubjectEntry[] {
+  const electives = SYLLABUS_SUBJECTS.filter((entry) => ELECTIVE_CODE_RE.test(entry.code));
+  if (semester && Number.isInteger(semester)) {
+    return electives.filter((entry) => entry.semester === semester);
+  }
+  if (year === '3') return electives.filter((entry) => entry.semester === 5 || entry.semester === 6);
+  if (year === '4') return electives.filter((entry) => entry.semester === 7 || entry.semester === 8);
+  return electives;
+}
+
+/**
+ * Checks whether a material title matches any selected elective code, name, or alias.
+ */
+export function matchesSelectedElectives(
+  title: string,
+  electiveCodes: string[],
+  semester?: number
+): boolean {
+  if (!electiveCodes.length) return false;
+  const lowerTitle = String(title || '').toLowerCase();
+  for (const code of electiveCodes) {
+    const entry = findSyllabusSubject(code, semester) || findSyllabusSubject(code);
+    if (!entry) continue;
+    if (lowerTitle.includes(entry.code.toLowerCase())) return true;
+    if (lowerTitle.includes(entry.name.toLowerCase())) return true;
+    if (entry.aliases?.some((alias) => {
+      const clean = alias.trim().toLowerCase();
+      return clean.length >= 2 && new RegExp(`\\b${clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(lowerTitle);
+    })) {
+      return true;
+    }
+  }
+  return false;
+}

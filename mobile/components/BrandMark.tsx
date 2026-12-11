@@ -14,12 +14,12 @@ const PALETTES = {
     bar: '#D97706'
   },
   onDark: {
-    tile: '#FFFFFF',
-    letter: '#0F1115',
-    notes: '#D97706',
-    apage: '#0F1115',
-    flap: '#F4F5F7',
-    bar: '#D97706'
+    tile: '#14161D',
+    letter: '#FFFFFF',
+    notes: '#F59E0B',
+    apage: '#FFFFFF',
+    flap: '#D1D5DB',
+    bar: '#F59E0B'
   },
   monoBlack: {
     tile: '#0F1115',
@@ -63,7 +63,14 @@ export const BrandMark = React.memo(function BrandMark({
       accessibilityRole="image"
       accessibilityLabel="AKTU Notes"
     >
-      <Rect width="512" height="512" rx="116" fill={colors.tile} />
+      <Rect
+        width="512"
+        height="512"
+        rx="116"
+        fill={colors.tile}
+        stroke={resolved === 'onDark' ? 'rgba(255,255,255,0.14)' : 'none'}
+        strokeWidth={resolved === 'onDark' ? 12 : 0}
+      />
       {useFallback ? (
         <>
           <Path d="M256 118 L358 394 H318 L256 238 L194 394 H154 Z" fill={colors.apage} />

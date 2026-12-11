@@ -51,3 +51,49 @@ export async function savePreference<K extends keyof UserPreferences>(
     // Non-fatal: UI keeps the in-memory preference even if SQLite write fails.
   }
 }
+
+export async function loadOnboardingSeen(): Promise<boolean> {
+  try {
+    const db = await getDb();
+    const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM prefs WHERE key = ?', ['onboardingSeen']);
+    return row?.value === '1';
+  } catch {
+    return false;
+  }
+}
+
+export async function saveOnboardingSeen(seen: boolean): Promise<void> {
+  try {
+    const db = await getDb();
+    await db.runAsync(
+      'INSERT INTO prefs(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+      ['onboardingSeen', seen ? '1' : '0']
+    );
+  } catch {
+    // Non-fatal: UI continues even if persistence fails.
+  }
+}
+
+export async function loadElectives(): Promise<string[]> {
+  try {
+    const db = await getDb();
+    const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM prefs WHERE key = ?', ['electives']);
+    const parsed: unknown = row ? JSON.parse(row.value) : [];
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string' && v.trim().length > 0).slice(0, 12) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveElectives(codes: string[]): Promise<void> {
+  try {
+    const db = await getDb();
+    const clean = Array.from(new Set(codes.map((c) => c.trim().toUpperCase()).filter(Boolean))).slice(0, 12);
+    await db.runAsync(
+      'INSERT INTO prefs(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+      ['electives', JSON.stringify(clean)]
+    );
+  } catch {
+    // Non-fatal: UI keeps in-memory electives.
+  }
+}

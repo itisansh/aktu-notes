@@ -69,7 +69,7 @@ export default function ReaderScreen({
   const scrubTargetRef = useRef(1);
   const palette = getTheme(readerTheme);
   const isDark = readerTheme === 'dark';
-  const hudBg = isDark ? 'rgba(20, 21, 26, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+  const hudBg = isDark ? 'rgba(0, 0, 0, 0.94)' : 'rgba(255, 255, 255, 0.94)';
   const source = useMemo(
     () => ({ uri: path.startsWith('file://') ? path : `file://${path}`, cache: false }),
     [path]

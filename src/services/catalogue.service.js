@@ -19,8 +19,19 @@ export function createCatalogueService(connection) {
   const Subject = getSubjectModel(connection);
   const Material = getMaterialModel(connection);
 
-  async function paginate(Model, filter, projection, page, limit) {
-    const items = await Model.find(filter).select(projection).sort({ _id: 1 })
+  function materialSortSpec(query) {
+    const rawType = typeof query?.type === 'string' ? query.type.trim().toLowerCase() : '';
+    if (rawType === 'pyq') {
+      return { examSession: -1, createdAt: -1, title: -1, _id: -1 };
+    }
+    if (rawType === 'notes' || rawType === 'handwritten' || rawType === 'notes,handwritten') {
+      return { unit: 1, createdAt: -1, _id: 1 };
+    }
+    return { _id: 1 };
+  }
+
+  async function paginate(Model, filter, projection, page, limit, sortSpec = { _id: 1 }) {
+    const items = await Model.find(filter).select(projection).sort(sortSpec)
       .skip((page - 1) * limit).limit(limit).lean();
     const canInferTotal = items.length < limit && (page === 1 || items.length > 0);
     const total = canInferTotal
@@ -142,7 +153,7 @@ export function createCatalogueService(connection) {
     async listMaterials(query) {
       // Public requests can only see published materials.
       const { filter, page, limit } = catalogueQuery(query, true);
-      return paginate(Material, filter, materialPublicProjection, page, limit);
+      return paginate(Material, filter, materialPublicProjection, page, limit, materialSortSpec(query));
     },
     async getMaterialById(id) {
       return Material.findOne({ _id: objectId(id), status: 'published' })

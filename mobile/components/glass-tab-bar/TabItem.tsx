@@ -101,7 +101,7 @@ export const TabItem = React.memo(function TabItem({
   const labelColor = active
     ? (isDark ? '#FFFFFF' : '#0F1115')
     : (isDark ? 'rgba(255, 255, 255, 0.62)' : '#5B6470');
-  const cutoutColor = isDark ? '#1B1C20' : '#E8EAED';
+  const cutoutColor = isDark ? '#101116' : '#E8EAED';
 
   return (
     <View

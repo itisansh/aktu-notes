@@ -55,28 +55,28 @@ export const LIGHT_THEME: ThemePalette = {
 
 export const DARK_THEME: ThemePalette = {
   mode: 'dark',
-  bg: '#0B0B0D',
-  panel: '#0B0B0D',
-  card: '#1B1C20',
-  cardAlt: '#26272C',
-  line: 'rgba(255, 255, 255, 0.14)',
-  lineSoft: 'rgba(255, 255, 255, 0.08)',
-  text: '#F4F5F7',
-  muted: '#A1A6B0',
-  faint: '#6F7580',
+  bg: '#000000',
+  panel: '#000000',
+  card: '#111216',
+  cardAlt: '#1A1C22',
+  line: 'rgba(255, 255, 255, 0.10)',
+  lineSoft: 'rgba(255, 255, 255, 0.06)',
+  text: '#F5F6F8',
+  muted: '#A1A8B4',
+  faint: '#6F7683',
   accent: '#F59E0B',
   accentStrong: '#FBBF24',
-  ink: '#34363D',
-  inkText: '#FFFFFF',
+  ink: '#E6E8EE',
+  inkText: '#0B0B0D',
   green: '#16A34A',
   greenInk: '#4ADE80',
   blue: '#38BDF8',
   purple: '#A78BFA',
   danger: '#F87171',
   bannerBg: 'rgba(245, 158, 11, 0.14)',
-  bannerBorder: 'rgba(245, 158, 11, 0.35)',
+  bannerBorder: 'rgba(245, 158, 11, 0.28)',
   bannerText: '#FBBF24',
-  overlay: 'rgba(0, 0, 0, 0.62)'
+  overlay: 'rgba(0, 0, 0, 0.78)'
 };
 
 export function getTheme(mode: ThemeMode): ThemePalette {

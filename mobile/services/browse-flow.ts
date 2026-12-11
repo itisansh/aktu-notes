@@ -178,6 +178,71 @@ export function filterSearchMaterials(items: Material[], rawQuery: string): Mate
 }
 
 /**
+ * Extracts a numeric year key (e.g., 202526 for "2025-26", 202400 for "2024") for chronological sorting.
+ */
+function extractMaterialYearScore(material: Pick<Material, 'examSession' | 'title'>): number {
+  const source = `${material.examSession || ''} ${material.title || ''}`;
+  const match = /\b(20\d{2})(?:[\s_-]+(\d{2,4}))?\b/.exec(source);
+  if (!match) return 0;
+  const start = Number(match[1]);
+  const rawEnd = match[2] ? Number(match[2]) : 0;
+  const end = rawEnd >= 2000 ? rawEnd % 100 : rawEnd;
+  return start * 100 + end;
+}
+
+/**
+ * Extracts a numeric unit rank so Unit 1 comes first through Unit 5, followed by All Units / One Shot.
+ */
+function extractMaterialUnitRank(material: Pick<Material, 'unit' | 'title'>): number {
+  const unit = String(material.unit || '').trim();
+  const unitMatch = /^(?:unit[\s_-]*|u)?(\d+)$/i.exec(unit);
+  if (unitMatch) return Number(unitMatch[1]);
+  if (/^(?:all|all[\s_-]*units?)$/i.test(unit)) return 100;
+
+  const title = String(material.title || '');
+  const titleMatch = /(?:^|[\s_.:()\[\]-])(?:unit|u)[\s_-]*(\d+)(?=$|[\s_.:()\[\]-])/i.exec(title);
+  if (titleMatch) return Number(titleMatch[1]);
+  if (/all[\s_-]*units?|complete[\s_-]+notes|one[\s_-]*shot/i.test(title)) return 100;
+  return 200;
+}
+
+/**
+ * Sorts materials predictably for students:
+ * - PYQs: latest exam year first to oldest last.
+ * - Notes / Handwritten: Unit 1 first through Unit 5 (then All Units / One Shot), latest tie-broken.
+ */
+export function sortMaterialsForDisplay(items: Material[]): Material[] {
+  return [...items].sort((a, b) => {
+    const aPyq = a.type === 'pyq';
+    const bPyq = b.type === 'pyq';
+    if (aPyq && bPyq) {
+      const yearDiff = extractMaterialYearScore(b) - extractMaterialYearScore(a);
+      if (yearDiff !== 0) return yearDiff;
+      const aTime = a.createdAt ? Date.parse(a.createdAt) || 0 : 0;
+      const bTime = b.createdAt ? Date.parse(b.createdAt) || 0 : 0;
+      if (bTime !== aTime) return bTime - aTime;
+      return a.title.localeCompare(b.title);
+    }
+
+    const aNote = a.type === 'notes' || a.type === 'handwritten';
+    const bNote = b.type === 'notes' || b.type === 'handwritten';
+    if (aNote && bNote) {
+      const unitDiff = extractMaterialUnitRank(a) - extractMaterialUnitRank(b);
+      if (unitDiff !== 0) return unitDiff;
+      const yearDiff = extractMaterialYearScore(b) - extractMaterialYearScore(a);
+      if (yearDiff !== 0) return yearDiff;
+      const aTime = a.createdAt ? Date.parse(a.createdAt) || 0 : 0;
+      const bTime = b.createdAt ? Date.parse(b.createdAt) || 0 : 0;
+      if (bTime !== aTime) return bTime - aTime;
+      return a.title.localeCompare(b.title);
+    }
+
+    if (a.semester !== b.semester) return a.semester - b.semester;
+    return a.title.localeCompare(b.title);
+  });
+}
+
+/**
  * Combines One Shot and Handwritten materials for the Browse Notes dashboard,
  * prioritizing materials matching the user's preferred academic year.
  */
