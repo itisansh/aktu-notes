@@ -22,7 +22,7 @@ The app saves the public feed in a separate SQLite database, retains cached noti
 
 1. Deploy the latest backend code on Render. This repository currently disables automatic deployment, so a GitHub push alone does not deploy it. No new credentials or environment variables are required.
 2. The database user needs read/write access to announcementFeed; the collector creates the snapshot on its first successful sync. The configured single Render instance runs the timer. Sleeping/stopped services cannot collect notices until they resume.
-3. Check GET /api/announcements after the startup sync. Confirm a non-null lastUpdated, stale=false, current titles matching the official list, and attachment links. If stale or empty, check the backend's outbound access to the official ERP URL. Do not replace it with an unverified third-party source.
+3. Check GET /api/announcements after the startup sync. Confirm a non-null lastUpdated, stale=false, current titles matching the official list, and attachment links. If stale or empty (for example if Render's outbound region cannot reach `erp.aktu.ac.in`), run `npm run sync:announcements` from a connected machine with `.env` configured to populate `announcementFeed` directly. Do not replace it with an unverified third-party source.
 4. Build and install the updated APK. Check the Home preview, View all, filters, modal Back, browser opening, refresh and offline relaunch with a previously cached feed.
 5. If AKTU changes its table IDs or moves its list, update the parser only after inspecting the official source; failure retains the last working snapshot.
 

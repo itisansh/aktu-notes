@@ -21,7 +21,8 @@
     "check:db": "node --env-file-if-exists=.env src/scripts/check-db.js",
     "test": "node --test test/*.test.js",
     "test:backend": "node --test test/phase5-notes-listing.test.js test/announcements.test.js test/auth.test.js test/browse-educators.test.js test/catalogue.test.js test/email.test.js test/foundation.test.js test/material-import.test.js test/result-api.test.js test/result-pdf.test.js test/storage-startup.test.js",
-    "check:render": "node --env-file-if-exists=.env src/scripts/check-render.js"
+    "check:render": "node --env-file-if-exists=.env src/scripts/check-render.js",
+    "sync:announcements": "node --env-file-if-exists=.env src/scripts/sync-announcements.js"
   },
   "dependencies": {
     "@better-auth/expo": "1.7.29",
