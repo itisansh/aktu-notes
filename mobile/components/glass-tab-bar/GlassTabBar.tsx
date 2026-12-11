@@ -56,6 +56,7 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
   const indicatorPos = useSharedValue(activeIndex);
   const targetPos = useSharedValue(activeIndex);
   const pressProgress = useSharedValue(0);
+  const panActivated = useSharedValue(false);
   const lastCrossedIndex = useSharedValue(activeIndex);
 
   useEffect(() => {
@@ -147,6 +148,7 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
         })
         .onStart((event) => {
           'worklet';
+          panActivated.value = true;
           if (collapseProgress.value > 0.45) {
             runOnJS(expand)();
           }
@@ -160,10 +162,14 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
         })
         .onFinalize((_, success) => {
           'worklet';
+          const wasActivated = panActivated.value;
+          panActivated.value = false;
           pressProgress.value = withSpring(0, PRESS_SPRING);
           if (!success) {
-            targetPos.value = activeIndex;
-            indicatorPos.value = withSpring(activeIndex, INDICATOR_SPRING);
+            if (wasActivated) {
+              targetPos.value = activeIndex;
+              indicatorPos.value = withSpring(activeIndex, INDICATOR_SPRING);
+            }
             return;
           }
           const nearest = Math.max(0, Math.min(count - 1, Math.round(indicatorPos.value)));
@@ -194,7 +200,7 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
       });
 
     return Gesture.Exclusive(createPan(), createPan(130), tap);
-  }, [activeIndex, count, collapseProgress, fullBarWidth, indicatorPos, targetPos, pressProgress, lastCrossedIndex, expand, triggerHaptic, triggerSelection]);
+  }, [activeIndex, count, collapseProgress, fullBarWidth, indicatorPos, targetPos, pressProgress, panActivated, lastCrossedIndex, expand, triggerHaptic, triggerSelection]);
 
   const shellStyle = useAnimatedStyle(() => {
     const w = computeShellWidth(fullBarWidth.value, collapseProgress.value, COLLAPSE_WIDTH_RATIO);

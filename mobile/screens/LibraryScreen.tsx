@@ -1,9 +1,10 @@
-import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
   InteractionManager,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -25,13 +26,18 @@ import DropdownField from '../components/DropdownField';
 import type { DropdownOption } from '../components/DropdownField';
 import { FadeSlideIn, SkeletonList } from '../components/SkeletonList';
 import {
+  BellIcon,
+  CalculatorIcon,
   CalendarIcon,
   DownloadedIcon,
   DownloadIcon,
+  InfoCircleIcon,
   LockIcon,
   MoonIcon,
+  ShieldCheckIcon,
   TrashIcon,
-  UserIcon
+  UserIcon,
+  VerifiedBadgeIcon
 } from '../components/StudyArtwork';
 import { GlassTabBar, TabBarProvider, useTabBarScroll } from '../components/glass-tab-bar';
 import type { GlassTabConfig } from '../components/glass-tab-bar';
@@ -229,8 +235,41 @@ function LibraryContent({
   const sourceCache = useRef(new Map<string, SourceSummary[]>());
   const sourceInFlight = useRef(new Map<string, Promise<SourceSummary[]>>());
   const highlightCache = useRef<{ year: AcademicYear | ''; revision: number; items: Material[] } | null>(null);
+  const highlightInFlight = useRef<{ year: AcademicYear | ''; revision: number; promise: Promise<Material[]> } | null>(null);
+  const openAnnouncementsRef = useRef<(() => void) | null>(null);
   const lastHandledRevision = useRef(0);
   const { scrollHandler, expand } = useTabBarScroll();
+
+  const loadHighlightNotesOnce = useCallback(
+    async (year: AcademicYear | '', rev: number, signal?: AbortSignal): Promise<Material[]> => {
+      const cached = highlightCache.current;
+      if (cached && cached.year === year && cached.revision === rev) {
+        return cached.items;
+      }
+      const pending = highlightInFlight.current;
+      if (pending && pending.year === year && pending.revision === rev && !signal) {
+        return pending.promise;
+      }
+      const req = Promise.all([
+        fetchMaterials({ type: 'notes', q: 'one shot', limit: 50 }, signal),
+        fetchMaterials({ type: 'handwritten', limit: 50 }, signal)
+      ]).then(([oneShotRes, handwrittenRes]) => {
+        const merged = mergeHighlightNotes(oneShotRes.items, handwrittenRes.items, year);
+        highlightCache.current = { year, revision: rev, items: merged };
+        return merged;
+      });
+      if (!signal) {
+        highlightInFlight.current = { year, revision: rev, promise: req };
+        void req.finally(() => {
+          if (highlightInFlight.current?.promise === req) {
+            highlightInFlight.current = null;
+          }
+        });
+      }
+      return req;
+    },
+    []
+  );
 
   const loadSourcesOnce = useCallback(async (sourceType: MaterialSection, force = false): Promise<SourceSummary[]> => {
     if (!force && sourceCache.current.has(sourceType)) {
@@ -417,22 +456,16 @@ function LibraryContent({
     }
     const cached = highlightCache.current;
     if (cached && cached.year === prefs.year && cached.revision === revision) {
-      setHighlightNotes(cached.items);
-      setHighlightLoading(false);
+      setHighlightNotes((prev) => (prev === cached.items ? prev : cached.items));
+      setHighlightLoading((prev) => (prev ? false : prev));
       return;
     }
     const controller = new AbortController();
     let active = true;
     setHighlightLoading(true);
-    Promise.all([
-      fetchMaterials({ type: 'notes', q: 'one shot', limit: 50 }, controller.signal),
-      fetchMaterials({ type: 'handwritten', limit: 50 }, controller.signal)
-    ])
-      .then(([oneShotRes, handwrittenRes]) => {
-        if (!active) return;
-        const merged = mergeHighlightNotes(oneShotRes.items, handwrittenRes.items, prefs.year);
-        highlightCache.current = { year: prefs.year, revision, items: merged };
-        setHighlightNotes(merged);
+    loadHighlightNotesOnce(prefs.year, revision, controller.signal)
+      .then((merged) => {
+        if (active) setHighlightNotes(merged);
       })
       .catch(() => {
         if (active) setHighlightNotes([]);
@@ -444,7 +477,7 @@ function LibraryContent({
       active = false;
       controller.abort();
     };
-  }, [isBrowseTab, isDashboard, section, browseStep, online, prefs.year, revision]);
+  }, [isBrowseTab, isDashboard, section, browseStep, online, prefs.year, revision, loadHighlightNotesOnce]);
 
   // Load relevant materials tailored to the user's saved academic profile
   useEffect(() => {
@@ -469,16 +502,21 @@ function LibraryContent({
     };
   }, [isDashboard, online, prefs.year, prefs.semester, prefs.branch, prefs.preferredSource, prefs.preferredType]);
 
-  // Background prefetch combined Notes educator counts so first Home -> Notes or Browse switch is instant
+  // Background prefetch Notes educator counts & highlight notes so switching Home -> Browse is instant
   useEffect(() => {
     if (!online) return;
     const task = InteractionManager.runAfterInteractions(() => {
       if (!sourceCache.current.has('notes')) void loadSourcesOnce('notes').catch(() => {});
+      void loadHighlightNotesOnce(prefs.year, revision)
+        .then((items) => {
+          if (alive.current) setHighlightNotes((prev) => (prev === items ? prev : items));
+        })
+        .catch(() => {});
     });
     return () => {
       task.cancel();
     };
-  }, [online, loadSourcesOnce]);
+  }, [online, prefs.year, revision, loadSourcesOnce, loadHighlightNotesOnce]);
 
   // Ensure educator options stay available when searching/filtering subjects or materials
   useEffect(() => {
@@ -630,26 +668,40 @@ function LibraryContent({
       const next = nextKey as TabKey;
       expand();
       if (!online && (next === 'home' || next === 'search')) {
-        startTransition(() => {
-          setTab('downloads');
-        });
+        setTab('downloads');
         setNotice('You are offline. Showing your Library.');
         return;
       }
-      startTransition(() => {
-        setTab(next);
-        if (next === 'home') {
-          setBrowse(createInitialBrowseState(prefs.year));
-          clearBrowseSearch();
-        } else if (next === 'search') {
-          setBrowse(enterBrowseSection('notes', prefs.year));
-          clearBrowseSearch();
-        } else if (next === 'downloads') {
-          void refresh().catch(() => setNotice('Could not refresh Library.'));
-        }
-      });
+      if (next === 'home' && tab === 'home' && !section && !subject && !search) return;
+      if (
+        next === 'search' &&
+        tab === 'search' &&
+        section === 'notes' &&
+        browseStep === 'sources' &&
+        !selectedSource &&
+        !subject &&
+        !search
+      ) {
+        return;
+      }
+      if (next === tab && (next === 'downloads' || next === 'profile')) return;
+
+      setTab(next);
+      if (next === 'home') {
+        setBrowse(createInitialBrowseState(prefs.year));
+        setNotesStyle('all');
+        setHighlightFilter('all');
+        clearBrowseSearch();
+      } else if (next === 'search') {
+        setBrowse(enterBrowseSection('notes', prefs.year));
+        setNotesStyle('all');
+        setHighlightFilter('all');
+        clearBrowseSearch();
+      } else if (next === 'downloads') {
+        void refresh().catch(() => setNotice('Could not refresh Library.'));
+      }
     },
-    [online, expand, refresh, prefs.year, clearBrowseSearch]
+    [online, expand, refresh, prefs.year, clearBrowseSearch, tab, section, browseStep, selectedSource, subject, search]
   );
 
   const run = useCallback(async (action: () => Promise<void>) => {
@@ -785,10 +837,6 @@ function LibraryContent({
     () => filterNotesByStyle(highlightNotes, highlightFilter),
     [highlightNotes, highlightFilter]
   );
-  useEffect(() => {
-    setNotesStyle('all');
-    setPage(1);
-  }, [subject?._id, section, selectedSource]);
   const isFetchingScope =
     isBrowseTab &&
     !isDashboard &&
@@ -987,6 +1035,7 @@ function LibraryContent({
       enteredViaYearList: true,
       semester: null
     }));
+    setNotesStyle('all');
     setPage(1);
   };
 
@@ -994,11 +1043,13 @@ function LibraryContent({
     const previous = stepBackBrowseFlow(browse);
     if (previous) {
       setBrowse(previous);
+      setNotesStyle('all');
       clearBrowseSearch();
       return;
     }
     if (tab === 'home') {
       setBrowse(createInitialBrowseState(prefs.year));
+      setNotesStyle('all');
       clearBrowseSearch();
     } else {
       handleTabSelect('home');
@@ -1444,7 +1495,7 @@ function LibraryContent({
     setProfileActionsOpen(true);
   }
 
-  const pageHeader = (<>
+  const topHeader = (<>
       <View style={s.header}>
         <BrandMark size={46} theme={prefs.theme} />
         <View style={s.grow}>
@@ -1460,7 +1511,7 @@ function LibraryContent({
                   : subject?.name || selectedSource || (section ? SECTION_META[section].title : 'Browse')}
           </Text>
         </View>
-        <AnnouncementSection theme={prefs.theme} online={online} />
+        <AnnouncementSection theme={prefs.theme} online={online} openTriggerRef={openAnnouncementsRef} />
         <Action
           label={owner ? 'About' : 'Log in'}
           secondary
@@ -1495,8 +1546,9 @@ function LibraryContent({
           </View>
         </View>
       )}
+  </>);
 
-      {isBrowseTab && !isDashboard && (
+  const browseControls = isBrowseTab && !isDashboard ? (
         <View style={s.searchBox}>
           <View style={s.navRow}>
             <Action
@@ -1563,6 +1615,7 @@ function LibraryContent({
                           ...prev,
                           selectedSource: nextSource || null
                         }));
+                        setNotesStyle('all');
                         setPage(1);
                       }}
                     />
@@ -1615,6 +1668,7 @@ function LibraryContent({
                               selectedSource:
                                 nextType === 'pyq' || nextType === 'syllabus' ? null : prev.selectedSource
                             }));
+                            setNotesStyle('all');
                             setPage(1);
                           }}
                         />
@@ -1659,15 +1713,13 @@ function LibraryContent({
             </>
           )}
         </View>
-      )}
-
-  </>);
+  ) : null;
 
   return (
     <>
       <SafeAreaView edges={['top', 'left', 'right']} style={[s.root, { backgroundColor: palette.panel }]}>
         <StatusBar barStyle={prefs.theme === 'dark' ? 'light-content' : 'dark-content'} />
-      {!(isBrowseTab && !isDashboard) && pageHeader}
+      {topHeader}
 
       {tab === 'downloads' && (
         <View style={s.libTabsWrap}>
@@ -1719,10 +1771,6 @@ function LibraryContent({
         <Text accessibilityLiveRegion="polite" style={[s.notice, { color: palette.bannerText }]}>
           {notice}
         </Text>
-      )}
-
-      {sourcesLoading && isFlowSelectionView && (
-        <ActivityIndicator accessibilityLabel="Updating educator counts" color={palette.accent} style={{ marginTop: 6 }} />
       )}
 
       {tab === 'profile' ? (
@@ -1854,65 +1902,96 @@ function LibraryContent({
             )}
           </View>
 
+          <Text style={[s.profileSectionLabel, { color: palette.faint }]}>STUDY &amp; AKTU TOOLS</Text>
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-            <Pressable
-              accessibilityRole="button"
+            <ProfileSettingRow
+              icon={<BellIcon color={palette.accentStrong} size={20} />}
+              tileBg={palette.bannerBg}
+              title="AKTU Announcements &amp; Circulars"
+              subtitle="Live exam, result, and official circular notices."
+              palette={palette}
+              onPress={() => openAnnouncementsRef.current?.()}
+            />
+            <ProfileSettingRow
+              divided
+              icon={<CalendarIcon color={palette.text} size={20} />}
+              title="Relevant notes shortcut"
+              subtitle={`Open Browse filtered to ${profileSummary}.`}
+              palette={palette}
               onPress={openRelevantInBrowse}
-              style={({ pressed }) => [s.setRow, pressed && { opacity: 0.78 }]}
-            >
-              <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
-                <CalendarIcon color={palette.text} size={20} />
-              </View>
-              <View style={s.grow}>
-                <Text style={[s.setRowTitle, { color: palette.text }]}>Relevant notes shortcut</Text>
-                <Text style={[s.setRowCopy, { color: palette.muted }]}>
-                  Open Browse filtered to {profileSummary}.
-                </Text>
-              </View>
-              <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
-            </Pressable>
+            />
+            <ProfileSettingRow
+              divided
+              icon={<CalculatorIcon color={palette.blue} size={20} />}
+              tileBg={palette.cardAlt}
+              title="AKTU Tools &amp; SGPA Calculator"
+              subtitle="SGPA/CGPA calculator, ERP, admit card &amp; syllabus links."
+              palette={palette}
+              onPress={() => setShowResources(true)}
+            />
+            <ProfileSettingRow
+              divided
+              icon={<VerifiedBadgeIcon color={palette.accentStrong} size={20} />}
+              tileBg={palette.bannerBg}
+              title="Check AKTU Result"
+              subtitle="Open the official AKTU OneView portal."
+              palette={palette}
+              onPress={() => setShowResults(true)}
+            />
+          </View>
 
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => openInfo('about')}
-              style={({ pressed }) => [
-                s.setRow,
-                { borderTopWidth: 1, borderTopColor: palette.lineSoft },
-                pressed && { opacity: 0.78 }
-              ]}
-            >
-              <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
-                <MoonIcon color={palette.text} size={20} />
-              </View>
-              <View style={s.grow}>
-                <Text style={[s.setRowTitle, { color: palette.text }]}>Who made this app?</Text>
-                <Text style={[s.setRowCopy, { color: palette.muted }]}>
-                  Two third-year B.Tech students (Ansh & Aditya). Tap to read About.
-                </Text>
-              </View>
-              <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
+          <Text style={[s.profileSectionLabel, { color: palette.faint }]}>SAFETY, PLAY PROTECT &amp; ABOUT</Text>
+          <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <ProfileSettingRow
+              icon={<ShieldCheckIcon color={palette.greenInk} size={20} />}
+              tileBg="rgba(22, 163, 74, 0.12)"
+              title="How safe this app is"
+              subtitle="Zero device permissions, HTTPS-only, no ads or trackers."
+              palette={palette}
               onPress={() => openInfo('safety')}
-              style={({ pressed }) => [
-                s.setRow,
-                { borderTopWidth: 1, borderTopColor: palette.lineSoft },
-                pressed && { opacity: 0.78 }
-              ]}
-            >
-              <View style={[s.tile, { backgroundColor: 'rgba(22, 163, 74, 0.12)' }]}>
-                <Text style={{ color: palette.greenInk, fontSize: 17, fontWeight: '800' }}>✓</Text>
-              </View>
-              <View style={s.grow}>
-                <Text style={[s.setRowTitle, { color: palette.text }]}>App safety &amp; verification</Text>
-                <Text style={[s.setRowCopy, { color: palette.muted }]}>
-                  0/58 VirusTotal clean · Zero device permissions · Verify on website.
-                </Text>
-              </View>
-              <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
-            </Pressable>
+            />
+            <ProfileSettingRow
+              divided
+              icon={<ShieldCheckIcon color={palette.accentStrong} size={20} />}
+              tileBg={palette.bannerBg}
+              title="Google Play Protect guide"
+              subtitle="Why direct student APKs prompt &amp; how to scan safely."
+              palette={palette}
+              onPress={() => openInfo('play-protect')}
+            />
+            <ProfileSettingRow
+              divided
+              icon={<VerifiedBadgeIcon color={palette.greenInk} size={20} />}
+              tileBg="rgba(22, 163, 74, 0.12)"
+              title="Verify app &amp; certification"
+              subtitle="VirusTotal (0 / 58), SHA-256 checksums &amp; GitHub Releases."
+              palette={palette}
+              onPress={() => openInfo('verify')}
+            />
+            <ProfileSettingRow
+              divided
+              icon={<InfoCircleIcon color={palette.text} size={20} />}
+              title="About us &amp; contributors"
+              subtitle="Made by Ansh &amp; Aditya · special thanks to Anshika Bajpai."
+              palette={palette}
+              onPress={() => openInfo('about')}
+            />
+            <ProfileSettingRow
+              divided
+              icon={<LockIcon color={palette.text} size={20} />}
+              title="Privacy &amp; materials policy"
+              subtitle="Account data, private offline PDFs &amp; material ownership."
+              palette={palette}
+              onPress={() => openInfo('privacy')}
+            />
+            <ProfileSettingRow
+              divided
+              icon={<UserIcon color={palette.blue} size={20} />}
+              title="Official website (aktunotes.itsansh.xyz)"
+              subtitle="Download releases, FAQ &amp; verification links."
+              palette={palette}
+              onPress={() => void Linking.openURL('https://aktunotes.itsansh.xyz').catch(() => {})}
+            />
           </View>
 
           <ProjectLinks theme={prefs.theme} />
@@ -1954,14 +2033,19 @@ function LibraryContent({
             style={{ flex: 1 }}
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={<>
-              {isBrowseTab && !isDashboard && <View style={{ marginHorizontal: -20 }}>{pageHeader}</View>}
+              {isBrowseTab && !isDashboard && <View style={{ marginHorizontal: -20 }}>{browseControls}</View>}
               {!isDashboard && isBrowseTab && browseStep === 'sources' ? (
                 <View style={s.flowList}>
-                  <Text style={[s.muted, { color: palette.muted }]}>
-                    {section === 'notes'
-                      ? 'Choose an educator, then a subject to see all available notes together.'
-                      : `Choose an educator to open their ${section ? SECTION_META[section].title.toLowerCase() : 'study materials'}.`}
-                  </Text>
+                  <View style={s.sectionHeaderRow}>
+                    <Text style={[s.muted, s.grow, { color: palette.muted }]}>
+                      {section === 'notes'
+                        ? 'Choose an educator, then a subject to see all available notes together.'
+                        : `Choose an educator to open their ${section ? SECTION_META[section].title.toLowerCase() : 'study materials'}.`}
+                    </Text>
+                    {sourcesLoading && !(sourcesBySection[section || 'notes']?.length) && (
+                      <ActivityIndicator size="small" accessibilityLabel="Updating educator counts" color={palette.accent} />
+                    )}
+                  </View>
                   {educatorCards.map((item) => (
                     <EducatorCard
                       key={item.source}
@@ -1969,6 +2053,7 @@ function LibraryContent({
                       palette={palette}
                       onSelect={(chosen) => {
                         setBrowse((prev) => selectEducatorSource(prev, chosen.source, prefs.year));
+                        setNotesStyle('all');
                         clearBrowseSearch();
                       }}
                     />
@@ -2146,6 +2231,7 @@ function LibraryContent({
                             semester: null,
                             subject: null
                           }));
+                          setNotesStyle('all');
                           setPage(1);
                         }}
                       />
@@ -2578,6 +2664,43 @@ function LibraryContent({
     </>
   );
 }
+const ProfileSettingRow = React.memo(function ProfileSettingRow({
+  icon,
+  tileBg,
+  title,
+  subtitle,
+  divided = false,
+  palette,
+  onPress
+}: {
+  icon: React.ReactNode;
+  tileBg?: string;
+  title: string;
+  subtitle: string;
+  divided?: boolean;
+  palette: ThemePalette;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.setRow,
+        divided && { borderTopWidth: 1, borderTopColor: palette.lineSoft },
+        pressed && { opacity: 0.78 }
+      ]}
+    >
+      <View style={[s.tile, { backgroundColor: tileBg ?? palette.cardAlt }]}>{icon}</View>
+      <View style={s.grow}>
+        <Text style={[s.setRowTitle, { color: palette.text }]}>{title}</Text>
+        <Text style={[s.setRowCopy, { color: palette.muted }]}>{subtitle}</Text>
+      </View>
+      <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
+    </Pressable>
+  );
+});
+
 const EducatorCard = React.memo(function EducatorCard({
   item,
   palette,
@@ -3072,6 +3195,7 @@ const s = StyleSheet.create({
   themeSwitchText: { fontSize: 12, fontWeight: '700' },
   profileSheetCard: { borderWidth: 1, borderRadius: 24, padding: 18, gap: 14 },
   profileSheetList: { borderWidth: 1, borderRadius: 18, overflow: 'hidden' },
+  profileSectionLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 1, paddingHorizontal: 6, marginTop: 4 },
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 16, paddingHorizontal: 18 },
   tile: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   setRowTitle: { fontSize: 15, fontWeight: '700' },

@@ -11,7 +11,15 @@ import type { AnnouncementFeed } from '../services/announcements-model';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
 
-export default function AnnouncementSection({ theme, online }: { theme: ThemeMode; online: boolean }) {
+export default function AnnouncementSection({
+  theme,
+  online,
+  openTriggerRef
+}: {
+  theme: ThemeMode;
+  online: boolean;
+  openTriggerRef?: React.MutableRefObject<(() => void) | null>;
+}) {
   const palette = getTheme(theme);
   const [feed, setFeed] = useState<AnnouncementFeed | null>(null);
   const [loading, setLoading] = useState(true);
@@ -54,6 +62,7 @@ export default function AnnouncementSection({ theme, online }: { theme: ThemeMod
     setExpanded(true);
     if (online) setRevision(v => v + 1);
   }
+  if (openTriggerRef) openTriggerRef.current = showNotifications;
   useEffect(() => {
     if (!expanded || !feed || seen === null) return;
     const ids = feed.items.map(item => item.id);

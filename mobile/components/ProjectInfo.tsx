@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Linking, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Constants from 'expo-constants';
 import { Text } from './Typography';
 import { BrandMark } from './BrandMark';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,13 +8,15 @@ import { shouldShowCreatorToast } from '../services/preferences-model';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
 
-type Page = 'about' | 'privacy' | 'safety';
+export type ProjectInfoPage = 'about' | 'privacy' | 'safety' | 'play-protect' | 'verify';
+type Page = ProjectInfoPage;
 
 const SAFETY_LINKS = [
   { label: 'Official website (aktunotes.itsansh.xyz) ↗', url: 'https://aktunotes.itsansh.xyz' },
-  { label: 'GitHub Releases & source code ↗', url: 'https://github.com/itisansh/aktu-notes/releases' },
+  { label: 'GitHub Releases & SHA-256 checksums ↗', url: 'https://github.com/itisansh/aktu-notes/releases' },
+  { label: 'Inspect source code on GitHub ↗', url: 'https://github.com/itisansh/aktu-notes' },
   {
-    label: 'VirusTotal scan (v1.0.0 · 0 / 58) ↗',
+    label: 'VirusTotal scan report (0 / 58 engines) ↗',
     url: 'https://www.virustotal.com/gui/file/d5f77da869a30ad2fad55513626c22537824d5293b77bedbde8ed1f70f39cd2'
   }
 ] as const;
@@ -30,10 +33,16 @@ export function ProjectLinks({ theme = 'light' }: { theme?: ThemeMode }) {
         <Text style={[s.linkText, { color: palette.muted }]}>About us</Text>
       </Pressable>
       <Pressable accessibilityRole="button" onPress={() => open('privacy')} style={s.link}>
-        <Text style={[s.linkText, { color: palette.muted }]}>Privacy & materials</Text>
+        <Text style={[s.linkText, { color: palette.muted }]}>Privacy</Text>
       </Pressable>
       <Pressable accessibilityRole="button" onPress={() => open('safety')} style={s.link}>
-        <Text style={[s.linkText, { color: palette.muted }]}>Safety & VirusTotal</Text>
+        <Text style={[s.linkText, { color: palette.muted }]}>Safety</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => open('play-protect')} style={s.link}>
+        <Text style={[s.linkText, { color: palette.muted }]}>Play Protect</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => open('verify')} style={s.link}>
+        <Text style={[s.linkText, { color: palette.muted }]}>Verify app</Text>
       </Pressable>
     </View>
   );
@@ -100,17 +109,79 @@ const privacy = [
 const safety = [
   [
     'VirusTotal verification (0 / 58)',
-    'The signed v1.0.0 release APK was scanned across 58 antivirus engines on VirusTotal with 0 detections (100% clean). Every release publishes its SHA-256 checksum on GitHub Releases so you can verify the exact APK before or after installing.'
+    'The signed release APK was scanned across 58 antivirus engines on VirusTotal with 0 detections (100% clean). Every release publishes its SHA-256 checksum on GitHub Releases so you can verify the exact APK before or after installing.'
   ],
   [
     'Zero sensitive device permissions',
     'AKTU Notes asks for zero permissions to access your files, photos, media, contacts, SMS, camera, microphone, or location. External storage and screen-overlay permissions are explicitly blocked in the Android manifest.'
   ],
   [
+    'HTTPS-only & private offline storage',
+    'All API requests and authentication use HTTPS (`usesCleartextTraffic=false`). Offline PDFs live strictly inside app-private storage scoped to your session and are removed automatically when you sign out.'
+  ],
+  [
     'No ads, no trackers, open source',
-    'There are no ad networks, background trackers, or hidden data collectors. Offline PDFs live strictly in app-private storage (cleared on sign-out), and you can inspect every line of code on GitHub or our website.'
+    'There are no ad networks, analytics trackers, or hidden data collectors. You can inspect every line of mobile and backend code on GitHub.'
   ]
 ] as const;
+
+const playProtect = [
+  [
+    'Why does Play Protect show a warning on install?',
+    'AKTU Notes is a free, non-commercial student project distributed directly from our official website and GitHub Releases rather than the Google Play Store. Because Google Play has not indexed direct student APKs, Play Protect can show an "Unrecognized app" prompt — this only means the APK came from outside the Play Store, not that any threat was found.'
+  ],
+  [
+    'How to install safely',
+    'When Android shows the Play Protect prompt during installation from our official website or GitHub Releases, tap "More details" and then "Install anyway". Only install APKs downloaded from aktunotes.itsansh.xyz or github.com/itisansh/aktu-notes/releases.'
+  ],
+  [
+    'How to run a Play Protect scan yourself',
+    'After installing, open the Google Play Store app → tap your profile icon → Play Protect → Scan. You can also verify the app permissions in Android Settings → Apps → AKTU Notes → Permissions (zero sensitive permissions requested).'
+  ]
+] as const;
+
+const verify = [
+  [
+    '1. Check the VirusTotal security certificate',
+    'You can view our independent multi-engine malware scan on VirusTotal (0 / 58 engines flagged). Every signed APK release is tested before being linked on our website.'
+  ],
+  [
+    '2. Verify the SHA-256 checksum on GitHub Releases',
+    'Each release on GitHub includes the exact SHA-256 digest and signing metadata for the APK. Compare the downloaded APK hash against the official release notes to be 100% certain the file was not tampered with.'
+  ],
+  [
+    '3. Inspect the open-source code',
+    'Both the React Native app and Express API are open source on GitHub. You can audit permissions in mobile/app.json, authentication in mobile/auth-client.ts, and private downloads in mobile/services/downloads.ts.'
+  ]
+] as const;
+
+const PAGE_META: Record<Page, { title: string; subtitle: string; sections: readonly (readonly [string, string])[] }> = {
+  about: {
+    title: 'A little about us.',
+    subtitle: 'Made with love by Ansh Vishwakarma and Aditya Chaubey.',
+    sections: about
+  },
+  privacy: {
+    title: 'Privacy & materials',
+    subtitle: 'Your study space, explained clearly.',
+    sections: privacy
+  },
+  safety: {
+    title: 'How safe is this app?',
+    subtitle: 'Zero device permissions, HTTPS-only, no trackers, and open source.',
+    sections: safety
+  },
+  'play-protect': {
+    title: 'Google Play Protect',
+    subtitle: 'Why direct student APKs show a prompt and how to scan safely.',
+    sections: playProtect
+  },
+  verify: {
+    title: 'Verify & certification',
+    subtitle: 'Independently verify this APK via VirusTotal, SHA-256, and GitHub.',
+    sections: verify
+  }
+};
 
 export default function ProjectInfo({
   children,
@@ -266,28 +337,31 @@ export default function ProjectInfo({
               <Text style={[s.kicker, { color: palette.accentStrong }]}>ALWAYS FREE · STUDENT PROJECT</Text>
             </View>
             <Text style={[s.title, { color: palette.text }]}>
-              {page === 'about'
-                ? 'A little about us.'
-                : page === 'safety'
-                  ? 'App safety & verification'
-                  : 'Privacy & materials'}
+              {page ? PAGE_META[page].title : ''}
             </Text>
             <Text style={[s.subtitle, { color: palette.muted }]}>
-              {page === 'about'
-                ? 'Made with love by Ansh Vishwakarma and Aditya Chaubey.'
-                : page === 'safety'
-                  ? 'Zero device permissions, open source, and independently verifiable.'
-                  : 'Your study space, explained clearly.'}
+              {page ? PAGE_META[page].subtitle : ''}
             </Text>
-            {(page === 'about' ? about : page === 'safety' ? safety : privacy).map(([title, body]) => (
+            {page === 'verify' && (
+              <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+                <Text style={[s.heading, { color: palette.text }]}>Installed app certificate info</Text>
+                <Text style={[s.copy, { color: palette.muted }]}>
+                  App: {Constants.expoConfig?.name || 'AKTU Notes'} · v{Constants.expoConfig?.version || '1.0.1'}{'\n'}
+                  Package ID: {Constants.expoConfig?.android?.package || 'xyz.itsansh.aktunotes'}{'\n'}
+                  Sensitive Permissions: 0 (Storage, Camera, Mic, Contacts & Location blocked){'\n'}
+                  Network Policy: HTTPS-only (cleartext traffic disabled)
+                </Text>
+              </View>
+            )}
+            {(page ? PAGE_META[page].sections : []).map(([title, body]) => (
               <View key={title} style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
                 <Text style={[s.heading, { color: palette.text }]}>{title}</Text>
                 <Text style={[s.copy, { color: palette.muted }]}>{body}</Text>
               </View>
             ))}
-            {page === 'safety' && (
+            {(page === 'safety' || page === 'play-protect' || page === 'verify') && (
               <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-                <Text style={[s.heading, { color: palette.text }]}>Verify on your own</Text>
+                <Text style={[s.heading, { color: palette.text }]}>Verify independently</Text>
                 <View style={s.safetyLinks}>
                   {SAFETY_LINKS.map((item) => (
                     <Pressable

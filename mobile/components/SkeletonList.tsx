@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import type { ThemePalette } from '../services/theme';
@@ -105,30 +105,34 @@ export function FadeSlideIn({
   const opacity = useRef(new Animated.Value(1)).current;
   const translateY = useRef(new Animated.Value(0)).current;
   const firstRender = useRef(true);
+  const prevKey = useRef(transitionKey);
   const reducedRef = useReducedMotionFlag();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
+      prevKey.current = transitionKey;
       return;
     }
-    if (reducedRef.current) {
+    const previous = prevKey.current;
+    prevKey.current = transitionKey;
+    if (reducedRef.current || transitionKey === 'dashboard' || previous === 'dashboard') {
       opacity.setValue(1);
       translateY.setValue(0);
       return;
     }
-    opacity.setValue(0.25);
-    translateY.setValue(6);
+    opacity.setValue(0.88);
+    translateY.setValue(4);
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
-        duration: 160,
+        duration: 130,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true
       }),
       Animated.timing(translateY, {
         toValue: 0,
-        duration: 160,
+        duration: 130,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true
       })
