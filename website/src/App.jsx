@@ -26,8 +26,18 @@ const FOLDER_ROWS = [
 
 const TRUST_ITEMS = [
   {
+    title: 'Zero personal device permissions',
+    desc: 'Asks for no permissions to access your files, photos, camera, mic, contacts, or location — external storage and overlay permissions are explicitly blocked.',
+    icon: (
+      <>
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+        <path d="m9 12 2 2 4-4" />
+      </>
+    ),
+  },
+  {
     title: 'Google or email sign-in',
-    desc: 'Sign in with Google OAuth or email. Passwords are hashed and your Google password is never shared.',
+    desc: 'Sign in with Google OAuth or email only when unlocking Unit 2+. Passwords are hashed and your Google password is never shared.',
     icon: (
       <>
         <circle cx="12" cy="8" r="4" />
@@ -37,7 +47,7 @@ const TRUST_ITEMS = [
   },
   {
     title: 'Private local downloads',
-    desc: 'Offline PDFs stay in app-private storage tied to your session. Signing out clears local files.',
+    desc: 'Offline PDFs stay in app-private storage tied to your session. No personal phone data is collected, and signing out clears local files.',
     icon: (
       <>
         <rect x="4" y="11" width="16" height="10" rx="2" />
@@ -47,7 +57,7 @@ const TRUST_ITEMS = [
   },
   {
     title: 'Open to a closer look',
-    desc: 'Explore the mobile and server code, verify how data is handled, or contribute improvements.',
+    desc: 'Explore the mobile and server code on GitHub, verify zero trackers or ads, or inspect the manifest permissions yourself.',
     icon: (
       <>
         <path d="m8 17-5-5 5-5" />
@@ -661,8 +671,8 @@ export default function App() {
                   </a>
                 </div>
                 <p className="mt-5 mb-0 border-l-2 border-[#d97706]/55 pl-3.5 text-[13.5px] leading-[1.6] text-[#574e42] sm:text-[14px]">
-                  <strong className="font-bold text-[#0f1115]">Install note:</strong> Because this free student app isn’t on the Play Store yet,
-                  <br className="hidden sm:inline" /> Android may ask to allow installs from your browser or run a Play Protect scan.
+                  <strong className="font-bold text-[#0f1115]">Install note:</strong> Zero device permissions (no storage, photos, location, or contacts access) and 100% open-source.
+                  Because this free student app isn’t on the Play Store yet, Play Protect may show an unrecognized-app warning — tap <strong className="font-bold text-[#0f1115]">More details → Install anyway</strong>.
                 </p>
               </div>
 

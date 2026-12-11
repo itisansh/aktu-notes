@@ -29,6 +29,13 @@ export default function PrivacyPage() {
         free.
       </p>
 
+      <Section title="Zero device permissions and personal data">
+        The Android app asks for zero runtime permissions to access your device data — it never
+        requests access to your storage, photos, media, camera, microphone, contacts, or location,
+        and explicitly blocks external storage and screen-overlay permissions in its app manifest.
+        The app does not hold or collect any personal phone data.
+      </Section>
+
       <Section title="Your account and sign-in">
         When you create an account, the service stores your name, email, authentication records and
         sessions. Email passwords are stored as hashes. Google sign-in uses OAuth and provides the
