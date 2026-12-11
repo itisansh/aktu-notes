@@ -329,6 +329,26 @@ export function enterBrowseSection(
 }
 
 /**
+ * Transitions Browse state directly to subjects (or years if no preferred year is set)
+ * across all educators combined.
+ */
+export function enterDirectSubjectBrowse(
+  state: BrowseFlowState,
+  preferredYear: AcademicYear | ''
+): BrowseFlowState {
+  const hasYear = preferredYear !== '';
+  return {
+    ...state,
+    selectedSource: null,
+    browseYear: hasYear ? preferredYear : null,
+    enteredViaYearList: !hasYear,
+    semester: null,
+    subject: null,
+    step: hasYear ? 'subjects' : 'years'
+  };
+}
+
+/**
  * Transitions Browse state after choosing an educator/source.
  * If a preferred year is already selected, opens Subjects directly; otherwise shows the Year list.
  */

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Action from '../components/Action';
 import ResourceCard from '../components/ResourceCard';
 import ResourceSection from '../components/ResourceSection';
+import { BackIcon } from '../components/StudyArtwork';
 import { Text } from '../components/Typography';
 import resourcesData from '../data/resources.json';
 import {
@@ -137,7 +137,19 @@ export default function ResourcesScreen({
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[s.root, { backgroundColor: palette.panel }]}>
       <View style={[s.header, { borderBottomColor: palette.lineSoft }]}>
-        <Action label="← Back" secondary theme={theme} onPress={onClose} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          hitSlop={6}
+          onPress={onClose}
+          style={({ pressed }) => [
+            s.backIconBtn,
+            { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+            pressed && { opacity: 0.72 }
+          ]}
+        >
+          <BackIcon color={palette.text} size={20} />
+        </Pressable>
         <View style={s.grow}>
           <Text style={[s.brand, { color: palette.accentStrong }]}>AKTU NOTES</Text>
           <Text style={[s.title, { color: palette.text }]}>Resources</Text>
@@ -243,6 +255,14 @@ const s = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 12,
     borderBottomWidth: 1
+  },
+  backIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   grow: {
     flex: 1,

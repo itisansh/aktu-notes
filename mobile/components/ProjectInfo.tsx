@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AccessibilityInfo, Animated, Easing, Linking, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Text } from './Typography';
+import { BackIcon } from './StudyArtwork';
 import { BrandMark } from './BrandMark';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { shouldShowCreatorToast } from '../services/preferences-model';
@@ -329,8 +330,18 @@ export default function ProjectInfo({
       <Modal visible={page !== null} animationType="slide" onRequestClose={() => setPage(null)}>
         <SafeAreaView style={[s.root, { backgroundColor: palette.panel }]}>
           <ScrollView contentContainerStyle={s.body}>
-            <Pressable accessibilityRole="button" onPress={() => setPage(null)} style={s.backBtn}>
-              <Text style={[s.linkText, { color: palette.muted }]}>← Back</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              hitSlop={6}
+              onPress={() => setPage(null)}
+              style={({ pressed }) => [
+                s.backBtn,
+                { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                pressed && { opacity: 0.72 }
+              ]}
+            >
+              <BackIcon color={palette.text} size={20} />
             </Pressable>
             <View style={s.modalBrandRow}>
               <BrandMark size={52} theme={theme} />
@@ -391,7 +402,15 @@ export default function ProjectInfo({
 const s = StyleSheet.create({
   root: { flex: 1 },
   body: { padding: 20, gap: 18, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  backBtn: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
+  backBtn: {
+    alignSelf: 'flex-start',
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   modalBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { fontSize: 34, fontWeight: '800' },
   subtitle: { fontSize: 15, lineHeight: 24, marginBottom: 6 },

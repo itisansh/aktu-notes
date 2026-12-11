@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Action from './Action';
+import { BackIcon } from './StudyArtwork';
 import Svg, { Path } from 'react-native-svg';
 import { openExternalResourceUrl } from '../screens/ResourceWebViewScreen';
 import { Text } from './Typography';
@@ -132,7 +133,22 @@ export default function AnnouncementSection({
       </Pressable>
       <Modal visible={expanded} animationType="slide" onRequestClose={() => setExpanded(false)}>
         <SafeAreaView style={[s.root, { backgroundColor: palette.panel }]}>
-          <View style={s.row}><Action label="← Back" secondary theme={theme} onPress={() => setExpanded(false)} /><Text style={[s.heading, { color: palette.text }]}>Official AKTU Notices</Text></View>
+          <View style={s.row}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              hitSlop={6}
+              onPress={() => setExpanded(false)}
+              style={({ pressed }) => [
+                s.backIconBtn,
+                { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                pressed && { opacity: 0.72 }
+              ]}
+            >
+              <BackIcon color={palette.text} size={20} />
+            </Pressable>
+            <Text style={[s.heading, { color: palette.text }]}>Official AKTU Notices</Text>
+          </View>
           <View style={[s.officialBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
             <Text style={[s.officialBadgeText, { color: palette.bannerText }]}>
               OFFICIAL AKTU CIRCULARS · aktu.ac.in
@@ -153,6 +169,7 @@ export default function AnnouncementSection({
 }
 const s = StyleSheet.create({
   bell: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  backIconBtn: { width: 38, height: 38, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   bellLabeled: {
     height: 38,
     borderRadius: 11,

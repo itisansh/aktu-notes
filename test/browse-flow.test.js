@@ -5,6 +5,7 @@ import {
   createGlobalSearchBrowseState,
   createInitialBrowseState,
   enterBrowseSection,
+  enterDirectSubjectBrowse,
   filterNotesByStyle,
   filterSearchMaterials,
   isExplicitHandwrittenQuery,
@@ -244,4 +245,36 @@ test('style filters and highlight previews unify One Shot and Handwritten notes'
   assert.deepEqual(parseSectionSearchQuery('DBMS PYQs', 'pyq'), { query: 'DBMS', targetSection: 'pyq' });
   assert.deepEqual(parseSectionSearchQuery('DBMS', 'pyq'), { query: 'DBMS', targetSection: 'pyq' });
   assert.deepEqual(parseSectionSearchQuery('DBMS syllabus', null), { query: 'DBMS', targetSection: 'syllabus' });
+});
+
+test('enterDirectSubjectBrowse jumps straight to subjects (or years) across all educators and steps back cleanly', () => {
+  const withYear = enterDirectSubjectBrowse(enterBrowseSection('notes', '3'), '3');
+  assert.equal(withYear.step, 'subjects');
+  assert.equal(withYear.selectedSource, null);
+  assert.equal(withYear.browseYear, '3');
+  assert.equal(withYear.enteredViaYearList, false);
+
+  const inMaterials = { ...withYear, subject: sampleSubject, step: 'materials' };
+  const backToSubjects = stepBackBrowseFlow(inMaterials);
+  assert.equal(backToSubjects?.step, 'subjects');
+  assert.equal(backToSubjects?.selectedSource, null);
+
+  const backToSources = stepBackBrowseFlow(backToSubjects);
+  assert.equal(backToSources?.step, 'sources');
+  assert.equal(backToSources?.selectedSource, null);
+
+  const withoutYear = enterDirectSubjectBrowse(enterBrowseSection('handwritten', ''), '');
+  assert.equal(withoutYear.step, 'years');
+  assert.equal(withoutYear.selectedSource, null);
+  assert.equal(withoutYear.enteredViaYearList, true);
+
+  const afterYear = selectBrowseYear(withoutYear, '2');
+  assert.equal(afterYear.step, 'subjects');
+  assert.equal(afterYear.selectedSource, null);
+  assert.equal(afterYear.browseYear, '2');
+
+  const backToYears = stepBackBrowseFlow(afterYear);
+  assert.equal(backToYears?.step, 'years');
+  const backToHandwrittenSources = stepBackBrowseFlow(backToYears);
+  assert.equal(backToHandwrittenSources?.step, 'sources');
 });

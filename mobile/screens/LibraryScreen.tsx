@@ -17,7 +17,6 @@ import {
 import type { StyleProp, ViewStyle } from 'react-native';
 import { Text, TextInput } from '../components/Typography';
 import Animated from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProjectLinks, useProjectInfo } from '../components/ProjectInfo';
 import Action from '../components/Action';
@@ -27,7 +26,9 @@ import DropdownField from '../components/DropdownField';
 import type { DropdownOption } from '../components/DropdownField';
 import { FadeSlideIn, SkeletonList } from '../components/SkeletonList';
 import {
+  BackIcon,
   BellIcon,
+  BookOpenIcon,
   CalculatorIcon,
   CalendarIcon,
   DownloadedIcon,
@@ -35,6 +36,7 @@ import {
   InfoCircleIcon,
   LockIcon,
   MoonIcon,
+  RefreshIcon,
   ShieldCheckIcon,
   TrashIcon,
   UserIcon,
@@ -57,6 +59,7 @@ import {
   createGlobalSearchBrowseState,
   createInitialBrowseState,
   enterBrowseSection,
+  enterDirectSubjectBrowse,
   filterNotesByStyle,
   filterSearchMaterials,
   isExplicitHandwrittenQuery,
@@ -1658,13 +1661,20 @@ function LibraryContent({
   const browseControls = isBrowseTab && !isDashboard ? (
         <View style={s.searchBox}>
           <View style={s.navRow}>
-            <Action
-              label={browseStep === 'sources' && tab === 'home' ? '← Home' : '← Back'}
-              secondary
-              theme={prefs.theme}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={browseStep === 'sources' && tab === 'home' ? 'Back to Home' : 'Back'}
+              hitSlop={6}
               disabled={busy}
               onPress={stepBack}
-            />
+              style={({ pressed }) => [
+                s.browseIconButton,
+                { backgroundColor: palette.card, borderColor: palette.lineSoft, opacity: busy ? 0.45 : 1 },
+                pressed && !busy && { opacity: 0.72 }
+              ]}
+            >
+              <BackIcon color={palette.text} size={20} />
+            </Pressable>
             {!!breadcrumbText && (
               <View style={[s.crumb, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
                 <Text numberOfLines={1} style={[s.crumbText, { color: palette.muted }]}>
@@ -1811,9 +1821,7 @@ function LibraryContent({
                   disabled={busy || loading}
                   onPress={() => setRevision((v) => v + 1)}
                 >
-                  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={palette.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                    <Path d="M20 7v5h-5M20 12a8 8 0 1 0-2.3 5.7" />
-                  </Svg>
+                  <RefreshIcon color={palette.text} size={20} />
                 </Pressable>
               </View>
               </>}
@@ -2103,10 +2111,38 @@ function LibraryContent({
               {isBrowseTab && !isDashboard && <View style={{ marginHorizontal: -20 }}>{browseControls}</View>}
               {!isDashboard && isBrowseTab && browseStep === 'sources' ? (
                 <View style={s.flowList}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setBrowse((prev) => enterDirectSubjectBrowse(prev, prefs.year));
+                      setNotesStyle('all');
+                      clearBrowseSearch();
+                    }}
+                    style={({ pressed }) => [
+                      s.card,
+                      { backgroundColor: palette.card, borderColor: palette.bannerBorder },
+                      pressed && { opacity: 0.86 }
+                    ]}
+                  >
+                    <View style={s.itemRow}>
+                      <View style={[s.sourceDot, { backgroundColor: palette.bannerBg, borderWidth: 1, borderColor: palette.bannerBorder }]}>
+                        <BookOpenIcon color={palette.accentStrong} size={20} />
+                      </View>
+                      <View style={s.grow}>
+                        <Text style={[s.cardTitle, { color: palette.text }]}>Browse by Subject</Text>
+                        <Text style={[s.muted, { color: palette.muted }]}>
+                          Open any subject directly · notes from all educators together
+                        </Text>
+                      </View>
+                      <Text style={{ color: palette.accentStrong, fontWeight: '800', fontSize: 18 }}>›</Text>
+                    </View>
+                  </Pressable>
+
+                  <Text style={[s.profileSectionLabel, { color: palette.faint }]}>OR CHOOSE BY EDUCATOR</Text>
                   <View style={s.sectionHeaderRow}>
                     <Text style={[s.muted, s.grow, { color: palette.muted }]}>
                       {section === 'notes'
-                        ? 'Choose an educator, then a subject to see all available notes together.'
+                        ? 'Choose an educator, then a subject to see their available notes.'
                         : `Choose an educator to open their ${section ? SECTION_META[section].title.toLowerCase() : 'study materials'}.`}
                     </Text>
                     {sourcesLoading && !(sourcesBySection[section || 'notes']?.length) && (

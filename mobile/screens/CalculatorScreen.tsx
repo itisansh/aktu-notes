@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Action from '../components/Action';
+import { BackIcon } from '../components/StudyArtwork';
 import { Text, TextInput } from '../components/Typography';
 import {
   AKTU_GRADE_POINTS,
@@ -299,7 +300,19 @@ export default function CalculatorScreen({
   return (
     <SafeAreaView style={[s.root, { backgroundColor: palette.panel }]}>
       <View style={[s.header, { borderBottomColor: palette.lineSoft }]}>
-        <Action label="← Back" onPress={onClose} secondary theme={theme} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          hitSlop={6}
+          onPress={onClose}
+          style={({ pressed }) => [
+            s.backIconBtn,
+            { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+            pressed && { opacity: 0.72 }
+          ]}
+        >
+          <BackIcon color={palette.text} size={20} />
+        </Pressable>
         <View style={s.grow}>
           <Text style={[s.brand, { color: palette.accentStrong }]}>OFFLINE CALCULATOR</Text>
           <Text numberOfLines={1} style={[s.title, { color: palette.text }]}>
@@ -710,6 +723,14 @@ export default function CalculatorScreen({
 
 const s = StyleSheet.create({
   root: { flex: 1 },
+  backIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   header: {
     flexDirection: 'row',
     gap: 12,

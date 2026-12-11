@@ -14,6 +14,7 @@ import type WebViewType from 'react-native-webview';
 import type { ShouldStartLoadRequest, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes';
 import Action from '../components/Action';
 import FallbackErrorBoundary from '../components/FallbackErrorBoundary';
+import { BackIcon, ExternalLinkIcon, RefreshIcon } from '../components/StudyArtwork';
 import { Text } from '../components/Typography';
 import {
   formatResourceHostLabel,
@@ -82,9 +83,8 @@ export default function ResourceWebViewScreen({
   theme,
   title,
   url,
-  note,
   isPayment = false,
-  backLabel = '← Resources',
+  backLabel = 'Back',
   onClose
 }: {
   theme: ThemeMode;
@@ -189,11 +189,27 @@ export default function ResourceWebViewScreen({
   const WebViewComponent = getNativeWebViewComponent();
   const hostLabel = formatResourceHostLabel(currentUrl || url);
 
+  const renderBackIconBtn = () => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={backLabel}
+      hitSlop={6}
+      onPress={onClose}
+      style={({ pressed }) => [
+        s.iconBtn,
+        { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+        pressed && { opacity: 0.72 }
+      ]}
+    >
+      <BackIcon color={palette.text} size={20} />
+    </Pressable>
+  );
+
   if (!approvedInitialUrl) {
     return (
       <SafeAreaView edges={['top', 'bottom']} style={[s.root, { backgroundColor: palette.panel }]}>
         <View style={[s.topBar, { borderBottomColor: palette.lineSoft }]}>
-          <Action label={backLabel} secondary theme={theme} onPress={onClose} />
+          {renderBackIconBtn()}
           <View style={s.grow}>
             <Text numberOfLines={1} style={[s.title, { color: palette.text }]}>
               {title}
@@ -206,7 +222,7 @@ export default function ResourceWebViewScreen({
             This resource URL is not on the approved AKTU links list and cannot be opened here.
           </Text>
           <View style={s.errorActions}>
-            <Action label={backLabel} theme={theme} onPress={onClose} />
+            <Action label="Close" theme={theme} onPress={onClose} />
           </View>
         </View>
       </SafeAreaView>
@@ -233,7 +249,7 @@ export default function ResourceWebViewScreen({
       <Text style={[s.errorCopy, { color: palette.muted }]}>{WEBVIEW_ERROR_COPY}</Text>
       <View style={s.errorActions}>
         <Action label="Open in Browser" theme={theme} onPress={() => void handleOpenInBrowser()} />
-        <Action label={backLabel} secondary theme={theme} onPress={onClose} />
+        <Action label="Close" secondary theme={theme} onPress={onClose} />
       </View>
       {browserError ? (
         <Text style={[s.inlineError, { color: palette.danger }]}>{browserError}</Text>
@@ -244,7 +260,7 @@ export default function ResourceWebViewScreen({
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[s.root, { backgroundColor: palette.panel }]}>
       <View style={[s.topBar, { borderBottomColor: palette.lineSoft }]}>
-        <Action label={backLabel} secondary theme={theme} onPress={onClose} />
+        {renderBackIconBtn()}
         <View style={s.grow}>
           <Text numberOfLines={1} style={[s.title, { color: palette.text }]}>
             {title}
@@ -255,64 +271,54 @@ export default function ResourceWebViewScreen({
             </Text>
           ) : null}
         </View>
-      </View>
-
-      <View style={[s.toolbar, { backgroundColor: palette.card, borderBottomColor: palette.lineSoft }]}>
-        <Pressable
-          accessibilityRole="button"
-          disabled={!canGoBack}
-          onPress={handleWebViewBack}
-          style={({ pressed }) => [
-            s.toolBtn,
-            { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-            !canGoBack && s.toolBtnDisabled,
-            pressed && canGoBack && { opacity: 0.78 }
-          ]}
-        >
-          <Text numberOfLines={1} style={[s.toolBtnText, { color: palette.text }]}>
-            ← Back
-          </Text>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={handleReload}
-          style={({ pressed }) => [
-            s.toolBtn,
-            { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-            pressed && { opacity: 0.78 }
-          ]}
-        >
-          <Text numberOfLines={1} style={[s.toolBtnText, { color: palette.text }]}>
-            Reload
-          </Text>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void handleOpenInBrowser()}
-          style={({ pressed }) => [
-            s.toolBtn,
-            s.toolBtnWide,
-            { backgroundColor: palette.ink },
-            pressed && { opacity: 0.82 }
-          ]}
-        >
-          <Text numberOfLines={1} style={[s.toolBtnText, { color: palette.inkText }]}>
-            Open in Browser
-          </Text>
-        </Pressable>
+        <View style={s.actions}>
+          {canGoBack ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Previous page"
+              hitSlop={6}
+              onPress={handleWebViewBack}
+              style={({ pressed }) => [
+                s.iconBtn,
+                { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                pressed && { opacity: 0.72 }
+              ]}
+            >
+              <BackIcon color={palette.text} size={17} />
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Reload page"
+            hitSlop={6}
+            onPress={handleReload}
+            style={({ pressed }) => [
+              s.iconBtn,
+              { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+              pressed && { opacity: 0.72 }
+            ]}
+          >
+            <RefreshIcon color={palette.text} size={17} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open in browser"
+            hitSlop={6}
+            onPress={() => void handleOpenInBrowser()}
+            style={({ pressed }) => [
+              s.iconBtn,
+              { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+              pressed && { opacity: 0.72 }
+            ]}
+          >
+            <ExternalLinkIcon color={palette.text} size={17} />
+          </Pressable>
+        </View>
       </View>
 
       {isPayment ? (
         <View style={[s.warningBanner, { backgroundColor: palette.bannerBg, borderBottomColor: palette.bannerBorder }]}>
           <Text style={[s.warningText, { color: palette.bannerText }]}>{PAYMENT_WARNING_COPY}</Text>
-        </View>
-      ) : note ? (
-        <View style={[s.noteBar, { backgroundColor: palette.cardAlt, borderBottomColor: palette.lineSoft }]}>
-          <Text numberOfLines={2} style={[s.noteText, { color: palette.muted }]}>
-            {note}
-          </Text>
         </View>
       ) : null}
 
@@ -401,7 +407,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderBottomWidth: 1
   },
   grow: {
@@ -409,40 +415,26 @@ const s = StyleSheet.create({
     minWidth: 0
   },
   title: {
-    fontSize: 15.5,
+    fontSize: 14.5,
     fontWeight: '800'
   },
   host: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
     marginTop: 1
   },
-  toolbar: {
+  actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderBottomWidth: 1
+    gap: 6
   },
-  toolBtn: {
-    minHeight: 36,
-    paddingHorizontal: 12,
+  iconBtn: {
+    width: 36,
+    height: 36,
     borderRadius: 10,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'
-  },
-  toolBtnWide: {
-    flex: 1,
-    borderWidth: 0
-  },
-  toolBtnDisabled: {
-    opacity: 0.42
-  },
-  toolBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700'
   },
   warningBanner: {
     paddingHorizontal: 14,
@@ -458,11 +450,6 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderBottomWidth: 1
-  },
-  noteText: {
-    fontSize: 12,
-    fontWeight: '600',
-    lineHeight: 17
   },
   viewerWrap: {
     flex: 1,
