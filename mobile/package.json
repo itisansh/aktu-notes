@@ -24,6 +24,8 @@
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
     "better-auth": "1.7.29",
     "expo": "~55.0.0",
+    "expo-asset": "~55.0.20",
+    "expo-audio": "~55.0.18",
     "expo-blur": "~55.0.18",
     "expo-build-properties": "~55.0.18",
     "expo-constants": "~55.0.17",

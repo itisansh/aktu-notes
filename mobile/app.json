@@ -38,7 +38,8 @@
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.READ_MEDIA_AUDIO",
         "android.permission.DOWNLOAD_WITHOUT_NOTIFICATION",
-        "android.permission.SYSTEM_ALERT_WINDOW"
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO"
       ],
       "permissions": [
         "android.permission.ACCESS_NETWORK_STATE"
@@ -61,9 +62,21 @@
             "enableBundleCompression": true,
             "useLegacyPackaging": true,
             "networkInspector": false,
-            "buildArchs": ["arm64-v8a", "armeabi-v7a"],
+            "buildArchs": [
+              "arm64-v8a",
+              "armeabi-v7a"
+            ],
             "extraProguardRules": "-keepattributes Signature,*Annotation*\n-keep class org.wonday.pdf.** { *; }\n-keep class com.github.barteksc.pdfviewer.** { *; }\n-keep class io.legere.pdfiumandroid.** { *; }\n-keep class com.facebook.react.viewmanagers.** { *; }\n-keep class com.facebook.react.turbomodule.** { *; }\n-keep class com.ReactNativeBlobUtil.** { *; }\n-keep class com.swmansion.gesturehandler.** { *; }\n-keep class com.th3rdwave.safeareacontext.** { *; }\n-keep class com.reactnativecommunity.webview.** { *; }\n-keep class com.horcrux.svg.** { *; }\n-keep class expo.modules.** { *; }"
           }
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
         }
       ]
     ],

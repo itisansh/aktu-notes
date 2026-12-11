@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProjectLinks, useProjectInfo } from '../components/ProjectInfo';
 import Action from '../components/Action';
 import AnnouncementSection from '../components/AnnouncementSection';
+import DeveloperNotificationBell from '../components/DeveloperNotificationBell';
 import { BrandMark } from '../components/BrandMark';
 import DropdownField from '../components/DropdownField';
 import type { DropdownOption } from '../components/DropdownField';
@@ -89,6 +90,7 @@ import {
 } from '../services/material-labels';
 import { displaySize, isGuestFreeMaterial, LibraryError, readableMaterial } from '../services/types';
 import type { Announcement } from '../services/announcements-model';
+import type { DeveloperNotice } from '../services/developer-notices-model';
 import type { LocalDocument, Material, ReadableMaterial, SourceSummary, Subject } from '../services/types';
 import { BRANCH_OPTIONS, loadElectives, relevantMaterialQuery, saveElectives } from '../services/preferences';
 import { findSyllabusSubject, getElectiveSubjects, matchesSelectedElectives } from '../services/syllabus-catalog';
@@ -240,6 +242,10 @@ function LibraryContent({
   const [showCalculator, setShowCalculator] = useState(false);
   const [showSubjectSyllabus, setShowSubjectSyllabus] = useState(false);
   const [latestNotice, setLatestNotice] = useState<Announcement | null>(null);
+  const [devNoticeState, setDevNoticeState] = useState<{ latest: DeveloperNotice | null; unreadCount: number }>({
+    latest: null,
+    unreadCount: 0
+  });
   const [electives, setElectives] = useState<string[]>([]);
   const alive = useRef(true);
   const catalogueCache = useRef(
@@ -250,8 +256,13 @@ function LibraryContent({
   const highlightCache = useRef<{ year: AcademicYear | ''; revision: number; items: Material[] } | null>(null);
   const highlightInFlight = useRef<{ year: AcademicYear | ''; revision: number; promise: Promise<Material[]> } | null>(null);
   const openAnnouncementsRef = useRef<(() => void) | null>(null);
+  const openDevNoticesRef = useRef<(() => void) | null>(null);
   const lastHandledRevision = useRef(0);
   const { scrollHandler, expand } = useTabBarScroll();
+  const handleDevLatestChange = useCallback(
+    (info: { latest: DeveloperNotice | null; unreadCount: number }) => setDevNoticeState(info),
+    []
+  );
 
   const loadHighlightNotesOnce = useCallback(
     async (year: AcademicYear | '', rev: number, signal?: AbortSignal): Promise<Material[]> => {
@@ -1533,6 +1544,32 @@ function LibraryContent({
 
         <Pressable
           accessibilityRole="button"
+          onPress={() => openDevNoticesRef.current?.()}
+          style={({ pressed }) => [
+            s.compactToolCard,
+            { backgroundColor: palette.card, borderColor: palette.lineSoft },
+            pressed && { opacity: 0.86 }
+          ]}
+        >
+          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+            <BellIcon color={palette.text} size={18} />
+            {devNoticeState.unreadCount > 0 && <View style={[s.badgeDot, { borderColor: palette.cardAlt }]} />}
+          </View>
+          <View style={s.grow}>
+            <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
+              Developer Notifications
+            </Text>
+            <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
+              {devNoticeState.latest
+                ? `${devNoticeState.latest.tag} · ${devNoticeState.latest.title}`
+                : 'Direct updates & new notes alerts from the developer'}
+            </Text>
+          </View>
+          <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
           onPress={() => setShowResults(true)}
           style={({ pressed }) => [
             s.compactToolCard,
@@ -1640,6 +1677,13 @@ function LibraryContent({
             openTriggerRef={openAnnouncementsRef}
             showOfficialLabel={isDashboard}
             onLatestItem={setLatestNotice}
+          />
+          <DeveloperNotificationBell
+            theme={prefs.theme}
+            online={online}
+            openTriggerRef={openDevNoticesRef}
+            showLabel={isDashboard}
+            onLatestChange={handleDevLatestChange}
           />
           <Pressable
             accessibilityRole="button"
@@ -2012,6 +2056,18 @@ function LibraryContent({
               subtitle="Live exam, result, and official circular notices."
               palette={palette}
               onPress={() => openAnnouncementsRef.current?.()}
+            />
+            <ProfileSettingRow
+              divided
+              icon={<BellIcon color={palette.text} size={18} />}
+              title="Developer Notifications"
+              subtitle={
+                devNoticeState.unreadCount > 0
+                  ? `${devNoticeState.unreadCount} unread update${devNoticeState.unreadCount === 1 ? '' : 's'} from Ansh & Aditya.`
+                  : 'Direct release notes, new PDF alerts & app updates.'
+              }
+              palette={palette}
+              onPress={() => openDevNoticesRef.current?.()}
             />
             <ProfileSettingRow
               divided
@@ -3429,12 +3485,23 @@ const s = StyleSheet.create({
     paddingHorizontal: 14
   },
   compactToolBadge: {
+    position: 'relative',
     width: 38,
     height: 38,
     borderRadius: 11,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'
+  },
+  badgeDot: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#EF4444',
+    borderWidth: 2
   },
   compactBadgeText: { fontSize: 10, fontWeight: '800' },
   compactToolTitle: { fontSize: 14.5, fontWeight: '600' },

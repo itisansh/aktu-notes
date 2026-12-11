@@ -1,5 +1,9 @@
 import express from 'express';
 import { createAnnouncementService } from './services/announcements.service.js';
+import {
+  createDeveloperNoticeService,
+  verifyDeveloperNoticeToken
+} from './services/developer-notices.service.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createHealthRouter } from './routes/health.routes.js';
 import { createCatalogueRouter } from './routes/catalogue.routes.js';
@@ -35,6 +39,41 @@ export function createApp(connection, auth, providers = {}, options = {}) {
       res.set('Cache-Control', 'public, max-age=60');
       res.json(await announcements.read());
     } catch (error) { next(error); }
+  });
+
+  const developerNotices = options.developerNotices || createDeveloperNoticeService(connection);
+  app.locals.developerNotices = developerNotices;
+  app.get('/api/developer-notices', async (_req, res, next) => {
+    try {
+      res.set('Cache-Control', 'public, max-age=30');
+      res.json(await developerNotices.read());
+    } catch (error) { next(error); }
+  });
+  app.post('/api/developer-notices', express.json({ limit: '16kb' }), async (req, res, next) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      const authCheck = verifyDeveloperNoticeToken(req.headers.authorization, options.env);
+      if (!authCheck.ok) return res.status(authCheck.status).json({ error: authCheck.error });
+      const item = await developerNotices.publish(req.body);
+      return res.status(201).json({ item });
+    } catch (error) {
+      if (error instanceof Error && /must be|Invalid/.test(error.message)) {
+        return res.status(400).json({ error: error.message });
+      }
+      return next(error);
+    }
+  });
+  app.delete('/api/developer-notices/:id', async (req, res, next) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      const authCheck = verifyDeveloperNoticeToken(req.headers.authorization, options.env);
+      if (!authCheck.ok) return res.status(authCheck.status).json({ error: authCheck.error });
+      const removed = await developerNotices.remove(req.params.id);
+      if (!removed) return res.status(404).json({ error: 'Notice not found.' });
+      return res.json({ deleted: true });
+    } catch (error) {
+      return next(error);
+    }
   });
   app.use('/api/result', createResultRouter(options));
   app.use('/api', createCatalogueRouter(connection, auth, options));
