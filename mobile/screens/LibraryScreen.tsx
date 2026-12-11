@@ -33,14 +33,23 @@ import {
   BookOpenIcon,
   CalculatorIcon,
   CalendarIcon,
+  ChevronRightIcon,
   DownloadedIcon,
   DownloadIcon,
+  ExternalLinkIcon,
+  FilterSlidersIcon,
   InfoCircleIcon,
   LockIcon,
   MoonIcon,
+  NotesDocIcon,
+  PenToolIcon,
+  PyqPapersIcon,
   RefreshIcon,
+  ResultChartIcon,
   SearchIcon,
   ShieldCheckIcon,
+  SunIcon,
+  SyllabusIcon,
   TrashIcon,
   UserIcon,
   VerifiedBadgeIcon
@@ -109,13 +118,20 @@ type HomeSearchHit =
 
 const SECTION_META: Record<
   MaterialSection,
-  { title: string; icon: string; colorKey: 'accent' | 'green' | 'blue' | 'purple'; copy: string }
+  { title: string; colorKey: 'accent' | 'green' | 'blue' | 'purple'; copy: string }
 > = {
-  notes: { title: 'Notes', icon: '▤', colorKey: 'accent', copy: 'All notes by educator & subject' },
-  pyq: { title: 'AKTU PYQs', icon: '?', colorKey: 'green', copy: 'Previous year papers' },
-  handwritten: { title: 'Handwritten', icon: '✎', colorKey: 'blue', copy: 'Student revision notes' },
-  syllabus: { title: 'Syllabus', icon: '≡', colorKey: 'purple', copy: 'Subject-wise syllabus' }
+  notes: { title: 'Notes', colorKey: 'accent', copy: 'All notes by educator & subject' },
+  pyq: { title: 'AKTU PYQs', colorKey: 'green', copy: 'Previous year papers' },
+  handwritten: { title: 'Handwritten', colorKey: 'blue', copy: 'Student revision notes' },
+  syllabus: { title: 'Syllabus', colorKey: 'purple', copy: 'Subject-wise syllabus' }
 };
+
+function renderSectionBadgeIcon(key: MaterialSection, color: string) {
+  if (key === 'notes') return <NotesDocIcon color={color} size={18} />;
+  if (key === 'pyq') return <PyqPapersIcon color={color} size={18} />;
+  if (key === 'handwritten') return <PenToolIcon color={color} size={18} />;
+  return <SyllabusIcon color={color} size={18} />;
+}
 
 type LibraryScreenProps = {
   owner: string;
@@ -731,6 +747,10 @@ function LibraryContent({
   );
 
   useEffect(() => {
+    setFiltersExpanded(false);
+  }, [tab, browseStep, section, subject?._id]);
+
+  useEffect(() => {
     if (!tutorialMeasureRef) return;
     tutorialMeasureRef.current = async (id: TutorialTargetId): Promise<TutorialRect | null> => {
       if (tab !== 'home') setTab('home');
@@ -1076,11 +1096,11 @@ function LibraryContent({
     );
   }
 
-  if (showSubjectSyllabus && subject) {
+  if (showSubjectSyllabus) {
     return (
       <ResourceWebViewScreen
         theme={prefs.theme}
-        title={`${subject.name} — Syllabus`}
+        title={subject ? `${subject.name} — Syllabus` : 'AKTU Official Syllabus'}
         url="https://aktu.ac.in/syllabus.html"
         note="Official AKTU syllabus page"
         onClose={() => setShowSubjectSyllabus(false)}
@@ -1200,6 +1220,9 @@ function LibraryContent({
     if (section) parts.push(SECTION_META[section].title);
     else if (tab === 'search') parts.push('Browse');
     if (selectedSource) parts.push(selectedSource);
+    else if (sectionHasEducator(section) && (browseStep === 'subjects' || browseStep === 'materials')) {
+      parts.push('All Educators');
+    }
     if (browseYear && browseYear !== 'all') parts.push(YEAR_LABELS[browseYear]);
     if (subject) parts.push(subject.name);
     return parts.join(' › ');
@@ -1313,7 +1336,7 @@ function LibraryContent({
                 <Text style={[s.shortBadgeText, { color: palette.accentStrong }]}>{shortName}</Text>
               </View>
             )}
-            <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+            <ChevronRightIcon color={palette.faint} size={16} />
           </Pressable>
           );
         }
@@ -1344,7 +1367,7 @@ function LibraryContent({
               </Text>
             </View>
             {owner ? (
-              <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 18 }}>›</Text>
+              <ChevronRightIcon color={palette.faint} size={16} />
             ) : isGuestFreeMaterial(hit.item) ? (
               <View style={[s.freePill, { borderColor: palette.greenInk }]}>
                 <Text style={[s.freePillText, { color: palette.greenInk }]}>FREE</Text>
@@ -1533,11 +1556,9 @@ function LibraryContent({
             >
               <View style={s.entryHead}>
                 <View style={[s.entryIconBox, { backgroundColor: iconBg }]}>
-                  <Text style={[s.entryIconText, { color: iconFg }]}>{meta.icon}</Text>
+                  {renderSectionBadgeIcon(key, iconFg)}
                 </View>
-                <Text style={[s.entryArrow, { color: key === 'pyq' ? palette.greenInk : palette.accentStrong }]}>
-                  →
-                </Text>
+                <ChevronRightIcon color={key === 'pyq' ? palette.greenInk : palette.accentStrong} size={15} />
               </View>
               <Text style={[s.cardTitle, { color: palette.text }]} numberOfLines={1}>
                 {meta.title}
@@ -1647,7 +1668,7 @@ function LibraryContent({
                 : 'Live exam, result & circular notices (aktu.ac.in)'}
             </Text>
           </View>
-          <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+          <ChevronRightIcon color={palette.faint} size={16} />
         </Pressable>
 
         <Pressable
@@ -1673,7 +1694,7 @@ function LibraryContent({
                 : 'Direct updates & new notes alerts from the developer'}
             </Text>
           </View>
-          <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+          <ChevronRightIcon color={palette.faint} size={16} />
         </Pressable>
 
         <Pressable
@@ -1686,7 +1707,7 @@ function LibraryContent({
           ]}
         >
           <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
-            <Text style={[s.compactBadgeText, { color: palette.text }]}>RES</Text>
+            <ResultChartIcon color={palette.text} size={18} />
           </View>
           <View style={s.grow}>
             <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
@@ -1696,7 +1717,7 @@ function LibraryContent({
               Open official AKTU OneView portal
             </Text>
           </View>
-          <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+          <ChevronRightIcon color={palette.faint} size={16} />
         </Pressable>
 
         <Pressable
@@ -1719,7 +1740,7 @@ function LibraryContent({
               SGPA/CGPA, ERP, Admit Card, Syllabus &amp; Fees
             </Text>
           </View>
-          <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+          <ChevronRightIcon color={palette.faint} size={16} />
         </Pressable>
 
         <Pressable
@@ -1742,7 +1763,7 @@ function LibraryContent({
               Creators, contributors, Safety, Play Protect &amp; DMCA
             </Text>
           </View>
-          <Text style={{ color: palette.faint, fontWeight: '700' }}>›</Text>
+          <ChevronRightIcon color={palette.faint} size={16} />
         </Pressable>
       </View>
       </View>
@@ -1912,6 +1933,7 @@ function LibraryContent({
                     pressed && { opacity: 0.78 }
                   ]}
                 >
+                  <FilterSlidersIcon color={palette.text} size={14} />
                   <Text style={[s.filterActionText, { color: palette.text }]}>
                     Filters{hasActiveFilters ? ' · Applied' : ''}
                   </Text>
@@ -1945,9 +1967,14 @@ function LibraryContent({
                         pressed && !busy && { opacity: 0.78 }
                       ]}
                     >
+                      {section === 'syllabus' ? (
+                        <ExternalLinkIcon color={palette.text} size={14} />
+                      ) : (
+                        <SyllabusIcon color={palette.text} size={14} />
+                      )}
                       <Text style={[s.filterActionText, { color: palette.text }]} numberOfLines={1}>
                         {section === 'syllabus'
-                          ? 'Official AKTU ↗'
+                          ? 'Official AKTU'
                           : targetYear
                             ? `${YEAR_LABELS[targetYear]} Syllabus`
                             : 'Syllabus'}
@@ -2418,7 +2445,7 @@ function LibraryContent({
                           Open any subject directly · notes from all educators together
                         </Text>
                       </View>
-                      <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 18 }}>›</Text>
+                      <ChevronRightIcon color={palette.faint} size={16} />
                     </View>
                   </Pressable>
 
@@ -2927,19 +2954,43 @@ function LibraryContent({
                 <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
                   <UserIcon color={palette.text} size={19} />
                 </View>
-                <View style={s.grow}>
-                  <Text style={[s.setRowTitle, { color: palette.text }]}>Edit profile</Text>
-                  <Text style={[s.setRowCopy, { color: palette.muted }]}>Name, year, branch &amp; semester</Text>
-                </View>
-                <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
-              </Pressable>
+                  <View style={s.grow}>
+                    <Text style={[s.setRowTitle, { color: palette.text }]}>Edit profile</Text>
+                    <Text style={[s.setRowCopy, { color: palette.muted }]}>Name, year, branch &amp; semester</Text>
+                  </View>
+                  <ChevronRightIcon color={palette.faint} size={16} />
+                </Pressable>
 
-              {owner && onChangePassword && (
+                {owner && onChangePassword && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setProfileActionsOpen(false);
+                      onChangePassword();
+                    }}
+                    style={({ pressed }) => [
+                      s.setRow,
+                      { borderTopWidth: 1, borderTopColor: palette.lineSoft },
+                      pressed && { opacity: 0.78 }
+                    ]}
+                  >
+                    <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
+                      <LockIcon color={palette.text} size={19} />
+                    </View>
+                    <View style={s.grow}>
+                      <Text style={[s.setRowTitle, { color: palette.text }]}>Change / Reset password</Text>
+                      <Text style={[s.setRowCopy, { color: palette.muted }]}>Verify via 6-digit email code</Text>
+                    </View>
+                    <ChevronRightIcon color={palette.faint} size={16} />
+                  </Pressable>
+                )}
+
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
                     setProfileActionsOpen(false);
-                    onChangePassword();
+                    if (owner) signOut();
+                    else onSignIn();
                   }}
                   style={({ pressed }) => [
                     s.setRow,
@@ -2947,43 +2998,19 @@ function LibraryContent({
                     pressed && { opacity: 0.78 }
                   ]}
                 >
-                  <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
-                    <LockIcon color={palette.text} size={19} />
+                  <View style={[s.tile, { backgroundColor: owner ? 'rgba(185, 28, 28, 0.12)' : palette.cardAlt }]}>
+                    <LockIcon color={owner ? palette.danger : palette.text} size={19} />
                   </View>
                   <View style={s.grow}>
-                    <Text style={[s.setRowTitle, { color: palette.text }]}>Change / Reset password</Text>
-                    <Text style={[s.setRowCopy, { color: palette.muted }]}>Verify via 6-digit email code</Text>
+                    <Text style={[s.setRowTitle, { color: owner ? palette.danger : palette.text }]}>
+                      {owner ? 'Sign out' : 'Sign in / Create account'}
+                    </Text>
+                    <Text style={[s.setRowCopy, { color: palette.muted }]}>
+                      {owner ? 'Clears offline PDFs on this device' : 'Sync bookmarks & offline downloads'}
+                    </Text>
                   </View>
-                  <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
+                  <ChevronRightIcon color={palette.faint} size={16} />
                 </Pressable>
-              )}
-
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setProfileActionsOpen(false);
-                  if (owner) signOut();
-                  else onSignIn();
-                }}
-                style={({ pressed }) => [
-                  s.setRow,
-                  { borderTopWidth: 1, borderTopColor: palette.lineSoft },
-                  pressed && { opacity: 0.78 }
-                ]}
-              >
-                <View style={[s.tile, { backgroundColor: owner ? 'rgba(185, 28, 28, 0.12)' : palette.cardAlt }]}>
-                  <LockIcon color={owner ? palette.danger : palette.text} size={19} />
-                </View>
-                <View style={s.grow}>
-                  <Text style={[s.setRowTitle, { color: owner ? palette.danger : palette.text }]}>
-                    {owner ? 'Sign out' : 'Sign in / Create account'}
-                  </Text>
-                  <Text style={[s.setRowCopy, { color: palette.muted }]}>
-                    {owner ? 'Clears offline PDFs on this device' : 'Sync bookmarks & offline downloads'}
-                  </Text>
-                </View>
-                <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
-              </Pressable>
             </View>
 
             <Action label="Cancel" secondary theme={prefs.theme} onPress={() => setProfileActionsOpen(false)} />
@@ -3108,6 +3135,7 @@ const ThemeModeSwitch = React.memo(function ThemeModeSwitch({
     <View style={[s.themeSwitch, { backgroundColor: bg, borderColor: palette.lineSoft }, style]}>
       {(['light', 'dark'] as const).map((mode) => {
         const active = theme === mode;
+        const iconColor = active ? palette.inkText : palette.muted;
         return (
           <Pressable
             key={mode}
@@ -3117,9 +3145,11 @@ const ThemeModeSwitch = React.memo(function ThemeModeSwitch({
             onPress={() => onChange(mode)}
             style={[s.themeSwitchBtn, active && { backgroundColor: palette.ink }]}
           >
-            <Text style={[s.themeSwitchText, { color: active ? palette.inkText : palette.muted }]}>
-              {mode === 'light' ? 'Light' : 'Dark'}
-            </Text>
+            {mode === 'light' ? (
+              <SunIcon color={iconColor} size={15} />
+            ) : (
+              <MoonIcon color={iconColor} size={15} />
+            )}
           </Pressable>
         );
       })}
@@ -3160,7 +3190,7 @@ const ProfileSettingRow = React.memo(function ProfileSettingRow({
         <Text style={[s.setRowTitle, { color: palette.text }]}>{title}</Text>
         <Text style={[s.setRowCopy, { color: palette.muted }]}>{subtitle}</Text>
       </View>
-      <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
+      <ChevronRightIcon color={palette.faint} size={16} />
     </Pressable>
   );
 });
@@ -3196,7 +3226,7 @@ const EducatorCard = React.memo(function EducatorCard({
             {item.subjectCount > 0 ? ` · ${item.subjectCount} ${item.subjectCount === 1 ? 'subject' : 'subjects'}` : ''}
           </Text>
         </View>
-        <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 18 }}>›</Text>
+        <ChevronRightIcon color={palette.faint} size={16} />
       </View>
     </Pressable>
   );
@@ -3251,7 +3281,7 @@ const YearCard = React.memo(function YearCard({
             {YEAR_SEMESTER_RANGE[year]} · {countText}
           </Text>
         </View>
-        <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 18 }}>›</Text>
+        <ChevronRightIcon color={palette.faint} size={16} />
       </View>
     </Pressable>
   );
@@ -3315,7 +3345,7 @@ const SubjectCard = React.memo(function SubjectCard({
             )}
           </View>
         </View>
-        <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 16 }}>›</Text>
+        <ChevronRightIcon color={palette.faint} size={15} />
       </View>
     </Pressable>
   );
@@ -3655,8 +3685,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  entryIconText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  entryArrow: { fontSize: 15, fontWeight: '800' },
   entryCopy: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
   entryMetaTag: { fontSize: 12, fontWeight: '700' },
   credit: { textAlign: 'center', lineHeight: 20, padding: 6, fontSize: 12.5 },
@@ -3713,7 +3741,6 @@ const s = StyleSheet.create({
     backgroundColor: '#EF4444',
     borderWidth: 2
   },
-  compactBadgeText: { fontSize: 10, fontWeight: '800' },
   compactToolTitle: { fontSize: 14.5, fontWeight: '600' },
   compactToolSub: { fontSize: 12, fontWeight: '400', marginTop: 1 },
   relevantList: { gap: 10 },
@@ -3809,8 +3836,7 @@ const s = StyleSheet.create({
   },
   groupCard: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
   themeSwitch: { flexDirection: 'row', alignItems: 'center', height: 38, borderWidth: 1, borderRadius: 11, padding: 3, gap: 3 },
-  themeSwitchBtn: { borderRadius: 8, paddingHorizontal: 10, height: 30, alignItems: 'center', justifyContent: 'center' },
-  themeSwitchText: { fontSize: 12, fontWeight: '700' },
+  themeSwitchBtn: { borderRadius: 8, width: 32, height: 30, alignItems: 'center', justifyContent: 'center' },
   profileSheetCard: { borderWidth: 1, borderRadius: 22, padding: 18, gap: 14 },
   profileSheetList: { borderWidth: 1, borderRadius: 18, overflow: 'hidden' },
   profileSectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.9, paddingHorizontal: 6, marginTop: 4 },
@@ -3818,7 +3844,6 @@ const s = StyleSheet.create({
   tile: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   setRowTitle: { fontSize: 15, fontWeight: '600' },
   setRowCopy: { fontSize: 12.5, fontWeight: '400', lineHeight: 17.5, marginTop: 2 },
-  chevGlyph: { fontSize: 18, fontWeight: '600' },
   inspectWrap: { flex: 1, justifyContent: 'center', paddingHorizontal: 22 },
   inspectBackdrop: { ...StyleSheet.absoluteFillObject },
   inspectCard: { borderWidth: 1, borderRadius: 22, padding: 20, gap: 12 },
