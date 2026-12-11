@@ -4,7 +4,9 @@ import {
   Alert,
   BackHandler,
   InteractionManager,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StatusBar,
@@ -108,6 +110,7 @@ type LibraryScreenProps = {
   onOpenUpdate?: () => void;
   onDismissUpdate?: () => void;
   onSignIn: () => void;
+  onChangePassword?: () => void;
   onSignOut: () => Promise<void>;
 };
 
@@ -157,6 +160,7 @@ function LibraryContent({
   onOpenUpdate,
   onDismissUpdate,
   onSignIn,
+  onChangePassword,
   onSignOut
 }: LibraryScreenProps & { guestOwner?: string }) {
   const palette = getTheme(prefs.theme);
@@ -1700,6 +1704,30 @@ function LibraryContent({
               </View>
               <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
             </Pressable>
+
+            {owner && onChangePassword && (
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={onChangePassword}
+                style={({ pressed }) => [
+                  s.setRow,
+                  { borderTopWidth: 1, borderTopColor: palette.lineSoft },
+                  pressed && !busy && { opacity: 0.78 }
+                ]}
+              >
+                <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
+                  <LockIcon color={palette.text} size={20} />
+                </View>
+                <View style={s.grow}>
+                  <Text style={[s.setRowTitle, { color: palette.text }]}>Change / Reset password</Text>
+                  <Text style={[s.setRowCopy, { color: palette.muted }]}>
+                    Send a 6-digit verification code to {accountEmail || 'your email'}.
+                  </Text>
+                </View>
+                <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
+              </Pressable>
+            )}
           </View>
 
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
@@ -1740,6 +1768,30 @@ function LibraryContent({
               </View>
               <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
             </Pressable>
+
+            {owner && onChangePassword && (
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={onChangePassword}
+                style={({ pressed }) => [
+                  s.setRow,
+                  { borderTopWidth: 1, borderTopColor: palette.lineSoft },
+                  pressed && !busy && { opacity: 0.78 }
+                ]}
+              >
+                <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
+                  <LockIcon color={palette.text} size={20} />
+                </View>
+                <View style={s.grow}>
+                  <Text style={[s.setRowTitle, { color: palette.text }]}>Change / Reset password</Text>
+                  <Text style={[s.setRowCopy, { color: palette.muted }]}>
+                    Send a 6-digit verification code to {accountEmail || 'your email'}.
+                  </Text>
+                </View>
+                <Text style={[s.chevGlyph, { color: palette.faint }]}>›</Text>
+              </Pressable>
+            )}
           </View>
 
           <ProjectLinks theme={prefs.theme} />
@@ -2044,11 +2096,15 @@ function LibraryContent({
 
       <Modal visible={editingProfile} animationType="slide" onRequestClose={() => setEditingProfile(false)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: palette.panel }}>
-          <View style={s.header}>
-            <Text style={[s.title, s.grow, { color: palette.text }]}>Edit profile</Text>
-            <Action label="Done" theme={prefs.theme} onPress={() => setEditingProfile(false)} />
-          </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.profileBody, { paddingBottom: 32 }]}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          >
+            <View style={s.header}>
+              <Text style={[s.title, s.grow, { color: palette.text }]}>Edit profile</Text>
+              <Action label="Done" theme={prefs.theme} onPress={() => setEditingProfile(false)} />
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.profileBody, { paddingBottom: 32 }]}>
             <Text style={[s.muted, { color: palette.muted }]}>Preferences save automatically on this device.</Text>
           <View style={[s.formCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <View style={s.formField}>
@@ -2202,6 +2258,7 @@ function LibraryContent({
 
 
           </ScrollView>
+          </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>
 

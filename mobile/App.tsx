@@ -122,11 +122,15 @@ function AccountApp({
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvent, (event) => {
+      setKeyboardHeight(Math.max(0, Math.round(event.endCoordinates?.height || 0)));
+    });
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0));
     return () => {
       show.remove();
       hide.remove();
@@ -389,6 +393,7 @@ function AccountApp({
             });
         if (!result.error) {
           await authClient.signOut({ fetchOptions: { timeout: 10000 } }).catch(() => {});
+          setLocallySignedOut(true);
           setToken('');
           setOtp('');
           setResendUntilMs(null);
@@ -427,7 +432,7 @@ function AccountApp({
   const signedIn = !locallySignedOut && !!session && !sessionExpired && expiresAtMs > Date.now();
 
   useEffect(() => {
-    if (signedIn && mode !== 'reset') {
+    if (signedIn && mode !== 'forgot' && mode !== 'reset') {
       setAuthOpen(false);
       setScreenNotice('');
     }
@@ -473,6 +478,11 @@ function AccountApp({
           change('login');
           setAuthOpen(true);
         }}
+        onChangePassword={() => {
+          change('forgot');
+          if (session?.user?.email) setEmail(session.user.email);
+          setAuthOpen(true);
+        }}
         onSignOut={async () => {
           if (!session) return;
           const result = await signOutAccount(
@@ -501,7 +511,13 @@ function AccountApp({
         }}
       >
         <KeyboardAvoidingView
-          style={[s.overlay, { backgroundColor: palette.overlay }]}
+          style={[
+            s.overlay,
+            {
+              backgroundColor: palette.overlay,
+              paddingBottom: Platform.OS === 'android' ? keyboardHeight : 0
+            }
+          ]}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <Pressable
@@ -517,8 +533,11 @@ function AccountApp({
               {
                 backgroundColor: palette.card,
                 borderColor: palette.line,
-                marginBottom: insets.bottom + (keyboardOpen ? 12 : 92),
-                maxHeight: Math.max(200, height - insets.top - insets.bottom - 120)
+                marginBottom: keyboardHeight > 0 ? 12 : insets.bottom + 92,
+                maxHeight: Math.max(
+                  220,
+                  height - insets.top - (keyboardHeight > 0 ? keyboardHeight + 28 : insets.bottom + 120)
+                )
               }
             ]}
           >
@@ -752,6 +771,20 @@ function AccountApp({
                 submit,
                 false,
                 !providers.email
+              )}
+
+              {mode === 'login' && (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy}
+                  onPress={() => change('forgot')}
+                  hitSlop={8}
+                  style={({ pressed }) => [s.resendRow, pressed && { opacity: 0.72 }]}
+                >
+                  <Text style={[s.resendLink, { color: palette.accentStrong }]}>
+                    Forgot password? Reset with verification code
+                  </Text>
+                </Pressable>
               )}
 
               {(mode === 'verify' || (mode === 'reset' && !token)) && (

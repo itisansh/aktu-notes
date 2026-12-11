@@ -61,14 +61,35 @@ function createFakeAuthConnection() {
         }
         return { matchedCount: 1, modifiedCount: 1 };
       },
-      updateMany: async () => ({ modifiedCount: 0 }),
+      updateMany: async (query = {}, update = {}) => {
+        let modifiedCount = 0;
+        for (const target of docs) {
+          if (matches(target, query)) {
+            if (update.$set) Object.assign(target, update.$set);
+            if (update.$inc) {
+              for (const [k, v] of Object.entries(update.$inc)) target[k] = (target[k] || 0) + v;
+            }
+            modifiedCount += 1;
+          }
+        }
+        return { modifiedCount };
+      },
       deleteOne: async (query) => {
         const idx = docs.findIndex(doc => matches(doc, query));
         if (idx === -1) return { deletedCount: 0 };
         docs.splice(idx, 1);
         return { deletedCount: 1 };
       },
-      deleteMany: async () => ({ deletedCount: 0 }),
+      deleteMany: async (query = {}) => {
+        let deletedCount = 0;
+        for (let i = docs.length - 1; i >= 0; i -= 1) {
+          if (matches(docs[i], query)) {
+            docs.splice(i, 1);
+            deletedCount += 1;
+          }
+        }
+        return { deletedCount };
+      },
       aggregate: (pipeline = []) => {
         let result = [...docs];
         for (const stage of pipeline) {
@@ -322,6 +343,42 @@ test('sign-up sends 1 OTP email, resend sends 1 new OTP invalidating the old one
     const me = await fetch(`${base}/api/me`, { headers: { Cookie: cookie } });
     assert.equal(me.status, 200);
     assert.equal((await me.json()).user.email, 'otp@example.com');
+
+    // Forgot password / change password sends a 6-digit reset OTP, updates password, and revokes old session
+    const forgot = await fetch(`${base}/api/auth/email-otp/request-password-reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'expo-origin': 'aktunotes://' },
+      body: JSON.stringify({ email: 'otp@example.com' })
+    });
+    assert.equal(forgot.status, 200);
+    assert.equal(mails.length, 3);
+    assert.equal(mails[2].subject, 'Your AKTU Notes password reset code');
+    const resetOtp = mails[2].text.match(/\b(\d{6})\b/)?.[1];
+    assert.ok(resetOtp, 'Expected 6-digit OTP in password reset email');
+
+    const reset = await fetch(`${base}/api/auth/email-otp/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'expo-origin': 'aktunotes://' },
+      body: JSON.stringify({ email: 'otp@example.com', otp: resetOtp, password: 'NewValidPassword456!' })
+    });
+    assert.equal(reset.status, 200);
+
+    const revoked = await fetch(`${base}/api/me`, { headers: { Cookie: cookie } });
+    assert.equal(revoked.status, 401);
+
+    const oldSignIn = await fetch(`${base}/api/auth/sign-in/email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'expo-origin': 'aktunotes://' },
+      body: JSON.stringify({ email: 'otp@example.com', password: 'ValidPassword123!' })
+    });
+    assert.equal(oldSignIn.status, 401);
+
+    const newSignIn = await fetch(`${base}/api/auth/sign-in/email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'expo-origin': 'aktunotes://' },
+      body: JSON.stringify({ email: 'otp@example.com', password: 'NewValidPassword456!' })
+    });
+    assert.equal(newSignIn.status, 200);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

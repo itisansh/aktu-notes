@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Action from '../components/Action';
 import { Text, TextInput } from '../components/Typography';
@@ -311,7 +311,11 @@ export default function CalculatorScreen({
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+      <KeyboardAvoidingView
+        style={s.root}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
         <Text style={[s.subtitle, { color: palette.muted }]}>
           AKTU 10-point credit-weighted scale. Works completely offline on your device.
         </Text>
@@ -699,6 +703,7 @@ export default function CalculatorScreen({
           )}
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
