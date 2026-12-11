@@ -14,6 +14,7 @@ import {
   useWindowDimensions,
   View
 } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 import { Text, TextInput } from '../components/Typography';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -62,6 +63,7 @@ import {
   isExplicitOneShotQuery,
   mergeEducatorSources,
   mergeHighlightNotes,
+  mergeUniqueMaterials,
   parseSectionSearchQuery,
   sectionHasEducator,
   selectBrowseYear,
@@ -85,7 +87,7 @@ import { displaySize, isGuestFreeMaterial, LibraryError, readableMaterial } from
 import type { Announcement } from '../services/announcements-model';
 import type { LocalDocument, Material, ReadableMaterial, SourceSummary, Subject } from '../services/types';
 import { BRANCH_OPTIONS, loadElectives, relevantMaterialQuery, saveElectives } from '../services/preferences';
-import { getElectiveSubjects, matchesSelectedElectives } from '../services/syllabus-catalog';
+import { findSyllabusSubject, getElectiveSubjects, matchesSelectedElectives } from '../services/syllabus-catalog';
 import type { PreferredMaterialType, UserPreferences } from '../services/preferences';
 import type { AppUpdateState } from '../services/app-update';
 import { getTheme, YEAR_LABELS, YEAR_SEMESTER_RANGE, yearSemesters } from '../services/theme';
@@ -500,17 +502,28 @@ function LibraryContent({
     setRelevantLoading(true);
     setRelevantError(false);
     const baseQuery = relevantMaterialQuery(prefs);
-    const query = electives.length > 0 ? { ...baseQuery, limit: 30 } : baseQuery;
-    fetchMaterials(query, controller.signal)
-      .then((res) => {
+    const electiveRequests = electives.slice(0, 4).map((code) => {
+      const entry = findSyllabusSubject(code);
+      return fetchMaterials({ ...baseQuery, q: entry?.name || code, limit: 10 }, controller.signal).catch(() => ({
+        items: [] as Material[],
+        total: 0,
+        page: 1,
+        limit: 10
+      }));
+    });
+    Promise.all([fetchMaterials(baseQuery, controller.signal), ...electiveRequests])
+      .then(([baseRes, ...electiveRes]) => {
         if (!active) return;
-        const sorted = sortMaterialsForDisplay(res.items);
+        const electivePool = sortMaterialsForDisplay(
+          electiveRes.flatMap((res) => res.items)
+        );
+        const merged = mergeUniqueMaterials(electivePool, sortMaterialsForDisplay(baseRes.items));
         if (electives.length === 0) {
-          setRelevantItems(sorted);
+          setRelevantItems(merged);
           return;
         }
-        const preferred = sorted.filter((item) => matchesSelectedElectives(item.title, electives, item.semester));
-        const fallback = sorted.filter((item) => !matchesSelectedElectives(item.title, electives, item.semester));
+        const preferred = merged.filter((item) => matchesSelectedElectives(item.title, electives, item.semester));
+        const fallback = merged.filter((item) => !matchesSelectedElectives(item.title, electives, item.semester));
         setRelevantItems([...preferred, ...fallback]);
       })
       .catch(() => {
@@ -640,6 +653,7 @@ function LibraryContent({
     scope,
     materialsView,
     notesStyle,
+    buildBrowseParams,
     cacheResult,
     loadSourcesOnce
   ]);
@@ -1160,6 +1174,7 @@ function LibraryContent({
         section: targetSection,
         selectedSource: sectionHasEducator(targetSection) ? selectedSource : null
       });
+      setNotesStyle('all');
       setSearch(parsedSearch.query || trimmed);
       setPage(1);
       setRevision((v) => v + 1);
@@ -2764,7 +2779,7 @@ const ThemeModeSwitch = React.memo(function ThemeModeSwitch({
   theme: 'light' | 'dark';
   palette: ThemePalette;
   bg: string;
-  style?: object;
+  style?: StyleProp<ViewStyle>;
   onChange: (mode: 'light' | 'dark') => void;
 }) {
   return (

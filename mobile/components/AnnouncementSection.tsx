@@ -84,7 +84,7 @@ export default function AnnouncementSection({
   }, [expanded, feed, seen]);
 
   useEffect(() => {
-    onLatestItem?.(feed?.items?.[0] ?? null);
+    if (feed) onLatestItem?.(feed.items[0] ?? null);
   }, [feed, onLatestItem]);
 
 
