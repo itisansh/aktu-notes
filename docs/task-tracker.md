@@ -2,8 +2,19 @@
 
 Updated 12 December 2026.
 
-This file tracks the new requests received after commit `2cd46bf`. T01–T06 are completed in code. T07–T21 remain pending. Native-device verification is still open where recorded below. Earlier phase completion does not establish completion of these requests.
+This file tracks the new requests received after commit `2cd46bf`. T01–T11 are completed in code. T12–T21 remain pending. Native-device verification is still open where recorded below. Earlier phase completion does not establish completion of these requests.
 
+
+## Completion counts
+
+| Category | Count |
+| --- | --- |
+| Implementation tasks | 21 |
+| Completed in code and checked with available tooling | 11 |
+| Remaining implementation tasks, T12–T21 | 10 |
+| Administrative tracker task, T00 | Complete |
+
+Completion here records implementation and available automated checks. Native-device acceptance remains open where stated. The user's latest instruction requests the next five tasks in one push, so T07–T11 are delivered together.
 ## Tracking rules
 
 - `[ ]` means pending. `[x]` means completed and verified.
@@ -68,28 +79,28 @@ The latest request replaces the earlier rule that all PYQs are guest-viewable an
   - Preserve supported reading behaviour and existing access restrictions.
   - Add only the reader features specifically requested in this list.
 
-- [ ] T07 — Add fullscreen PDF viewing.
+- [x] T07 — Add fullscreen PDF viewing.
   - Provide a minimal way to enter and leave fullscreen in the relevant PDF viewers.
   - Verify Android Back, portrait and landscape rotation, system bars and restoration on close.
 
-- [ ] T08 — Add direct sharing to the installed ChatGPT app where supported.
+- [x] T08 — Add direct sharing to the installed ChatGPT app where supported.
   - Investigate whether Android and the installed ChatGPT app support receiving the PDF through a direct share action.
   - Add the minimal action only if supported. Preserve the existing system share flow.
   - Respect the final PYQ access rules and handle ChatGPT being absent or unable to accept the PDF.
   - Record the feasibility result and native verification here.
 
-- [ ] T09 — Add a minimalist default loading animation.
+- [x] T09 — Add a minimalist default loading animation.
   - Review current loading indicators and reuse a consistent lightweight treatment for asynchronous states.
   - Avoid introducing loading delays into static content.
   - Verify readable feedback in both themes and appropriate reduced-motion behaviour.
 
-- [ ] T10 — Diagnose and reduce dashboard interaction lag.
+- [x] T10 — Diagnose and reduce dashboard interaction lag.
   - Measure or reproduce slow taps, tab changes, scrolling and held-tab interactions.
   - Review render work, animations, list updates and avoidable requests.
   - Optimize the demonstrated causes while preserving navigation and touch behaviour.
   - Record before-and-after evidence and any unavailable device measurements.
 
-- [ ] T11 — Place the landing/Home notification bell on the right.
+- [x] T11 — Place the landing/Home notification bell on the right.
   - Identify the intended surface during scope review, then move its bell to the right side.
   - Verify both themes, safe areas, tap target and tutorial registration.
 
@@ -177,7 +188,7 @@ The first implementation batch contains T01 and T02. Commit and push verificatio
 - Preview responses use no-store so a cached response does not bypass a later eligibility change. Downloaded or already shared PDF files remain available to their recipients.
 - The app fails closed when PYQ eligibility metadata is missing, prompts for sign-in on locked papers, and permits PDF downloads and system sharing for eligible papers. The guest viewer includes the download action.
 - Tests cover oldest-paper selection, ties, absent dates, small subject catalogues, drafts and archives, filtered pages, changed eligibility, direct guest requests and authenticated access.
-- T07–T21 are pending. The native share sheet, actual phone downloads and viewer interaction remain unverified. The matching backend must be deployed before distributing this app revision.
+- T12–T21 are pending. The native share sheet, actual phone downloads and viewer interaction remain unverified. The matching backend must be deployed before distributing this app revision.
 
 T01–T02 commit bf6a2dc was authored and committed by Aditya Kumar Chaubey. Its push was paused when the user changed the delivery cadence. It will be pushed with the T03–T06 batch.
 
@@ -197,3 +208,23 @@ TypeScript passed. All 11 hook checks and both new reading-position regression c
 Android and iOS production Hermes exports passed. The final commit and push status are recorded in the local task tracker after publishing. These exports do not establish a signed native build or device acceptance.
 
 T07 fullscreen, T08 direct ChatGPT sharing, T09 the app-wide default loading animation, T10 dashboard performance, and T11–T21 remain pending.
+
+T03–T06 were committed together as 215c77f, authored and committed by Aditya Kumar Chaubey. Both commits were pushed successfully on 12 December 2026. GitHub main was verified at 215c77f0d86778c15b0c7d9a5c9e45dfeda50bab.
+
+## Third batch results · 12 December 2026
+
+| Task | Status | Implementation and verification |
+| --- | --- | --- |
+| T07 | Completed in code | Both readers have explicit fullscreen and exit actions. Android Back exits fullscreen first. Android system bars use a local Expo module and restore when leaving or backgrounding. iOS hides reader controls and the status bar. Lifecycle regression checks pass. Native system bars and rotation require a phone test. |
+| T08 | Completed in code, conditional on device support | Android checks whether the installed com.openai.chatgpt app resolves an application/pdf share intent. The direct action appears only when supported. Files pass the existing server access checks and hash validation, then are shared through a read-only content URI restricted to the export cache. Ordinary system sharing remains available. The receiving ChatGPT version must be tested on a phone. |
+| T09 | Completed in code | The app uses a shared minimal ring loader across startup, auth, notifications, lists, readers, web content, tutorial and icon buttons. It animates on the native driver, does not hold an interaction handle, respects reduced motion and stops on unmount. The loader lifecycle regression check passes. |
+| T10 | Completed in code, device acceptance open | Dock measurements now read and update shared animation values on the UI thread. Duplicate unchanged measurements are ignored, incomplete tab measurements do not set the slot width, and the dock is memoized. The measurement replay reduced synchronous JavaScript shared-value reads from 1,000 to zero over 500 layout callbacks. This is code-level evidence. Phone frame timing and the user's reported interaction lag still need runtime acceptance. |
+| T11 | Completed in code | The live Home notification bell is the rightmost header utility. Its real tutorial ref remains attached. The HTML prototype matches. The website's simulated phone already places its notification icon on the right. Browser checks passed for both themes at 360 × 740 and 390 × 844. |
+
+A local Android Expo module, mobile/modules/reader-native, implements fullscreen system bars and the conditional ChatGPT PDF handoff. Expo autolinking resolves its Kotlin module, and Android prebuild passes. This module requires a fresh native build. A JavaScript update alone cannot add it to an installed APK. Android SDK, ADB and a test phone are unavailable here, so Kotlin compilation and device acceptance have not been verified.
+
+TypeScript, including unused locals and parameters, passed. All 11 hook checks, both reader-position checks and five new reader-action, loader and dock checks passed. The isolated root suite remains at 159 passes and one previously reproduced Windows path assertion failure in notes-sync. No tests were skipped.
+
+Android and iOS production Hermes exports passed. Commit references and push status are recorded in the local tracker after publishing. T12–T21 remain pending.
+
+The implementation follows [Expo local modules](https://docs.expo.dev/modules/get-started/), [Android immersive mode](https://developer.android.com/develop/ui/views/layout/immersive) and [Android file sharing](https://developer.android.com/training/secure-file-sharing/share-file).

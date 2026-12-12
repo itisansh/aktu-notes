@@ -3,6 +3,19 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 type IconProps = { color?: string; size?: number };
 
+export function FullscreenIcon({ color = '#0F1115', size = 20, active = false }: IconProps & { active?: boolean }) {
+  return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+    <Path d={active ? 'M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5' : 'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5'} />
+  </Svg>;
+}
+
+export function ChatIcon({ color = '#0F1115', size = 20 }: IconProps) {
+  return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M20 11a8 8 0 0 1-8 8H7l-4 3v-7a8 8 0 1 1 17-4Z" />
+    <Path d="M8 10h8m-8 4h5" />
+  </Svg>;
+}
+
 export function CloseIcon({ color = '#0F1115', size = 18 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round">

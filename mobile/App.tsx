@@ -1,6 +1,6 @@
+import LoadingIndicator from './components/LoadingIndicator';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -110,7 +110,7 @@ export default function App() {
     return (
       <View style={{ flex: 1, backgroundColor: palette.panel, justifyContent: 'center', alignItems: 'center', gap: 16 }}>
         <BrandMark size={84} fallback theme={prefs.theme} />
-        <ActivityIndicator color={palette.accent} />
+        <LoadingIndicator color={palette.accent} />
       </View>
     );
   }
@@ -847,7 +847,7 @@ function AccountApp({
               )}
 
               {providerState === 'loading' && (
-                <ActivityIndicator
+                <LoadingIndicator
                   accessibilityLabel="Checking sign-in availability"
                   style={{ marginTop: 12 }}
                   color={palette.accent}
@@ -862,7 +862,7 @@ function AccountApp({
                 </View>
               )}
 
-              {busy && <ActivityIndicator style={{ marginTop: 12 }} color={palette.accent} />}
+              {busy && <LoadingIndicator style={{ marginTop: 12 }} color={palette.accent} />}
             </ScrollView>
           </View>
         </KeyboardAvoidingView>

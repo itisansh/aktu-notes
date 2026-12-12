@@ -4,8 +4,9 @@ import { pyqExportUrl } from './api';
 import { downloadPdfToFile } from './downloads';
 import { isGuestFreeMaterial, LibraryError, readableMaterial } from './types';
 import type { Material } from './types';
+import { sharePdfWithChatGpt } from './reader-native';
 
-export type PyqAction = 'download' | 'share';
+export type PyqAction = 'download' | 'share' | 'chatgpt';
 const RETAIN_MS = 24 * 60 * 60 * 1000;
 let exportSequence = 0;
 
@@ -13,7 +14,7 @@ export async function exportPyq(input: Material, action: PyqAction, signal: Abor
   if (input.type !== 'pyq') throw new LibraryError('Only previous-year papers can be exported.');
   const material = readableMaterial(input);
   const saveToDownloads = action === 'download' && Platform.OS === 'android' && Number(Platform.Version) >= 29;
-  const sharing = saveToDownloads ? null : await import('expo-sharing');
+  const sharing = saveToDownloads || action === 'chatgpt' ? null : await import('expo-sharing');
   if (sharing && !await sharing.isAvailableAsync()) {
     throw new LibraryError('PDF export is unavailable on this device.');
   }
@@ -43,6 +44,11 @@ export async function exportPyq(input: Material, action: PyqAction, signal: Abor
       throw new LibraryError('This paper changed. Refresh Browse and try again.');
     }
     if (signal.aborted) throw new LibraryError('Download cancelled.');
+    if (action === 'chatgpt') {
+      await sharePdfWithChatGpt(path);
+      keepForSharing = true;
+      return 'chatgpt' as const;
+    }
     if (sharing) {
       await sharing.shareAsync(encodeURI(`file://${path}`), {
         mimeType: 'application/pdf',

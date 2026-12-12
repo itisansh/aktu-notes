@@ -244,10 +244,11 @@
       const title = state.route === 'home' ? 'Namaste, ' + (state.account?'Demo student':'Student') : state.route === 'library' ? 'Library' : state.route === 'settings' ? 'Settings' : 'Browse';
       const index = Math.max(0,tabs.findIndex(([id]) => id === state.tab));
       const brand = '<span class="brand">' + icon('book') + '</span><h1>' + title + '</h1>';
-      const utilities = circle('bell','Notifications','notice','Official') + pill('About','tools','about');
+      const bell = circle('bell','Notifications','notice','Official');
+      const utilities = pill('About','tools','about');
       const header = state.route === 'home'
-        ? '<header class="header stacked"><div class="row">' + brand + '</div><div class="row">' + utilities + '<span class="grow"></span>' + circle(state.dark?'sun':'moon','Change appearance','theme') + '</div></header>'
-        : '<header class="header">' + brand + utilities + '</header>';
+        ? '<header class="header stacked"><div class="row">' + brand + '</div><div class="row">' + utilities + circle(state.dark?'sun':'moon','Change appearance','theme') + '<span class="grow"></span>' + bell + '</div></header>'
+        : '<header class="header">' + brand + utilities + bell + '</header>';
       app.innerHTML = header + '<div class="content">' +
         (state.route === 'home' ? home() : state.route === 'browse' ? browse() : state.route === 'library' ? library() : settings()) + '</div><div class="dock-wrap"><nav aria-label="Main navigation" class="dock' + (state.compact?' compact':'') + '" style="--position:' + index + '"><span class="bubble"></span>' +
         tabs.map(([id,title,glyph]) => '<button aria-label="' + title + '" data-action="nav" data-value="' + id + '"' + (state.tab===id?' aria-current="page"':'') + '>' + (id==='settings'?avatar(false):icon(glyph)) + '<span class="tab-label">' + title + '</span></button>').join('') + '</nav></div>';

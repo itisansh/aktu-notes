@@ -1,5 +1,6 @@
+import LoadingIndicator from './LoadingIndicator';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -168,7 +169,7 @@ export default function OnboardingTutorial({
                     onPress={() => navigate('previous')} icon={color => <BackIcon color={color} />} />}
                   <Action label={finalStep ? 'Finish' : 'Next'} shape="pill" theme={theme} onPress={() => navigate('next')} />
                 </>
-              ) : <ActivityIndicator accessibilityLabel="Finding tutorial control" color={palette.accent} />}
+              ) : <LoadingIndicator accessibilityLabel="Finding tutorial control" color={palette.accent} />}
           </View>
         </Pressable>
       )}

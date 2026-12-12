@@ -1,5 +1,6 @@
+import LoadingIndicator from './LoadingIndicator';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Action from './Action';
 import { openExternalResourceUrl } from '../screens/ResourceWebViewScreen';
 import { Text } from './Typography';
@@ -121,7 +122,7 @@ export function useAnnouncementSection({
         ))}
       </View>
       <Text style={[s.meta, { color: palette.muted }]}>Categories are automatic. Titles and departments are from AKTU.</Text>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.list}>{loading && <ActivityIndicator color={palette.accentStrong} />}{list()}</ScrollView>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.list}>{loading && <LoadingIndicator color={palette.accentStrong} />}{list()}</ScrollView>
       {!!error && <Text style={{ color: palette.muted }}>{error}</Text>}
       <View style={s.row}><Action label="Refresh" disabled={!online || loading} secondary theme={theme} onPress={() => setRevision(value => value + 1)} /><Action label="Official circulars ↗" secondary theme={theme} onPress={() => void open(OFFICIAL_CIRCULARS_URL)} /></View>
     </>

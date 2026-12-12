@@ -1,6 +1,6 @@
+import LoadingIndicator from '../components/LoadingIndicator';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   BackHandler,
   Linking,
   StyleSheet,
@@ -354,7 +354,7 @@ export default function ResourceWebViewScreen({
             />
             {loading ? (
               <View pointerEvents="none" style={[s.loadingPill, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-                <ActivityIndicator size="small" color={palette.accent} />
+                <LoadingIndicator size="small" color={palette.accent} />
                 <Text style={[s.loadingText, { color: palette.muted }]}>Loading page…</Text>
               </View>
             ) : null}

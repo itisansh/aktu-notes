@@ -1,13 +1,15 @@
+import LoadingIndicator from '../components/LoadingIndicator';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, PanResponder, Pressable, StatusBar, StyleSheet, View } from 'react-native';
+import { BackHandler, PanResponder, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Pdf from 'react-native-pdf';
 import type { PdfRef } from 'react-native-pdf';
 import Action from '../components/Action';
 import IconButton from '../components/IconButton';
-import { ReaderHeader, ReaderToolbar } from '../components/ReaderChrome';
+import { ReaderFullscreenExit, ReaderHeader, ReaderToolbar } from '../components/ReaderChrome';
 import FallbackErrorBoundary from '../components/FallbackErrorBoundary';
-import { BookmarkIcon, DownloadedIcon, DownloadIcon, MoonIcon, ShareIcon, SunIcon, ZoomIcon } from '../components/StudyArtwork';
+import { BookmarkIcon, ChatIcon, DownloadedIcon, DownloadIcon, FullscreenIcon, MoonIcon, ShareIcon, SunIcon, ZoomIcon } from '../components/StudyArtwork';
+import { useChatGptSharing, useReaderFullscreen } from '../services/reader-native';
 import { Text } from '../components/Typography';
 import { downloads } from '../services/downloads';
 import { exportPyq } from '../services/pyq-export';
@@ -70,6 +72,8 @@ export default function ReaderScreen({
   const [pdfFailed, setPdfFailed] = useState(false);
   const [pdfReady, setPdfReady] = useState(false);
   const [showControls, setShowControls] = useState(true);
+  useReaderFullscreen(!showControls);
+  const chatGptAvailable = useChatGptSharing();
   const [readerTheme, setReaderTheme] = useState<ThemeMode>(appTheme);
   const lastScaleAt = useRef(0);
   const sliderWidthRef = useRef(0);
@@ -176,11 +180,12 @@ export default function ReaderScreen({
 
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!showControls) { setShowControls(true); return true; }
       if (!busy) leaveReader();
       return true;
     });
     return () => listener.remove();
-  }, [busy, leaveReader]);
+  }, [busy, leaveReader, showControls]);
 
   const bookmark = useCallback(async () => {
     if (busy) return;
@@ -301,12 +306,12 @@ export default function ReaderScreen({
         s.root,
         {
           backgroundColor: palette.panel,
-          paddingTop: showControls ? 0 : insets.top,
-          paddingBottom: showControls ? 0 : insets.bottom
+          paddingTop: 0,
+          paddingBottom: 0
         }
       ]}
     >
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      <StatusBar hidden={Platform.OS === 'ios' && !showControls} barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       {showControls && (
         <View style={[s.topWrap, { paddingTop: insets.top + 6 }]}>
@@ -372,7 +377,7 @@ export default function ReaderScreen({
       <View style={s.pdfStage}>
         {initialPage === null ? (
           <View style={[s.centerFallback, { backgroundColor: palette.panel }]}>
-            <ActivityIndicator size="large" accessibilityLabel="Loading PDF" color={palette.accent} />
+            <LoadingIndicator size="large" accessibilityLabel="Loading PDF" color={palette.accent} />
           </View>
         ) : pdfFailed ? (
           fallbackView
@@ -390,7 +395,7 @@ export default function ReaderScreen({
               maxScale={MAX_READER_ZOOM}
               scale={buttonScale}
               enableDoubleTapZoom
-              renderActivityIndicator={() => <ActivityIndicator accessibilityLabel="Loading PDF" color={palette.accent} />}
+              renderActivityIndicator={() => <LoadingIndicator accessibilityLabel="Loading PDF" color={palette.accent} />}
               trustAllCerts={false}
               enableTextSelection={false}
               onPageChanged={changed}
@@ -436,6 +441,8 @@ export default function ReaderScreen({
       {showControls && !pdfFailed && (
         <View style={[s.bottomWrap, { paddingBottom: Math.max(insets.bottom, 6) }]}>
           <ReaderToolbar palette={palette}>
+            <IconButton label="Enter fullscreen" palette={palette} onPress={() => setShowControls(false)}
+              icon={color => <FullscreenIcon color={color} />} />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Zoom out"
@@ -475,6 +482,9 @@ export default function ReaderScreen({
                 icon={color => <ShareIcon color={color} size={18} />}
               />
             )}
+            {isPyq && chatGptAvailable && <IconButton label="Share PDF with ChatGPT" palette={palette}
+              disabled={busy || !online} onPress={() => void transferPyq('chatgpt')}
+              icon={color => <ChatIcon color={color} />} />}
 
             <View
               accessible
@@ -523,10 +533,11 @@ export default function ReaderScreen({
               </Pressable>
             )}
 
-            {busy && <ActivityIndicator size="small" color={palette.accent} />}
+            {busy && <LoadingIndicator size="small" color={palette.accent} />}
           </ReaderToolbar>
         </View>
       )}
+      {!showControls && <ReaderFullscreenExit palette={palette} onPress={() => setShowControls(true)} />}
     </View>
   );
 }

@@ -1,6 +1,6 @@
+import LoadingIndicator from '../components/LoadingIndicator';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   BackHandler,
   InteractionManager,
   KeyboardAvoidingView,
@@ -194,7 +194,7 @@ function GuestLibrarySession(props: LibraryScreenProps) {
   }, [attempt]);
   if (!sessionOwner) return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: palette.panel }}>
-      {failed ? <><Text style={{ color: palette.muted }}>Could not start a fresh guest session.</Text><Action label="Retry" theme={props.prefs.theme} onPress={() => setAttempt(value => value + 1)} /></> : <ActivityIndicator accessibilityLabel="Starting guest session" color={palette.accent} />}
+      {failed ? <><Text style={{ color: palette.muted }}>Could not start a fresh guest session.</Text><Action label="Retry" theme={props.prefs.theme} onPress={() => setAttempt(value => value + 1)} /></> : <LoadingIndicator accessibilityLabel="Starting guest session" color={palette.accent} />}
     </View>
   );
   return <LibraryContent key={sessionOwner} {...props} guestOwner={sessionOwner} />;
@@ -1449,7 +1449,7 @@ function LibraryContent({
       setRevision((v) => v + 1);
     };
     const hitsBody = universalSearching ? (
-      <ActivityIndicator color={palette.accent} style={{ paddingVertical: 12 }} />
+      <LoadingIndicator color={palette.accent} style={{ paddingVertical: 12 }} />
     ) : universalHits.length === 0 ? (
       <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line }]}>
         <Text style={[s.cardTitle, { color: palette.text }]}>No matches for “{trimmed}”</Text>
@@ -1960,16 +1960,6 @@ function LibraryContent({
           </View>
         </View>
         <View style={isDashboard ? s.headerUtilityRow : s.headerUtilityInline}>
-          <View ref={notificationsRef} collapsable={false}>
-            <NotificationCenter
-              theme={prefs.theme}
-              online={online}
-              openOfficial={openAnnouncementsRef}
-              openDeveloper={openDevNoticesRef}
-              onLatestItem={setLatestNotice}
-              onLatestChange={handleDevLatestChange}
-            />
-          </View>
           <Pressable
             accessibilityRole="button"
             disabled={busy}
@@ -1987,7 +1977,7 @@ function LibraryContent({
             <Text style={[s.headerUtilityBtnText, { color: palette.text }]}>About</Text>
           </Pressable>
           {isDashboard && (
-            <View ref={themeSwitchRef} collapsable={false} style={{ marginLeft: 'auto' }}>
+            <View ref={themeSwitchRef} collapsable={false}>
               <ThemeModeSwitch
                 theme={prefs.theme}
                 palette={palette}
@@ -1996,6 +1986,16 @@ function LibraryContent({
               />
             </View>
           )}
+          <View ref={notificationsRef} collapsable={false} style={{ marginLeft: 'auto' }}>
+            <NotificationCenter
+              theme={prefs.theme}
+              online={online}
+              openOfficial={openAnnouncementsRef}
+              openDeveloper={openDevNoticesRef}
+              onLatestItem={setLatestNotice}
+              onLatestChange={handleDevLatestChange}
+            />
+          </View>
         </View>
       </View>
 
@@ -2243,7 +2243,7 @@ function LibraryContent({
 
       {busy && !openingPdf && (
         <View style={s.status}>
-          <ActivityIndicator color={palette.accent} />
+          <LoadingIndicator color={palette.accent} />
           <Text style={[s.muted, { color: palette.muted }]}>
             {fraction > 0 ? `${Math.round(fraction * 100)}%` : 'Please wait…'}
           </Text>
@@ -2519,7 +2519,7 @@ function LibraryContent({
                   <View style={s.educatorHeading}>
                     <Text style={[s.profileSectionLabel, { color: palette.faint, marginTop: 0 }]}>OR CHOOSE BY EDUCATOR</Text>
                     {sourcesLoading && !(sourcesBySection[section || 'notes']?.length) && (
-                      <ActivityIndicator size="small" accessibilityLabel="Updating educator counts" color={palette.accent} />
+                      <LoadingIndicator size="small" accessibilityLabel="Updating educator counts" color={palette.accent} />
                     )}
                   </View>
                   {educatorCards.map((item) => (
@@ -2655,7 +2655,7 @@ function LibraryContent({
                 (remote.matchedMaterials?.length ?? 0) > 0) ? null : isFetchingScope ? (
                 section === 'pyq' ? (
                   <View style={{ padding: 28, alignItems: 'center' }}>
-                    <ActivityIndicator accessibilityLabel="Loading question papers" color={palette.accent} />
+                    <LoadingIndicator accessibilityLabel="Loading question papers" color={palette.accent} />
                   </View>
                 ) : <SkeletonList count={4} palette={palette} />
               ) : (
@@ -2717,7 +2717,7 @@ function LibraryContent({
               ) : !staticSubjectView && remote.scope !== scope ? null : materialsView ? (
                 loadingMore ? (
                   <View style={s.pagination}>
-                    <ActivityIndicator accessibilityLabel="Loading more files" color={palette.accent} />
+                    <LoadingIndicator accessibilityLabel="Loading more files" color={palette.accent} />
                   </View>
                 ) : browsePageBounds(remote.loadedThrough, remote.total).canGoForward ? (
                   <View style={s.pagination}>
@@ -3079,7 +3079,7 @@ function LibraryContent({
       {openingPdf && <View style={[StyleSheet.absoluteFillObject, {
         zIndex: 60, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: palette.panel
       }]}>
-        <ActivityIndicator accessibilityLabel="Opening PDF" color={palette.accent} />
+        <LoadingIndicator accessibilityLabel="Opening PDF" color={palette.accent} />
         <Action label="Cancel download" shape="pill" secondary theme={prefs.theme}
           onPress={() => void downloads().then(manager => manager.cancel(readerOwner))} />
       </View>}
@@ -3093,6 +3093,7 @@ function LibraryContent({
               onClose={closeReader}
               onRequireSignIn={onSignIn}
               onDownload={() => transferPyq(reader.material, 'download')}
+              onChatGpt={() => transferPyq(reader.material, 'chatgpt')}
             />
           ) : <ReaderScreen
             owner={readerOwner}

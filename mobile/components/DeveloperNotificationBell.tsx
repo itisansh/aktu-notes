@@ -1,5 +1,6 @@
+import LoadingIndicator from './LoadingIndicator';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Action from './Action';
 import { Text } from './Typography';
 import {
@@ -162,7 +163,7 @@ export function useDeveloperNotifications({
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.list}>
-        {loading && <ActivityIndicator color={palette.accentStrong} />}
+        {loading && <LoadingIndicator color={palette.accentStrong} />}
         {items.map((item) => (
           <View
             key={item.id}

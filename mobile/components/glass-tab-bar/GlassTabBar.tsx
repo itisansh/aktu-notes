@@ -4,6 +4,7 @@ import Animated, {
   Extrapolation,
   interpolate,
   runOnJS,
+  runOnUI,
   useAnimatedStyle,
   useSharedValue,
   withSpring
@@ -36,7 +37,7 @@ export interface GlassTabBarProps {
   settingsTabRef?: React.Ref<View>;
 }
 
-export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light', settingsTabRef }: GlassTabBarProps) {
+function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light', settingsTabRef }: GlassTabBarProps) {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const { collapseProgress } = useTabBarContext();
@@ -72,27 +73,21 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light', settin
   const handleMeasureTab = useCallback(
     (index: number, x: number, width: number) => {
       if (width <= 0) return;
-      const center = x + width / 2;
-      const progress = collapseProgress.value;
-      if (progress <= 0.05) {
-        const next = expandedCenters.value.slice();
-        next[index] = center;
-        if (next.length === count && next.every((v) => typeof v === 'number' && v > 0)) {
-          expandedCenters.value = next;
-          expandedSlotWidth.value = width;
-        } else {
-          expandedCenters.value = next;
+      runOnUI((measuredIndex: number, center: number, slotWidth: number) => {
+        'worklet';
+        const progress = collapseProgress.value;
+        if (progress > 0.05 && progress < 0.95) return;
+        const centers = progress <= 0.05 ? expandedCenters : collapsedCenters;
+        const measuredWidth = progress <= 0.05 ? expandedSlotWidth : collapsedSlotWidth;
+        const next = centers.value.slice();
+        if (next[measuredIndex] === center && measuredWidth.value === slotWidth) return;
+        next[measuredIndex] = center;
+        centers.value = next;
+        for (let item = 0; item < count; item++) {
+          if (!Number.isFinite(next[item]) || next[item] <= 0) return;
         }
-      } else if (progress >= 0.95) {
-        const next = collapsedCenters.value.slice();
-        next[index] = center;
-        if (next.length === count && next.every((v) => typeof v === 'number' && v > 0)) {
-          collapsedCenters.value = next;
-          collapsedSlotWidth.value = width;
-        } else {
-          collapsedCenters.value = next;
-        }
-      }
+        measuredWidth.value = slotWidth;
+      })(index, x + width / 2, width);
     },
     [collapseProgress, count, expandedCenters, collapsedCenters, expandedSlotWidth, collapsedSlotWidth]
   );
@@ -269,6 +264,9 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light', settin
     </View>
   );
 }
+
+const MemoGlassTabBar = React.memo(GlassTabBar);
+export { MemoGlassTabBar as GlassTabBar };
 
 const styles = StyleSheet.create({
   anchor: {

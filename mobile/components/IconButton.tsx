@@ -1,5 +1,6 @@
+import LoadingIndicator from './LoadingIndicator';
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import type { ThemePalette } from '../services/theme';
 
 type IconButtonProps = {
@@ -35,7 +36,7 @@ export default function IconButton({
         pressed && !unavailable && s.pressed
       ]}
     >
-      {loading ? <ActivityIndicator accessible={false} size="small" color={color} /> : icon(color)}
+      {loading ? <LoadingIndicator accessible={false} size="small" color={color} /> : icon(color)}
     </Pressable>
   );
 }

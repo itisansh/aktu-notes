@@ -1,11 +1,13 @@
+import LoadingIndicator from '../components/LoadingIndicator';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Image, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { BackHandler, FlatList, Image, Platform, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ViewToken } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Action from '../components/Action';
 import IconButton from '../components/IconButton';
-import { ReaderHeader, ReaderToolbar } from '../components/ReaderChrome';
-import { ChevronIcon, DownloadIcon, ZoomIcon } from '../components/StudyArtwork';
+import { ReaderFullscreenExit, ReaderHeader, ReaderToolbar } from '../components/ReaderChrome';
+import { ChatIcon, ChevronIcon, DownloadIcon, FullscreenIcon, ZoomIcon } from '../components/StudyArtwork';
+import { useChatGptSharing, useReaderFullscreen } from '../services/reader-native';
 import { Text } from '../components/Typography';
 import { pyqPreviewUrl } from '../services/api';
 import { libraryStore } from '../services/library-store';
@@ -15,7 +17,7 @@ import type { ThemeMode, ThemePalette } from '../services/theme';
 import type { ReadableMaterial } from '../services/types';
 
 export default function GuestPyqPreview({
-  material, owner, theme, onClose, onRequireSignIn, onDownload
+  material, owner, theme, onClose, onRequireSignIn, onDownload, onChatGpt
 }: {
   material: ReadableMaterial;
   owner: string;
@@ -23,12 +25,16 @@ export default function GuestPyqPreview({
   onClose: (savedPosition: Promise<void>) => void;
   onRequireSignIn: () => void;
   onDownload: () => void;
+  onChatGpt: () => void;
 }) {
   const palette = getTheme(theme);
   const { width } = useWindowDimensions();
   const [initialPage, setInitialPage] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(1);
+  const [fullscreen, setFullscreen] = useState(false);
+  useReaderFullscreen(fullscreen);
+  const chatGptAvailable = useChatGptSharing();
   const [ratios, setRatios] = useState<Record<number, number>>({});
   const [canRotate, setCanRotate] = useState(false);
   const list = useRef<FlatList<number>>(null);
@@ -87,9 +93,13 @@ export default function GuestPyqPreview({
   }, [onClose, persistPage]);
 
   useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; });
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (fullscreen) setFullscreen(false);
+      else close();
+      return true;
+    });
     return () => subscription.remove();
-  }, [close]);
+  }, [close, fullscreen]);
 
   const visibleChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken<number>[] }) => {
     const number = viewableItems[0]?.item;
@@ -104,16 +114,17 @@ export default function GuestPyqPreview({
   }
 
   return (
-    <SafeAreaView style={[s.root, { backgroundColor: palette.panel }]}>
-      <ReaderHeader title={material.title} subtitle="Free preview" palette={palette} onBack={close}>
+    <SafeAreaView edges={fullscreen ? [] : ['top', 'bottom', 'left', 'right']} style={[s.root, { backgroundColor: palette.panel }]}>
+      <StatusBar hidden={Platform.OS === 'ios' && fullscreen} barStyle={theme === 'dark' ? 'light-content' : 'dark-content'} />
+      {!fullscreen && <ReaderHeader title={material.title} subtitle="Free preview" palette={palette} onBack={close}>
         {material.guestAccessible ? <IconButton label="Download PDF" palette={palette} onPress={onDownload}
           icon={color => <DownloadIcon color={color} />} /> : <Action label="Sign in to export" secondary shape="pill" theme={theme} onPress={() => {
           close();
           onRequireSignIn();
         }} />}
-      </ReaderHeader>
+      </ReaderHeader>}
       {initialPage === null ? (
-        <View style={s.center}><ActivityIndicator accessibilityLabel="Loading question paper" color={palette.accent} /></View>
+        <View style={s.center}><LoadingIndicator accessibilityLabel="Loading question paper" color={palette.accent} /></View>
       ) : (
         <FlatList
           ref={list}
@@ -143,7 +154,9 @@ export default function GuestPyqPreview({
           )}
         />
       )}
-      <ReaderToolbar palette={palette}>
+      {!fullscreen && <ReaderToolbar palette={palette}>
+        <IconButton label="Enter fullscreen" palette={palette} onPress={() => setFullscreen(true)}
+          icon={color => <FullscreenIcon color={color} />} />
         <IconButton label="Previous page" palette={palette} disabled={initialPage === null || page <= 1}
           onPress={() => changePage(page - 1)} icon={color => <ChevronIcon direction="left" color={color} />} />
         <Text accessibilityLabel={`Page ${page} of ${material.pageCount}`} style={{ color: palette.text }}>
@@ -153,7 +166,10 @@ export default function GuestPyqPreview({
           onPress={() => changePage(page + 1)} icon={color => <ChevronIcon direction="right" color={color} />} />
         <IconButton label="Toggle page zoom" palette={palette} onPress={() => setZoom(value => value === 1 ? 1.65 : 1)}
           icon={color => <ZoomIcon increase={zoom === 1} color={color} />} />
-      </ReaderToolbar>
+        {chatGptAvailable && material.guestAccessible && <IconButton label="Share PDF with ChatGPT" palette={palette}
+          onPress={onChatGpt} icon={color => <ChatIcon color={color} />} />}
+      </ReaderToolbar>}
+      {fullscreen && <ReaderFullscreenExit palette={palette} onPress={() => setFullscreen(false)} />}
     </SafeAreaView>
   );
 }
@@ -186,7 +202,7 @@ function PreviewPage({ material, number, width, ratio, palette, theme, onLoaded 
           }}
         />
       </ScrollView>}
-      {!ready && !failed && <ActivityIndicator accessibilityLabel={`Loading question paper page ${number}`}
+      {!ready && !failed && <LoadingIndicator accessibilityLabel={`Loading question paper page ${number}`}
         color={palette.accent} style={s.loading} />}
     </View>
   );
