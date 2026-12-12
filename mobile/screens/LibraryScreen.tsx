@@ -65,8 +65,9 @@ import ResourcesScreen from './ResourcesScreen';
 import ResourceWebViewScreen from './ResourceWebViewScreen';
 import ResultsScreen from './ResultsScreen';
 import CalculatorScreen from './CalculatorScreen';
+import { staticSubjects } from '../services/static-subjects';
 import { ApiError, fetchMaterials, fetchSources, fetchSubjects } from '../services/api';
-import { browsePageBounds, loadBrowseCatalogue, sortSyllabusMaterials, syllabusYearForSemester } from '../services/browse-catalogue';
+import { BROWSE_PAGE_SIZE, browsePageBounds, loadBrowseCatalogue, sortSyllabusMaterials, syllabusYearForSemester } from '../services/browse-catalogue';
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
 import { exportPyq } from '../services/pyq-export';
@@ -387,6 +388,8 @@ function LibraryContent({
   const { section, step: browseStep, selectedSource, browseYear, semester, subject } = browse;
   const isBrowseTab = tab === 'home' || tab === 'search';
   const syllabusView = isBrowseTab && section === 'syllabus';
+  const staticSubjectView = browseStep === 'subjects' && !syllabusView && (!browse.branch || browse.branch === 'CSE');
+  const localSubjects = useMemo(() => staticSubjects({ q: search, year: browseYear && browseYear !== 'all' ? Number(browseYear) : undefined, semester: semester ?? undefined, branch: browse.branch }), [search, browseYear, semester, browse.branch]);
   const materialsView = syllabusView || (browseStep === 'materials' && !!subject);
   const showEducatorFilter = !section || sectionHasEducator(section);
   const isDashboard = tab === 'home' && !section && !subject && !search;
@@ -509,6 +512,11 @@ function LibraryContent({
       setUniversalSearching(false);
       return;
     }
+    if (staticSubjectView) {
+      setUniversalHits(staticSubjects({ q: trimmed, year: browseYear && browseYear !== 'all' ? Number(browseYear) : undefined, semester: semester ?? undefined, branch: browse.branch }).slice(0, 20).map(item => ({ kind: 'subject' as const, item })));
+      setUniversalSearching(false);
+      return;
+    }
     const controller = new AbortController();
     let active = true;
     setUniversalSearching(true);
@@ -543,7 +551,7 @@ function LibraryContent({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [universalQuery, universalDropdownOpen, isDashboard, isBrowseTab, online, section]);
+  }, [universalQuery, universalDropdownOpen, isDashboard, isBrowseTab, online, section, staticSubjectView, browseYear, semester, browse.branch]);
 
   // Load One Shot & Handwritten notes together for the Browse Notes dashboard (cached per year & refresh)
   useEffect(() => {
@@ -645,7 +653,7 @@ function LibraryContent({
 
   // Browse / Section catalogue fetch (sources, subjects, or materials + in-memory cache)
   useEffect(() => {
-    if (!isBrowseTab || isDashboard || !online) return;
+    if (!isBrowseTab || isDashboard || !online || staticSubjectView) return;
     const forceRefresh = revision !== lastHandledRevision.current;
 
     if (browseStep === 'sources' || browseStep === 'years') {
@@ -733,6 +741,7 @@ function LibraryContent({
     page,
     scope,
     materialsView,
+    staticSubjectView,
     notesStyle,
     buildBrowseParams,
     cacheResult,
@@ -1090,6 +1099,8 @@ function LibraryContent({
   const records: (Subject | Material | LocalDocument)[] =
     tab === 'downloads'
       ? libraryRecords
+      : staticSubjectView
+        ? localSubjects.slice((page - 1) * BROWSE_PAGE_SIZE, page * BROWSE_PAGE_SIZE)
       : browseStep === 'subjects' || browseStep === 'materials'
         ? remote.scope === scope
           ? remote.items
@@ -1099,7 +1110,7 @@ function LibraryContent({
     remote.items.length > 0 && remote.items.length >= remote.total
     ? [1, 2, 3, 4].filter(year => !remote.items.some(item => syllabusYearForSemester(item.semester) === year))
     : [];
-  const pageBounds = browsePageBounds(page, remote.total);
+  const pageBounds = browsePageBounds(page, staticSubjectView ? localSubjects.length : remote.total);
   const showMaterialStyleFilter = materialsView && (!section || section === 'notes');
   const highlightCounts = useMemo(
     () => ({
@@ -1116,6 +1127,7 @@ function LibraryContent({
     isBrowseTab &&
     !isDashboard &&
     online &&
+    !staticSubjectView &&
     (isFlowSelectionView ? sourcesLoading : loading || remote.scope !== scope);
   const firstName = owner
     ? prefs.displayName.trim().split(' ')[0] || accountName.trim().split(' ')[0] || 'Student'
@@ -2695,7 +2707,7 @@ function LibraryContent({
                 <Text style={[s.privateNote, { color: palette.muted }]}>
                   {displaySize(totalSavedBytes)} stored offline · Only inside this app
                 </Text>
-              ) : remote.scope !== scope ? null : materialsView ? (
+              ) : !staticSubjectView && remote.scope !== scope ? null : materialsView ? (
                 loadingMore ? (
                   <View style={s.pagination}>
                     <ActivityIndicator accessibilityLabel="Loading more files" color={palette.accent} />
@@ -2708,12 +2720,12 @@ function LibraryContent({
                 ) : null
               ) : page > 1 || pageBounds.canGoForward ? (
                 <View style={s.pagination}>
-                  <IconButton label="Previous page" palette={palette} disabled={busy || loading || !pageBounds.canGoBack}
+                  <IconButton label="Previous page" palette={palette} disabled={busy || (!staticSubjectView && loading) || !pageBounds.canGoBack}
                     onPress={() => setPage(page - 1)} icon={color => <ChevronIcon direction="left" color={color} />} />
                   <Text accessibilityLabel={`Page ${page} of ${pageBounds.lastPage}`} style={[s.muted, { color: palette.muted }]}>
                     {page} / {pageBounds.lastPage}
                   </Text>
-                  <IconButton label="Next page" palette={palette} disabled={busy || loading || !pageBounds.canGoForward}
+                  <IconButton label="Next page" palette={palette} disabled={busy || (!staticSubjectView && loading) || !pageBounds.canGoForward}
                     onPress={() => setPage(page + 1)} icon={color => <ChevronIcon direction="right" color={color} />} />
                 </View>
               ) : null

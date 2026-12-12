@@ -53,7 +53,6 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
     });
 
     const pressScale = interpolate(pressProgress.value, [0, 1], [1, 1.12], Extrapolation.CLAMP);
-    const liftY = interpolate(pressProgress.value, [0, 1], [0, -14], Extrapolation.CLAMP);
 
     return {
       width: capsuleW,
@@ -61,7 +60,6 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
       borderRadius: capsuleH / 2,
       transform: [
         { translateX },
-        { translateY: liftY },
         { scaleX: pressScale },
         { scaleY: pressScale }
       ]

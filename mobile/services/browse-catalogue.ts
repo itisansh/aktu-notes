@@ -2,6 +2,7 @@ import type { CataloguePage, Material, Subject } from './types';
 import { sortMaterialsForDisplay } from './browse-flow.ts';
 import type { MaterialSection, NotesStyleFilter } from './browse-flow';
 export const BROWSE_PAGE_SIZE = 20;
+const resolvedSubjects = new Map<string, string>();
 
 export function browsePageBounds(page: number, total: number) {
   const lastPage = Math.max(1, Math.ceil(total / BROWSE_PAGE_SIZE));
@@ -35,7 +36,22 @@ export async function loadBrowseCatalogue(options: BrowseCatalogueOptions, port:
   }
   const shared = { ...filters, type: section === 'notes' ? 'notes,handwritten' as const : section ?? undefined, limit: BROWSE_PAGE_SIZE };
   if (subjectId) {
-    const res = await port.materials({ ...shared, subjectId, page, noteStyle: style === 'all' ? undefined : style });
+    let resolvedId = subjectId;
+    if (subjectId.startsWith('curriculum:')) {
+      const [, semester, code] = subjectId.split(':');
+      const cacheKey = `${subjectId}:${filters.branch || ''}`;
+      const cached = resolvedSubjects.get(cacheKey);
+      if (cached) resolvedId = cached;
+      else {
+        const candidates = await port.subjects({ q: code, semester: Number(semester), branch: filters.branch, page: 1, limit: 50 });
+        const subject = candidates.items.find(item => item.code.toUpperCase() === code && item.semester === Number(semester));
+        if (!subject) return { items: [], total: 0, page, limit: BROWSE_PAGE_SIZE };
+        resolvedId = subject._id;
+        if (resolvedSubjects.size >= 256) resolvedSubjects.clear();
+        resolvedSubjects.set(cacheKey, resolvedId);
+      }
+    }
+    const res = await port.materials({ ...shared, subjectId: resolvedId, page, noteStyle: style === 'all' ? undefined : style });
     return { ...res, items: sortMaterialsForDisplay(res.items) };
   }
   const [subjects, matches] = await Promise.all([
