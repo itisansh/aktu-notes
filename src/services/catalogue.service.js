@@ -1,12 +1,13 @@
 import { getSubjectModel, subjectPublicProjection } from '../models/subject.model.js';
 import { getMaterialModel, materialPublicProjection } from '../models/material.model.js';
 import { catalogueQuery, objectId, sourcesQuery, subjectMaterialScope } from '../utils/catalogueQuery.js';
+import { selectGuestPyqIds } from './guest-pyq-policy.js';
 
 const YEAR_KEYS = ['1', '2', '3', '4'];
 
 export function isGuestFreeMaterial(material) {
   if (!material || material.status !== 'published') return false;
-  if (material.type === 'pyq') return true;
+  if (material.type === 'pyq') return material.guestAccessible === true;
   if (material.type !== 'notes' && material.type !== 'handwritten') return false;
   return /^(?:unit[\s_-]*)?1$|^u1$/i.test(String(material.unit || '').trim());
 }
@@ -19,6 +20,15 @@ function semesterToYear(semester) {
 export function createCatalogueService(connection) {
   const Subject = getSubjectModel(connection);
   const Material = getMaterialModel(connection);
+
+  async function withGuestAccess(items) {
+    const subjectIds = [...new Set(items.filter(item => item.type === 'pyq').map(item => String(item.subjectId)))];
+    if (!subjectIds.length) return items;
+    const candidates = await Material.find({ status: 'published', type: 'pyq', subjectId: { $in: subjectIds } })
+      .select({ subjectId: 1, title: 1, examSession: 1, createdAt: 1, status: 1, type: 1 }).lean();
+    const selected = selectGuestPyqIds(candidates);
+    return items.map(item => item.type === 'pyq' ? { ...item, guestAccessible: selected.has(String(item._id)) } : item);
+  }
 
   function materialSortSpec(query) {
     const rawType = typeof query?.type === 'string' ? query.type.trim().toLowerCase() : '';
@@ -154,16 +164,19 @@ export function createCatalogueService(connection) {
     async listMaterials(query) {
       // Public requests can only see published materials.
       const { filter, page, limit } = catalogueQuery(query, true);
-      return paginate(Material, filter, materialPublicProjection, page, limit, materialSortSpec(query));
+      const result = await paginate(Material, filter, materialPublicProjection, page, limit, materialSortSpec(query));
+      return { ...result, items: await withGuestAccess(result.items) };
     },
     async getMaterialById(id) {
-      return Material.findOne({ _id: objectId(id), status: 'published' })
+      const material = await Material.findOne({ _id: objectId(id), status: 'published' })
         .select(materialPublicProjection).lean();
+      return material ? (await withGuestAccess([material]))[0] : null;
     },
     async getMaterialFile(id) {
       // Internal file lookup. Public catalogue responses never include disk paths.
-      return Material.findOne({ _id: objectId(id), status: 'published' })
-        .select({ filePath: 1, contentHash: 1, type: 1, unit: 1, status: 1, pageCount: 1 }).lean();
+      const material = await Material.findOne({ _id: objectId(id), status: 'published' })
+        .select({ subjectId: 1, filePath: 1, contentHash: 1, type: 1, unit: 1, status: 1, pageCount: 1 }).lean();
+      return material ? (await withGuestAccess([material]))[0] : null;
     }
   };
 }

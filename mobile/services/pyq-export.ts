@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import BlobUtil from 'react-native-blob-util';
 import { pyqExportUrl } from './api';
 import { downloadPdfToFile } from './downloads';
-import { LibraryError, readableMaterial } from './types';
+import { isGuestFreeMaterial, LibraryError, readableMaterial } from './types';
 import type { Material } from './types';
 
 export type PyqAction = 'download' | 'share';
@@ -37,7 +37,7 @@ export async function exportPyq(input: Material, action: PyqAction, signal: Abor
   let keepForSharing = false;
 
   try {
-    await downloadPdfToFile(pyqExportUrl(material._id), path, true, signal);
+    await downloadPdfToFile(pyqExportUrl(material._id), path, !isGuestFreeMaterial(material), signal);
     const stat = await fs.stat(path);
     if (Number(stat.size) !== material.size || await fs.hash(path, 'sha256') !== material.contentHash) {
       throw new LibraryError('This paper changed. Refresh Browse and try again.');

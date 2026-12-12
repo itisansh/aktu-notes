@@ -16,6 +16,7 @@ export type Material = {
   _id: string; title: string; subjectId: string; source: string;
   type: 'notes' | 'handwritten' | 'pyq' | 'syllabus'; branches: string[]; semester: number; syllabusVersion: string;
   contentHash?: string; size?: number; pageCount?: number; unit?: string; examSession?: string; createdAt?: string;
+  guestAccessible?: boolean;
 };
 export type ReadableMaterial = Material & { contentHash: string; size: number; pageCount: number };
 export type LocalDocument = { material: ReadableMaterial; offline: boolean; page: number; lastRead: number; bookmarkCount: number };
@@ -28,8 +29,8 @@ export function isGuestAccountId(value: string): boolean {
   return value === GUEST_ACCOUNT_ID || /^guest-[a-f0-9]{32}$/.test(value);
 }
 
-export function isGuestFreeMaterial(material: Pick<Material, 'type' | 'unit'>): boolean {
-  if (material.type === 'pyq') return true;
+export function isGuestFreeMaterial(material: Pick<Material, 'type' | 'unit' | 'guestAccessible'>): boolean {
+  if (material.type === 'pyq') return material.guestAccessible === true;
   if (material.type !== 'notes' && material.type !== 'handwritten') return false;
   return /^(?:unit[\s_-]*)?1$|^u1$/i.test(String(material.unit || '').trim());
 }

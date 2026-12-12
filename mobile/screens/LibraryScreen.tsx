@@ -978,7 +978,7 @@ function LibraryContent({
 
   const transferPyq = useCallback((input: Material, action: PyqAction) => {
     if (pyqTransfer.current) return;
-    if (!owner) {
+    if (!owner && !isGuestFreeMaterial(input)) {
       onSignIn();
       return;
     }
@@ -3078,6 +3078,7 @@ function LibraryContent({
               theme={prefs.theme}
               onClose={closeReader}
               onRequireSignIn={onSignIn}
+              onDownload={() => transferPyq(reader.material, 'download')}
             />
           ) : <ReaderScreen
             owner={readerOwner}
@@ -3456,7 +3457,7 @@ const MaterialCard = React.memo(function MaterialCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={isPyq
-            ? `${owner ? 'Download' : 'Sign in to download'} ${displayTitle} as a PDF`
+            ? `${owner || freeForGuest ? 'Download' : 'Sign in to download'} ${displayTitle} as a PDF`
             : downloaded ? `${material.title} downloaded` : `Download ${material.title} for offline reading`}
           disabled={busy || downloaded || !online}
           hitSlop={compact ? 6 : undefined}
@@ -3479,7 +3480,7 @@ const MaterialCard = React.memo(function MaterialCard({
       )}
       {isPyq && (
         <IconButton
-          label={`${owner ? 'Share' : 'Sign in to share'} ${displayTitle} as a PDF`}
+          label={`${owner || freeForGuest ? 'Share' : 'Sign in to share'} ${displayTitle} as a PDF`}
           palette={palette}
           disabled={busy || !online}
           onPress={() => onShare(material)}

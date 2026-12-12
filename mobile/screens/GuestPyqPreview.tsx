@@ -3,7 +3,7 @@ import { ActivityIndicator, BackHandler, Image, ScrollView, StyleSheet, useWindo
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Action from '../components/Action';
 import IconButton from '../components/IconButton';
-import { BackIcon, ChevronIcon, ZoomIcon } from '../components/StudyArtwork';
+import { BackIcon, ChevronIcon, DownloadIcon, ZoomIcon } from '../components/StudyArtwork';
 import { Text } from '../components/Typography';
 import { pyqPreviewUrl } from '../services/api';
 import { libraryStore } from '../services/library-store';
@@ -13,13 +13,14 @@ import type { ThemeMode } from '../services/theme';
 import type { ReadableMaterial } from '../services/types';
 
 export default function GuestPyqPreview({
-  material, owner, theme, onClose, onRequireSignIn
+  material, owner, theme, onClose, onRequireSignIn, onDownload
 }: {
   material: ReadableMaterial;
   owner: string;
   theme: ThemeMode;
   onClose: (savedPosition: Promise<void>) => void;
   onRequireSignIn: () => void;
+  onDownload: () => void;
 }) {
   const palette = getTheme(theme);
   const { width } = useWindowDimensions();
@@ -74,10 +75,11 @@ export default function GuestPyqPreview({
           <Text numberOfLines={1} style={{ color: palette.text, fontWeight: '800' }}>{material.title}</Text>
           <Text style={{ color: palette.muted }}>Free preview</Text>
         </View>
-        <Action label="Sign in to export" secondary shape="pill" theme={theme} onPress={() => {
+        {material.guestAccessible ? <IconButton label="Download PDF" palette={palette} onPress={onDownload}
+          icon={color => <DownloadIcon color={color} />} /> : <Action label="Sign in to export" secondary shape="pill" theme={theme} onPress={() => {
           close();
           onRequireSignIn();
-        }} />
+        }} />}
       </View>
       <View style={s.grow}>
         {failed ? (
