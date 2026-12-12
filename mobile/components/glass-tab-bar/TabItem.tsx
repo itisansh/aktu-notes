@@ -1,6 +1,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../Typography';
+import ProfileAvatar from '../ProfileAvatar';
+import type { AvatarId } from '../../services/avatars';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
 import type { ThemeMode } from '../../services/theme';
@@ -12,6 +14,7 @@ export interface GlassTabConfig {
   label: string;
   icon: BuiltinTabIcon;
   avatarText?: string;
+  avatarId?: AvatarId;
   accessibilityLabel?: string;
 }
 
@@ -131,7 +134,9 @@ export const TabItem = React.memo(function TabItem({
               active && (isDark ? styles.avatarActiveDark : styles.avatarActiveLight)
             ]}
           >
-            <Text style={styles.avatarText}>{(item.avatarText || item.label[0] || 'A').toUpperCase()}</Text>
+            {item.avatarId && item.avatarId !== 'initials'
+              ? <ProfileAvatar id={item.avatarId} size={20} />
+              : <Text style={styles.avatarText}>{(item.avatarText || item.label[0] || 'A').toUpperCase()}</Text>}
           </View>
         ) : (
           <TabVector name={item.icon} color={iconColor} active={active} cutout={cutoutColor} />

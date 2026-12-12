@@ -315,6 +315,7 @@ export function enterBrowseSection(
   preferredYear: AcademicYear | ''
 ): BrowseFlowState {
   const base = createInitialBrowseState(preferredYear);
+  if (section === 'syllabus') return { ...base, section, step: 'materials', browseYear: null };
   if (sectionHasEducator(section)) {
     return { ...base, section };
   }
@@ -389,6 +390,7 @@ export function selectBrowseYear(
  * Steps back one level in Browse navigation; returns null when already at the root of Browse.
  */
 export function stepBackBrowseFlow(state: BrowseFlowState): BrowseFlowState | null {
+  if (state.section === 'syllabus') return null;
   if (state.step === 'materials') {
     if (state.fromDashboardHit) {
       return null;

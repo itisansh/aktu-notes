@@ -1,4 +1,4 @@
-import { accountId, isGuestAccountId, readableMaterial } from './types.ts';
+import { accountId, isGuestAccountId, LibraryError, readableMaterial } from './types.ts';
 import type { LocalDocument, ReadableMaterial } from './types.ts';
 
 export type SqlValue = string | number | null;
@@ -33,7 +33,7 @@ export class LibraryRepository {
   async initialize() {
     await this.store.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
     const [version] = await this.store.all<{ user_version: number }>('PRAGMA user_version');
-    if (version.user_version > 1) throw Error('Update the app to open this library.');
+    if (version.user_version > 2) throw Error('Update the app to open this library.');
     await this.store.exec(`
       CREATE TABLE IF NOT EXISTS documents (
         owner TEXT NOT NULL, id TEXT NOT NULL, hash TEXT NOT NULL, metadata TEXT NOT NULL,
@@ -47,8 +47,18 @@ export class LibraryRepository {
         PRIMARY KEY(owner,id,hash,page),
         FOREIGN KEY(owner,id,hash) REFERENCES documents(owner,id,hash) ON DELETE CASCADE
       );
-      PRAGMA user_version = 1;
     `);
+    if (version.user_version < 2) {
+      await this.store.transaction(async db => {
+        await db.exec(`
+          ALTER TABLE documents ADD COLUMN saved INTEGER NOT NULL DEFAULT 0 CHECK(saved IN (0,1));
+          UPDATE documents SET saved=1 WHERE EXISTS(
+            SELECT 1 FROM bookmarks b WHERE b.owner=documents.owner AND b.id=documents.id AND b.hash=documents.hash
+          );
+          PRAGMA user_version = 2;
+        `);
+      });
+    }
   }
   private async rememberRow(owner: string, input: ReadableMaterial) {
     if (this.retiredGuests.has(accountId(owner))) return;
@@ -60,7 +70,7 @@ export class LibraryRepository {
   async remember(owner: string, input: ReadableMaterial) { await this.write(() => this.rememberRow(owner, input)); }
   async list(owner: string, kind: 'downloads' | 'saved' | 'all' = 'all'): Promise<LocalDocument[]> {
     await this.writes.catch(() => {});
-    const where = kind === 'downloads' ? 'AND d.offline=1' : kind === 'saved' ? 'AND EXISTS(SELECT 1 FROM bookmarks b WHERE b.owner=d.owner AND b.id=d.id AND b.hash=d.hash)' : '';
+    const where = kind === 'downloads' ? 'AND d.offline=1' : kind === 'saved' ? 'AND d.saved=1' : '';
     const rows = await this.store.all<StoredDocument>(`SELECT d.metadata,d.offline,d.page,d.last_read,
       (SELECT COUNT(*) FROM bookmarks b WHERE b.owner=d.owner AND b.id=d.id AND b.hash=d.hash) AS bookmark_count
       FROM documents d WHERE d.owner=? ${where} ORDER BY d.last_read DESC,d.id`, [accountId(owner)]);
@@ -80,6 +90,14 @@ export class LibraryRepository {
   }
   async removeOffline(owner: string, material: ReadableMaterial) {
     await this.write(() => this.store.run('UPDATE documents SET offline=0 WHERE owner=? AND id=? AND hash=?', [accountId(owner), material._id, material.contentHash]));
+  }
+  async setSaved(owner: string, material: ReadableMaterial, saved: boolean) {
+    if (isGuestAccountId(owner)) throw new LibraryError('Sign in to save a note.');
+    await this.write(async () => {
+      await this.rememberRow(owner, material);
+      await this.store.run('UPDATE documents SET saved=? WHERE owner=? AND id=? AND hash=?',
+        [saved ? 1 : 0, accountId(owner), material._id, material.contentHash]);
+    });
   }
   async savePage(owner: string, material: ReadableMaterial, page: number) {
     if (!Number.isInteger(page) || page < 1 || page > material.pageCount) return;

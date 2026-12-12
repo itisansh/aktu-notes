@@ -6,6 +6,9 @@ import {
   relevantMaterialQuery
 } from './preferences-model';
 import type { PreferredMaterialType, UserPreferences } from './preferences-model';
+import { parseAvatarId } from './avatars';
+import type { AvatarId } from './avatars';
+import { accountId } from './types';
 
 export { BRANCH_OPTIONS, DEFAULT_PREFERENCES, parsePreferencesMap, relevantMaterialQuery };
 export type { PreferredMaterialType, UserPreferences };
@@ -34,6 +37,18 @@ export async function loadPreferences(): Promise<UserPreferences> {
   } catch {
     return DEFAULT_PREFERENCES;
   }
+}
+
+export async function loadAccountAvatar(owner: string): Promise<AvatarId> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM prefs WHERE key = ?', [`avatar:${accountId(owner)}`]);
+  return parseAvatarId(row?.value);
+}
+
+export async function saveAccountAvatar(owner: string, avatar: AvatarId): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('INSERT INTO prefs(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+    [`avatar:${accountId(owner)}`, avatar]);
 }
 
 export async function savePreference<K extends keyof UserPreferences>(

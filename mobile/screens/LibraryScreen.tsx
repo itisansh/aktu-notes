@@ -20,8 +20,9 @@ import Animated from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProjectLinks, useProjectInfo } from '../components/ProjectInfo';
 import Action from '../components/Action';
-import AnnouncementSection from '../components/AnnouncementSection';
-import DeveloperNotificationBell from '../components/DeveloperNotificationBell';
+import IconButton from '../components/IconButton';
+import ProfileAvatar from '../components/ProfileAvatar';
+import NotificationCenter from '../components/NotificationCenter';
 import { BrandMark } from '../components/BrandMark';
 import type { TutorialRect, TutorialTargetId } from '../components/OnboardingTutorial';
 import DropdownField from '../components/DropdownField';
@@ -30,9 +31,10 @@ import { FadeSlideIn, SkeletonList } from '../components/SkeletonList';
 import {
   BackIcon,
   BellIcon,
+  BookmarkIcon,
   BookOpenIcon,
   CalculatorIcon,
-  CalendarIcon,
+  ChevronIcon,
   ChevronRightIcon,
   DownloadedIcon,
   DownloadIcon,
@@ -62,7 +64,7 @@ import ResourceWebViewScreen from './ResourceWebViewScreen';
 import ResultsScreen from './ResultsScreen';
 import CalculatorScreen from './CalculatorScreen';
 import { ApiError, fetchMaterials, fetchSources, fetchSubjects } from '../services/api';
-import { BROWSE_PAGE_SIZE, loadBrowseCatalogue } from '../services/browse-catalogue';
+import { BROWSE_PAGE_SIZE, loadBrowseCatalogue, sortSyllabusMaterials, syllabusYearForSemester } from '../services/browse-catalogue';
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
 import { beginGuestLibrarySession } from '../services/guest-session-storage';
@@ -102,7 +104,9 @@ import { displaySize, isGuestFreeMaterial, LibraryError, readableMaterial } from
 import type { Announcement } from '../services/announcements-model';
 import type { DeveloperNotice } from '../services/developer-notices-model';
 import type { LocalDocument, Material, ReadableMaterial, SourceSummary, Subject } from '../services/types';
-import { BRANCH_OPTIONS, loadElectives, relevantMaterialQuery, saveElectives } from '../services/preferences';
+import { BRANCH_OPTIONS, loadAccountAvatar, loadElectives, relevantMaterialQuery, saveAccountAvatar, saveElectives } from '../services/preferences';
+import { AVATARS } from '../services/avatars';
+import type { AvatarId } from '../services/avatars';
 import { findSyllabusSubject, getElectiveSubjects, matchesSelectedElectives } from '../services/syllabus-catalog';
 import type { PreferredMaterialType, UserPreferences } from '../services/preferences';
 import type { AppUpdateState } from '../services/app-update';
@@ -123,7 +127,7 @@ const SECTION_META: Record<
   notes: { title: 'Notes', colorKey: 'accent', copy: 'All notes by educator & subject' },
   pyq: { title: 'AKTU PYQs', colorKey: 'green', copy: 'Previous year papers' },
   handwritten: { title: 'Handwritten', colorKey: 'blue', copy: 'Student revision notes' },
-  syllabus: { title: 'Syllabus', colorKey: 'purple', copy: 'Subject-wise syllabus' }
+  syllabus: { title: 'Syllabus', colorKey: 'purple', copy: 'Year 1–4 syllabus PDFs' }
 };
 
 function renderSectionBadgeIcon(key: MaterialSection, color: string) {
@@ -249,7 +253,9 @@ function LibraryContent({
   const [relevantError, setRelevantError] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
-  const [profileActionsOpen, setProfileActionsOpen] = useState(false);
+  const [avatarOptionsOpen, setAvatarOptionsOpen] = useState(false);
+  const [avatarId, setAvatarId] = useState<AvatarId | null>(owner ? null : 'initials');
+  const [installationHelpOpen, setInstallationHelpOpen] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<{
     title: string;
     message: string;
@@ -283,7 +289,6 @@ function LibraryContent({
   const browseSearchInputRef = useRef<RNTextInput | null>(null);
   const dashboardScrollRef = useRef<React.ComponentRef<typeof Animated.ScrollView> | null>(null);
   const officialBellRef = useRef<View | null>(null);
-  const devBellRef = useRef<View | null>(null);
   const themeSwitchRef = useRef<View | null>(null);
   const searchBarRef = useRef<View | null>(null);
   const browseGridRef = useRef<View | null>(null);
@@ -365,7 +370,8 @@ function LibraryContent({
 
   const { section, step: browseStep, selectedSource, browseYear, semester, subject } = browse;
   const isBrowseTab = tab === 'home' || tab === 'search';
-  const materialsView = browseStep === 'materials' && !!subject;
+  const syllabusView = isBrowseTab && section === 'syllabus';
+  const materialsView = syllabusView || (browseStep === 'materials' && !!subject);
   const showEducatorFilter = !section || sectionHasEducator(section);
   const isDashboard = tab === 'home' && !section && !subject && !search;
   const readerOwner = owner || guestOwner!;
@@ -405,7 +411,7 @@ function LibraryContent({
           if (prev.scope !== scope) return prev;
           const seen = new Set(prev.items.map((item) => String(item._id)));
           const appended = [...prev.items, ...data.items.filter((item) => !seen.has(String(item._id)))];
-          const sortedAppended = materialsView
+          const sortedAppended = syllabusView ? sortSyllabusMaterials(appended as Material[]) : materialsView
             ? sortMaterialsForDisplay(appended as Material[])
             : appended;
           const updated = { scope, items: sortedAppended, total: data.total, matchedMaterials: prev.matchedMaterials || [] };
@@ -422,6 +428,7 @@ function LibraryContent({
     isBrowseTab,
     isDashboard,
     materialsView,
+    syllabusView,
     loading,
     loadingMore,
     page,
@@ -484,7 +491,9 @@ function LibraryContent({
       const searchType = parsed.targetSection === 'notes' ? 'notes,handwritten' : parsed.targetSection ?? undefined;
       const apiQ = parsed.query || undefined;
       Promise.all([
-        fetchSubjects({ q: apiQ, type: searchType, limit: 10 }, controller.signal),
+        searchType === 'syllabus'
+          ? Promise.resolve({ items: [] as Subject[] })
+          : fetchSubjects({ q: apiQ, type: searchType, limit: 10 }, controller.signal),
         fetchMaterials({ q: apiQ, type: searchType, limit: 30 }, controller.signal)
       ])
         .then(([subjRes, matRes]) => {
@@ -602,7 +611,7 @@ function LibraryContent({
 
   // Ensure educator options stay available when searching/filtering subjects or materials
   useEffect(() => {
-    if (!isBrowseTab || isDashboard || !online) return;
+    if (!isBrowseTab || isDashboard || !online || section === 'syllabus') return;
     const targetSection = section || 'notes';
     if (browseStep === 'sources' || browseStep === 'years') return;
     if (!sourceCache.current.has(targetSection)) void loadSourcesOnce(targetSection).catch(() => {});
@@ -727,7 +736,7 @@ function LibraryContent({
         clearBrowseSearch();
         return true;
       }
-      setTab('home');
+      if (tab !== 'search' || browse.section !== 'syllabus') setTab('home');
       setBrowse(createInitialBrowseState(prefs.year));
       clearBrowseSearch();
       expand();
@@ -736,14 +745,26 @@ function LibraryContent({
     return () => listener.remove();
   }, [showResults, showResources, showCalculator, showSubjectSyllabus, reader, isBrowseTab, isDashboard, browse, tab, prefs.year, clearBrowseSearch, expand]);
 
+  useEffect(() => {
+    if (!owner) return;
+    let active = true;
+    void loadAccountAvatar(owner).then(id => {
+      if (active) setAvatarId(id);
+    }).catch(() => {
+      if (active) setAvatarId('initials');
+    });
+    return () => { active = false; };
+  }, [owner]);
+
+  const avatarInitial = (prefs.displayName || accountName).trim().charAt(0).toUpperCase() || 'A';
   const tabs: GlassTabConfig[] = useMemo(
     () => [
       { key: 'home', label: 'Home', icon: 'home' },
       { key: 'search', label: 'Browse', icon: 'search' },
       { key: 'downloads', label: 'Library', icon: 'library' },
-      { key: 'profile', label: 'Profile', icon: 'profile', avatarText: accountName.trim()[0] || 'A' }
+      { key: 'profile', label: 'Settings', icon: 'profile', avatarText: avatarInitial, avatarId: avatarId ?? undefined }
     ],
-    [accountName]
+    [avatarInitial, avatarId]
   );
 
   useEffect(() => {
@@ -764,7 +785,7 @@ function LibraryContent({
       }
       const targetMap: Record<TutorialTargetId, View | null> = {
         'official-bell': officialBellRef.current,
-        'dev-bell': devBellRef.current,
+        'dev-bell': officialBellRef.current,
         'theme-switch': themeSwitchRef.current,
         'search-bar': searchBarRef.current,
         'browse-library': browseGridRef.current,
@@ -878,7 +899,7 @@ function LibraryContent({
     });
   }, [owner, readerOwner, onSignIn, run, online]);
 
-  const save = useCallback((input: Material) => {
+  const downloadMaterial = useCallback((input: Material) => {
     if (!owner) {
       onSignIn();
       return;
@@ -888,7 +909,18 @@ function LibraryContent({
         if (alive.current) setFraction(value);
       });
       await refresh();
-      if (alive.current) setNotice('Saved in Library → Downloaded. You can read it offline.');
+      if (alive.current) setNotice('Downloaded. You can read it offline from Library.');
+    });
+  }, [owner, onSignIn, run, refresh]);
+
+  const setMaterialSaved = useCallback((input: Material, saved: boolean) => {
+    if (!owner) {
+      onSignIn();
+      return;
+    }
+    void run(async () => {
+      await (await libraryStore()).setSaved(owner, readableMaterial(input), saved);
+      await refresh();
     });
   }, [owner, onSignIn, run, refresh]);
 
@@ -926,6 +958,10 @@ function LibraryContent({
   const storedKeys = useMemo(
     () => new Set(local.map((value) => `${value.material._id}:${value.material.contentHash}`)),
     [local]
+  );
+  const savedKeys = useMemo(
+    () => new Set(savedDocs.map(({ material }) => `${material._id}:${material.contentHash}`)),
+    [savedDocs]
   );
   const handleSelectSubject = useCallback((value: Subject) => {
     setBrowse((prev) => ({
@@ -966,6 +1002,10 @@ function LibraryContent({
           ? remote.items
           : []
         : [];
+  const missingSyllabusYears = syllabusView && !search && !loading && remote.scope === scope &&
+    remote.items.length > 0 && remote.items.length >= remote.total
+    ? [1, 2, 3, 4].filter(year => !remote.items.some(item => syllabusYearForSemester(item.semester) === year))
+    : [];
   const showMaterialStyleFilter = materialsView && (!section || section === 'notes');
   const highlightCounts = useMemo(
     () => ({
@@ -1207,7 +1247,7 @@ function LibraryContent({
       clearBrowseSearch();
       return;
     }
-    if (tab === 'home') {
+    if (tab === 'home' || browse.section === 'syllabus') {
       setBrowse(createInitialBrowseState(prefs.year));
       setNotesStyle('all');
       clearBrowseSearch();
@@ -1229,7 +1269,7 @@ function LibraryContent({
     return parts.join(' › ');
   })();
 
-  const renderMaterialRow = (item: Material, keyPrefix: string, compact = false) => (
+  const renderMaterialRow = (item: Material, keyPrefix: string, compact = false, onOpen = open) => (
     <MaterialCard
       key={`${keyPrefix}-${item._id}`}
       compact={compact}
@@ -1237,14 +1277,16 @@ function LibraryContent({
       subjectName={subject?.name}
       localDoc={null}
       stored={storedKeys.has(`${item._id}:${item.contentHash}`)}
+      saved={savedKeys.has(`${item._id}:${item.contentHash}`)}
       owner={owner}
       online={online}
       busy={busy}
       showRemove={false}
       showBookmarkStats={false}
       palette={palette}
-      onOpen={open}
-      onSave={save}
+      onOpen={onOpen}
+      onDownload={downloadMaterial}
+      onSetSaved={setMaterialSaved}
       onRemove={remove}
       onInspect={setInspectedMaterial}
     />
@@ -1259,6 +1301,12 @@ function LibraryContent({
       setUniversalDropdownOpen(false);
       setTab('search');
       const targetSection = parsedSearch.targetSection;
+      if (targetSection === 'syllabus') {
+        setBrowse(enterBrowseSection('syllabus', ''));
+        setSearch(parsedSearch.query);
+        setPage(1);
+        return;
+      }
       const subjectHits = universalHits.filter((hit): hit is Extract<HomeSearchHit, { kind: 'subject' }> => hit.kind === 'subject');
       if (targetSection === 'pyq' && subjectHits.length === 1) {
         setBrowse({
@@ -1341,43 +1389,10 @@ function LibraryContent({
           </Pressable>
           );
         }
-        return (
-          <Pressable
-            key={`mat-${hit.item._id}`}
-            accessibilityRole="button"
-            onPress={() => {
-              setUniversalDropdownOpen(false);
-              open(hit.item);
-            }}
-            onLongPress={() => setInspectedMaterial(hit.item)}
-            delayLongPress={320}
-            style={[s.hitRow, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
-          >
-            <View style={[s.thumbBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
-              <Text style={[s.thumbText, { color: palette.accentStrong }]}>
-                {hit.item.type.slice(0, 4).toUpperCase()}
-              </Text>
-            </View>
-            <View style={s.grow}>
-              <Text numberOfLines={2} style={[s.hitTitle, { color: palette.text }]}>
-                {formatSimpleMaterialTitle(hit.item)}
-              </Text>
-              <Text style={[s.hitMeta, { color: palette.muted }]}>
-                Sem {hit.item.semester} · {displaySize(hit.item.size)}
-                {hit.item.pageCount ? ` · ${formatPageCount(hit.item.pageCount)}` : ''}
-              </Text>
-            </View>
-            {owner ? (
-              <ChevronRightIcon color={palette.faint} size={16} />
-            ) : isGuestFreeMaterial(hit.item) ? (
-              <View style={[s.freePill, { borderColor: palette.greenInk }]}>
-                <Text style={[s.freePillText, { color: palette.greenInk }]}>FREE</Text>
-              </View>
-            ) : (
-              <LockIcon color={palette.accentStrong} size={16} />
-            )}
-          </Pressable>
-        );
+        return renderMaterialRow(hit.item, 'search', true, (item) => {
+          setUniversalDropdownOpen(false);
+          open(item);
+        });
       })
     );
 
@@ -1793,9 +1808,20 @@ function LibraryContent({
     </View>
   );
 
-  function openProfileActions() {
-    if (busy) return;
-    setProfileActionsOpen(true);
+  function chooseAvatar(id: AvatarId) {
+    if (busy || avatarId === null) return;
+    if (!owner) {
+      setAvatarId(id);
+      setAvatarOptionsOpen(false);
+      return;
+    }
+    void run(async () => {
+      await saveAccountAvatar(owner, id);
+      if (alive.current) {
+        setAvatarId(id);
+        setAvatarOptionsOpen(false);
+      }
+    });
   }
 
   const topHeader = (<>
@@ -1809,7 +1835,7 @@ function LibraryContent({
                   ? `Namaste, ${firstName}`
                   : subject?.name || selectedSource || (section ? SECTION_META[section].title : 'Library')
                 : tab === 'profile'
-                  ? 'Profile'
+                  ? 'Settings'
                   : tab === 'downloads'
                     ? 'Library'
                     : subject?.name || selectedSource || (section ? SECTION_META[section].title : 'Browse')}
@@ -1818,20 +1844,12 @@ function LibraryContent({
         </View>
         <View style={isDashboard ? s.headerUtilityRow : s.headerUtilityInline}>
           <View ref={officialBellRef} collapsable={false}>
-            <AnnouncementSection
+            <NotificationCenter
               theme={prefs.theme}
               online={online}
-              openTriggerRef={openAnnouncementsRef}
-              showOfficialLabel={isDashboard}
+              openOfficial={openAnnouncementsRef}
+              openDeveloper={openDevNoticesRef}
               onLatestItem={setLatestNotice}
-            />
-          </View>
-          <View ref={devBellRef} collapsable={false}>
-            <DeveloperNotificationBell
-              theme={prefs.theme}
-              online={online}
-              openTriggerRef={openDevNoticesRef}
-              showLabel={isDashboard}
               onLatestChange={handleDevLatestChange}
             />
           </View>
@@ -1935,7 +1953,10 @@ function LibraryContent({
             </ScrollView>
           )}
 
-          {(browseStep === 'subjects' || browseStep === 'materials') && (
+          {syllabusView && (
+            <Action label="Official AKTU syllabus website" shape="pill" secondary theme={prefs.theme} onPress={() => setShowSubjectSyllabus(true)} />
+          )}
+          {!syllabusView && (browseStep === 'subjects' || browseStep === 'materials') && (
             <>
               <View style={s.filtersHeaderRow}>
                 <Pressable
@@ -1956,48 +1977,14 @@ function LibraryContent({
                   <Text style={{ color: palette.muted, fontSize: 12 }}>{filtersExpanded ? '▴' : '▾'}</Text>
                 </Pressable>
 
-                {(() => {
-                  const targetYear =
-                    browseYear && browseYear !== 'all'
-                      ? browseYear
-                      : subject
-                        ? (String(Math.min(4, Math.max(1, Math.ceil(subject.semester / 2)))) as AcademicYear)
-                        : prefs.year;
-                  return (
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={busy}
-                      onPress={() => {
-                        if (section === 'syllabus') {
-                          setShowSubjectSyllabus(true);
-                          return;
-                        }
-                        setBrowse(enterBrowseSection('syllabus', targetYear));
-                        setNotesStyle('all');
-                        clearBrowseSearch();
-                        setPage(1);
-                      }}
-                      style={({ pressed }) => [
-                        s.filterActionPill,
-                        { backgroundColor: palette.card, borderColor: palette.lineSoft },
-                        pressed && !busy && { opacity: 0.78 }
-                      ]}
-                    >
-                      {section === 'syllabus' ? (
-                        <ExternalLinkIcon color={palette.text} size={14} />
-                      ) : (
-                        <SyllabusIcon color={palette.text} size={14} />
-                      )}
-                      <Text style={[s.filterActionText, { color: palette.text }]} numberOfLines={1}>
-                        {section === 'syllabus'
-                          ? 'Official AKTU'
-                          : targetYear
-                            ? `${YEAR_LABELS[targetYear]} Syllabus`
-                            : 'Syllabus'}
-                      </Text>
-                    </Pressable>
-                  );
-                })()}
+                <Action
+                  label="Syllabus"
+                  shape="pill"
+                  secondary
+                  disabled={busy}
+                  theme={prefs.theme}
+                  onPress={() => openSection('syllabus')}
+                />
               </View>
               {filtersExpanded && <>
               {(!subject || showEducatorFilter) && (
@@ -2188,21 +2175,20 @@ function LibraryContent({
             contentContainerStyle={[s.profileBody, { minHeight: windowHeight + 44 }]}
           >
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft, padding: 18, gap: 14 }]}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Profile options" accessibilityHint="Tap or hold to open profile actions" onPress={openProfileActions} onLongPress={openProfileActions} style={[s.row, { alignItems: 'center' }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Change avatar" disabled={busy || avatarId === null} onPress={() => setAvatarOptionsOpen(true)} style={[s.row, { alignItems: 'center' }]}>
               <View style={{ width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.ink }}>
-                <Text style={{ color: palette.inkText, fontSize: 24, fontWeight: '800' }}>{(prefs.displayName || accountName).trim()[0] || 'A'}</Text>
+                {avatarId && avatarId !== 'initials'
+                  ? <ProfileAvatar id={avatarId} size={56} />
+                  : <Text style={{ color: palette.inkText, fontSize: 24, fontWeight: '800' }}>{avatarInitial}</Text>}
               </View>
               <View style={s.grow}>
                 <Text style={[s.setRowTitle, { color: palette.text }]}>{prefs.displayName || accountName}</Text>
                 <Text style={[s.setRowCopy, { color: palette.muted }]}>{owner ? accountEmail : 'Guest account'}</Text>
               </View>
-              <Text style={{ color: palette.text, fontSize: 24 }}>⋯</Text>
+              <ChevronRightIcon color={palette.muted} />
             </Pressable>
             <Text style={[s.muted, { color: palette.muted }]}>{profileSummary}</Text>
-            <View style={s.row}>
-              <Action label="Edit profile" secondary theme={prefs.theme} onPress={() => setEditingProfile(true)} />
-              <Action label="My notes" secondary theme={prefs.theme} onPress={openRelevantInBrowse} />
-            </View>
+            <Action label="Edit profile" shape="pill" secondary theme={prefs.theme} onPress={() => setEditingProfile(true)} />
           </View>
 
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
@@ -2237,7 +2223,7 @@ function LibraryContent({
               disabled={busy}
               icon={<LockIcon color={palette.text} size={18} />}
               title={owner ? 'Sign out' : 'Sign in / Create account'}
-              subtitle={owner ? 'Removes local offline PDFs on this device.' : 'Google or email — unlocks Unit 2+ notes.'}
+              subtitle={owner ? 'Clears reading history, saved files and downloads on this device.' : 'Sign in with Google or email.'}
               palette={palette}
               onPress={owner ? signOut : onSignIn}
             />
@@ -2255,78 +2241,44 @@ function LibraryContent({
             )}
           </View>
 
-          <Text style={[s.profileSectionLabel, { color: palette.faint }]}>STUDY &amp; AKTU TOOLS</Text>
-          <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-            <ProfileSettingRow
-              icon={<BellIcon color={palette.text} size={18} />}
-              title="AKTU Announcements &amp; Circulars"
-              subtitle="Live exam, result, and official circular notices."
-              palette={palette}
-              onPress={() => openAnnouncementsRef.current?.()}
-            />
-            <ProfileSettingRow
-              divided
-              icon={<BellIcon color={palette.text} size={18} />}
-              title="Developer Notifications"
-              subtitle={
-                devNoticeState.unreadCount > 0
-                  ? `${devNoticeState.unreadCount} unread update${devNoticeState.unreadCount === 1 ? '' : 's'} from Ansh & Aditya.`
-                  : 'Direct release notes, new PDF alerts & app updates.'
-              }
-              palette={palette}
-              onPress={() => openDevNoticesRef.current?.()}
-            />
-            <ProfileSettingRow
-              divided
-              icon={<CalendarIcon color={palette.text} size={18} />}
-              title="Relevant notes shortcut"
-              subtitle={`Open Browse filtered to ${profileSummary}.`}
-              palette={palette}
-              onPress={openRelevantInBrowse}
-            />
-            <ProfileSettingRow
-              divided
-              icon={<CalculatorIcon color={palette.text} size={18} />}
-              title="AKTU Tools &amp; SGPA Calculator"
-              subtitle="SGPA/CGPA calculator, ERP, admit card &amp; syllabus links."
-              palette={palette}
-              onPress={() => setShowResources(true)}
-            />
-            <ProfileSettingRow
-              divided
-              icon={<VerifiedBadgeIcon color={palette.text} size={18} />}
-              title="Check AKTU Result"
-              subtitle="Open the official AKTU OneView portal."
-              palette={palette}
-              onPress={() => setShowResults(true)}
-            />
-          </View>
-
-          <Text style={[s.profileSectionLabel, { color: palette.faint }]}>SAFETY, PLAY PROTECT &amp; ABOUT</Text>
+          <Text style={[s.profileSectionLabel, { color: palette.faint }]}>HELP &amp; ABOUT</Text>
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <ProfileSettingRow
               icon={<ShieldCheckIcon color={palette.text} size={18} />}
-              title="How safe this app is"
-              subtitle="Zero device permissions, HTTPS-only, no ads or trackers."
+              title="Installation and verification"
+              subtitle="Play Protect, checksums and release verification"
+              expanded={installationHelpOpen}
               palette={palette}
-              onPress={() => openInfo('safety')}
+              onPress={() => setInstallationHelpOpen(value => !value)}
             />
-            <ProfileSettingRow
-              divided
-              icon={<ShieldCheckIcon color={palette.text} size={18} />}
-              title="Google Play Protect guide"
-              subtitle="Why direct student APKs prompt &amp; how to scan safely."
-              palette={palette}
-              onPress={() => openInfo('play-protect')}
-            />
-            <ProfileSettingRow
-              divided
-              icon={<VerifiedBadgeIcon color={palette.text} size={18} />}
-              title="Verify app &amp; certification"
-              subtitle="VirusTotal (0 / 58), SHA-256 checksums &amp; GitHub Releases."
-              palette={palette}
-              onPress={() => openInfo('verify')}
-            />
+            {installationHelpOpen && (
+              <>
+                <ProfileSettingRow
+                  divided
+                  icon={<ShieldCheckIcon color={palette.text} size={18} />}
+                  title="App safety"
+                  subtitle="Permissions and data handling"
+                  palette={palette}
+                  onPress={() => openInfo('safety')}
+                />
+                <ProfileSettingRow
+                  divided
+                  icon={<ShieldCheckIcon color={palette.text} size={18} />}
+                  title="Google Play Protect guide"
+                  subtitle="How to check a directly installed APK"
+                  palette={palette}
+                  onPress={() => openInfo('play-protect')}
+                />
+                <ProfileSettingRow
+                  divided
+                  icon={<VerifiedBadgeIcon color={palette.text} size={18} />}
+                  title="Verify this app"
+                  subtitle="Release downloads and checksums"
+                  palette={palette}
+                  onPress={() => openInfo('verify')}
+                />
+              </>
+            )}
             <ProfileSettingRow
               divided
               icon={<InfoCircleIcon color={palette.text} size={18} />}
@@ -2361,17 +2313,7 @@ function LibraryContent({
                 onPress={onOpenTutorial}
               />
             )}
-            <ProfileSettingRow
-              divided
-              icon={<UserIcon color={palette.text} size={18} />}
-              title="Official website (aktunotes.itsansh.xyz)"
-              subtitle="Download releases, FAQ &amp; verification links."
-              palette={palette}
-              onPress={() => void Linking.openURL('https://aktunotes.itsansh.xyz').catch(() => {})}
-            />
           </View>
-
-          <ProjectLinks theme={prefs.theme} />
           </Animated.ScrollView>
         </FadeSlideIn>
       ) : null}
@@ -2423,6 +2365,11 @@ function LibraryContent({
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={<>
               {isBrowseTab && !isDashboard && <View style={{ marginHorizontal: -20 }}>{browseControls}</View>}
+              {missingSyllabusYears.length > 0 && (
+                <Text style={[s.muted, { color: palette.muted }]}>
+                  Unavailable: {missingSyllabusYears.map(year => `Year ${year}`).join(', ')}.
+                </Text>
+              )}
               {!isDashboard && isBrowseTab && browseStep === 'sources' ? (
                 <View style={s.flowList}>
                   <Pressable
@@ -2613,17 +2560,22 @@ function LibraryContent({
                     {tab === 'downloads'
                       ? libTab === 'saved'
                         ? owner
-                          ? 'No bookmarked pages yet. Bookmark a page inside the reader and it will appear here.'
-                          : 'Sign in to bookmark pages and save PDFs inside the app.'
+                          ? 'No saved files yet. Tap the bookmark on a file to save it here.'
+                          : 'Sign in to save files to your Library.'
                         : owner
                           ? 'No downloaded PDFs yet. Browse materials and tap Download to read offline.'
                           : 'Sign in to download PDFs for offline reading.'
-                      : showMaterialStyleFilter && notesStyle !== 'all'
+                      : syllabusView
+                        ? search ? 'No syllabus PDFs match your search.' : 'No syllabus PDFs are available right now. Try the official syllabus website.'
+                        : showMaterialStyleFilter && notesStyle !== 'all'
                         ? `No ${notesStyle === 'one-shot' ? 'One Shot' : notesStyle === 'handwritten' ? 'Handwritten' : 'matching'} notes found for this subject yet.`
                         : selectedSource
                           ? `No ${section ? SECTION_META[section].title.toLowerCase() : 'materials'} found for ${selectedSource}${browseYear && browseYear !== 'all' ? ` in ${YEAR_LABELS[browseYear]}` : ''} yet.`
                           : 'No matching subjects or materials yet. Try another year/semester or search query.'}
                   </Text>
+                  {syllabusView && online && (
+                    <Action label="Refresh" shape="pill" secondary theme={prefs.theme} onPress={() => setRevision(value => value + 1)} />
+                  )}
                   {isBrowseTab && browseStep === 'subjects' && selectedSource && (
                     <View style={s.emptyActions}>
                       <Action
@@ -2712,6 +2664,7 @@ function LibraryContent({
                   subjectName={subject?.name}
                   localDoc={localDoc}
                   stored={stored}
+                  saved={savedKeys.has(`${material._id}:${material.contentHash}`)}
                   owner={owner}
                   online={online}
                   busy={busy}
@@ -2719,7 +2672,8 @@ function LibraryContent({
                   showBookmarkStats={!!localDoc && libTab === 'saved'}
                   palette={palette}
                   onOpen={open}
-                  onSave={save}
+                  onDownload={downloadMaterial}
+                  onSetSaved={setMaterialSaved}
                   onRemove={remove}
                   onInspect={setInspectedMaterial}
                 />
@@ -2929,107 +2883,38 @@ function LibraryContent({
       </Modal>
 
       <Modal
-        visible={profileActionsOpen}
+        visible={avatarOptionsOpen}
         transparent
         animationType="fade"
-        onRequestClose={() => setProfileActionsOpen(false)}
+        onRequestClose={() => setAvatarOptionsOpen(false)}
       >
         <View style={s.inspectWrap}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close profile menu"
-            onPress={() => setProfileActionsOpen(false)}
-            style={[s.inspectBackdrop, { backgroundColor: palette.overlay }]}
-          />
-          <View style={[s.profileSheetCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-            <View style={s.itemRow}>
-              <View style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.ink }}>
-                <Text style={{ color: palette.inkText, fontSize: 19, fontWeight: '800' }}>
-                  {(prefs.displayName || accountName).trim()[0] || 'A'}
-                </Text>
-              </View>
-              <View style={s.grow}>
-                <Text style={[s.setRowTitle, { color: palette.text }]} numberOfLines={1}>
-                  {prefs.displayName || accountName}
-                </Text>
-                <Text style={[s.setRowCopy, { color: palette.muted }]} numberOfLines={1}>
-                  {owner ? accountEmail : 'Guest account'}
-                </Text>
-              </View>
-            </View>
-
-            <View style={[s.profileSheetList, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setProfileActionsOpen(false);
-                  setEditingProfile(true);
-                }}
-                style={({ pressed }) => [s.setRow, pressed && { opacity: 0.78 }]}
-              >
-                <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
-                  <UserIcon color={palette.text} size={19} />
-                </View>
-                  <View style={s.grow}>
-                    <Text style={[s.setRowTitle, { color: palette.text }]}>Edit profile</Text>
-                    <Text style={[s.setRowCopy, { color: palette.muted }]}>Name, year, branch &amp; semester</Text>
-                  </View>
-                  <ChevronRightIcon color={palette.faint} size={16} />
-                </Pressable>
-
-                {owner && onChangePassword && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Close avatar picker" onPress={() => setAvatarOptionsOpen(false)} style={[s.inspectBackdrop, { backgroundColor: palette.overlay }]} />
+          <View accessibilityViewIsModal style={[s.avatarPicker, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <Text accessibilityRole="header" style={[s.title, { color: palette.text }]}>Choose an avatar</Text>
+            <ScrollView contentContainerStyle={s.avatarOptions}>
+              {(Object.keys(AVATARS) as AvatarId[]).map(id => {
+                const selected = id === avatarId;
+                return (
                   <Pressable
+                    key={id}
                     accessibilityRole="button"
-                    onPress={() => {
-                      setProfileActionsOpen(false);
-                      onChangePassword();
-                    }}
-                    style={({ pressed }) => [
-                      s.setRow,
-                      { borderTopWidth: 1, borderTopColor: palette.lineSoft },
-                      pressed && { opacity: 0.78 }
-                    ]}
+                    accessibilityState={{ selected, disabled: busy }}
+                    disabled={busy}
+                    onPress={() => chooseAvatar(id)}
+                    style={[s.avatarOption, { backgroundColor: selected ? palette.bannerBg : palette.cardAlt, borderColor: selected ? palette.accent : palette.lineSoft }]}
                   >
-                    <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
-                      <LockIcon color={palette.text} size={19} />
-                    </View>
-                    <View style={s.grow}>
-                      <Text style={[s.setRowTitle, { color: palette.text }]}>Change / Reset password</Text>
-                      <Text style={[s.setRowCopy, { color: palette.muted }]}>Verify via 6-digit email code</Text>
-                    </View>
-                    <ChevronRightIcon color={palette.faint} size={16} />
+                    {id === 'initials' ? (
+                      <View style={[s.avatarInitial, { backgroundColor: palette.ink }]}>
+                        <Text style={{ color: palette.inkText, fontWeight: '800' }}>{avatarInitial}</Text>
+                      </View>
+                    ) : <ProfileAvatar id={id} size={36} />}
+                    <Text style={[s.muted, { color: palette.text, textAlign: 'center' }]}>{AVATARS[id]}</Text>
                   </Pressable>
-                )}
-
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setProfileActionsOpen(false);
-                    if (owner) signOut();
-                    else onSignIn();
-                  }}
-                  style={({ pressed }) => [
-                    s.setRow,
-                    { borderTopWidth: 1, borderTopColor: palette.lineSoft },
-                    pressed && { opacity: 0.78 }
-                  ]}
-                >
-                  <View style={[s.tile, { backgroundColor: owner ? 'rgba(185, 28, 28, 0.12)' : palette.cardAlt }]}>
-                    <LockIcon color={owner ? palette.danger : palette.text} size={19} />
-                  </View>
-                  <View style={s.grow}>
-                    <Text style={[s.setRowTitle, { color: owner ? palette.danger : palette.text }]}>
-                      {owner ? 'Sign out' : 'Sign in / Create account'}
-                    </Text>
-                    <Text style={[s.setRowCopy, { color: palette.muted }]}>
-                      {owner ? 'Clears offline PDFs on this device' : 'Sync bookmarks & offline downloads'}
-                    </Text>
-                  </View>
-                  <ChevronRightIcon color={palette.faint} size={16} />
-                </Pressable>
-            </View>
-
-            <Action label="Cancel" secondary theme={prefs.theme} onPress={() => setProfileActionsOpen(false)} />
+                );
+              })}
+            </ScrollView>
+            <Action label="Cancel" shape="pill" secondary theme={prefs.theme} onPress={() => setAvatarOptionsOpen(false)} />
           </View>
         </View>
       </Modal>
@@ -3179,6 +3064,7 @@ const ProfileSettingRow = React.memo(function ProfileSettingRow({
   subtitle,
   divided = false,
   disabled = false,
+  expanded,
   palette,
   onPress
 }: {
@@ -3187,12 +3073,14 @@ const ProfileSettingRow = React.memo(function ProfileSettingRow({
   subtitle: string;
   divided?: boolean;
   disabled?: boolean;
+  expanded?: boolean;
   palette: ThemePalette;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled, expanded }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -3206,7 +3094,9 @@ const ProfileSettingRow = React.memo(function ProfileSettingRow({
         <Text style={[s.setRowTitle, { color: palette.text }]}>{title}</Text>
         <Text style={[s.setRowCopy, { color: palette.muted }]}>{subtitle}</Text>
       </View>
-      <ChevronRightIcon color={palette.faint} size={16} />
+      {expanded === true
+        ? <ChevronIcon direction="down" color={palette.faint} size={16} />
+        : <ChevronRightIcon color={palette.faint} size={16} />}
     </Pressable>
   );
 });
@@ -3373,6 +3263,7 @@ const MaterialCard = React.memo(function MaterialCard({
   subjectName,
   localDoc,
   stored,
+  saved,
   owner,
   online,
   busy,
@@ -3380,7 +3271,8 @@ const MaterialCard = React.memo(function MaterialCard({
   showBookmarkStats,
   palette,
   onOpen,
-  onSave,
+  onDownload,
+  onSetSaved,
   onRemove,
   onInspect
 }: {
@@ -3389,6 +3281,7 @@ const MaterialCard = React.memo(function MaterialCard({
   subjectName?: string;
   localDoc: LocalDocument | null;
   stored: boolean;
+  saved: boolean;
   owner: string;
   online: boolean;
   busy: boolean;
@@ -3396,7 +3289,8 @@ const MaterialCard = React.memo(function MaterialCard({
   showBookmarkStats: boolean;
   palette: ThemePalette;
   onOpen: (material: Material) => void;
-  onSave: (material: Material) => void;
+  onDownload: (material: Material) => void;
+  onSetSaved: (material: Material, saved: boolean) => void;
   onRemove: (material: ReadableMaterial) => void;
   onInspect: (material: Material) => void;
 }) {
@@ -3409,6 +3303,7 @@ const MaterialCard = React.memo(function MaterialCard({
   const locked = !owner && !freeForGuest;
   const displayTitle = formatSimpleMaterialTitle(material, subjectName);
   const pageLabel = formatPageCount(material.pageCount);
+  const syllabusYear = material.type === 'syllabus' ? syllabusYearForSemester(material.semester) : null;
 
   return (
     <View style={[s.materialRowCard, compact && s.relevantRow, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
@@ -3440,7 +3335,10 @@ const MaterialCard = React.memo(function MaterialCard({
           </Text>
           <View style={s.materialMetaRow}>
             <Text numberOfLines={1} style={[s.materialMetaText, compact && s.relevantMetaText, { color: palette.muted }]}>
-              {compact ? `Sem ${material.semester} · ` : ''}{displaySize(material.size)}
+              {material.type === 'syllabus'
+                ? `${syllabusYear ? `Year ${syllabusYear}` : 'Year unavailable'} · ${material.syllabusVersion} · `
+                : compact ? `Sem ${material.semester} · ` : ''}
+              {displaySize(material.size)}
               {pageLabel ? ` · ${pageLabel}` : ''}
               {localDoc && showBookmarkStats
                 ? ` · P.${localDoc.page} · ${localDoc.bookmarkCount}★`
@@ -3475,10 +3373,10 @@ const MaterialCard = React.memo(function MaterialCard({
       ) : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={stored ? `${material.title} saved offline` : `Download ${material.title}`}
+          accessibilityLabel={stored ? `${material.title} downloaded` : `Download ${material.title}`}
           disabled={busy || stored || !online}
           hitSlop={compact ? 6 : undefined}
-          onPress={() => onSave(material)}
+          onPress={() => onDownload(material)}
           style={({ pressed }) => [
             compact ? s.materialIconBtnCompact : s.materialIconBtn,
             stored
@@ -3495,6 +3393,14 @@ const MaterialCard = React.memo(function MaterialCard({
           )}
         </Pressable>
       )}
+      <IconButton
+        label={saved ? `Remove ${displayTitle} from Saved` : `Save ${displayTitle}`}
+        palette={palette}
+        disabled={busy}
+        selected={saved}
+        onPress={() => onSetSaved(material, !saved)}
+        icon={color => <BookmarkIcon color={color} filled={saved} size={18} />}
+      />
     </View>
   );
 });
@@ -3864,8 +3770,10 @@ const s = StyleSheet.create({
   groupCard: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
   themeSwitch: { flexDirection: 'row', alignItems: 'center', height: 38, borderWidth: 1, borderRadius: 11, padding: 3, gap: 3 },
   themeSwitchBtn: { borderRadius: 8, width: 32, height: 30, alignItems: 'center', justifyContent: 'center' },
-  profileSheetCard: { borderWidth: 1, borderRadius: 22, padding: 18, gap: 14 },
-  profileSheetList: { borderWidth: 1, borderRadius: 18, overflow: 'hidden' },
+  avatarPicker: { borderWidth: 1, borderRadius: 22, padding: 18, gap: 14, maxHeight: '88%' },
+  avatarOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
+  avatarOption: { minWidth: 78, padding: 8, gap: 4, borderRadius: 16, borderWidth: 1, alignItems: 'center' },
+  avatarInitial: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   profileSectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.9, paddingHorizontal: 6, marginTop: 4 },
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 16 },
   tile: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },

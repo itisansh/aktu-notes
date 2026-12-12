@@ -22,6 +22,7 @@ import {
   zoomControlState
 } from '../services/reader-controls';
 import { getTheme } from '../services/theme';
+import { setReaderRotation } from '../services/reader-orientation';
 import type { ThemeMode } from '../services/theme';
 import type { ReadableMaterial } from '../services/types';
 
@@ -62,6 +63,7 @@ export default function ReaderScreen({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [pdfFailed, setPdfFailed] = useState(false);
+  const [pdfReady, setPdfReady] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const [readerTheme, setReaderTheme] = useState<ThemeMode>(appTheme);
   const lastScaleAt = useRef(0);
@@ -76,6 +78,12 @@ export default function ReaderScreen({
     () => ({ uri: path.startsWith('file://') ? path : `file://${path}`, cache: false }),
     [path]
   );
+
+  useEffect(() => {
+    if (!pdfReady || pdfFailed) return;
+    setReaderRotation(true);
+    return () => setReaderRotation(false);
+  }, [pdfReady, pdfFailed]);
 
   useEffect(() => {
     if (!notice) return;
@@ -102,6 +110,7 @@ export default function ReaderScreen({
     closing.current = false;
     restoredInitialPage.current = false;
     setPdfFailed(false);
+    setPdfReady(false);
     Promise.all([libraryStore(), downloads()])
       .then(async ([store, manager]) => {
         const [last, bookmarks, entries] = await Promise.all([
@@ -354,7 +363,7 @@ export default function ReaderScreen({
         ) : pdfFailed ? (
           fallbackView
         ) : (
-          <FallbackErrorBoundary fallback={fallbackView}>
+          <FallbackErrorBoundary fallback={fallbackView} onError={() => setPdfFailed(true)}>
             <Pdf
               ref={pdf}
               source={source}
@@ -386,6 +395,7 @@ export default function ReaderScreen({
               onLoadComplete={(count) => {
                 if (closing.current || count <= 0) return;
                 hasOpenedPdf.current = true;
+                setPdfReady(true);
                 setTotalPages(count);
                 if (!restoredInitialPage.current && initialPage > 1) {
                   restoredInitialPage.current = true;

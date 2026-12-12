@@ -6,13 +6,17 @@ import type { ReactNode } from 'react';
  * and renders the caller-provided fallback UI instead of crashing the app.
  */
 export default class FallbackErrorBoundary extends Component<
-  { fallback: ReactNode; children: ReactNode },
+  { fallback: ReactNode; children: ReactNode; onError?: () => void },
   { hasError: boolean }
 > {
   state = { hasError: false };
 
   static getDerivedStateFromError() {
     return { hasError: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError?.();
   }
 
   render() {

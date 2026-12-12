@@ -37,12 +37,13 @@ test('Relevant preview uses three results, both note styles and all saved academ
  assert.equal(query.branch,expected.branch);assert.equal(query.source,expected.source);assert.equal(query.year,expected.year);assert.equal(query.semester,expected.semester);assert.equal(query.type,expected.type);
 });
 
-test('compact Relevant rows retain the original long-press, open and download actions',()=>{
+test('compact Relevant rows keep their open and download actions and add a separate Save',()=>{
  const source=readFileSync(new URL('../mobile/screens/LibraryScreen.tsx',import.meta.url),'utf8');
  assert.match(source,/relevantItems\.slice\(0, 3\).*renderMaterialRow\(item, 'rel', true\)/);
  assert.match(source,/compact=\{compact\}/);
  assert.match(source,/onLongPress=\{\(\) => onInspect\(material\)\}/);
  assert.match(source,/onPress=\{\(\) => onOpen\(material\)\}/);
- assert.match(source,/onPress=\{\(\) => onSave\(material\)\}/);
+ assert.match(source,/onPress=\{\(\) => onDownload\(material\)\}/);
+ assert.match(source,/onPress=\{\(\) => onSetSaved\(material, !saved\)\}/);
  assert.match(source,/label="View all".*onPress=\{openRelevantInBrowse\}/);
 });

@@ -2,6 +2,17 @@ import type { CataloguePage, Material, Subject } from './types';
 import { sortMaterialsForDisplay } from './browse-flow.ts';
 import type { MaterialSection, NotesStyleFilter } from './browse-flow';
 export const BROWSE_PAGE_SIZE = 20;
+export function syllabusYearForSemester(semester: number): number | null {
+  return Number.isInteger(semester) && semester >= 1 && semester <= 8 ? Math.ceil(semester / 2) : null;
+}
+
+export function sortSyllabusMaterials(items: Material[]): Material[] {
+  return [...items].sort((a, b) =>
+    (syllabusYearForSemester(a.semester) ?? 5) - (syllabusYearForSemester(b.semester) ?? 5) ||
+    b.syllabusVersion.localeCompare(a.syllabusVersion) ||
+    a.title.localeCompare(b.title)
+  );
+}
 type Query = { q?: string; branch?: string; source?: string; year?: number; semester?: number; type?: MaterialSection | 'notes,handwritten'; page: number; limit: number; subjectId?: string; noteStyle?: 'one-shot' | 'handwritten' };
 export interface BrowseCatalogueOptions {
   section: MaterialSection | null; page: number; subjectId?: string;
@@ -13,6 +24,10 @@ export interface BrowseCataloguePort {
 }
 export async function loadBrowseCatalogue(options: BrowseCatalogueOptions, port: BrowseCataloguePort): Promise<CataloguePage<Subject | Material> & { matchedMaterials?: Material[] }> {
   const { section, page, subjectId, style, ...filters } = options;
+  if (section === 'syllabus') {
+    const response = await port.materials({ type: 'syllabus', q: filters.q, page, limit: BROWSE_PAGE_SIZE });
+    return { ...response, items: sortSyllabusMaterials(response.items) };
+  }
   const shared = { ...filters, type: section === 'notes' ? 'notes,handwritten' as const : section ?? undefined, limit: BROWSE_PAGE_SIZE };
   if (subjectId) {
     const res = await port.materials({ ...shared, subjectId, page, noteStyle: style === 'all' ? undefined : style });

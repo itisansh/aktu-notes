@@ -4,7 +4,7 @@
     "slug": "aktu-notes",
     "scheme": "aktunotes",
     "version": "1.0.2",
-    "orientation": "portrait",
+    "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "splash": {
@@ -16,6 +16,7 @@
       "favicon": "./assets/favicon.png"
     },
     "ios": {
+      "requireFullScreen": true,
       "bundleIdentifier": "xyz.itsansh.aktunotes",
       "infoPlist": {
         "UIFileSharingEnabled": false,
@@ -46,6 +47,7 @@
       ]
     },
     "plugins": [
+      ["expo-screen-orientation", { "initialOrientation": "PORTRAIT_UP" }],
       "expo-secure-store",
       "expo-web-browser",
       "expo-sqlite",

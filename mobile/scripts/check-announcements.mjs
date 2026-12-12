@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 const ts=createRequire(import.meta.url)('typescript');
 const source=ts.createSourceFile('AnnouncementSection.tsx',readFileSync(new URL('../components/AnnouncementSection.tsx',import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
-const component=source.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='AnnouncementSection');
+const component=source.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='useAnnouncementSection');
 const effect=component.body.statements.find(n=>n.getText(source).startsWith('useEffect(')).getText(source);
 async function simulate({online, cached, fail=false, unmount=false}) {
  let feed=null,loading=true,error='',calls=0,cleanup,signal;
@@ -41,5 +41,31 @@ test('opening notifications marks loaded IDs seen; closed center preserves unrea
   });
   assert.equal(saved!==null,expanded);
   if(expanded)assert.deepEqual(Array.from(nextSeen),['old','new']);
+ }
+});
+
+test('the two inbox tabs only mark their own feed as read', () => {
+ const feeds = [
+  { name: 'Official', effect: seenEffect, save: 'saveSeenAnnouncements' },
+  { name: 'Developer', save: 'saveSeenDeveloperNotices', effect: (() => {
+   const path = new URL('../components/DeveloperNotificationBell.tsx', import.meta.url);
+   const file = ts.createSourceFile('DeveloperNotificationBell.tsx', readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+   const hook = file.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'useDeveloperNotifications');
+   return hook.body.statements.find(n => n.getText(file).startsWith('useEffect(') &&
+    n.getText(file).includes('saveSeenDeveloperNotices')).getText(file);
+  })() }
+ ];
+ const center = readFileSync(new URL('../components/NotificationCenter.tsx', import.meta.url), 'utf8');
+ assert.match(center, /useAnnouncementSection\(\{[^}]*expanded: tab === 'Official'/);
+ assert.match(center, /useDeveloperNotifications\(\{[^}]*expanded: tab === 'Developer'/);
+ for (const tab of ['Official', 'Developer']) {
+  const written = [];
+  for (const { name, effect, save } of feeds) {
+   runInNewContext(ts.transpileModule(effect, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, {
+    useEffect: fn => fn(), expanded: tab === name, feed: { items: [{ id: name }] }, seen: [],
+    setSeen() {}, [save]: async ids => { written.push(...ids); }
+   });
+  }
+  assert.deepEqual(written, [tab]);
  }
 });

@@ -134,6 +134,46 @@ test('reading positions and bookmarks are account/version-scoped and concurrent 
   assert.deepEqual(await f.repo.bookmarks(owner, f.material), []);
 });
 
+test('saved files are independent of downloads, page bookmarks and reading history', async t => {
+  const f = await fixture(t);
+  await Promise.all([f.repo.setSaved(owner, f.material, true), f.repo.setSaved(owner, f.material, true)]);
+  const [record] = await f.repo.list(owner, 'saved');
+  assert.equal(record.lastRead, 0);
+  assert.equal(record.offline, false);
+  assert.equal(f.calls(), 0);
+  assert.deepEqual(await f.repo.list(other, 'saved'), []);
+  await assert.rejects(f.repo.setSaved(GUEST_ACCOUNT_ID, f.material, true), /Sign in/);
+  await f.manager.save(owner, f.material);
+  await f.manager.remove(owner, f.material);
+  assert.equal((await f.repo.list(owner, 'saved')).length, 1);
+  assert.deepEqual(await f.repo.list(owner, 'downloads'), []);
+  await f.repo.setSaved(owner, f.material, false);
+  await f.repo.toggleBookmark(owner, f.material, 2);
+  assert.deepEqual(await f.repo.list(owner, 'saved'), []);
+  assert.deepEqual(await f.repo.bookmarks(owner, f.material), [2]);
+});
+
+test('version-one bookmarks migrate to Saved once without losing downloads or positions', async t => {
+  const f = await fixture(t);
+  await f.manager.save(owner, f.material);
+  await f.repo.savePage(owner, f.material, 2);
+  await f.repo.toggleBookmark(owner, f.material, 2);
+  await f.repo.savePage(other, f.material, 1);
+  f.db.exec('ALTER TABLE documents DROP COLUMN saved; PRAGMA user_version = 1;');
+
+  const upgraded = new LibraryRepository(sqlAdapter(f.db));
+  await upgraded.initialize();
+  const [saved] = await upgraded.list(owner, 'saved');
+  assert.equal(saved.page, 2);
+  assert.equal(saved.offline, true);
+  assert.deepEqual(await upgraded.bookmarks(owner, f.material), [2]);
+  assert.deepEqual(await upgraded.list(other, 'saved'), []);
+  await upgraded.setSaved(owner, f.material, false);
+  await upgraded.initialize();
+  assert.deepEqual(await upgraded.list(owner, 'saved'), []);
+  assert.deepEqual(await upgraded.bookmarks(owner, f.material), [2]);
+});
+
 test('guest access helper allows only unit 1 notes/handwritten and isolates guest cache', async t => {
   const f = await fixture(t);
   assert.equal(isGuestFreeMaterial({ type: 'notes', unit: '1' }), true);

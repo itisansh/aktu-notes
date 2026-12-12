@@ -22,6 +22,22 @@ function fixture() {
  return {connection,service,queries,port};
 }
 
+test('Syllabus loads four ordered PDFs without subject, branch, year or educator constraints',async()=>{
+ const f=fixture();
+ try {
+  for(const semester of [7,3,1,5]) {
+   f.connection.records.materials.push({_id:id(9100+semester),subjectId:id(1),title:'AKTU syllabus '+semester,
+    type:'syllabus',source:'AKTU',branches:['CSE'],semester,syllabusVersion:'test',status:'published'});
+  }
+  const result=await loadBrowseCatalogue({section:'syllabus',page:1,year:3,semester:5,branch:'ECE',
+   subjectId:String(id(5)),source:'Other educator',style:'one-shot'},f.port);
+  assert.deepEqual(result.items.map(item=>item.semester),[1,3,5,7]);
+  assert.equal(result.total,4);
+  assert.deepEqual(params(f.queries[0]),{type:'syllabus',page:'1',limit:'20'});
+  assert.equal(f.queries.length,1);
+ } finally {await f.connection.close();}
+});
+
 test('combined subject listing reaches notes beyond the old 50-per-type limit, without duplicates',async()=>{
  const f=fixture();
  try {

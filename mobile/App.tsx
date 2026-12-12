@@ -8,7 +8,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  useWindowDimensions,
   View
 } from 'react-native';
 import { Text, TextInput } from './components/Typography';
@@ -41,6 +40,7 @@ import { DEFAULT_PREFERENCES, loadOnboardingSeen, loadPreferences, saveOnboardin
 import type { UserPreferences } from './services/preferences';
 import { getTheme } from './services/theme';
 import { clearSavedResultDetails } from './services/result-cleanup-storage';
+import { setReaderRotation } from './services/reader-orientation';
 
 import { useFonts } from 'expo-font';
 import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
@@ -49,7 +49,7 @@ import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-san
 import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
 import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
 import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono/700Bold';
-import { GoogleMark } from './components/StudyArtwork';
+import { EyeIcon, GoogleMark } from './components/StudyArtwork';
 
 type Mode = AuthMode;
 
@@ -69,6 +69,7 @@ export default function App() {
   const tutorialMeasureRef = useRef<((id: TutorialTargetId) => Promise<TutorialRect | null>) | null>(null);
 
   useEffect(() => {
+    setReaderRotation(false);
     // Retry the scoped legacy cleanup on each launch; storage failures are non-fatal.
     void clearSavedResultDetails();
     void Promise.all([loadPreferences(), loadOnboardingSeen()])
@@ -166,7 +167,6 @@ function AccountApp({
   tutorialMeasureRef: React.MutableRefObject<((id: TutorialTargetId) => Promise<TutorialRect | null>) | null>;
 }) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
@@ -552,7 +552,7 @@ function AccountApp({
       <Modal
         visible={authOpen}
         transparent
-        animationType="slide"
+        animationType="fade"
         onRequestClose={() => {
           if (!busy) setAuthOpen(false);
         }}
@@ -562,14 +562,15 @@ function AccountApp({
             s.overlay,
             {
               backgroundColor: palette.overlay,
-              paddingBottom: Platform.OS === 'android' ? keyboardHeight : 0
+              paddingTop: insets.top + 12,
+              paddingBottom: Platform.OS === 'android' && keyboardHeight > 0 ? keyboardHeight + 12 : insets.bottom + 12
             }
           ]}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Dismiss sign in sheet"
+            accessibilityLabel="Dismiss sign-in dialog"
             disabled={busy}
             style={StyleSheet.absoluteFillObject}
             onPress={() => setAuthOpen(false)}
@@ -579,16 +580,10 @@ function AccountApp({
               s.sheet,
               {
                 backgroundColor: palette.card,
-                borderColor: palette.line,
-                marginBottom: keyboardHeight > 0 ? 12 : insets.bottom + 92,
-                maxHeight: Math.max(
-                  220,
-                  height - insets.top - (keyboardHeight > 0 ? keyboardHeight + 28 : insets.bottom + 120)
-                )
+                borderColor: palette.line
               }
             ]}
           >
-            <View style={[s.handle, { backgroundColor: palette.line }]} />
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
               <View style={s.sheetTop}>
                 {mode === 'login' || mode === 'signup' ? (
@@ -714,6 +709,11 @@ function AccountApp({
                     keyboardType="email-address"
                     autoComplete="email"
                   />
+                  {mode === 'login' && (
+                    <Pressable accessibilityRole="button" disabled={busy} hitSlop={8} style={s.forgotLink} onPress={() => change('forgot')}>
+                      <Text style={[s.inlineLink, { color: palette.accentStrong }]}>Forgot password?</Text>
+                    </Pressable>
+                  )}
                 </>
               )}
 
@@ -739,14 +739,7 @@ function AccountApp({
 
               {mode !== 'forgot' && mode !== 'verify' && (
                 <>
-                  <View style={s.labelRow}>
-                    <Text style={[s.label, { color: palette.faint, marginBottom: 0 }]}>PASSWORD</Text>
-                    {mode === 'login' && (
-                      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => change('forgot')}>
-                        <Text style={[s.inlineLink, { color: palette.accentStrong }]}>Forgot password?</Text>
-                      </Pressable>
-                    )}
-                  </View>
+                  <Text style={[s.label, { color: palette.faint }]}>PASSWORD</Text>
                   <View style={[s.passwordWrap, { backgroundColor: palette.panel, borderColor: palette.line }]}>
                     <TextInput
                       accessibilityLabel="Password"
@@ -762,11 +755,10 @@ function AccountApp({
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-                      hitSlop={8}
                       onPress={() => setShowPassword((prev) => !prev)}
                       style={s.eyeBtn}
                     >
-                      <Text style={[s.eyeText, { color: palette.muted }]}>{showPassword ? 'Hide' : 'Show'}</Text>
+                      <EyeIcon hidden={showPassword} color={palette.muted} />
                     </Pressable>
                   </View>
                 </>
@@ -818,20 +810,6 @@ function AccountApp({
                 submit,
                 false,
                 !providers.email
-              )}
-
-              {mode === 'login' && (
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={busy}
-                  onPress={() => change('forgot')}
-                  hitSlop={8}
-                  style={({ pressed }) => [s.resendRow, pressed && { opacity: 0.72 }]}
-                >
-                  <Text style={[s.resendLink, { color: palette.accentStrong }]}>
-                    Forgot password? Reset with verification code
-                  </Text>
-                </Pressable>
               )}
 
               {(mode === 'verify' || (mode === 'reset' && !token)) && (
@@ -902,20 +880,15 @@ function AccountApp({
 
 const s = StyleSheet.create({
   root: { flex: 1 },
-  overlay: { flex: 1, justifyContent: 'flex-end' },
+  overlay: { flex: 1, justifyContent: 'center' },
   sheet: {
     width: '94%',
     maxWidth: 600,
+    maxHeight: '100%',
+    flexShrink: 1,
     alignSelf: 'center',
     borderRadius: 22,
     borderWidth: 1
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 38,
-    height: 4,
-    borderRadius: 3,
-    marginTop: 12
   },
   content: { padding: 18, paddingBottom: 22 },
   sheetTop: {
@@ -973,12 +946,7 @@ const s = StyleSheet.create({
   orRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 14 },
   orLine: { flex: 1, height: 1 },
   orText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6
-  },
+  forgotLink: { alignSelf: 'flex-end', marginTop: -4, marginBottom: 10, paddingVertical: 3 },
   label: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, marginBottom: 6 },
   inlineLink: { fontSize: 12.5, fontWeight: '700' },
   input: {
@@ -1007,8 +975,7 @@ const s = StyleSheet.create({
     paddingVertical: 11,
     fontSize: 15
   },
-  eyeBtn: { paddingHorizontal: 13, paddingVertical: 10 },
-  eyeText: { fontSize: 12.5, fontWeight: '700' },
+  eyeBtn: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   button: {
     borderRadius: 12,
     padding: 14,

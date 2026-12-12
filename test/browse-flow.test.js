@@ -76,17 +76,19 @@ test('notes flow shows year list when no year is selected and steps back through
   assert.equal(backToSources?.selectedSource, null);
 });
 
-test('pyq and syllabus skip educators and honor conditional year selection', () => {
+test('PYQs preserve year selection and Syllabus goes straight to materials', () => {
   const pyqWithYear = enterBrowseSection('pyq', '3');
   assert.equal(pyqWithYear.step, 'subjects');
   assert.equal(pyqWithYear.browseYear, '3');
   assert.equal(stepBackBrowseFlow(pyqWithYear), null);
 
-  const syllabusNoYear = enterBrowseSection('syllabus', '');
-  assert.equal(syllabusNoYear.step, 'years');
-  const picked = selectBrowseYear(syllabusNoYear, '3');
-  assert.equal(picked.step, 'subjects');
-  assert.equal(stepBackBrowseFlow(picked)?.step, 'years');
+  for (const preference of ['', '3']) {
+    const syllabus = enterBrowseSection('syllabus', preference);
+    assert.equal(syllabus.step, 'materials');
+    assert.equal(syllabus.browseYear, null);
+    assert.equal(syllabus.subject, null);
+    assert.equal(stepBackBrowseFlow(syllabus), null);
+  }
 });
 
 test('mergeEducatorSources keeps core presets and appends newly uploaded educators without duplicates', () => {
