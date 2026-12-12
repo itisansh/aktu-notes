@@ -254,6 +254,7 @@ function LibraryContent({
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [fraction, setFraction] = useState(0);
+  const [openingPdf, setOpeningPdf] = useState(false);
   const [notice, setNotice] = useState('');
   const [reader, setReader] = useState<{ material: ReadableMaterial; path: string | null } | null>(null);
   const [inspectedMaterial, setInspectedMaterial] = useState<Material | null>(null);
@@ -954,10 +955,12 @@ function LibraryContent({
   }, [busy]);
 
   const open = useCallback((input: Material) => {
+    if (busy) return;
     if (!owner && !isGuestFreeMaterial(input)) {
       onSignIn();
       return;
     }
+    setOpeningPdf(true);
     void run(async () => {
       const material = readableMaterial(input);
       if (!owner && material.type === 'pyq') {
@@ -973,8 +976,8 @@ function LibraryContent({
         collapse();
         setReader({ material, path });
       }
-    });
-  }, [owner, readerOwner, onSignIn, run, online, collapse]);
+    }).finally(() => { if (alive.current) setOpeningPdf(false); });
+  }, [busy, owner, readerOwner, onSignIn, run, online, collapse]);
 
   const transferPyq = useCallback((input: Material, action: PyqAction) => {
     if (pyqTransfer.current) return;
@@ -2238,7 +2241,7 @@ function LibraryContent({
         </View>
       )}
 
-      {busy && (
+      {busy && !openingPdf && (
         <View style={s.status}>
           <ActivityIndicator color={palette.accent} />
           <Text style={[s.muted, { color: palette.muted }]}>
@@ -2650,7 +2653,11 @@ function LibraryContent({
                 browseStep === 'subjects' &&
                 remote.scope === scope &&
                 (remote.matchedMaterials?.length ?? 0) > 0) ? null : isFetchingScope ? (
-                <SkeletonList count={4} palette={palette} />
+                section === 'pyq' ? (
+                  <View style={{ padding: 28, alignItems: 'center' }}>
+                    <ActivityIndicator accessibilityLabel="Loading question papers" color={palette.accent} />
+                  </View>
+                ) : <SkeletonList count={4} palette={palette} />
               ) : (
                 <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line, gap: 10 }]}>
                   <Text style={[s.muted, { color: palette.muted, textAlign: 'center' }]}>
@@ -3069,6 +3076,13 @@ function LibraryContent({
         </View>
       </Modal>
 
+      {openingPdf && <View style={[StyleSheet.absoluteFillObject, {
+        zIndex: 60, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: palette.panel
+      }]}>
+        <ActivityIndicator accessibilityLabel="Opening PDF" color={palette.accent} />
+        <Action label="Cancel download" shape="pill" secondary theme={prefs.theme}
+          onPress={() => void downloads().then(manager => manager.cancel(readerOwner))} />
+      </View>}
       {reader && (
         <View style={s.readerOverlay}>
           {reader.path === null ? (

@@ -2,7 +2,7 @@
 
 Updated 12 December 2026.
 
-This file tracks the new requests received after commit `2cd46bf`. T01 and T02 are completed in the first implementation batch. T03–T21 remain pending. Earlier phase completion does not establish completion of these requests.
+This file tracks the new requests received after commit `2cd46bf`. T01–T06 are completed in code. T07–T21 remain pending. Native-device verification is still open where recorded below. Earlier phase completion does not establish completion of these requests.
 
 ## Tracking rules
 
@@ -10,7 +10,7 @@ This file tracks the new requests received after commit `2cd46bf`. T01 and T02 a
 - Record work in progress, blockers, verification results and commit references under the relevant task.
 - Finish each task by reviewing its scope, implementing the change, verifying the affected flows and checking for unused or redundant code.
 - Preserve existing reader capabilities while improving their presentation. Keep this batch limited to the requested changes.
-- Review changes before committing. Use Aditya Kumar Chaubey as the Git author and committer, following the existing session instructions.
+- Review changes before committing. Push after every four completed tasks, per the latest instruction. Use Aditya Kumar Chaubey as the Git author and committer.
 
 ## Access requirements
 
@@ -50,20 +50,20 @@ The latest request replaces the earlier rule that all PYQs are guest-viewable an
   - Verify subjects with zero, one, two and more papers, missing dates, repeated exam years and changes to published papers.
   - Verify guest and signed-in access, direct API requests and stale cached metadata.
 
-- [ ] T03 — Make syllabus viewing free.
+- [x] T03 — Make syllabus viewing free.
   - Remove the sign-in requirement for opening and reading published syllabus PDFs.
   - Verify all four years and direct viewer access as a guest.
 
-- [ ] T04 — Show loading feedback when opening PYQ subjects and PDFs.
+- [x] T04 — Show loading feedback when opening PYQ subjects and PDFs.
   - Locate the missing loading state when entering a subject from PYQs.
   - Keep the static subject grid immediate. Show feedback for the dynamic file list and PDF preparation where applicable.
   - Cover slow responses, errors, retry and navigation away during loading.
 
-- [ ] T05 — Make the PYQ PDF reader scroll continuously.
+- [x] T05 — Make the PYQ PDF reader scroll continuously.
   - Match the scrolling behaviour available in the notes reader.
   - Verify multi-page PDFs, touch scrolling, page progression and opening the final page.
 
-- [ ] T06 — Give the notes reader the minimalist presentation of the PYQ reader.
+- [x] T06 — Give the notes reader the minimalist presentation of the PYQ reader.
   - Reuse the visual treatment of the PYQ reader for notes viewing.
   - Preserve supported reading behaviour and existing access restrictions.
   - Add only the reader features specifically requested in this list.
@@ -163,7 +163,7 @@ The first implementation batch contains T01 and T02. Commit and push verificatio
 - The shared Browse UI and actions are in mobile/screens/LibraryScreen.tsx. Static CSE subjects come from mobile/services/static-subjects.ts, and notes load through mobile/services/browse-catalogue.ts.
 - PYQ guest rendering is in mobile/screens/GuestPyqPreview.tsx. It displays a single rendered page with arrow navigation. Notes and signed-in PDFs use mobile/screens/ReaderScreen.tsx. Continuous PYQ scrolling and reader presentation are reserved for T05 and T06.
 - File delivery and preview permissions are controlled by src/routes/catalogue.routes.js, src/controllers/catalogue.controller.js and src/services/catalogue.service.js. PDF export is in mobile/services/pyq-export.ts.
-- Syllabus access currently requires sign-in. T03 remains pending.
+- At baseline, syllabus viewing required sign-in. T03 is now completed in the second batch.
 - Account and avatar entry points are in mobile/App.tsx and LibraryScreen.tsx. Tutorial registration is in LibraryScreen.tsx and mobile/components/OnboardingTutorial.tsx. The future UI changes precede tutorial work.
 - The mobile Home header owns the live notification bell. The website also contains a simulated phone preview. Verify the intended surface when implementing T11.
 - The original working checkout baseline reported 103 passes and 11 failures. Its locally edited Cheerio dependency breaks server imports. The notes-sync compression test also expects /tmp/notes where Windows resolves C:\tmp\notes. These findings predate this batch.
@@ -177,4 +177,23 @@ The first implementation batch contains T01 and T02. Commit and push verificatio
 - Preview responses use no-store so a cached response does not bypass a later eligibility change. Downloaded or already shared PDF files remain available to their recipients.
 - The app fails closed when PYQ eligibility metadata is missing, prompts for sign-in on locked papers, and permits PDF downloads and system sharing for eligible papers. The guest viewer includes the download action.
 - Tests cover oldest-paper selection, ties, absent dates, small subject catalogues, drafts and archives, filtered pages, changed eligibility, direct guest requests and authenticated access.
-- T03–T21 are pending. The native share sheet, actual phone downloads and viewer interaction remain unverified. The matching backend must be deployed before distributing this app revision.
+- T07–T21 are pending. The native share sheet, actual phone downloads and viewer interaction remain unverified. The matching backend must be deployed before distributing this app revision.
+
+T01–T02 commit bf6a2dc was authored and committed by Aditya Kumar Chaubey. Its push was paused when the user changed the delivery cadence. It will be pushed with the T03–T06 batch.
+
+## Second batch results · 12 December 2026
+
+The user changed the push cadence to every four completed tasks and requested T03–T06 as the next batch. The pending T01–T02 commit is included in this batch's push.
+
+| Task | Status | Evidence and remaining checks |
+| --- | --- | --- |
+| T03 | Completed in code | Guests can read published syllabus PDFs through the existing private reader. API integration tests cover guest access and rejection of raw syllabus export. Native reading remains unverified. |
+| T04 | Completed in code | PYQ subject file lists show a labelled spinner during requests. PDF preparation shows loading feedback and retains cancellation. The native reader and rendered PYQ pages show loading feedback until ready. Device timing and slow-network behaviour remain unverified. |
+| T05 | Completed in code | The guest PYQ reader uses a continuous vertical FlatList with nearby-page rendering, per-page loading and retry, horizontal panning when zoomed, previous/next controls and reading-position persistence. Signed-in PDFs retain continuous native scrolling. Native scrolling, zoom and rotation remain unverified. |
+| T06 | Completed in code | Notes and PYQ readers share ReaderHeader and ReaderToolbar. Notes retain their existing reading, zoom, theme, bookmark, page-bar and app-private offline controls. Native visual acceptance remains unverified. |
+
+TypeScript passed. All 11 hook checks and both new reading-position regression checks passed. The full isolated suite reported 159 passes and the same pre-existing Windows path assertion failure in notes-sync. No tests were skipped.
+
+Android and iOS production Hermes exports passed. The final commit and push status are recorded in the local task tracker after publishing. These exports do not establish a signed native build or device acceptance.
+
+T07 fullscreen, T08 direct ChatGPT sharing, T09 the app-wide default loading animation, T10 dashboard performance, and T11–T21 remain pending.

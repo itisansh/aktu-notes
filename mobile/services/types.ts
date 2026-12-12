@@ -31,6 +31,7 @@ export function isGuestAccountId(value: string): boolean {
 
 export function isGuestFreeMaterial(material: Pick<Material, 'type' | 'unit' | 'guestAccessible'>): boolean {
   if (material.type === 'pyq') return material.guestAccessible === true;
+  if (material.type === 'syllabus') return true;
   if (material.type !== 'notes' && material.type !== 'handwritten') return false;
   return /^(?:unit[\s_-]*)?1$|^u1$/i.test(String(material.unit || '').trim());
 }

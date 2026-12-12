@@ -8,6 +8,7 @@ const YEAR_KEYS = ['1', '2', '3', '4'];
 export function isGuestFreeMaterial(material) {
   if (!material || material.status !== 'published') return false;
   if (material.type === 'pyq') return material.guestAccessible === true;
+  if (material.type === 'syllabus') return true;
   if (material.type !== 'notes' && material.type !== 'handwritten') return false;
   return /^(?:unit[\s_-]*)?1$|^u1$/i.test(String(material.unit || '').trim());
 }

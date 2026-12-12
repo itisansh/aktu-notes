@@ -98,7 +98,8 @@ test('direct file registration and authenticated PDF delivery', async t => {
       assert.equal(catalogue.total, 1);
       assert.equal(catalogue.items[0].type, 'syllabus');
       assert.equal(catalogue.items[0].filePath, undefined);
-      assert.equal((await getFile(syllabus.id, false)).status, 401);
+      assert.equal((await getFile(syllabus.id, false)).status, 200);
+      assert.equal((await fetch(`${origin}/api/materials/${syllabus.id}/export`)).status, 403);
       assert.equal((await getFile(syllabus.id)).status, 200);
       assert.equal((await (await fetch(`${origin}/api/materials?type=notes`)).json()).total, 0);
       await importMaterials(connection, [{ ...entry, status: 'published' }], { env });

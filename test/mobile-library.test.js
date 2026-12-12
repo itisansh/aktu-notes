@@ -182,7 +182,7 @@ test('guests can view PYQs and Unit 1 notes, with isolated local history', async
   assert.equal(isGuestFreeMaterial({ type: 'notes', unit: 'ALL' }), false);
   assert.equal(isGuestFreeMaterial({ type: 'pyq' }), false);
   assert.equal(isGuestFreeMaterial({ type: 'pyq', unit: '5', guestAccessible: true }), true);
-  assert.equal(isGuestFreeMaterial({ type: 'syllabus', unit: '1' }), false);
+  assert.equal(isGuestFreeMaterial({ type: 'syllabus', unit: '1' }), true);
 
   const guestPath = await f.manager.readable(GUEST_ACCOUNT_ID, { ...f.material, unit: '1' }, true);
   assert.ok(guestPath.startsWith(f.port.cache));

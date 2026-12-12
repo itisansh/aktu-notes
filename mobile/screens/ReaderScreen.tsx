@@ -5,8 +5,9 @@ import Pdf from 'react-native-pdf';
 import type { PdfRef } from 'react-native-pdf';
 import Action from '../components/Action';
 import IconButton from '../components/IconButton';
+import { ReaderHeader, ReaderToolbar } from '../components/ReaderChrome';
 import FallbackErrorBoundary from '../components/FallbackErrorBoundary';
-import { BackIcon, BookmarkIcon, DownloadedIcon, DownloadIcon, MoonIcon, ShareIcon, SunIcon, ZoomIcon } from '../components/StudyArtwork';
+import { BookmarkIcon, DownloadedIcon, DownloadIcon, MoonIcon, ShareIcon, SunIcon, ZoomIcon } from '../components/StudyArtwork';
 import { Text } from '../components/Typography';
 import { downloads } from '../services/downloads';
 import { exportPyq } from '../services/pyq-export';
@@ -309,26 +310,8 @@ export default function ReaderScreen({
 
       {showControls && (
         <View style={[s.topWrap, { paddingTop: insets.top + 6 }]}>
-          <View style={[s.topBar, { backgroundColor: hudBg, borderColor: palette.line }]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-              disabled={busy}
-              onPress={() => leaveReader()}
-              style={({ pressed }) => [s.iconBtn, { backgroundColor: palette.cardAlt }, pressed && { opacity: 0.72 }]}
-            >
-              <BackIcon color={palette.text} size={20} />
-            </Pressable>
-
-            <View style={s.grow}>
-              <Text numberOfLines={1} style={[s.title, { color: palette.text }]}>
-                {headerTitle}
-              </Text>
-              <Text numberOfLines={1} style={[s.subtitle, { color: palette.muted }]}>
-                {material.source} · Page {displayPage} of {pageCount}
-              </Text>
-            </View>
-
+          <ReaderHeader title={headerTitle} subtitle={material.source} palette={palette}
+            disabled={busy} onBack={() => leaveReader()}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Toggle reader dark mode"
@@ -382,7 +365,7 @@ export default function ReaderScreen({
                 <DownloadIcon color={palette.text} size={19} />
               )}
             </Pressable>
-          </View>
+          </ReaderHeader>
         </View>
       )}
 
@@ -407,6 +390,7 @@ export default function ReaderScreen({
               maxScale={MAX_READER_ZOOM}
               scale={buttonScale}
               enableDoubleTapZoom
+              renderActivityIndicator={() => <ActivityIndicator accessibilityLabel="Loading PDF" color={palette.accent} />}
               trustAllCerts={false}
               enableTextSelection={false}
               onPageChanged={changed}
@@ -451,7 +435,7 @@ export default function ReaderScreen({
 
       {showControls && !pdfFailed && (
         <View style={[s.bottomWrap, { paddingBottom: Math.max(insets.bottom, 6) }]}>
-          <View style={[s.bottomBar, { backgroundColor: hudBg, borderColor: palette.line }]}>
+          <ReaderToolbar palette={palette}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Zoom out"
@@ -540,7 +524,7 @@ export default function ReaderScreen({
             )}
 
             {busy && <ActivityIndicator size="small" color={palette.accent} />}
-          </View>
+          </ReaderToolbar>
         </View>
       )}
     </View>
@@ -560,21 +544,7 @@ const s = StyleSheet.create({
   },
   fallbackTitle: { fontSize: 18, fontWeight: '800', textAlign: 'center' },
   fallbackCopy: { fontSize: 13.5, lineHeight: 20, textAlign: 'center', maxWidth: 300 },
-  topWrap: {
-    paddingHorizontal: 10,
-    paddingBottom: 6
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 7,
-    borderRadius: 16,
-    borderWidth: 1
-  },
-  grow: { flex: 1, minWidth: 0, paddingHorizontal: 4 },
-  title: { fontWeight: '800', fontSize: 13.5 },
-  subtitle: { fontSize: 11, fontWeight: '600', marginTop: 1 },
+  topWrap: { paddingBottom: 0 },
   iconBtn: {
     width: 36,
     height: 36,
@@ -597,22 +567,7 @@ const s = StyleSheet.create({
     elevation: 4
   },
   noticeText: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
-  bottomWrap: {
-    paddingHorizontal: 12,
-    paddingTop: 6,
-    alignItems: 'center'
-  },
-  bottomBar: {
-    width: '100%',
-    maxWidth: 440,
-    height: 38,
-    borderRadius: 999,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
+  bottomWrap: { paddingTop: 0 },
   miniBtn: {
     width: 26,
     height: 26,
