@@ -108,7 +108,7 @@ Production requires an absolute `UPLOAD_DIR`. Files outside a Render disk mount 
 
 The app now browses real subjects/materials, renders continuously scrolling PDFs with zoom, saves page position/bookmarks, and provides a Downloads section. Downloads are verified against the server's size/SHA-256 before being advertised as ready. Failed/cancelled downloads are cleaned up and can be retried; interrupted downloads restart rather than resuming partial bytes.
 
-The reader and offline library use account-scoped app-private directories. Only signed-in users can export previous-year question papers (PYQs) to public storage or the native share sheet. Local SQLite tracks downloads, saved references, bookmarks and reading positions. Signing out asks for confirmation and clears that account's local library. Better Auth's SecureStore cache permits offline access during an unexpired session.
+The reader and offline library use account-scoped app-private directories. Guests can export up to two server-selected older PYQs per subject to public storage or the native share sheet. Other PYQs require sign-in. Local SQLite tracks downloads, saved references, bookmarks and reading positions. Signing out asks for confirmation and clears that account's local library. Better Auth's SecureStore cache permits offline access during an unexpired session.
 
 The PDF reader requires a development/native build, not Expo Go. Expo SDK 55-compatible PDF/blob plugins are pinned. Follow [mobile/README.md](mobile/README.md) for build and device checks. TypeScript, Android bundle generation, native prebuild configuration, and private-storage integration tests are checked; an actual APK/device test is still required. App-private storage is not DRM and cannot guarantee protection on a rooted/modified device.
 
@@ -117,7 +117,7 @@ References: [Resend domains](https://resend.com/docs/dashboard/domains/introduct
 
 ## About, privacy and extensible catalogue
 
-The app opens to a guest-browsable dashboard with a centered sign-in dialog. Guests can preview every published PYQ as rendered pages and read eligible Unit 1 notes in the app. Downloading the original PYQ or sharing it as a file requires sign-in. Other materials use the private reader and offline library without a public export action. Account verification and recovery use the configured email service.
+The app opens to a guest-browsable dashboard with a centered sign-in dialog. Guests can view, download and share up to two older PYQs per subject, and read syllabus PDFs and eligible Unit 1 notes. The server exposes PYQ eligibility as `guestAccessible` and rechecks it on every file and preview request. Other PYQs require sign-in. Non-PYQ materials use the private reader and offline library without a public export action. Account verification and recovery use the configured email service.
 
 About and Privacy & materials are available on the dashboard and Profile. A creator banner appears on app launch/foreground, disappears after five seconds, supports left/right swipe dismissal and an explicit close button, and opens About on tap. Persistent links remain after it disappears. Contact: hnkhbno@gmail.com.
 

@@ -1,3 +1,50 @@
+# Final regression review · 13 December 2026
+
+## Remaining implementation work
+
+- T17 aligns the standalone prototype with the app's current access rules, subject flow, reader scrolling and fullscreen, account shortcuts, avatar editing and creator credit.
+- T18 measures the complete Browse Library and Tools groups, scrolls them into view above the dock, and points a short arrow at the target's bottom edge. A group taller than the usable viewport is aligned at its beginning and the visible portion is highlighted.
+- T19 uses one rounded mask for both the blur and scrim. Its circular arcs match the focus border, including the corners. Expo SDK 55's masked-view version 0.3.2 is installed and linked.
+- T20 explains up to two older guest-accessible PYQs per subject, free syllabus and Unit 1 reading, sign-in for other PYQs and offline note saving, and app-private note storage.
+- T21 removes the superseded rectangular blur regions and duplicate arrow geometry. The prototype embeds geometry and copy generated from the mobile tutorial model. The Windows notes-sync test now compares against a platform-resolved path.
+
+The task tracker remains untouched at the user's request. The 21 implementation items have code or evidence in the repository. Release acceptance has the open items below.
+
+## Verification results
+
+| Check | Result |
+| --- | --- |
+| Root suite with notes-sync present | 162 passed, zero failed, zero skipped |
+| Mobile hook, profile, reader, loader and announcements checks | 28 passed |
+| Mobile TypeScript | Passed |
+| Mobile toolchain | Passed |
+| Expo Doctor | 20 of 20 passed |
+| Android prebuild | Passed |
+| Masked-view Android autolinking | RNCMaskedViewPackage resolved |
+| Android and iOS production Hermes exports | Passed |
+| Prototype journeys | Passed in Chrome |
+| Tutorial screenshots | All six steps in both themes at 320 × 568, 360 × 740 and 390 × 844 |
+
+The browser journey exercises free syllabus reading, locked and free PYQs, sharing eligibility, continuous sample pages, fullscreen, subject pagination, avatar editing from Edit profile, a held profile shortcut and walkthrough navigation. It checks that the rounded mask surrounds the visible target, the tooltip stays outside it and background controls remain inert. These are prototype checks. Native pointer gestures, actual blur, PDF rendering and system share recipients require device acceptance.
+
+Validation used the committed lockfiles in an isolated installation. The main working checkout has pre-existing local root dependency edits that are outside this batch.
+
+## Production access policy
+
+Read-only production checks on 13 December returned health 200. The checked PYQ metadata had no guestAccessible field. Its guest preview returned 200 and its original-PDF export returned 401.
+
+The running backend still serves the earlier access policy. Deploy the matching backend code before distributing this app revision. Recheck the two guest-eligible papers per subject and the sign-in requirement on remaining previews and exports after deployment.
+
+## Native and dependency acceptance
+
+The rounded tutorial mask and the ReaderNative module require a fresh native app build. Android SDK, ADB and a physical test device are unavailable in this environment. Kotlin compilation, APK installation, fresh-install and upgrade journeys, live Google sign-in/photo delivery, real frame timing, rotation, fullscreen bars, rounded native blur and WhatsApp/ChatGPT PDF handoff remain unverified. iOS runtime acceptance also remains open.
+
+The mobile production dependency audit reports three moderate findings in the react-native-svg → css-select → css-what chain. The available SVG release inspected during this review still depends on the affected CSS parser chain. These advisories remain open because the automatic remedy proposes a major SVG downgrade. [Selector scope advisory](https://github.com/advisories/GHSA-4x64-245j-54h4), [nested selector advisory](https://github.com/advisories/GHSA-2xp8-p559-r942).
+
+Regenerate the prototype's shared walkthrough code with node mobile/scripts/update-prototype-tour.mjs. Run node --test mobile/scripts/check-profile.mjs mobile/scripts/check-reader-actions.mjs mobile/scripts/check-reader.mjs for the additional interaction regressions after npm ci in mobile.
+
+## Prior verification records
+
 # Final phase verification
 
 ## 12 December 2026 · Phases 9–10

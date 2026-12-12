@@ -27,7 +27,7 @@ import type { AvatarChoice } from '../services/avatars';
 import NotificationCenter from '../components/NotificationCenter';
 import { BrandMark } from '../components/BrandMark';
 import { measureTutorialView, nextTutorialFrame, sameTutorialRect } from '../services/tutorial-measure';
-import { availableTutorialTargets } from '../services/tutorial-model';
+import { availableTutorialTargets, relativeTutorialRect, tutorialScrollY } from '../services/tutorial-model';
 import type { TutorialBridge, TutorialRect, TutorialTarget } from '../services/tutorial-model';
 import DropdownField from '../components/DropdownField';
 import type { DropdownOption } from '../components/DropdownField';
@@ -317,8 +317,8 @@ function LibraryContent({
   const notificationsRef = useRef<View | null>(null);
   const themeSwitchRef = useRef<View | null>(null);
   const searchBarRef = useRef<View | null>(null);
-  const browseHeadingRef = useRef<View | null>(null);
-  const toolsHeadingRef = useRef<View | null>(null);
+  const browseCardRef = useRef<View | null>(null);
+  const toolsCardRef = useRef<View | null>(null);
   const settingsTabRef = useRef<View | null>(null);
   const tutorialLayoutListener = useRef<(() => void) | null>(null);
   const notifyTutorialLayout = useCallback(() => tutorialLayoutListener.current?.(), []);
@@ -828,8 +828,8 @@ function LibraryContent({
       notifications: notificationsRef,
       appearance: themeSwitchRef,
       search: searchBarRef,
-      browse: browseHeadingRef,
-      tools: toolsHeadingRef,
+      browse: browseCardRef,
+      tools: toolsCardRef,
       settings: settingsTabRef
     };
     const bridge: TutorialBridge = {
@@ -866,16 +866,21 @@ function LibraryContent({
               measureTutorialView(dashboardContentRef.current, signal)
             ]);
             if (!frame || !content || signal.aborted) continue;
-            if (rect.y < frame.y || rect.y + rect.height > frame.y + frame.height) {
-              const scrollY = Math.max(0, rect.y - content.y);
-              if (lastScroll === null || Math.abs(lastScroll - scrollY) > 1) {
-                lastScroll = scrollY;
-                stopScrollTracking();
-                dashboardScrollRef.current?.scrollTo({ y: scrollY, animated: false });
-              }
+            const viewport = { ...frame, height: Math.max(1, frame.height - dockClearance) };
+            const scrollY = tutorialScrollY(rect, viewport, content);
+            if (scrollY !== null && (lastScroll === null || Math.abs(lastScroll - scrollY) > 1)) {
+              lastScroll = scrollY;
+              stopScrollTracking();
+              dashboardScrollRef.current?.scrollTo({ y: scrollY, animated: false });
               previous = null;
               continue;
             }
+            const visible = relativeTutorialRect(rect, viewport);
+            if (!visible) { previous = null; continue; }
+            const clipped = { ...visible, x: visible.x + viewport.x, y: visible.y + viewport.y };
+            if (sameTutorialRect(previous, clipped)) return clipped;
+            previous = clipped;
+            continue;
           }
           if (sameTutorialRect(previous, rect)) return rect;
           previous = rect;
@@ -887,7 +892,7 @@ function LibraryContent({
     return () => {
       if (tutorialBridge.current === bridge) tutorialBridge.current = null;
     };
-  }, [tutorialBridge, online, prefs.year, expand, stopScrollTracking, clearBrowseSearch]);
+  }, [tutorialBridge, online, prefs.year, expand, stopScrollTracking, clearBrowseSearch, dockClearance]);
 
   const handleTabSelect = useCallback(
     (nextKey: string) => {
@@ -1696,8 +1701,8 @@ function LibraryContent({
         </View>
       )}
 
-      <View style={{ gap: 10 }}>
-      <View ref={browseHeadingRef} collapsable={false} style={s.sectionHeaderRow}>
+      <View ref={browseCardRef} collapsable={false} style={{ gap: 10 }}>
+      <View style={s.sectionHeaderRow}>
         <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>Browse Library</Text>
         <Text style={[s.entryMetaTag, { color: palette.muted }]}>
           {prefs.year ? YEAR_LABELS[prefs.year] : 'All Years'}
@@ -1809,8 +1814,8 @@ function LibraryContent({
         </View>
       )}
 
-      <View style={{ gap: 10 }}>
-      <View ref={toolsHeadingRef} collapsable={false} style={{ alignSelf: 'flex-start' }}>
+      <View ref={toolsCardRef} collapsable={false} style={{ gap: 10 }}>
+      <View style={{ alignSelf: 'flex-start' }}>
         <Text style={[s.heading, { color: palette.text }]}>AKTU Tools &amp; Circulars</Text>
       </View>
       <View style={s.compactToolsList}>

@@ -4,6 +4,7 @@ import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, Vi
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import MaskedView from '@react-native-masked-view/masked-view';
 import Action from './Action';
 import IconButton from './IconButton';
 import { BackIcon } from './StudyArtwork';
@@ -11,8 +12,8 @@ import { Text } from './Typography';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
 import { measureTutorialView, nextTutorialFrame } from '../services/tutorial-measure';
-import { relativeTutorialRect, tutorialLayout, tutorialNavigation, TUTORIAL_STEPS } from '../services/tutorial-model';
-import type { TutorialBridge, TutorialRect, TutorialTarget } from '../services/tutorial-model';
+import { relativeTutorialRect, tutorialArrowPath, tutorialLayout, tutorialMaskPath, tutorialNavigation, tutorialRadius, TUTORIAL_STEPS } from '../services/tutorial-model';
+import type { TutorialArrowLayout, TutorialBridge, TutorialRect, TutorialTarget } from '../services/tutorial-model';
 
 const PREPARE_TIMEOUT_MS = 3000;
 
@@ -109,12 +110,7 @@ export default function OnboardingTutorial({
   const layout = tutorialLayout(frame, insets, rect);
   const { spot, arrow } = layout;
   const scrim = theme === 'dark' ? 'rgba(0,0,0,0.56)' : 'rgba(15,17,21,0.37)';
-  const blurredRegions = spot ? [
-    { x: 0, y: 0, width: frame.width, height: spot.y },
-    { x: 0, y: spot.y, width: spot.x, height: spot.height },
-    { x: spot.x + spot.width, y: spot.y, width: frame.width - spot.x - spot.width, height: spot.height },
-    { x: 0, y: spot.y + spot.height, width: frame.width, height: frame.height - spot.y - spot.height }
-  ] : [];
+  const radius = spot && target ? tutorialRadius(target, spot) : 0;
   const finalStep = targets !== null && index === targets.length - 1;
   const title = failed ? 'Could not find this control' : current?.title ?? 'App walkthrough';
 
@@ -128,15 +124,16 @@ export default function OnboardingTutorial({
       }}
       style={s.overlay}
     >
-      {spot ? blurredRegions.map(({ x, y, width, height }, region) => width > 0 && height > 0 && (
-        <View key={region} pointerEvents="none" style={[s.region, { left: x, top: y, width, height }]}>
+      {spot ? <MaskedView key={key} pointerEvents="none" style={StyleSheet.absoluteFill}
+        maskElement={<Svg width={frame.width} height={frame.height}>
+          <Path d={tutorialMaskPath(frame, spot, radius)} fill="black" fillRule="evenodd" />
+        </Svg>}>
           <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus"
             intensity={28} tint={theme} style={StyleSheet.absoluteFill} />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: scrim }]} />
-        </View>
-      )) : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: scrim }]} />}
+      </MaskedView> : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: scrim }]} />}
       {spot && <View pointerEvents="none" style={[s.ring, {
-        left: spot.x, top: spot.y, width: spot.width, height: spot.height, borderColor: palette.accentStrong
+        left: spot.x, top: spot.y, width: spot.width, height: spot.height, borderRadius: radius, borderColor: palette.accentStrong
       }]} />}
       {arrow && <TutorialArrow arrow={arrow} width={frame.width} height={frame.height} color={palette.accentStrong} />}
       <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={() => navigate('next')} />
@@ -178,20 +175,12 @@ export default function OnboardingTutorial({
 }
 
 function TutorialArrow({ arrow, width, height, color }: {
-  arrow: { x1: number; y1: number; x2: number; y2: number };
+  arrow: TutorialArrowLayout;
   width: number; height: number; color: string;
 }) {
-  const { x1, y1, x2, y2 } = arrow;
-  const distance = Math.max(1, Math.hypot(x2 - x1, y2 - y1));
-  const dx = (x2 - x1) / distance;
-  const dy = (y2 - y1) / distance;
-  const leftX = x2 - dx * 8 + dy * 4;
-  const leftY = y2 - dy * 8 - dx * 4;
-  const rightX = x2 - dx * 8 - dy * 4;
-  const rightY = y2 - dy * 8 + dx * 4;
   return (
     <Svg pointerEvents="none" width={width} height={height} style={StyleSheet.absoluteFill}>
-      <Path d={`M ${x1} ${y1} L ${x2} ${y2} M ${leftX} ${leftY} L ${x2} ${y2} L ${rightX} ${rightY}`}
+      <Path d={tutorialArrowPath(arrow)}
         fill="none" stroke={color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
@@ -199,8 +188,7 @@ function TutorialArrow({ arrow, width, height, color }: {
 
 const s = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFillObject, zIndex: 100, elevation: 100 },
-  region: { position: 'absolute', overflow: 'hidden' },
-  ring: { position: 'absolute', borderWidth: 2, borderRadius: 14 },
+  ring: { position: 'absolute', borderWidth: 2 },
   card: { position: 'absolute', borderWidth: 1, borderRadius: 20, padding: 12, gap: 6 },
   copy: { flexGrow: 0, flexShrink: 1 },
   step: { fontSize: 11, fontWeight: '800' },

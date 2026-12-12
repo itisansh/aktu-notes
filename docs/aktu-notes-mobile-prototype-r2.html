@@ -54,7 +54,7 @@
   .dock button { position: relative; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 3px; width: 25%; background: none; border: 0; font-size: 10px; font-weight: 750; }
   .dock.compact .tab-label { display: none; }
   .bubble { pointer-events: none; position: absolute; top: 6px; left: calc(6px + (100% - 12px) * var(--position) / 4); height: calc(100% - 12px); width: calc((100% - 12px) / 4); border-radius: 999px; background: var(--alt); border: 1px solid var(--line); box-shadow: 0 5px 15px #11111122; transition: transform .15s, left .14s; }
-  .dock.holding .bubble { transform: translateY(-14px) scale(1.1); }
+  .dock.holding .bubble { transform: scale(1.1); }
   .scrim { display: grid; place-items: center; position: absolute; z-index: 4; inset: 0; padding: 16px; background: #11151d88; }
   .dialog { width: 100%; max-width: 450px; max-height: 100%; overflow-y: auto; background: var(--card); border-radius: 22px; padding: 16px; display: grid; gap: 10px; }
   .dialog h2 { margin: 0; }
@@ -71,6 +71,14 @@
   .avatar.big { width: 54px; height: 54px; }
   .avatar svg { width: 100%; height: 100%; stroke-width: 1.5; }
   .reader { padding-bottom: 14px; }
+  .tour-group { display:grid; gap:10px; }
+  .footer { text-align:center; display:grid; gap:0; }
+  .footer-links { display:flex; flex-wrap:wrap; justify-content:center; gap:0 4px; }
+  .footer-links button { min-height:44px; padding:4px; }
+  .reader-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; padding:10px; }
+  .fullscreen-exit { position:absolute; bottom:12px; right:12px; }
+  .tour-copy { min-height:0; overflow:auto; }
+  .tour-actions { flex-shrink:0; }
   .mock-page { background: #fff; color: #172033; padding: clamp(17px, 6vw, 38px); border: 1px solid #d3d7df; min-height: 320px; display: grid; gap: 10px; align-content: start; }
   .paper-lines { height: 125px; background: repeating-linear-gradient(transparent 0 19px, #e6e9ef 19px 20px); }
   @media(max-width: 510px) { .stage { padding: 0; } .device, .device.wide { width: 100%; height: 100dvh; min-height: 0; border: 0; border-radius: 0; box-shadow: none; } }
@@ -102,26 +110,151 @@
   </div>
 </main>
 <script>
+// BEGIN shared tutorial model
+const TUTORIAL_STEPS = {
+    notifications: {
+        title: 'Notifications',
+        body: 'The bell opens both feeds. Official has AKTU circulars, and Developer has app and catalogue updates.'
+    },
+    appearance: {
+        title: 'Appearance',
+        body: 'Switch between light and AMOLED dark mode here or in Settings.'
+    },
+    search: {
+        title: 'Search',
+        body: 'Find a subject by name or code, or search for notes, handwritten notes and previous-year papers.'
+    },
+    browse: {
+        title: 'Browse Library',
+        body: 'Up to two older PYQs per subject are free to view, download and share without signing in. Other PYQs require sign-in. Syllabus and Unit 1 notes are free to read. Notes stay inside the app.'
+    },
+    tools: {
+        title: 'AKTU Tools & Circulars',
+        body: 'Open official circulars and results, find university resources, or calculate SGPA and CGPA.'
+    },
+    settings: {
+        title: 'Settings',
+        body: 'Tap Settings to log in or create an account. Edit your preferences and avatar here. Hold or double-tap the tab for account options. Replay this guide anytime. Notes stay inside the app; sign in to save them offline.'
+    }
+};
+function availableTutorialTargets(online) {
+    return online ? ['notifications', 'appearance', 'search', 'browse', 'tools', 'settings'] : ['settings'];
+}
+function relativeTutorialRect(target, frame) {
+    const x = Math.max(0, target.x - frame.x);
+    const y = Math.max(0, target.y - frame.y);
+    const right = Math.min(frame.width, target.x + target.width - frame.x);
+    const bottom = Math.min(frame.height, target.y + target.height - frame.y);
+    return right > x && bottom > y ? { x, y, width: right - x, height: bottom - y } : null;
+}
+function tutorialScrollY(target, viewport, content) {
+    if (target.height > viewport.height)
+        return Math.max(0, target.y - content.y);
+    if (target.y < viewport.y)
+        return Math.max(0, target.y - content.y);
+    if (target.y + target.height > viewport.y + viewport.height) {
+        return Math.max(0, target.y + target.height - content.y - viewport.height);
+    }
+    return null;
+}
+function tutorialRadius(target, rect) {
+    return Math.min(rect.width / 2, rect.height / 2, target === 'notifications' || target === 'appearance' || target === 'settings' ? 28 : 18);
+}
+function tutorialMaskPath(frame, spot, radius) {
+    const { x, y, width: w, height: h } = spot;
+    const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+    return `M0 0H${frame.width}V${frame.height}H0Z M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+}
+function tutorialArrowPath(arrow) {
+    const { x1, y1, x2, y2 } = arrow;
+    const distance = Math.max(1, Math.hypot(x2 - x1, y2 - y1));
+    const dx = (x2 - x1) / distance, dy = (y2 - y1) / distance;
+    const line = `M${x1} ${y1}L${x2} ${y2}`;
+    return `${line} M${x2 - dx * 8 + dy * 4} ${y2 - dy * 8 - dx * 4}L${x2} ${y2}L${x2 - dx * 8 - dy * 4} ${y2 - dy * 8 + dx * 4}`;
+}
+function tutorialLayout(frame, insets, target) {
+    const { width, height } = frame;
+    const pad = 6;
+    const safeLeft = insets.left + 12;
+    const safeRight = width - insets.right - 12;
+    const safeTop = insets.top + 8;
+    const safeBottom = height - insets.bottom - 8;
+    const cardWidth = Math.max(1, Math.min(340, safeRight - safeLeft));
+    if (!target) {
+        return {
+            spot: null,
+            card: { left: safeLeft + (safeRight - safeLeft - cardWidth) / 2, top: safeTop, width: cardWidth, maxHeight: Math.max(1, safeBottom - safeTop) },
+            arrow: null
+        };
+    }
+    const x = Math.max(0, target.x - pad);
+    const y = Math.max(0, target.y - pad);
+    const right = Math.min(width, target.x + target.width + pad);
+    const bottom = Math.min(height, target.y + target.height + pad);
+    const spot = { x, y, width: right - x, height: bottom - y };
+    const centerX = target.x + target.width / 2;
+    const centerY = target.y + target.height / 2;
+    const above = y - safeTop;
+    const below = safeBottom - bottom;
+    const left = x - safeLeft;
+    const rightSpace = safeRight - right;
+    if (Math.max(above, below) < 140 && Math.max(left, rightSpace) >= 210) {
+        const placeOnRight = rightSpace >= left;
+        const gap = 18;
+        const width = Math.min(cardWidth, (placeOnRight ? rightSpace : left) - gap);
+        return {
+            spot,
+            card: { left: placeOnRight ? right + gap : x - gap - width, top: Math.max(safeTop, centerY - 75), width, maxHeight: safeBottom - Math.max(safeTop, centerY - 75) },
+            arrow: {
+                x1: centerX, y1: Math.min(safeBottom, target.y + target.height + 12),
+                x2: centerX, y2: target.y + target.height - Math.min(3, target.height / 2)
+            }
+        };
+    }
+    const placeBelow = below >= above;
+    const space = placeBelow ? below : above;
+    const gap = space >= 150 ? 22 : 10;
+    const cardLeft = Math.min(Math.max(safeLeft, centerX - cardWidth / 2), safeRight - cardWidth);
+    return {
+        spot,
+        card: {
+            left: cardLeft,
+            ...(placeBelow ? { top: bottom + gap } : { bottom: height - y + gap }),
+            width: cardWidth,
+            maxHeight: Math.max(1, space - gap)
+        },
+        arrow: {
+            x1: centerX,
+            y1: Math.min(safeBottom, target.y + target.height + 12),
+            x2: centerX,
+            y2: target.y + target.height - Math.min(3, target.height / 2)
+        }
+    };
+}
+function tutorialNavigation(index, count, action, ready, locked) {
+    if (action === 'skip')
+        return 'finished';
+    if (locked || !ready)
+        return null;
+    if (action === 'previous')
+        return index > 0 ? index - 1 : null;
+    return index === count - 1 ? 'finished' : index + 1;
+}
+// END shared tutorial model
   const app = document.querySelector('#app');
   const device = document.querySelector('#device');
   const overlay = document.querySelector('#overlay');
   const tabs = [['home','Home','home'], ['browse','Browse','search'], ['library','Library','book'], ['settings','Settings','info']];
   const categories = [['notes','Notes','book'], ['handwritten','Handwritten','file'], ['pyq','AKTU PYQs','file'], ['syllabus','Syllabus','book']];
   const subjects = ['Database Management Systems', 'Data Structures', 'Computer Networks', 'Engineering Mathematics', 'Operating Systems'];
-  const papers = [2025, 2024, 2023, 2022].map((year, id) => ({ id: 'p' + id, type: 'pyq', title: 'Database Management Systems · ' + year, info: 'PYQ · Semester 5', pages: 6 }));
+  const papers = subjects.flatMap((subject, index) => [2025, 2024, 2023, 2022].map((year, id) => ({ id: index ? 'p'+index+'-'+id : 'p'+id, subject, type:'pyq', title:subject+' · '+year, info:'PYQ · Semester 5', pages:6, free:id>=2 })));
   const syllabi = ['2026–27','2023–24','2024–25','2025–26'].map((version, i) => ({ id: 's' + i, type: 'syllabus', title: 'Year ' + (i+1) + ' syllabus', info: 'AKTU · ' + version, pages: [98,18,37,9][i] }));
-  const notes = Array.from({length: 41}, (_, i) => ({ id: 'n' + i, type: 'notes', title: (i < 5 ? subjects[0] : subjects[i % 5]) + ' · Unit ' + (i % 5 + 1), info: 'Study notes · Semester 5', pages: 12 + i, free: i % 5 === 0 }));
+  const notes = subjects.flatMap((subject, index) => Array.from({length:index?8:41},(_,i)=>({id:index?'n'+index+'-'+i:'n'+i,subject,type:'notes',title:subject+' · Unit '+(i%5+1),info:'Study notes · Semester 5',pages:12+i,free:i%5===0})));
   const avatars = [['initials','Initials','S'],['reader','Reader','●'],['artist','Artist','✿'],['explorer','Explorer','▲'],['cat','Cat','∙ᴗ∙'],['fox','Fox','◕ᴥ◕'],['bear','Bear','ʕᴥʔ']];
   const all = [...notes, ...papers, ...syllabi];
-  const state = { tab:'home', route:'home', mode:'notes', flow:'sources', educator:'', subject:'', page:1, compact:false, dark:false, account:false, avatar:'initials', allSaved:new Set(), offline:new Set(), recent:[], library:'saved', overlay:'', notice:'Official', read:null, readPage:1, wide:false, filter:false, search:'', tour:null };
-  const tourSteps = [
-    ['.header [data-action="notice"]','Notifications','The bell opens Official AKTU circulars and Developer updates.'],
-    ['.header [data-action="theme"]','Appearance','Switch between light and AMOLED dark mode here or in Settings.'],
-    ['[data-search]','Search','Use subject names or codes to find notes, handwritten notes and PYQs.'],
-    ['[data-tour="browse"]','Browse Library','Browse by subject or educator, open the four year syllabi, or preview PYQs as a guest.'],
-    ['[data-tour="tools"]','AKTU Tools & Circulars','Find official circulars, results, university resources and the grade calculator.'],
-    ['.dock [data-value="settings"]','Settings','Edit academic preferences or your avatar, manage downloads and replay the walkthrough.']
-  ];
+  const state = { tab:'home', route:'home', mode:'notes', flow:'sources', educator:'', subject:'', page:1, compact:false, dark:false, account:false, avatar:'initials', allSaved:new Set(), offline:new Set(), recent:[], library:'saved', overlay:'', notice:'Official', read:null, readPage:1, wide:false, fullscreen:false, avatarReturn:'', filter:false, search:'', tour:null };
+  const tourTargets = availableTutorialTargets(true);
+  const tourSteps = tourTargets.map(id => [{notifications:'.header [data-action=notice]',appearance:'.header [data-action=theme]',search:'[data-search]',browse:'[data-tour=browse]',tools:'[data-tour=tools]',settings:'.dock [data-value=settings]'}[id],TUTORIAL_STEPS[id].title,TUTORIAL_STEPS[id].body]);
   const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#' + name + '"/></svg>';
   const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const circle = (iconName,label,action,value='',disabled=false,selected=false) => '<button class="circle' + (selected?' selected':'') + '" aria-label="' + escape(label) + '" data-action="' + action + '" data-value="' + escape(value) + '"' + (disabled?' disabled':'') + '>' + icon(iconName) + '</button>';
@@ -142,9 +275,10 @@
     return '<span aria-hidden="true" class="avatar' + (big?' big':'') + '">' + face + '</span>';
   }
   const empty = text => '<div class="card"><p class="meta">' + escape(text) + '</p></div>';
+  const guestCanRead = item => item.type === 'syllabus' || item.free;
   function fileRow(item) {
     const paper = item.type === 'pyq';
-    return '<div class="card row paper-card"><button class="open grow" data-action="read" data-value="' + item.id + '">' + label(item.title,item.info + ' · ' + item.pages + ' pages' + (!state.account && (paper || item.free) ? ' · Free' : '')) + '</button>' +
+    return '<div class="card row paper-card"><button class="open grow" data-action="read" data-value="' + item.id + '">' + label(item.title,item.info + ' · ' + item.pages + ' pages' + (!state.account && guestCanRead(item) ? ' · Free' : '')) + '</button>' +
       circle('download',paper?'Download PYQ PDF':'Download for offline reading','download', item.id, !paper && state.offline.has(item.id)) +
       (paper ? circle('share','Share PYQ PDF','share',item.id) : '') +
       circle('save',state.allSaved.has(item.id)?'Remove from Saved':'Save to Library','save',item.id,false,state.allSaved.has(item.id)) + '</div>';
@@ -152,22 +286,22 @@
   const search = () => '<form class="row" data-search><input type="search" class="search" aria-label="Search notes" placeholder="Search subjects, notes, PYQs…" value="' + escape(state.search) + '">' + circle('search','Search','search') + '</form>';
   function home() {
     return '<div class="row context">' + pill('3rd Year','nav','settings',true) + pill('Sem 5–6 · CSE','nav','settings') + (state.account?'':pill('Guest · Log in','signin')) + '</div>' +
-      search() + '<h2 data-tour="browse">Browse Library</h2><div class="grid">' + categories.map(([id,title,glyph]) => '<button class="card tile" data-action="category" data-value="' + id + '">' + icon(glyph) + label(title,id === 'syllabus'?'Years 1–4':id === 'pyq'?'Previous-year papers':id === 'handwritten'?'Handwritten study notes':'By subject or educator') + '</button>').join('') + '</div>' +
+      search() + '<section class="tour-group" data-tour="browse"><h2>Browse Library</h2><div class="grid">' + categories.map(([id,title,glyph]) => '<button class="card tile" data-action="category" data-value="' + id + '">' + icon(glyph) + label(title,id === 'syllabus'?'Years 1–4':id === 'pyq'?'Previous-year papers':id === 'handwritten'?'Handwritten study notes':'By subject or educator') + '</button>').join('') + '</div></section>' +
       (state.recent.length ? '<h2>Continue Reading</h2><div class="card-list">' + state.recent.map(item => row('book',find(item.id).title,'Page ' + item.page,'read',item.id)).join('') + '</div>' : '') +
       '<h2>Relevant for You</h2>' + fileRow(notes[0]) + pill('View all','flow','materials') +
-      '<h2 data-tour="tools">AKTU Tools &amp; Circulars</h2><div class="card-list">' + row('bell','Official AKTU Announcements','Exam and result notices','notice','Official') +
+      '<section class="tour-group" data-tour="tools"><h2>AKTU Tools &amp; Circulars</h2><div class="card-list">' + row('bell','Official AKTU Announcements','Exam and result notices','notice','Official') +
       row('bell','Developer Notifications','Changes to the app','notice','Developer') +
       row('tools','Check AKTU Result','Official AKTU OneView','tools','result') +
       row('tools','Resources & SGPA Calculator','Academic tools','tools','resources') +
-      row('info','About AKTU Notes','Project and contributors','tools','about') + '</div>';
+      row('info','About AKTU Notes','Project and contributors','tools','about') + '</div></section><footer class="footer"><button class="text-button" data-action="tools" data-value="about">Made by Ansh Vishwakarma and Aditya Chaubey</button><div class="footer-links">'+[['About us','about'],['Privacy','privacy'],['DMCA','dmca'],['Safety','safety'],['Play Protect','play-protect'],['Verify app','verify']].map(([label,page])=>'<button class="text-button" data-action="tools" data-value="'+page+'">'+label+'</button>').join('')+'</div></footer>';
   }
   function browse() {
     const selected = categories.find(item => item[0] === state.mode);
     const base = '<div class="row">' + circle('left','Back','back') + '<span class="meta">' + escape(selected[1] + (state.educator ? ' › ' + state.educator : '') + (state.subject ? ' › ' + state.subject : '')) + '</span></div>' + search() +
       '<div class="row chips">' + categories.map(([id,title]) => pill(title,'category',id,id === state.mode)).join('') + '</div>';
     if (state.mode === 'syllabus') return base + pill('Official AKTU syllabus website','tools','syllabus') + syllabi.map(fileRow).join('');
-    if (state.mode === 'pyq') return base + papers.map(fileRow).join('');
-    if (state.flow === 'sources') {
+    if (state.mode === 'pyq' && state.flow === 'materials') return base + papers.filter(item=>item.subject===state.subject).map(fileRow).join('');
+    if (state.flow === 'sources' && state.mode !== 'pyq') {
       return base + row('book','Browse by Subject','Notes from all educators','flow','subjects') +
         '<p class="section-title">OR CHOOSE BY EDUCATOR</p>' +
         ['Multi Atoms','Core Concepts','Bitwise Learning'].map(name => row('book',name,'Browse notes','educator',name)).join('') +
@@ -175,8 +309,8 @@
     }
     const controls = '<div class="row">' + pill('Filters','filter') + pill('Syllabus','category','syllabus') + '</div>' +
       (state.filter ? '<div class="card row"><span class="grow meta">Demo programme · Year 3</span>' + pill('Clear filters','clear') + '</div>' : '');
-    if (state.flow === 'subjects') return base + controls + subjects.map(subject => row('book',subject,'Semester 5','subject',subject)).join('');
-    const matches = notes.filter(item => !state.search || item.title.toLowerCase().includes(state.search.toLowerCase()));
+    if (state.flow === 'subjects' || state.mode === 'pyq') return base + controls + subjects.map(subject => row('book',subject,'Semester 5','subject',subject)).join('');
+    const matches = notes.filter(item => (!state.subject || item.subject===state.subject) && (!state.search || item.title.toLowerCase().includes(state.search.toLowerCase())));
     const last = Math.max(1, Math.ceil(matches.length / 20));
     const visible = matches.slice((state.page-1)*20,state.page*20);
     return base + controls + (visible.length ? visible.map(fileRow).join('') : empty('No files match your search.')) +
@@ -191,7 +325,7 @@
       (files.size ? [...files].map(id => fileRow(find(id))).join('') : empty(state.account ? 'No files here yet.' : 'Sign in to save files or download for offline reading.'));
   }
   function settings() {
-    return '<div class="card row">' + avatar(true) + label(state.account?'Demo student':'Guest account','Year 3 · CSE') + pill('Change avatar','avatar') + '</div>' +
+    return '<div class="card row"><button class="open" aria-label="Change avatar" data-action="avatar">' + avatar(true)+'</button>' + label(state.account?'Demo student':'Guest account','Year 3 · CSE') + pill('Change avatar','avatar') + '</div>' +
       pill('Edit profile','tools','profile') + row('download','Downloads','App-private offline files','nav','library') +
       row(state.dark?'sun':'moon','Appearance',state.dark?'AMOLED dark':'Light theme','theme') +
       row('info',state.account?'Sign out':'Sign in / Create account','Account and learning preferences',state.account?'logout':'signin') +
@@ -201,15 +335,12 @@
       row('info','App walkthrough & guide','Replay the walkthrough','tour-open');
   }
   function reader() {
-    const item = state.read;
-    const preview = !state.account && item.type === 'pyq';
-    return '<header class="header">' + circle('left','Back','close-reader') + '<h1>' + escape(item.title) + '</h1>' +
-      circle(state.dark?'sun':'moon','Reader appearance','theme') + '</header><div class="content reader">' +
-      '<div class="row"><p class="meta grow">' + (preview?'Free preview · ':'') + 'Page ' + state.readPage + ' of ' + item.pages + '</p>' +
-      pill(state.wide?'Portrait viewport':'Landscape viewport','rotate') + '</div>' +
-      '<div class="mock-page"><p class="meta">SAMPLE PAGE</p><h2>' + escape(item.title) + '</h2><p>Question ' + state.readPage + ' · Explain the concept and illustrate it with an example.</p><div class="paper-lines"></div></div>' +
-      '<div class="row">' + circle('left','Previous PDF page','read-page','-1',state.readPage===1) + circle('right','Next PDF page','read-page','1',state.readPage===item.pages) +
-      (item.type === 'pyq' ? circle('download','Download PYQ PDF','download',item.id) + circle('share','Share PYQ PDF','share',item.id) : pill('Bookmark page','demo-message','Bookmark toggled')) + '</div></div>';
+    const item=state.read;
+    const actions=circle('left','Previous PDF page','read-page','-1',state.readPage===1)+circle('right','Next PDF page','read-page','1',state.readPage===item.pages)+
+      (item.type==='pyq'?circle('download','Download PYQ PDF','download',item.id)+circle('share','Share PYQ PDF','share',item.id):circle('save','Bookmark page','demo-message','Page bookmarked'));
+    return (state.fullscreen?'':'<header class="header">'+circle('left','Back','close-reader')+'<h1>'+escape(item.title)+'</h1>'+circle(state.dark?'sun':'moon','Reader appearance','theme')+'</header>')+
+      '<div class="content reader" data-reader>'+Array.from({length:item.pages},(_,i)=>'<article class="mock-page" data-pdf-page="'+(i+1)+'"><p class="meta">SAMPLE PAGE '+(i+1)+' / '+item.pages+'</p><h2>'+escape(item.title)+'</h2><p>Question '+(i+1)+' · Explain the concept and illustrate it with an example.</p><div class="paper-lines"></div></article>').join('')+'</div>'+
+      (state.fullscreen?'<div class="fullscreen-exit">'+circle('close','Exit fullscreen','fullscreen')+'</div>':'<div class="reader-toolbar">'+circle('tools','Enter fullscreen','fullscreen')+'<span class="meta" data-reader-position>'+state.readPage+' / '+item.pages+'</span>'+actions+pill(state.wide?'Portrait viewport':'Landscape viewport','rotate')+'</div>');
   }
   function modal() {
     if (!state.overlay) return '';
@@ -224,13 +355,17 @@
         (forgot ? '' : '<label>Password<span class="row"><input id="demo-password" class="grow" type="password" placeholder="Password" autocomplete="off">' + circle('eye','Show password','eye') + '</span></label>') +
         pill(forgot?'Simulate sending a reset code':'Continue as demo student',forgot?'demo-message':'login',forgot?'The prototype does not send email.':'',false,true) +
         '<p class="meta">Demo only. No credentials are sent or stored.</p>';
+    } else if (state.overlay === 'account-menu') {
+      body='<div class="row"><h2 class="grow">Account</h2>'+close+'</div>'+(state.account?pill('Log out','logout')+pill('Forgot password','auth-mode','forgot'):pill('Log in','signin')+pill('Create account','auth-mode','signup'));
+    } else if (state.overlay === 'profile') {
+      body='<div class="row"><h2 class="grow">Edit profile</h2>'+close+'</div>'+avatar(true)+pill('Change avatar','avatar')+'<label>Display name<input value="Demo student"></label><p class="meta">Year 3 · Semester 5 · CSE</p>';
     } else if (state.overlay === 'notice') {
       body = '<div class="row"><h2 class="grow">Notifications</h2>' + close + '</div><div class="row">' + ['Official','Developer'].map(tab => pill(tab,'notice',tab,tab===state.notice)).join('') + '</div>' +
         empty(state.notice === 'Official' ? 'Sample · AKTU academic calendar reminder' : 'Sample · New previous-year papers are available');
     } else if (state.overlay === 'avatar') {
-      body = '<div class="row"><h2 class="grow">Choose an avatar</h2>' + close + '</div><div class="grid">' + avatars.map(([id,name,symbol]) => pill(symbol+' '+name,'select-avatar',id,id===state.avatar)).join('') + '</div>';
+      body = '<div class="row"><h2 class="grow">Choose an avatar</h2>' + close + '</div><div class="grid">' + (state.account?[['account-photo','Account photo','●'],...avatars]:avatars).map(([id,name,symbol]) => pill(symbol+' '+name,'select-avatar',id,id===state.avatar)).join('') + '</div>';
     } else {
-      const tools = { result:'Check AKTU Result', resources:'Resources & SGPA Calculator', syllabus:'Official AKTU syllabus website', about:'About AKTU Notes', profile:'Edit profile', privacy:'Privacy & materials policy', guide:'App walkthrough & guide' };
+      const tools = { result:'Check AKTU Result', resources:'Resources & SGPA Calculator', syllabus:'Official AKTU syllabus website', about:'About AKTU Notes', profile:'Edit profile', privacy:'Privacy & materials policy',dmca:'DMCA',safety:'Safety','play-protect':'Play Protect',verify:'Verify app', guide:'App walkthrough & guide' };
       body = '<div class="row"><h2 class="grow">' + escape(tools[state.overlay] || 'Prototype') + '</h2>' + close + '</div>' + empty(state.message || (state.overlay === 'guide' ? 'The walkthrough will be updated after these layouts are verified.' : 'This preview represents the app destination. No live service is called.'));
     }
     return '<div class="scrim"><section class="dialog" role="dialog" aria-modal="true">' + body + '</section></div>';
@@ -257,42 +392,40 @@
     app.inert = state.tour !== null;
     const content = app.querySelector('.content');
     if (content) content.scrollTop = scroll;
+    if(state.read && reset && content) {
+      const page=app.querySelector('[data-pdf-page="'+state.readPage+'"]');
+      if(page)content.scrollTop+=page.getBoundingClientRect().top-content.getBoundingClientRect().top;
+    }
     if (state.tour !== null) requestAnimationFrame(drawTour);
   }
   function drawTour() {
-    if (state.tour === null) return;
-    const [selector,title,body] = tourSteps[state.tour];
-    const target = app.querySelector(selector);
-    const content = target?.closest('.content');
-    if (content) {
-      const visible = content.getBoundingClientRect();
-      const rect = target.getBoundingClientRect();
-      if (rect.top < visible.top || rect.bottom > visible.bottom) content.scrollTop += rect.top - visible.top - 14;
+    if(state.tour===null)return;
+    const [selector,title,body]=tourSteps[state.tour];
+    const target=app.querySelector(selector),content=target?.closest('.content');
+    const frame=device.getBoundingClientRect();
+    let bounds=target?.getBoundingClientRect();
+    const box=r=>({x:r.left,y:r.top,width:r.width,height:r.height});
+    let measured=bounds?box(bounds):null;
+    if(content&&bounds){
+      const visible=content.getBoundingClientRect(), dock=app.querySelector('.dock').getBoundingClientRect();
+      const viewport={...box(visible),height:Math.max(1,Math.min(visible.bottom,dock.top-12)-visible.top)};
+      const scrollY=tutorialScrollY(box(bounds),viewport,{...viewport,y:visible.top-content.scrollTop});
+      if(scrollY!==null)content.scrollTop=scrollY;
+      bounds=target.getBoundingClientRect();
+      const clipped=relativeTutorialRect(box(bounds),viewport);
+      measured=clipped?{...clipped,x:clipped.x+viewport.x,y:clipped.y+viewport.y}:null;
     }
-    const frame = device.getBoundingClientRect();
-    const rect = target?.getBoundingClientRect();
-    const css = (x,y,w,h) => 'left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px';
-    let regions = [[0,0,frame.width,frame.height]], ring = '', arrow = '', cardPosition = 'top:12px;left:12px';
-    if (rect) {
-      const x = Math.max(0,rect.left-frame.left-5), y = Math.max(0,rect.top-frame.top-5);
-      const right = Math.min(frame.width,rect.right-frame.left+5), bottom = Math.min(frame.height,rect.bottom-frame.top+5);
-      const center = rect.left-frame.left+rect.width/2;
-      regions = [[0,0,frame.width,y],[0,y,x,bottom-y],[right,y,frame.width-right,bottom-y],[0,bottom,frame.width,frame.height-bottom]];
-      ring = '<div class="tour-ring" style="' + css(x,y,right-x,bottom-y) + '"></div>';
-      const below = frame.height-bottom >= y;
-      const y1 = below ? bottom+18 : y-18;
-      const y2 = below ? rect.bottom-frame.top-2 : rect.top-frame.top+2;
-      const left = Math.max(12,Math.min(frame.width-Math.min(340,frame.width-24)-12,center-170));
-      cardPosition = 'left:'+left+'px;'+(below?'top:'+y1:'bottom:'+(frame.height-y1))+'px;max-height:' + Math.max(70,below ? frame.height-y1-10 : y1-10) + 'px';
-      arrow = '<svg class="tour-arrow" aria-hidden="true" viewBox="0 0 '+frame.width+' '+frame.height+'"><path d="M '+center+' '+y1+' L '+center+' '+y2+' M '+(center-4)+' '+(y2+(below?7:-7))+' L '+center+' '+y2+' L '+(center+4)+' '+(y2+(below?7:-7))+'"/></svg>';
-    }
-    overlay.innerHTML = '<div role="dialog" aria-modal="true" aria-label="App walkthrough" class="walkthrough" data-action="tour-next">' +
-      regions.filter(([, ,w,h])=>w>0&&h>0).map(b=>'<div class="tour-shade" style="'+css(...b)+'"></div>').join('') + ring + arrow +
-      '<section class="tour-card" style="'+cardPosition+'"><p class="section-title">'+(state.tour+1)+' / '+tourSteps.length+'</p><h2>'+escape(title)+'</h2><p class="meta">'+escape(body)+'</p><div class="row">'+
-      pill('Skip','tour-skip') + (state.tour>0?circle('left','Previous step','tour-previous'):'') + pill(state.tour===tourSteps.length-1?'Finish':'Next','tour-next','',false,true) +
-      '</div></section></div>';
+    const rect=measured?relativeTutorialRect(measured,box(frame)):null;
+    const layout=tutorialLayout(frame,{top:8,left:0,right:0,bottom:8},rect);
+    const spot=layout.spot,radius=spot?tutorialRadius(tourTargets[state.tour],spot):0;
+    const css=position=>Object.entries(position).map(([key,value])=>key.replace(/[A-Z]/g,letter=>'-'+letter.toLowerCase())+':'+value+'px').join(';');
+    const mask=spot?'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+frame.width+'" height="'+frame.height+'"><path fill="white" fill-rule="evenodd" d="'+tutorialMaskPath(frame,spot,radius)+'"/></svg>'):'';
+    overlay.innerHTML='<div role="dialog" aria-modal="true" aria-label="App walkthrough" class="walkthrough" data-action="tour-next">'+
+      '<div class="tour-shade" style="inset:0;'+(mask?'mask-image:url(&quot;'+mask+'&quot;);mask-size:100% 100%;':'')+'"></div>'+
+      (spot?'<div class="tour-ring" style="'+css({left:spot.x,top:spot.y,width:spot.width,height:spot.height,borderRadius:radius})+'"></div>':'')+
+      (layout.arrow?'<svg class="tour-arrow" aria-hidden="true" viewBox="0 0 '+frame.width+' '+frame.height+'"><path d="'+tutorialArrowPath(layout.arrow)+'"/></svg>':'')+
+      '<section class="tour-card" style="'+css(layout.card)+'"><div class="tour-copy"><p class="section-title">'+(state.tour+1)+' / '+tourSteps.length+'</p><h2>'+escape(title)+'</h2><p class="meta">'+escape(body)+'</p></div><div class="row tour-actions">'+pill('Skip','tour-skip')+'<span class="grow"></span>'+(state.tour>0?circle('left','Previous step','tour-previous'):'')+pill(state.tour===tourSteps.length-1?'Finish':'Next','tour-next','',false,true)+'</div></section></div>';
   }
-  window.addEventListener('resize', () => { if (state.tour !== null) requestAnimationFrame(drawTour); });
   function trackReading() {
     const item = { id:state.read.id, page:state.readPage };
     state.recent = [item,...state.recent.filter(x=>x.id !== item.id)].slice(0,4);
@@ -302,8 +435,8 @@
     if (!['tools','demo-message'].includes(name)) state.message = '';
     const item = find(value);
     switch(name) {
-      case 'nav': state.tab = state.route = value; state.compact = false; reset = true; break;
-      case 'category': state.route='browse'; state.mode=value; state.flow='sources'; state.educator=state.subject=state.search=''; state.page=1; state.compact=true; reset=true; break;
+      case 'nav': state.tab=state.route=value;state.compact=false;reset=true;if(value==='settings'&&!state.account)state.overlay='signin';break;
+      case 'category': state.route='browse'; state.mode=value; state.flow=value==='pyq'?'subjects':'sources'; state.educator=state.subject=state.search=''; state.page=1; state.compact=true; reset=true; break;
       case 'flow': state.route='browse'; state.flow=value; state.page=1; state.compact=true; reset=true; break;
       case 'educator': state.educator=value; state.flow='subjects'; state.compact=true; reset=true; break;
       case 'subject': state.subject=value; state.flow='materials'; state.page=1; state.compact=true; reset=true; break;
@@ -314,18 +447,19 @@
       case 'search': state.search=app.querySelector('[data-search] input')?.value || ''; state.tab=state.route='browse'; state.flow='materials'; state.page=1; state.compact=true; reset=true; break;
       case 'library': state.library=value; break;
       case 'read':
-        if (!state.account && item.type!=='pyq' && !item.free) state.overlay='signin';
+        if (!state.account && !guestCanRead(item)) state.overlay='signin';
         else { state.read=item; state.readPage=state.recent.find(x=>x.id===item.id)?.page || 1; state.compact=true; trackReading(); reset=true; }
         break;
-      case 'read-page': state.readPage += Number(value); trackReading(); reset=true; break;
-      case 'close-reader': state.read=null; state.wide=false; reset=true; break;
+      case 'read-page': state.readPage=Math.max(1,Math.min(state.read.pages,state.readPage+Number(value))); trackReading(); reset=true; break;
+      case 'close-reader': state.read=null; state.wide=false; state.fullscreen=false; reset=true; break;
       case 'rotate': state.wide=!state.wide; break;
+      case 'fullscreen': state.fullscreen=!state.fullscreen;break;
       case 'download':
-        if(!state.account) state.overlay='signin';
+        if(!state.account && !(item.type==='pyq'&&item.free)) state.overlay='signin';
         else if(item.type==='pyq') { state.overlay='demo'; state.message='Demo only. The native app exports this question paper.'; }
         else state.offline.add(item.id);
         break;
-      case 'share': state.overlay=state.account?'demo':'signin'; state.message='Demo only. The native share sheet lists compatible apps installed on the device.'; break;
+      case 'share': state.overlay=state.account||item?.free?'demo':'signin'; state.message='Demo only. The native share sheet lists compatible apps installed on the device.'; break;
       case 'save': if(!state.account) state.overlay='signin'; else if(!state.allSaved.delete(item.id)) state.allSaved.add(item.id); break;
       case 'theme': state.dark=!state.dark; break;
       case 'tour-open': state.overlay=''; state.tab=state.route='home'; state.compact=false; state.tour=0; reset=true; break;
@@ -334,12 +468,13 @@
       case 'tour-skip': state.tour=null; break;
       case 'notice': state.notice=value; state.overlay='notice'; break;
       case 'tools': state.overlay=value; state.compact=true; break;
-      case 'avatar': state.overlay='avatar'; break;
-      case 'select-avatar': state.avatar=value; state.overlay=''; break;
+      case 'avatar': state.avatarReturn=state.overlay==='profile'?'profile':'';state.overlay='avatar';break;
+      case 'select-avatar': state.avatar=value;state.overlay=state.avatarReturn;break;
+      case 'account-menu': state.overlay='account-menu';break;
       case 'signin': state.overlay='signin'; break;
       case 'auth-mode': state.overlay=value; break;
-      case 'login': state.account=true; state.recent=[]; state.avatar='initials'; state.overlay=''; break;
-      case 'logout': state.account=false; state.allSaved.clear(); state.offline.clear(); state.recent=[]; state.avatar='initials'; break;
+      case 'login': state.account=true; state.recent=[]; state.avatar='account-photo'; state.overlay=''; break;
+      case 'logout': state.overlay='';state.account=false; state.allSaved.clear(); state.offline.clear(); state.recent=[]; state.avatar='initials'; break;
       case 'close': state.overlay=''; break;
       case 'demo-message': state.overlay='demo'; state.message=value; break;
     }
@@ -360,7 +495,13 @@
     action(button.dataset.action,button.dataset.value);
   });
   device.addEventListener('submit', event => { event.preventDefault(); action('search',''); });
-  let gesture;
+  let gesture, profileTap;
+  function selectDock(index) {
+    if(index===3) {
+      if(profileTap) { clearTimeout(profileTap);profileTap=null;action('account-menu'); }
+      else profileTap=setTimeout(()=>{profileTap=null;action('nav','settings');},260);
+    } else { clearTimeout(profileTap);profileTap=null;action('nav',tabs[index][0]); }
+  }
   device.addEventListener('pointerdown', event => {
     const dock=event.target.closest('.dock');
     const content=event.target.closest('.content');
@@ -369,24 +510,34 @@
       const index=[...dock.querySelectorAll('button')].indexOf(event.target.closest('button'));
       if(index>=0) dock.style.setProperty('--position',index);
       dock.classList.add('holding');
+      if(index===3) {
+        clearTimeout(profileTap);
+        gesture.hold=setTimeout(()=>{
+          if(!gesture)return;
+          gesture.held=true;clearTimeout(profileTap);profileTap=null;action('account-menu');
+        },500);
+      }
     }
   });
   device.addEventListener('pointermove', event => {
     if(!gesture || gesture.id !== event.pointerId || !gesture.dock) return;
     const bounds=gesture.dock.getBoundingClientRect();
+    if(Math.floor((event.clientX-bounds.left)*4/bounds.width)!==3)clearTimeout(gesture.hold);
     gesture.dock.style.setProperty('--position',Math.max(0,Math.min(3,Math.floor((event.clientX-bounds.left)*4/bounds.width))));
   });
   function finishPointer(event) {
     if(!gesture || gesture.id !== event.pointerId) return;
-    const { dock, content, x, y }=gesture;
+    const { dock, content, x, y, hold, held }=gesture;
+    clearTimeout(hold);
     gesture=null;
     if(dock) {
       const bounds=dock.getBoundingClientRect();
       if(event.type==='pointerup' && event.clientX>=bounds.left && event.clientX<=bounds.right && event.clientY>=bounds.top-12 && event.clientY<=bounds.bottom+12) {
         const target = Math.max(0,Math.min(3,Math.floor((event.clientX-bounds.left)*4/bounds.width)));
         ignoreDockClickUntil=Date.now()+200;
-        action('nav',tabs[target][0]);
+        if(!held)selectDock(target);
       } else {
+        clearTimeout(profileTap);profileTap=null;
         ignoreDockClickUntil=Date.now()+200;
         dock.classList.remove('holding');
         dock.style.setProperty('--position',Math.max(0,tabs.findIndex(([id])=>id===state.tab)));
@@ -404,6 +555,20 @@
   window.addEventListener('pointercancel',finishPointer);
   app.addEventListener('scroll',event=>{
     const content=event.target;
+    if(state.read && content.matches('[data-reader]')) {
+      const bounds=content.getBoundingClientRect();
+      const page=[...content.querySelectorAll('[data-pdf-page]')].find(item=>item.getBoundingClientRect().bottom>bounds.top+bounds.height*.4);
+      if(page && Number(page.dataset.pdfPage)!==state.readPage) {
+        state.readPage=Number(page.dataset.pdfPage);trackReading();
+        const position=app.querySelector('[data-reader-position]');
+        if(position)position.textContent=state.readPage+' / '+state.read.pages;
+        const previous=app.querySelector('[data-action="read-page"][data-value="-1"]');
+        const next=app.querySelector('[data-action="read-page"][data-value="1"]');
+        if(previous)previous.disabled=state.readPage===1;
+        if(next)next.disabled=state.readPage===state.read.pages;
+      }
+      return;
+    }
     if(!gesture?.content || gesture.content!==content || state.read) return;
     const delta=gesture.scroll===undefined ? content.scrollTop : content.scrollTop-gesture.scroll;
     if(Math.abs(delta)>20 || content.scrollTop===0) {

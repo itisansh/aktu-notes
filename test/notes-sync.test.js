@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { PDFDocument } from 'pdf-lib';
@@ -185,7 +185,7 @@ test('notes-sync compress selects oversized PDFs, steps presets safely, and prot
   assert.equal(parsed.oversizedOnly, true);
   assert.equal(parsed.includeAll, false);
   assert.equal(parsed.maxBytes, Math.floor(24.5 * 1024 * 1024));
-  assert.equal(parsed.dirOverride, '/tmp/notes');
+  assert.equal(parsed.dirOverride, resolve('/tmp/notes'));
   assert.throws(() => parseCompressArgs(['--max-mb=0']), /Invalid --max-mb/);
 
   assert.throws(

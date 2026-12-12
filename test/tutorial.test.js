@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { availableTutorialTargets, relativeTutorialRect, tutorialLayout, tutorialNavigation } from '../mobile/services/tutorial-model.ts';
+import { availableTutorialTargets, relativeTutorialRect, tutorialArrowPath, tutorialLayout, tutorialMaskPath, tutorialNavigation, tutorialRadius, tutorialScrollY, TUTORIAL_STEPS } from '../mobile/services/tutorial-model.ts';
 import { measureTutorialView, sameTutorialRect } from '../mobile/services/tutorial-measure.ts';
 
 test('walkthrough uses the current six controls and plans a Settings-only tour offline', () => {
@@ -33,8 +33,31 @@ test('tooltip stays outside the cutout and the arrow ends on the actual control'
       top >= spot.y + spot.height || top + card.maxHeight <= spot.y);
     assert.ok(arrow.x2 >= target.x && arrow.x2 <= target.x + target.width);
     assert.ok(arrow.y2 >= target.y && arrow.y2 <= target.y + target.height);
+    assert.equal(arrow.y2, target.y + target.height - Math.min(3, target.height / 2));
   }
   assert.equal(tutorialLayout(scenarios[0][0], scenarios[0][1], null).arrow, null);
+});
+
+test('whole tutorial groups scroll into view and oversized groups settle at their start', () => {
+  const viewport = { x: 0, y: 120, width: 360, height: 400 };
+  const content = { x: 0, y: 20, width: 360, height: 1200 };
+  assert.equal(tutorialScrollY({ x: 12, y: 300, width: 330, height: 200 }, viewport, content), null);
+  assert.equal(tutorialScrollY({ x: 12, y: 600, width: 330, height: 200 }, viewport, content), 380);
+  assert.equal(tutorialScrollY({ x: 12, y: 600, width: 330, height: 600 }, viewport, content), 580);
+  assert.equal(tutorialScrollY({ x: 12, y: 80, width: 330, height: 200 }, viewport, content), 60);
+});
+
+test('rounded masks and focus borders share geometry and access copy describes the current rules', () => {
+  const rect = { x: 8, y: 100, width: 56, height: 56 };
+  const radius = tutorialRadius('notifications', rect);
+  assert.equal(radius, 28);
+  const path = tutorialMaskPath({ width: 360, height: 740 }, rect, radius);
+  assert.ok(path.startsWith('M0 0H360V740H0Z'));
+  assert.ok(path.includes('A28 28 0 0 1 64 128'));
+  assert.match(TUTORIAL_STEPS.browse.body, /two older PYQs per subject/);
+  assert.match(TUTORIAL_STEPS.browse.body, /Syllabus and Unit 1 notes are free/);
+  assert.match(TUTORIAL_STEPS.settings.body, /sign in to save them offline/);
+  assert.match(tutorialArrowPath({ x1: 50, y1: 112, x2: 50, y2: 100 }), /M50 112L50 100/);
 });
 
 test('taps advance once per measured step and Skip is the only early exit', () => {

@@ -255,7 +255,7 @@ Fetches metadata for a single **published** material by 24-hex ObjectId (`400` i
 ---
 
 ### `GET /api/materials/:id/file`
-Streams a published file for the app reader and app-private offline storage. Supports HTTP byte ranges. Unit 1 notes and handwritten materials remain guest-readable. The original PYQ requires sign-in. Guests view PYQ pages through the preview endpoint.
+Streams a published file for the app reader and app-private offline storage. Supports HTTP byte ranges. Syllabus PDFs, Unit 1 notes and handwritten Unit 1 materials are guest-readable. Up to two older published PYQs per subject are also guest-readable. Their metadata contains `guestAccessible: true`. Other PYQs require sign-in.
 
 **Response Headers (`200` / `206`):**
 - `Content-Type: application/pdf`
@@ -271,10 +271,12 @@ Streams a published file for the app reader and app-private offline storage. Sup
 - `404` (`{ "error": "PDF unavailable" }`) if unpublished or missing on disk
 
 ### `GET /api/materials/:id/preview/:version/:page`
-Returns one rendered PNG page of a published PYQ. Guest access is permitted. Use the material's `contentHash` as `:version` and a one-based page number within `pageCount`. Missing materials, stale hashes and out-of-range pages return `404`. A busy renderer may return `503`, which the app lets a reader retry.
+Returns one rendered PNG page of a published PYQ. Guests can read the server-selected papers with `guestAccessible: true`. Other papers require sign-in and return `401` to guests. Responses use `Cache-Control: no-store`. Use the material's `contentHash` as `:version` and a one-based page number within `pageCount`. Missing materials, stale hashes and out-of-range pages return `404`. A busy renderer may return `503`, which the app lets a reader retry.
 
-### `GET /api/materials/:id/export` *(Auth required)*
-Returns the original PDF attachment for a published PYQ. Guests receive `401`. Authenticated requests to export other material types receive `403`. The app uses this endpoint for saving a PYQ outside its private library or sharing it through the native share sheet.
+### `GET /api/materials/:id/export`
+Returns the original PDF attachment for a published PYQ. Guests can export up to two older papers per subject, selected independently of client filters and pagination. Other PYQs return `401` to guests. Non-PYQ exports are rejected. The app uses this endpoint for public PDF downloads and sharing.
+
+The selection uses the exam year, falling back to a year in the title. Dated papers come first, oldest first. Creation time and ID break ties, and undated papers follow dated papers. Subjects with fewer than two published papers expose all of them. Eligibility is recomputed when metadata, files or previews are requested, so cached client metadata cannot authorize a file request.
 
 ---
 
