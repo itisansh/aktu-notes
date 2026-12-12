@@ -1,0 +1,11 @@
+{
+  "sshTarget": "srv-dcaibg8u01pc73d9a5ag@ssh.singapore.render.com",
+  "localNotesDir": "/mnt/c/Users/anshd/Documents/aktu-notes-library",
+  "remoteAppDir": "~/project/src",
+  "remoteNotesDir": "/var/data/notes",
+  "remoteManifestPath": "/var/data/materials.json",
+  "defaultStatus": "published",
+  "educators": ["Multi Atoms", "Core Concepts", "Bitwise Learning"],
+  "defaultBranches": ["CSE"],
+  "defaultSyllabusVersion": "2024-25"
+}
