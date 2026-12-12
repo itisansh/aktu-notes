@@ -512,6 +512,7 @@ function AccountApp({
         owner={signedIn ? session!.user.id : ''}
         accountName={accountName}
         accountEmail={signedIn ? session!.user.email : ''}
+        accountPhoto={signedIn ? session!.user.image : undefined}
         online={network.isConnected !== false && network.isInternetReachable !== false}
         prefs={prefs}
         onUpdatePref={onUpdatePref}
@@ -526,6 +527,7 @@ function AccountApp({
           change('login');
           setAuthOpen(true);
         }}
+        onCreateAccount={() => { change('signup'); setAuthOpen(true); }}
         onOpenTutorial={onOpenTutorial}
         tutorialActive={tutorialActive}
         tutorialBridge={tutorialBridge}

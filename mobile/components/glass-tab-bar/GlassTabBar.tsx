@@ -2,12 +2,16 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Extrapolation,
+  ReduceMotion,
+  cancelAnimation,
   interpolate,
   runOnJS,
   runOnUI,
   useAnimatedStyle,
   useSharedValue,
-  withSpring
+  withSpring,
+  withDelay,
+  withTiming
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { BlurView } from 'expo-blur';
@@ -33,11 +37,12 @@ export interface GlassTabBarProps {
   tabs: GlassTabConfig[];
   activeKey: string;
   onSelect: (key: string) => void;
+  onProfileMenu?: () => void;
   theme?: ThemeMode;
   settingsTabRef?: React.Ref<View>;
 }
 
-function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light', settingsTabRef }: GlassTabBarProps) {
+function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light', settingsTabRef }: GlassTabBarProps) {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const { collapseProgress } = useTabBarContext();
@@ -61,6 +66,18 @@ function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light', settingsTabRe
   const selectedIndex = useSharedValue(activeIndex);
   const pointerId = useSharedValue(-1);
   const releasedIndex = useSharedValue(-1);
+  const profileHold = useSharedValue(0);
+  const profileHeld = useSharedValue(false);
+  const profileIndex = tabs.findIndex(item => item.key === 'profile');
+  const hasProfileMenu = Boolean(onProfileMenu);
+  const profileMenuRef = useRef(onProfileMenu);
+  profileMenuRef.current = onProfileMenu;
+  const pendingProfileTap = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => () => {
+    clearTimeout(pendingProfileTap.current);
+    cancelAnimation(profileHold);
+  }, [profileHold]);
 
   useEffect(() => {
     fullBarWidth.value = fullBarWidthPx;
@@ -105,8 +122,38 @@ function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light', settingsTabRe
     if (chosen) onSelect(chosen.key);
   };
 
+  const triggerProfileMenu = useCallback(() => {
+    clearTimeout(pendingProfileTap.current);
+    pendingProfileTap.current = undefined;
+    runOnUI(() => {
+      'worklet';
+      targetPos.value = selectedIndex.value;
+      indicatorPos.value = withSpring(selectedIndex.value, INDICATOR_SPRING);
+    })();
+    profileMenuRef.current?.();
+  }, [targetPos, selectedIndex, indicatorPos]);
+
   const triggerSelection = useCallback((idx: number) => {
+    if (idx === profileIndex && profileMenuRef.current) {
+      if (pendingProfileTap.current !== undefined) {
+        triggerProfileMenu();
+      } else {
+        pendingProfileTap.current = setTimeout(() => {
+          pendingProfileTap.current = undefined;
+          selectIndexRef.current(idx);
+        }, 260);
+      }
+      return;
+    }
+    clearTimeout(pendingProfileTap.current);
+    pendingProfileTap.current = undefined;
     selectIndexRef.current(idx);
+  }, [profileIndex, triggerProfileMenu]);
+
+  const pauseProfileTap = useCallback(() => clearTimeout(pendingProfileTap.current), []);
+  const cancelProfileTap = useCallback(() => {
+    clearTimeout(pendingProfileTap.current);
+    pendingProfileTap.current = undefined;
   }, []);
 
   const triggerHaptic = useCallback(() => {
@@ -132,8 +179,20 @@ function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light', settingsTabRe
           return;
         }
         pointerId.value = touch.id;
+        runOnJS(pauseProfileTap)();
         releasedIndex.value = -1;
         const index = tabIndexFromX(touch.x, count, getWidth());
+        profileHeld.value = false;
+        cancelAnimation(profileHold);
+        profileHold.value = 0;
+        if (index === profileIndex && hasProfileMenu) {
+          profileHold.value = withDelay(500, withTiming(1, { duration: 0 }, finished => {
+            if (finished) {
+              profileHeld.value = true;
+              runOnJS(triggerProfileMenu)();
+            }
+          }), ReduceMotion.Never);
+        }
         targetPos.value = index;
         indicatorPos.value = withSpring(index, INDICATOR_SPRING);
         pressProgress.value = withSpring(1, PRESS_SPRING);
@@ -147,6 +206,7 @@ function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light', settingsTabRe
           manager.fail();
           return;
         }
+        if (tabIndexFromX(touch.x, count, getWidth()) !== profileIndex) cancelAnimation(profileHold);
         const position = tabPositionFromX(touch.x, count, getWidth());
         targetPos.value = position;
         indicatorPos.value = position;
@@ -170,16 +230,20 @@ function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light', settingsTabRe
         const index = releasedIndex.value;
         releasedIndex.value = -1;
         pointerId.value = -1;
+        cancelAnimation(profileHold);
+        const held = profileHeld.value;
+        profileHeld.value = false;
         pressProgress.value = withSpring(0, PRESS_SPRING);
-        const target = success && index >= 0 ? index : selectedIndex.value;
+        const target = success && index >= 0 && !held ? index : selectedIndex.value;
         targetPos.value = target;
         indicatorPos.value = withSpring(target, INDICATOR_SPRING);
-        if (success && index >= 0) {
+        if (success && index >= 0 && !held) {
           runOnJS(triggerHaptic)();
           runOnJS(triggerSelection)(index);
         }
+        if (!success) runOnJS(cancelProfileTap)();
       });
-  }, [count, collapseProgress, fullBarWidth, indicatorPos, targetPos, pressProgress, selectedIndex, pointerId, releasedIndex, triggerHaptic, triggerSelection]);
+  }, [count, collapseProgress, fullBarWidth, indicatorPos, targetPos, pressProgress, selectedIndex, pointerId, releasedIndex, triggerHaptic, triggerSelection, profileHold, profileHeld, profileIndex, hasProfileMenu, triggerProfileMenu, pauseProfileTap, cancelProfileTap]);
 
   const shellStyle = useAnimatedStyle(() => {
     const w = computeShellWidth(fullBarWidth.value, collapseProgress.value, COLLAPSE_WIDTH_RATIO);
@@ -248,6 +312,7 @@ function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light', settingsTabRe
                 item={item}
                 tabRef={item.key === 'profile' ? settingsTabRef : undefined}
                 onActivate={() => triggerSelection(idx)}
+                onAccountOptions={item.key === 'profile' ? triggerProfileMenu : undefined}
                 onMeasure={handleMeasureTab}
                 index={idx}
                 active={idx === activeIndex}

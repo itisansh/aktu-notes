@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../Typography';
-import ProfileAvatar from '../ProfileAvatar';
+import AccountAvatar from '../AccountAvatar';
 import type { AvatarId } from '../../services/avatars';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
@@ -15,12 +15,14 @@ export interface GlassTabConfig {
   icon: BuiltinTabIcon;
   avatarText?: string;
   avatarId?: AvatarId;
+  avatarPhoto?: string;
   accessibilityLabel?: string;
 }
 
 interface TabItemProps {
   tabRef?: React.Ref<View>;
   onActivate: () => void;
+  onAccountOptions?: () => void;
   onMeasure?: (index: number, x: number, width: number) => void;
   item: GlassTabConfig;
   index: number;
@@ -65,6 +67,7 @@ export const TabItem = React.memo(function TabItem({
   tabRef,
   item,
   onActivate,
+  onAccountOptions,
   onMeasure,
   index,
   active,
@@ -122,8 +125,11 @@ export const TabItem = React.memo(function TabItem({
           : undefined
       }
       onAccessibilityTap={onActivate}
-      accessibilityActions={[{ name: 'activate', label: item.label }]}
-      onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'activate') onActivate(); }}
+      accessibilityActions={[{ name: 'activate', label: item.label }, ...(onAccountOptions ? [{ name: 'account-options', label: 'Account options' }] : [])]}
+      onAccessibilityAction={event => {
+        if (event.nativeEvent.actionName === 'activate') onActivate();
+        if (event.nativeEvent.actionName === 'account-options') onAccountOptions?.();
+      }}
       accessibilityRole="tab"
       accessibilityLabel={item.accessibilityLabel ?? item.label}
       accessibilityState={{ selected: active }}
@@ -138,9 +144,9 @@ export const TabItem = React.memo(function TabItem({
               active && (isDark ? styles.avatarActiveDark : styles.avatarActiveLight)
             ]}
           >
-            {item.avatarId && item.avatarId !== 'initials'
-              ? <ProfileAvatar id={item.avatarId} size={20} />
-              : <Text style={styles.avatarText}>{(item.avatarText || item.label[0] || 'A').toUpperCase()}</Text>}
+            <AccountAvatar id={item.avatarId} photo={item.avatarPhoto} size={20}
+              initial={(item.avatarText || item.label[0] || 'A').toUpperCase()}
+              background={isDark ? '#2B2B30' : '#0F1115'} color="#FFFFFF" />
           </View>
         ) : (
           <TabVector name={item.icon} color={iconColor} active={active} cutout={cutoutColor} />
@@ -197,11 +203,6 @@ const styles = StyleSheet.create({
   avatarActiveDark: {
     borderColor: '#FFFFFF',
     borderWidth: 2
-  },
-  avatarText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800'
   }
 });
 

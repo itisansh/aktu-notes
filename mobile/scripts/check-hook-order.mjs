@@ -103,6 +103,9 @@ test('tab preview lifts on finger-down and selects once on a valid release', () 
       computeShellWidth, tabIndexFromX, tabPositionFromX, indicatorPos, targetPos: ref(1),
       pressProgress, selectedIndex: ref(1), pointerId: ref(-1), releasedIndex: ref(-1),
       PRESS_SPRING: {}, INDICATOR_SPRING: {}, withSpring: value => value, runOnJS: fn => fn,
+      profileHold: ref(0), profileHeld: ref(false), profileIndex: 3, hasProfileMenu: false,
+      cancelAnimation() {}, withDelay: (_, animation) => animation, withTiming: value => value,
+      pauseProfileTap() {}, cancelProfileTap() {}, triggerProfileMenu() {},
       triggerHaptic() {}, triggerSelection: value => { selected.push(value); }
     });
     const touch = (fraction, y = 20, numberOfTouches = 1) => ({

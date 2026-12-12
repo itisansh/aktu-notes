@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BackHandler,
   InteractionManager,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -20,6 +21,9 @@ import { ProjectLinks, useProjectInfo } from '../components/ProjectInfo';
 import Action from '../components/Action';
 import IconButton from '../components/IconButton';
 import ProfileAvatar from '../components/ProfileAvatar';
+import AccountAvatar from '../components/AccountAvatar';
+import { accountPhotoUrl, defaultAvatar } from '../services/avatars';
+import type { AvatarChoice } from '../services/avatars';
 import NotificationCenter from '../components/NotificationCenter';
 import { BrandMark } from '../components/BrandMark';
 import { measureTutorialView, nextTutorialFrame, sameTutorialRect } from '../services/tutorial-measure';
@@ -152,6 +156,7 @@ type LibraryScreenProps = {
   owner: string;
   accountName: string;
   accountEmail: string;
+  accountPhoto?: string | null;
   online: boolean;
   prefs: UserPreferences;
   onUpdatePref: <K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => void;
@@ -161,6 +166,7 @@ type LibraryScreenProps = {
   onOpenUpdate?: () => void;
   onDismissUpdate?: () => void;
   onSignIn: () => void;
+  onCreateAccount?: () => void;
   onChangePassword?: () => void;
   onOpenTutorial?: () => void;
   tutorialActive?: boolean;
@@ -205,6 +211,7 @@ function LibraryContent({
   guestOwner,
   accountName,
   accountEmail,
+  accountPhoto,
   online,
   prefs,
   onUpdatePref,
@@ -214,6 +221,7 @@ function LibraryContent({
   onOpenUpdate,
   onDismissUpdate,
   onSignIn,
+  onCreateAccount,
   onChangePassword,
   onOpenTutorial,
   tutorialActive,
@@ -264,7 +272,13 @@ function LibraryContent({
   const [showResults, setShowResults] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [avatarOptionsOpen, setAvatarOptionsOpen] = useState(false);
-  const [avatarId, setAvatarId] = useState<AvatarId | null>(owner ? null : 'initials');
+  const [avatarId, setAvatarId] = useState<AvatarChoice | null>(owner ? null : 'initials');
+  const [avatarReady, setAvatarReady] = useState(!owner);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const photo = accountPhotoUrl(accountPhoto);
+  const selectedAvatar = defaultAvatar(avatarId, photo);
+  const avatarPhoto = selectedAvatar === 'account-photo' ? photo : undefined;
+  const vectorAvatar = selectedAvatar !== 'account-photo' ? selectedAvatar : 'initials';
   const [installationHelpOpen, setInstallationHelpOpen] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<{
     title: string;
@@ -785,9 +799,9 @@ function LibraryContent({
     if (!owner) return;
     let active = true;
     void loadAccountAvatar(owner).then(id => {
-      if (active) setAvatarId(id);
+      if (active) { setAvatarId(id); setAvatarReady(true); }
     }).catch(() => {
-      if (active) setAvatarId('initials');
+      if (active) { setAvatarId(null); setAvatarReady(true); }
     });
     return () => { active = false; };
   }, [owner]);
@@ -798,10 +812,11 @@ function LibraryContent({
       { key: 'home', label: 'Home', icon: 'home' },
       { key: 'search', label: 'Browse', icon: 'search' },
       { key: 'downloads', label: 'Library', icon: 'library' },
-      { key: 'profile', label: 'Settings', icon: 'profile', avatarText: avatarInitial, avatarId: avatarId ?? undefined }
+      { key: 'profile', label: 'Settings', icon: 'profile', avatarText: avatarInitial, avatarId: vectorAvatar, avatarPhoto }
     ],
-    [avatarInitial, avatarId]
+    [avatarInitial, vectorAvatar, avatarPhoto]
   );
+  const openAccountMenu = useCallback(() => setAccountMenuOpen(true), []);
 
   useEffect(() => {
     setFiltersExpanded(false);
@@ -879,6 +894,11 @@ function LibraryContent({
       const next = nextKey as TabKey;
       stopScrollTracking();
       expand();
+      if (next === 'profile' && !owner) {
+        setTab('profile');
+        onSignIn();
+        return;
+      }
       if (!online && (next === 'home' || next === 'search')) {
         setTab('downloads');
         setNotice('You are offline. Showing your Library.');
@@ -931,7 +951,7 @@ function LibraryContent({
         void refresh().catch(() => setNotice('Could not refresh Library.'));
       }
     },
-    [online, expand, refresh, prefs.year, clearBrowseSearch, tab, section, browseStep, selectedSource, subject, search, stopScrollTracking]
+    [online, expand, refresh, prefs.year, clearBrowseSearch, tab, section, browseStep, selectedSource, subject, search, stopScrollTracking, owner, onSignIn]
   );
 
   const run = useCallback(async (action: () => Promise<void>) => {
@@ -1927,8 +1947,8 @@ function LibraryContent({
     </View>
   );
 
-  function chooseAvatar(id: AvatarId) {
-    if (busy || avatarId === null) return;
+  function chooseAvatar(id: AvatarChoice) {
+    if (busy || !avatarReady) return;
     if (!owner) {
       setAvatarId(id);
       setAvatarOptionsOpen(false);
@@ -1941,6 +1961,12 @@ function LibraryContent({
         setAvatarOptionsOpen(false);
       }
     });
+  }
+
+  function openAvatarPicker() {
+    Keyboard.dismiss();
+    setNotice('');
+    setAvatarOptionsOpen(true);
   }
 
   const topHeader = (<>
@@ -2205,6 +2231,53 @@ function LibraryContent({
         </View>
   ) : null;
 
+  const avatarPickerModal = (
+      <Modal
+        visible={avatarOptionsOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAvatarOptionsOpen(false)}
+      >
+        <View style={s.inspectWrap}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close avatar picker" onPress={() => setAvatarOptionsOpen(false)} style={[s.inspectBackdrop, { backgroundColor: palette.overlay }]} />
+          <View accessibilityViewIsModal style={[s.avatarPicker, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <Text accessibilityRole="header" style={[s.title, { color: palette.text }]}>Choose an avatar</Text>
+            <ScrollView contentContainerStyle={s.avatarOptions}>
+              {photo && <Pressable accessibilityRole="button" accessibilityLabel="Use account profile photo"
+                accessibilityState={{ selected: selectedAvatar === 'account-photo', disabled: busy }} disabled={busy}
+                onPress={() => chooseAvatar('account-photo')}
+                style={[s.avatarOption, { backgroundColor: palette.cardAlt, borderColor: selectedAvatar === 'account-photo' ? palette.accent : palette.lineSoft }]}>
+                <AccountAvatar photo={photo} initial={avatarInitial} size={36} background={palette.ink} color={palette.inkText} />
+                <Text style={[s.muted, { color: palette.text }]}>Account photo</Text>
+              </Pressable>}
+              {(Object.keys(AVATARS) as AvatarId[]).map(id => {
+                const selected = id === selectedAvatar;
+                return (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected, disabled: busy }}
+                    disabled={busy}
+                    onPress={() => chooseAvatar(id)}
+                    style={[s.avatarOption, { backgroundColor: selected ? palette.bannerBg : palette.cardAlt, borderColor: selected ? palette.accent : palette.lineSoft }]}
+                  >
+                    {id === 'initials' ? (
+                      <View style={[s.avatarInitial, { backgroundColor: palette.ink }]}>
+                        <Text style={{ color: palette.inkText, fontWeight: '800' }}>{avatarInitial}</Text>
+                      </View>
+                    ) : <ProfileAvatar id={id} size={36} />}
+                    <Text style={[s.muted, { color: palette.text, textAlign: 'center' }]}>{AVATARS[id]}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            {!!notice && <Text accessibilityLiveRegion="polite" style={[s.muted, { color: palette.danger }]}>{notice}</Text>}
+            <Action label="Cancel" shape="pill" secondary theme={prefs.theme} onPress={() => setAvatarOptionsOpen(false)} />
+          </View>
+        </View>
+      </Modal>
+  );
+
   return (
     <>
       <SafeAreaView edges={['top', 'left', 'right']} style={[s.root, { backgroundColor: palette.panel }]}>
@@ -2279,12 +2352,8 @@ function LibraryContent({
             contentContainerStyle={[s.profileBody, { paddingBottom: dockClearance }]}
           >
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft, padding: 18, gap: 14 }]}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Change avatar" disabled={busy || avatarId === null} onPress={() => setAvatarOptionsOpen(true)} style={[s.row, { alignItems: 'center' }]}>
-              <View style={{ width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.ink }}>
-                {avatarId && avatarId !== 'initials'
-                  ? <ProfileAvatar id={avatarId} size={56} />
-                  : <Text style={{ color: palette.inkText, fontSize: 24, fontWeight: '800' }}>{avatarInitial}</Text>}
-              </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Change avatar" disabled={busy || !avatarReady} onPress={openAvatarPicker} style={[s.row, { alignItems: 'center' }]}>
+              <AccountAvatar id={vectorAvatar} photo={avatarPhoto} initial={avatarInitial} size={56} background={palette.ink} color={palette.inkText} />
               <View style={s.grow}>
                 <Text style={[s.setRowTitle, { color: palette.text }]}>{prefs.displayName || accountName}</Text>
                 <Text style={[s.setRowCopy, { color: palette.muted }]}>{owner ? accountEmail : 'Guest account'}</Text>
@@ -2781,8 +2850,27 @@ function LibraryContent({
         </FadeSlideIn>
       )}
 
-        <GlassTabBar tabs={tabs} activeKey={tab} onSelect={handleTabSelect} theme={prefs.theme} settingsTabRef={settingsTabRef} />
+        <GlassTabBar tabs={tabs} activeKey={tab} onSelect={handleTabSelect} onProfileMenu={openAccountMenu} theme={prefs.theme} settingsTabRef={settingsTabRef} />
       </SafeAreaView>
+
+      <Modal visible={accountMenuOpen} transparent animationType="none" onRequestClose={() => setAccountMenuOpen(false)}>
+        <View style={{ flex: 1, justifyContent: 'flex-end', padding: 20, paddingBottom: insets.bottom + 90 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close account options" onPress={() => setAccountMenuOpen(false)}
+            style={[StyleSheet.absoluteFillObject, { backgroundColor: palette.overlay }]} />
+          <View accessibilityViewIsModal style={{ alignSelf: 'flex-end', width: '100%', maxWidth: 280, padding: 16, gap: 10, borderRadius: 22, backgroundColor: palette.card }}>
+            <Text accessibilityRole="header" style={[s.setRowTitle, { color: palette.text }]}>Account</Text>
+            {owner ? <>
+              <Action label="Log out" theme={prefs.theme} disabled={busy} onPress={() => { setAccountMenuOpen(false); signOut(); }} />
+              {onChangePassword && <Action label="Forgot password" secondary theme={prefs.theme} disabled={busy}
+                onPress={() => { setAccountMenuOpen(false); onChangePassword(); }} />}
+            </> : <>
+              <Action label="Log in" theme={prefs.theme} onPress={() => { setAccountMenuOpen(false); onSignIn(); }} />
+              <Action label="Create account" secondary theme={prefs.theme}
+                onPress={() => { setAccountMenuOpen(false); (onCreateAccount || onSignIn)(); }} />
+            </>}
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={editingProfile} animationType="slide" onRequestClose={() => setEditingProfile(false)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: palette.panel }}>
@@ -2796,6 +2884,11 @@ function LibraryContent({
             </View>
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.profileBody, { paddingBottom: 32 }]}>
             <Text style={[s.muted, { color: palette.muted }]}>Preferences save automatically on this device.</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Edit profile avatar" disabled={busy || !avatarReady}
+              onPress={openAvatarPicker} style={[s.row, { alignItems: 'center', gap: 12 }]}>
+              <AccountAvatar id={vectorAvatar} photo={avatarPhoto} initial={avatarInitial} size={56} background={palette.ink} color={palette.inkText} />
+              <Text style={[s.setRowTitle, { color: palette.text }]}>Change avatar</Text>
+            </Pressable>
           <View style={[s.formCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <View style={s.formField}>
               <Text style={[s.fieldLabel, { color: palette.faint }]}>DISPLAY NAME</Text>
@@ -2958,45 +3051,11 @@ function LibraryContent({
 
           </ScrollView>
           </KeyboardAvoidingView>
+          {avatarPickerModal}
         </SafeAreaView>
       </Modal>
 
-      <Modal
-        visible={avatarOptionsOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setAvatarOptionsOpen(false)}
-      >
-        <View style={s.inspectWrap}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close avatar picker" onPress={() => setAvatarOptionsOpen(false)} style={[s.inspectBackdrop, { backgroundColor: palette.overlay }]} />
-          <View accessibilityViewIsModal style={[s.avatarPicker, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-            <Text accessibilityRole="header" style={[s.title, { color: palette.text }]}>Choose an avatar</Text>
-            <ScrollView contentContainerStyle={s.avatarOptions}>
-              {(Object.keys(AVATARS) as AvatarId[]).map(id => {
-                const selected = id === avatarId;
-                return (
-                  <Pressable
-                    key={id}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected, disabled: busy }}
-                    disabled={busy}
-                    onPress={() => chooseAvatar(id)}
-                    style={[s.avatarOption, { backgroundColor: selected ? palette.bannerBg : palette.cardAlt, borderColor: selected ? palette.accent : palette.lineSoft }]}
-                  >
-                    {id === 'initials' ? (
-                      <View style={[s.avatarInitial, { backgroundColor: palette.ink }]}>
-                        <Text style={{ color: palette.inkText, fontWeight: '800' }}>{avatarInitial}</Text>
-                      </View>
-                    ) : <ProfileAvatar id={id} size={36} />}
-                    <Text style={[s.muted, { color: palette.text, textAlign: 'center' }]}>{AVATARS[id]}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-            <Action label="Cancel" shape="pill" secondary theme={prefs.theme} onPress={() => setAvatarOptionsOpen(false)} />
-          </View>
-        </View>
-      </Modal>
+      {!editingProfile && avatarPickerModal}
 
       <Modal
         visible={Boolean(confirmDialog)}
