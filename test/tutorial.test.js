@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { availableTutorialTargets, relativeTutorialRect, tutorialArrowPath, tutorialLayout, tutorialMaskPath, tutorialNavigation, tutorialRadius, tutorialScrollY, TUTORIAL_STEPS } from '../mobile/services/tutorial-model.ts';
+import { availableTutorialTargets, relativeTutorialRect, tutorialLayout, tutorialMaskPath, tutorialNavigation, tutorialRadius, tutorialScrollY, TUTORIAL_STEPS } from '../mobile/services/tutorial-model.ts';
 import { measureTutorialView, sameTutorialRect } from '../mobile/services/tutorial-measure.ts';
 
 test('walkthrough uses the current six controls and plans a Settings-only tour offline', () => {
@@ -17,7 +17,7 @@ test('spotlight converts window coordinates once and drops unmounted or offscree
     { x: 327, y: 667, width: 33, height: 23 });
 });
 
-test('tooltip stays outside the cutout and the arrow ends on the actual control', () => {
+test('step descriptions stay outside the focused control', () => {
   const scenarios = [
     [{ width: 320, height: 540 }, { top: 20, bottom: 16, left: 0, right: 0 }, { x: 12, y: 66, width: 44, height: 44 }],
     [{ width: 390, height: 812 }, { top: 47, bottom: 34, left: 0, right: 0 }, { x: 287, y: 695, width: 76, height: 72 }],
@@ -25,17 +25,14 @@ test('tooltip stays outside the cutout and the arrow ends on the actual control'
     [{ width: 360, height: 480 }, { top: 25, bottom: 14, left: 0, right: 0 }, { x: 16, y: 200, width: 325, height: 88 }]
   ];
   for (const [frame, insets, target] of scenarios) {
-    const { card, spot, arrow } = tutorialLayout(frame, insets, target);
+    const { card, spot } = tutorialLayout(frame, insets, target);
     const top = card.top ?? frame.height - card.bottom - card.maxHeight;
     assert.ok(card.left >= insets.left && card.left + card.width <= frame.width - insets.right);
     assert.ok(top >= insets.top && top + card.maxHeight <= frame.height - insets.bottom);
     assert.ok(card.left >= spot.x + spot.width || card.left + card.width <= spot.x ||
       top >= spot.y + spot.height || top + card.maxHeight <= spot.y);
-    assert.ok(arrow.x2 >= target.x && arrow.x2 <= target.x + target.width);
-    assert.ok(arrow.y2 >= target.y && arrow.y2 <= target.y + target.height);
-    assert.equal(arrow.y2, target.y + target.height - Math.min(3, target.height / 2));
   }
-  assert.equal(tutorialLayout(scenarios[0][0], scenarios[0][1], null).arrow, null);
+  assert.equal(tutorialLayout(scenarios[0][0], scenarios[0][1], null).spot, null);
 });
 
 test('whole tutorial groups scroll into view and oversized groups settle at their start', () => {
@@ -57,7 +54,6 @@ test('rounded masks and focus borders share geometry and access copy describes t
   assert.match(TUTORIAL_STEPS.browse.body, /two older PYQs per subject/);
   assert.match(TUTORIAL_STEPS.browse.body, /Syllabus and Unit 1 notes are free/);
   assert.match(TUTORIAL_STEPS.settings.body, /sign in to save them offline/);
-  assert.match(tutorialArrowPath({ x1: 50, y1: 112, x2: 50, y2: 100 }), /M50 112L50 100/);
 });
 
 test('taps advance once per measured step and Skip is the only early exit', () => {

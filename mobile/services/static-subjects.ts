@@ -8,7 +8,7 @@ export function staticSubjects(filters: { q?: string; year?: number; semester?: 
     (!filters.semester || entry.semester === filters.semester) &&
     words.every(word => [entry.code, entry.name, ...(entry.aliases || [])].join(' ').toLowerCase().includes(word))
   ).map(entry => ({
-    _id: `curriculum:${entry.semester}:${entry.code}`,
+    _id: `curriculum:${entry.semester}:${entry.code}:${encodeURIComponent(entry.syllabusVersion)}`,
     code: entry.code,
     name: entry.name,
     semester: entry.semester,

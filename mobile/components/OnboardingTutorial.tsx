@@ -6,14 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import MaskedView from '@react-native-masked-view/masked-view';
 import Action from './Action';
-import IconButton from './IconButton';
-import { BackIcon } from './StudyArtwork';
 import { Text } from './Typography';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
 import { measureTutorialView, nextTutorialFrame } from '../services/tutorial-measure';
-import { relativeTutorialRect, tutorialArrowPath, tutorialLayout, tutorialMaskPath, tutorialNavigation, tutorialRadius, TUTORIAL_STEPS } from '../services/tutorial-model';
-import type { TutorialArrowLayout, TutorialBridge, TutorialRect, TutorialTarget } from '../services/tutorial-model';
+import { relativeTutorialRect, tutorialLayout, tutorialMaskPath, tutorialNavigation, tutorialRadius, TUTORIAL_STEPS } from '../services/tutorial-model';
+import type { TutorialBridge, TutorialRect, TutorialTarget } from '../services/tutorial-model';
 
 const PREPARE_TIMEOUT_MS = 3000;
 
@@ -108,7 +106,7 @@ export default function OnboardingTutorial({
   }
 
   const layout = tutorialLayout(frame, insets, rect);
-  const { spot, arrow } = layout;
+  const { spot } = layout;
   const scrim = theme === 'dark' ? 'rgba(0,0,0,0.56)' : 'rgba(15,17,21,0.37)';
   const radius = spot && target ? tutorialRadius(target, spot) : 0;
   const finalStep = targets !== null && index === targets.length - 1;
@@ -135,7 +133,6 @@ export default function OnboardingTutorial({
       {spot && <View pointerEvents="none" style={[s.ring, {
         left: spot.x, top: spot.y, width: spot.width, height: spot.height, borderRadius: radius, borderColor: palette.accentStrong
       }]} />}
-      {arrow && <TutorialArrow arrow={arrow} width={frame.width} height={frame.height} color={palette.accentStrong} />}
       <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={() => navigate('next')} />
       {frame.width > 0 && frame.height > 0 && (
         <Pressable accessible={false} onPress={() => navigate('next')} style={[
@@ -162,8 +159,8 @@ export default function OnboardingTutorial({
             {failed ? <Action label="Try again" shape="pill" theme={theme} onPress={() => setAttempt(value => value + 1)} />
               : rect ? (
                 <>
-                  {index > 0 && <IconButton label="Previous step" palette={palette}
-                    onPress={() => navigate('previous')} icon={color => <BackIcon color={color} />} />}
+                  {index > 0 && <Action label="Previous" secondary shape="pill" theme={theme}
+                    onPress={() => navigate('previous')} />}
                   <Action label={finalStep ? 'Finish' : 'Next'} shape="pill" theme={theme} onPress={() => navigate('next')} />
                 </>
               ) : <LoadingIndicator accessibilityLabel="Finding tutorial control" color={palette.accent} />}
@@ -171,18 +168,6 @@ export default function OnboardingTutorial({
         </Pressable>
       )}
     </View>
-  );
-}
-
-function TutorialArrow({ arrow, width, height, color }: {
-  arrow: TutorialArrowLayout;
-  width: number; height: number; color: string;
-}) {
-  return (
-    <Svg pointerEvents="none" width={width} height={height} style={StyleSheet.absoluteFill}>
-      <Path d={tutorialArrowPath(arrow)}
-        fill="none" stroke={color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
   );
 }
 

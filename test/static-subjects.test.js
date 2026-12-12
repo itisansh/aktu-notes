@@ -50,3 +50,32 @@ test('subjects without uploaded files return empty and failed resolution can be 
   await assert.rejects(loadBrowseCatalogue(options, { ...port, subjects: async () => { throw Error('offline'); } }), /offline/);
   assert.equal((await loadBrowseCatalogue(options, port)).total, 0);
 });
+
+test('local subject resolution prefers its syllabus version and supports older local IDs', async () => {
+  const calls = [];
+  const options = { section: 'notes', subjectId: 'curriculum:5:VERSION501:2026-27', style: 'all', page: 1 };
+  const port = {
+    subjects: async () => ({ items: [
+      { _id: 'old', code: 'VERSION501', semester: 5, syllabusVersion: '2023-24' },
+      { _id: 'current', code: 'VERSION501', semester: 5, syllabusVersion: '2026-27' }
+    ], total: 2, page: 1, limit: 50 }),
+    materials: async query => { calls.push(query.subjectId); return { items: [], total: 0, page: 1, limit: 20 }; }
+  };
+  await loadBrowseCatalogue(options, port);
+  await loadBrowseCatalogue({ ...options, subjectId: 'curriculum:5:VERSION501' }, port);
+  assert.deepEqual(calls, ['current', 'old']);
+});
+
+test('a legacy fallback does not hide the requested syllabus when it is published later', async () => {
+  const items = [{ _id: 'old', code: 'PENDING501', semester: 5, syllabusVersion: '2023-24' }];
+  const calls = [];
+  const port = {
+    subjects: async () => ({ items, total: items.length, page: 1, limit: 50 }),
+    materials: async query => { calls.push(query.subjectId); return { items: [], total: 0, page: 1, limit: 20 }; }
+  };
+  const options = { section: 'notes', subjectId: 'curriculum:5:PENDING501:2026-27', style: 'all', page: 1 };
+  await loadBrowseCatalogue(options, port);
+  items.push({ _id: 'current', code: 'PENDING501', semester: 5, syllabusVersion: '2026-27' });
+  await loadBrowseCatalogue(options, port);
+  assert.deepEqual(calls, ['old', 'current']);
+});

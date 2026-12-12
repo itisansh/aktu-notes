@@ -3,7 +3,7 @@
 ## Remaining implementation work
 
 - T17 aligns the standalone prototype with the app's current access rules, subject flow, reader scrolling and fullscreen, account shortcuts, avatar editing and creator credit.
-- T18 measures the complete Browse Library and Tools groups, scrolls them into view above the dock, and points a short arrow at the target's bottom edge. A group taller than the usable viewport is aligned at its beginning and the visible portion is highlighted.
+- T18 measures the complete Browse Library and Tools groups and scrolls them into view above the dock. The latest requested presentation uses rounded highlights, descriptions and text navigation buttons. A group taller than the usable viewport is aligned at its beginning and the visible portion is highlighted.
 - T19 uses one rounded mask for both the blur and scrim. Its circular arcs match the focus border, including the corners. Expo SDK 55's masked-view version 0.3.2 is installed and linked.
 - T20 explains up to two older guest-accessible PYQs per subject, free syllabus and Unit 1 reading, sign-in for other PYQs and offline note saving, and app-private note storage.
 - T21 removes the superseded rectangular blur regions and duplicate arrow geometry. The prototype embeds geometry and copy generated from the mobile tutorial model. The Windows notes-sync test now compares against a platform-resolved path.
@@ -14,7 +14,7 @@ The task tracker remains untouched at the user's request. The 21 implementation 
 
 | Check | Result |
 | --- | --- |
-| Root suite with notes-sync present | 162 passed, zero failed, zero skipped |
+| Root suite with notes-sync present | 164 passed, zero failed, zero skipped |
 | Mobile hook, profile, reader, loader and announcements checks | 28 passed |
 | Mobile TypeScript | Passed |
 | Mobile toolchain | Passed |
@@ -28,6 +28,8 @@ The task tracker remains untouched at the user's request. The 21 implementation 
 The browser journey exercises free syllabus reading, locked and free PYQs, sharing eligibility, continuous sample pages, fullscreen, subject pagination, avatar editing from Edit profile, a held profile shortcut and walkthrough navigation. It checks that the rounded mask surrounds the visible target, the tooltip stays outside it and background controls remain inert. These are prototype checks. Native pointer gestures, actual blur, PDF rendering and system share recipients require device acceptance.
 
 Validation used the committed lockfiles in an isolated installation. The main working checkout has pre-existing local root dependency edits that are outside this batch.
+
+The follow-up phase review removed the tutorial pointer geometry and SVG renderer. It also fixed static subject resolution to prefer the selected syllabus version when a subject code has multiple versions. Older local subject IDs remain supported. Regression checks cover both formats and prevent a cached fallback from hiding a newer syllabus published later.
 
 ## Production access policy
 

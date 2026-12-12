@@ -61,7 +61,6 @@
   .walkthrough { position: absolute; z-index: 5; inset: 0; }
   .tour-shade { position: absolute; pointer-events: none; backdrop-filter: blur(6px); background: #11151d66; }
   .tour-ring { position: absolute; pointer-events: none; border: 2px solid var(--accent); border-radius: 13px; }
-  .tour-arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; color: var(--accent); }
   .tour-card { position: absolute; padding: 12px; display: flex; flex-direction: column; gap: 8px; width: min(340px, calc(100% - 24px)); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 20px; }
   .tour-card h2 { margin: 0; }
   .dialog label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
@@ -165,13 +164,6 @@ function tutorialMaskPath(frame, spot, radius) {
     const r = Math.max(0, Math.min(radius, w / 2, h / 2));
     return `M0 0H${frame.width}V${frame.height}H0Z M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
 }
-function tutorialArrowPath(arrow) {
-    const { x1, y1, x2, y2 } = arrow;
-    const distance = Math.max(1, Math.hypot(x2 - x1, y2 - y1));
-    const dx = (x2 - x1) / distance, dy = (y2 - y1) / distance;
-    const line = `M${x1} ${y1}L${x2} ${y2}`;
-    return `${line} M${x2 - dx * 8 + dy * 4} ${y2 - dy * 8 - dx * 4}L${x2} ${y2}L${x2 - dx * 8 - dy * 4} ${y2 - dy * 8 + dx * 4}`;
-}
 function tutorialLayout(frame, insets, target) {
     const { width, height } = frame;
     const pad = 6;
@@ -183,8 +175,7 @@ function tutorialLayout(frame, insets, target) {
     if (!target) {
         return {
             spot: null,
-            card: { left: safeLeft + (safeRight - safeLeft - cardWidth) / 2, top: safeTop, width: cardWidth, maxHeight: Math.max(1, safeBottom - safeTop) },
-            arrow: null
+            card: { left: safeLeft + (safeRight - safeLeft - cardWidth) / 2, top: safeTop, width: cardWidth, maxHeight: Math.max(1, safeBottom - safeTop) }
         };
     }
     const x = Math.max(0, target.x - pad);
@@ -204,11 +195,7 @@ function tutorialLayout(frame, insets, target) {
         const width = Math.min(cardWidth, (placeOnRight ? rightSpace : left) - gap);
         return {
             spot,
-            card: { left: placeOnRight ? right + gap : x - gap - width, top: Math.max(safeTop, centerY - 75), width, maxHeight: safeBottom - Math.max(safeTop, centerY - 75) },
-            arrow: {
-                x1: centerX, y1: Math.min(safeBottom, target.y + target.height + 12),
-                x2: centerX, y2: target.y + target.height - Math.min(3, target.height / 2)
-            }
+            card: { left: placeOnRight ? right + gap : x - gap - width, top: Math.max(safeTop, centerY - 75), width, maxHeight: safeBottom - Math.max(safeTop, centerY - 75) }
         };
     }
     const placeBelow = below >= above;
@@ -222,12 +209,6 @@ function tutorialLayout(frame, insets, target) {
             ...(placeBelow ? { top: bottom + gap } : { bottom: height - y + gap }),
             width: cardWidth,
             maxHeight: Math.max(1, space - gap)
-        },
-        arrow: {
-            x1: centerX,
-            y1: Math.min(safeBottom, target.y + target.height + 12),
-            x2: centerX,
-            y2: target.y + target.height - Math.min(3, target.height / 2)
         }
     };
 }
@@ -423,8 +404,7 @@ function tutorialNavigation(index, count, action, ready, locked) {
     overlay.innerHTML='<div role="dialog" aria-modal="true" aria-label="App walkthrough" class="walkthrough" data-action="tour-next">'+
       '<div class="tour-shade" style="inset:0;'+(mask?'mask-image:url(&quot;'+mask+'&quot;);mask-size:100% 100%;':'')+'"></div>'+
       (spot?'<div class="tour-ring" style="'+css({left:spot.x,top:spot.y,width:spot.width,height:spot.height,borderRadius:radius})+'"></div>':'')+
-      (layout.arrow?'<svg class="tour-arrow" aria-hidden="true" viewBox="0 0 '+frame.width+' '+frame.height+'"><path d="'+tutorialArrowPath(layout.arrow)+'"/></svg>':'')+
-      '<section class="tour-card" style="'+css(layout.card)+'"><div class="tour-copy"><p class="section-title">'+(state.tour+1)+' / '+tourSteps.length+'</p><h2>'+escape(title)+'</h2><p class="meta">'+escape(body)+'</p></div><div class="row tour-actions">'+pill('Skip','tour-skip')+'<span class="grow"></span>'+(state.tour>0?circle('left','Previous step','tour-previous'):'')+pill(state.tour===tourSteps.length-1?'Finish':'Next','tour-next','',false,true)+'</div></section></div>';
+      '<section class="tour-card" style="'+css(layout.card)+'"><div class="tour-copy"><p class="section-title">'+(state.tour+1)+' / '+tourSteps.length+'</p><h2>'+escape(title)+'</h2><p class="meta">'+escape(body)+'</p></div><div class="row tour-actions">'+pill('Skip','tour-skip')+'<span class="grow"></span>'+(state.tour>0?pill('Previous','tour-previous'):'')+pill(state.tour===tourSteps.length-1?'Finish':'Next','tour-next','',false,true)+'</div></section></div>';
   }
   function trackReading() {
     const item = { id:state.read.id, page:state.readPage };

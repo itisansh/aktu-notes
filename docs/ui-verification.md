@@ -13,7 +13,7 @@ The current reference is [AKTU Notes mobile prototype, revision 2](./aktu-notes-
 
 The prototype includes saved and downloaded states, avatar editing, account shortcuts, continuous PDF pages, fullscreen and both themes. It demonstrates guest reading and export for up to two older PYQs per subject, free syllabus and Unit 1 reading, and sign-in for the remaining papers. The viewport switch simulates rotation. The installed app follows device orientation and exposes direct ChatGPT sharing only when supported on Android.
 
-The HTML embeds the same walkthrough geometry and copy as the mobile app. Regenerate that block with `node mobile/scripts/update-prototype-tour.mjs` after editing `mobile/services/tutorial-model.ts`. Rounded masks and focus borders use matching circular arcs. Arrows end at the bottom of the measured control. Oversized groups scroll to their beginning and highlight the portion visible above the dock.
+The HTML embeds the same walkthrough geometry and copy as the mobile app. Regenerate that block with `node mobile/scripts/update-prototype-tour.mjs` after editing `mobile/services/tutorial-model.ts`. Rounded masks and focus borders use matching circular arcs. Step navigation uses text buttons. Oversized groups scroll to their beginning and highlight the portion visible above the dock.
 
 The browser walkthrough passed at 390 × 844 and 360 × 740. Each cutout covered its target, each tooltip cleared its cutout, and single taps, Finish and Skip worked with the background interaction disabled.
 

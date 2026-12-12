@@ -38,17 +38,22 @@ export async function loadBrowseCatalogue(options: BrowseCatalogueOptions, port:
   if (subjectId) {
     let resolvedId = subjectId;
     if (subjectId.startsWith('curriculum:')) {
-      const [, semester, code] = subjectId.split(':');
+      const [, semester, code, version] = subjectId.split(':');
       const cacheKey = `${subjectId}:${filters.branch || ''}`;
       const cached = resolvedSubjects.get(cacheKey);
       if (cached) resolvedId = cached;
       else {
         const candidates = await port.subjects({ q: code, semester: Number(semester), branch: filters.branch, page: 1, limit: 50 });
-        const subject = candidates.items.find(item => item.code.toUpperCase() === code && item.semester === Number(semester));
+        const matches = candidates.items.filter(item => item.code.toUpperCase() === code && item.semester === Number(semester));
+        const syllabusVersion = version ? decodeURIComponent(version) : undefined;
+        const exact = matches.find(item => item.syllabusVersion === syllabusVersion);
+        const subject = exact || matches[0];
         if (!subject) return { items: [], total: 0, page, limit: BROWSE_PAGE_SIZE };
         resolvedId = subject._id;
-        if (resolvedSubjects.size >= 256) resolvedSubjects.clear();
-        resolvedSubjects.set(cacheKey, resolvedId);
+        if (!version || exact) {
+          if (resolvedSubjects.size >= 256) resolvedSubjects.clear();
+          resolvedSubjects.set(cacheKey, resolvedId);
+        }
       }
     }
     const res = await port.materials({ ...shared, subjectId: resolvedId, page, noteStyle: style === 'all' ? undefined : style });

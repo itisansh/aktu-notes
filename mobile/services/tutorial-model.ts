@@ -1,7 +1,6 @@
 export type TutorialTarget = 'notifications' | 'appearance' | 'search' | 'browse' | 'tools' | 'settings';
 export type TutorialRect = { x: number; y: number; width: number; height: number };
 type Insets = { top: number; right: number; bottom: number; left: number };
-export type TutorialArrowLayout = { x1: number; y1: number; x2: number; y2: number };
 
 export interface TutorialBridge {
   prepare: () => readonly TutorialTarget[];
@@ -70,14 +69,6 @@ export function tutorialMaskPath(frame: Pick<TutorialRect, 'width' | 'height'>, 
   return `M0 0H${frame.width}V${frame.height}H0Z M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
 }
 
-export function tutorialArrowPath(arrow: TutorialArrowLayout) {
-  const { x1, y1, x2, y2 } = arrow;
-  const distance = Math.max(1, Math.hypot(x2 - x1, y2 - y1));
-  const dx = (x2 - x1) / distance, dy = (y2 - y1) / distance;
-  const line = `M${x1} ${y1}L${x2} ${y2}`;
-  return `${line} M${x2 - dx * 8 + dy * 4} ${y2 - dy * 8 - dx * 4}L${x2} ${y2}L${x2 - dx * 8 - dy * 4} ${y2 - dy * 8 + dx * 4}`;
-}
-
 export function tutorialLayout(frame: Pick<TutorialRect, 'width' | 'height'>, insets: Insets, target: TutorialRect | null) {
   const { width, height } = frame;
   const pad = 6;
@@ -89,8 +80,7 @@ export function tutorialLayout(frame: Pick<TutorialRect, 'width' | 'height'>, in
   if (!target) {
     return {
       spot: null,
-      card: { left: safeLeft + (safeRight - safeLeft - cardWidth) / 2, top: safeTop, width: cardWidth, maxHeight: Math.max(1, safeBottom - safeTop) },
-      arrow: null
+      card: { left: safeLeft + (safeRight - safeLeft - cardWidth) / 2, top: safeTop, width: cardWidth, maxHeight: Math.max(1, safeBottom - safeTop) }
     };
   }
 
@@ -111,11 +101,7 @@ export function tutorialLayout(frame: Pick<TutorialRect, 'width' | 'height'>, in
     const width = Math.min(cardWidth, (placeOnRight ? rightSpace : left) - gap);
     return {
       spot,
-      card: { left: placeOnRight ? right + gap : x - gap - width, top: Math.max(safeTop, centerY - 75), width, maxHeight: safeBottom - Math.max(safeTop, centerY - 75) },
-      arrow: {
-        x1: centerX, y1: Math.min(safeBottom, target.y + target.height + 12),
-        x2: centerX, y2: target.y + target.height - Math.min(3, target.height / 2)
-      }
+      card: { left: placeOnRight ? right + gap : x - gap - width, top: Math.max(safeTop, centerY - 75), width, maxHeight: safeBottom - Math.max(safeTop, centerY - 75) }
     };
   }
 
@@ -130,12 +116,6 @@ export function tutorialLayout(frame: Pick<TutorialRect, 'width' | 'height'>, in
       ...(placeBelow ? { top: bottom + gap } : { bottom: height - y + gap }),
       width: cardWidth,
       maxHeight: Math.max(1, space - gap)
-    },
-    arrow: {
-      x1: centerX,
-      y1: Math.min(safeBottom, target.y + target.height + 12),
-      x2: centerX,
-      y2: target.y + target.height - Math.min(3, target.height / 2)
     }
   };
 }
