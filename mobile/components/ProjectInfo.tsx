@@ -177,7 +177,7 @@ const verify = [
 const PAGE_META: Record<Page, { title: string; subtitle: string; sections: readonly (readonly [string, string])[] }> = {
   about: {
     title: 'A little about us.',
-    subtitle: 'Made with love by Ansh Vishwakarma and Aditya Chaubey.',
+    subtitle: 'Made by Ansh Vishwakarma and Aarti',
     sections: about
   },
   privacy: {
@@ -449,7 +449,7 @@ export default function ProjectInfo({
             <BrandMark size={32} theme={theme} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[s.toastName, { color: palette.text }]} numberOfLines={1}>
-                Made with love by Ansh &amp; Aditya ♥
+                Made by Ansh Vishwakarma and Aarti
               </Text>
               <Text style={[s.small, { color: palette.muted }]} numberOfLines={1}>
                 Free open-source student project · Tap About →
@@ -585,8 +585,8 @@ const s = StyleSheet.create({
   card: { padding: 22, borderRadius: 24, borderWidth: 1, gap: 10 },
   heading: { fontSize: 18, fontWeight: '800' },
   copy: { fontSize: 15, lineHeight: 25 },
-  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 },
-  link: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', padding: 8 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 4, rowGap: 0 },
+  link: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 4, paddingVertical: 4 },
   linkText: { fontWeight: '700', fontSize: 14 },
   toast: {
     position: 'absolute',

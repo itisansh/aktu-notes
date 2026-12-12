@@ -1916,12 +1916,14 @@ function LibraryContent({
       </View>
       </View>
 
+      <View>
       <Pressable accessibilityRole="button" onPress={() => openInfo('about')}>
         <Text style={[s.credit, { color: palette.muted }]}>
-          Made with love by Ansh Vishwakarma and Aditya Chaubey ♥
+          Made by Ansh Vishwakarma and Aarti
         </Text>
       </Pressable>
       <ProjectLinks theme={prefs.theme} />
+      </View>
     </View>
   );
 
@@ -3731,7 +3733,7 @@ const s = StyleSheet.create({
   },
   entryCopy: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
   entryMetaTag: { fontSize: 12, fontWeight: '700' },
-  credit: { textAlign: 'center', lineHeight: 20, padding: 6, fontSize: 12.5 },
+  credit: { textAlign: 'center', lineHeight: 20, paddingHorizontal: 6, paddingVertical: 2, fontSize: 12.5 },
   resume: {
     width: 244,
     minHeight: 138,
