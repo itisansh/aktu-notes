@@ -10,6 +10,7 @@ const Action = React.memo(function Action({
   disabled = false,
   secondary = false,
   destructive = false,
+  shape = 'rounded',
   theme = 'light'
 }: {
   label: string;
@@ -17,6 +18,7 @@ const Action = React.memo(function Action({
   disabled?: boolean;
   secondary?: boolean;
   destructive?: boolean;
+  shape?: 'rounded' | 'pill';
   theme?: ThemeMode;
 }) {
   const palette = getTheme(theme);
@@ -31,10 +33,12 @@ const Action = React.memo(function Action({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         s.button,
+        shape === 'pill' && s.pill,
         { backgroundColor: bg },
         secondary && { borderWidth: 1, borderColor: palette.lineSoft },
         pressed && !disabled && { opacity: 0.78 },
@@ -60,6 +64,7 @@ const s = StyleSheet.create({
   disabled: {
     opacity: 0.45
   },
+  pill: { borderRadius: 999 },
   label: {
     fontWeight: '700',
     fontSize: 14

@@ -1,6 +1,47 @@
 import React from 'react';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
+type IconProps = { color?: string; size?: number };
+
+const chevronPaths = {
+  left: 'm15 18-6-6 6-6',
+  right: 'm9 6 6 6-6 6',
+  down: 'm6 9 6 6 6-6'
+};
+
+export function ChevronIcon({
+  color = '#0F1115', size = 20, direction
+}: IconProps & { direction: keyof typeof chevronPaths }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d={chevronPaths[direction]} />
+    </Svg>
+  );
+}
+
+export function CheckIcon({ color = '#0F1115', size = 16 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="m5 12 4 4L19 6" />
+    </Svg>
+  );
+}
+
+export function EyeIcon({ color = '#0F1115', size = 20, hidden = false }: IconProps & { hidden?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      {hidden ? (
+        <Path d="m3 3 18 18M10.7 10.7a1.8 1.8 0 0 0 2.6 2.6m4.2 4.2A11 11 0 0 1 12 19c-5 0-9-4.1-10-7a14 14 0 0 1 4-4.8m3-1.7a10 10 0 0 1 3-.5c5 0 9 4.1 10 7a14 14 0 0 1-2.2 3.2" />
+      ) : (
+        <>
+          <Path d="M2 12c1-2.9 5-7 10-7s9 4.1 10 7c-1 2.9-5 7-10 7s-9-4.1-10-7Z" />
+          <Circle cx={12} cy={12} r={3} />
+        </>
+      )}
+    </Svg>
+  );
+}
+
 export function DownloadIcon({ color = '#0F1115', size = 20 }: { color?: string; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -32,11 +73,7 @@ export function TrashIcon({ color = '#B91C1C', size = 19 }: { color?: string; si
 }
 
 export function BackIcon({ color = '#0F1115', size = 20 }: { color?: string; size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="m15 18-6-6 6-6" />
-    </Svg>
-  );
+  return <ChevronIcon direction="left" color={color} size={size} />;
 }
 
 export function BookmarkIcon({ color = '#0F1115', filled = false, size = 19 }: { color?: string; filled?: boolean; size?: number }) {
@@ -204,11 +241,7 @@ export function FilterSlidersIcon({ color = '#0F1115', size = 15 }: { color?: st
   );
 }
 export function ChevronRightIcon({ color = '#0F1115', size = 16 }: { color?: string; size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="m9 6 6 6-6 6" />
-    </Svg>
-  );
+  return <ChevronIcon direction="right" color={color} size={size} />;
 }
 export function GoogleMark() {
   return <Svg width={16} height={16} viewBox="0 0 24 24"><Path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.1h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.3-2.1 3.7-5.2 3.7-8.6Z" /><Path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5.1L1.3 17.2C3.3 21.2 7.3 24 12 24Z" /><Path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3L1.3 6.8C.5 8.4 0 10.1 0 12s.5 3.6 1.3 5.2l3.9-2.9Z" /><Path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.8 1.3 6.8l3.9 2.9c.9-2.9 3.6-5 6.8-5Z" /></Svg>;

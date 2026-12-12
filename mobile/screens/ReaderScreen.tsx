@@ -40,13 +40,15 @@ export default function ReaderScreen({
   path: string;
   online: boolean;
   canSaveOffline?: boolean;
-  onRequireSignIn?: () => void;
+  onRequireSignIn?: (savedPosition: Promise<void>) => void;
   appTheme?: ThemeMode;
-  onClose: () => void;
+  onClose: (savedPosition: Promise<void>) => void;
 }) {
   const insets = useSafeAreaInsets();
   const pdf = useRef<PdfRef>(null);
   const currentPage = useRef(1);
+  const hasOpenedPdf = useRef(false);
+  const closing = useRef(false);
   const restoredInitialPage = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [initialPage, setInitialPage] = useState<number | null>(null);
@@ -81,8 +83,23 @@ export default function ReaderScreen({
     return () => clearTimeout(clearTimer);
   }, [notice]);
 
+  const persistReadingPosition = useCallback(() => {
+    const position = currentPage.current;
+    if (!hasOpenedPdf.current) return Promise.resolve();
+    return libraryStore().then(store => store.savePage(owner, material, position));
+  }, [owner, material]);
+
+  const leaveReader = useCallback((leave = onClose) => {
+    if (closing.current) return;
+    closing.current = true;
+    clearTimeout(timer.current);
+    leave(persistReadingPosition());
+  }, [onClose, persistReadingPosition]);
+
   useEffect(() => {
     let active = true;
+    hasOpenedPdf.current = false;
+    closing.current = false;
     restoredInitialPage.current = false;
     setPdfFailed(false);
     Promise.all([libraryStore(), downloads()])
@@ -113,22 +130,20 @@ export default function ReaderScreen({
     return () => {
       active = false;
       clearTimeout(timer.current);
-      void libraryStore()
-        .then((store) => store.savePage(owner, material, currentPage.current))
-        .catch(() => {});
+      if (!closing.current) void persistReadingPosition().catch(() => {});
       void downloads()
         .then((manager) => manager.release(owner, material))
         .catch(() => {});
     };
-  }, [owner, material]);
+  }, [owner, material, persistReadingPosition]);
 
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!busy) onClose();
+      if (!busy) leaveReader();
       return true;
     });
     return () => listener.remove();
-  }, [busy, onClose]);
+  }, [busy, leaveReader]);
 
   const bookmark = useCallback(async () => {
     if (busy) return;
@@ -163,17 +178,18 @@ export default function ReaderScreen({
 
   const changed = useCallback(
     (value: number, count?: number) => {
+      if (closing.current) return;
       if (count && count > 0) setTotalPages(count);
+      hasOpenedPdf.current = true;
       currentPage.current = value;
       setPage(value);
       clearTimeout(timer.current);
       timer.current = setTimeout(() => {
-        void libraryStore()
-          .then((store) => store.savePage(owner, material, value))
+        void persistReadingPosition()
           .catch(() => setNotice('Could not save your reading position.'));
       }, 350);
     },
-    [owner, material]
+    [persistReadingPosition]
   );
 
   const pageCount = Math.max(1, totalPages || material.pageCount);
@@ -238,7 +254,7 @@ export default function ReaderScreen({
       <Text style={[s.fallbackCopy, { color: palette.muted }]}>
         The file may be incomplete. Go back and try opening it again, or remove it from Library → Downloaded.
       </Text>
-      <Action label="Go back" onPress={onClose} theme={readerTheme} />
+      <Action label="Go back" onPress={() => leaveReader()} theme={readerTheme} />
     </View>
   );
 
@@ -262,7 +278,7 @@ export default function ReaderScreen({
               accessibilityRole="button"
               accessibilityLabel="Back"
               disabled={busy}
-              onPress={onClose}
+              onPress={() => leaveReader()}
               style={({ pressed }) => [s.iconBtn, { backgroundColor: palette.cardAlt }, pressed && { opacity: 0.72 }]}
             >
               <BackIcon color={palette.text} size={20} />
@@ -308,7 +324,7 @@ export default function ReaderScreen({
               disabled={busy || (canSaveOffline && (saved || !online))}
               onPress={() => {
                 if (!canSaveOffline) {
-                  onRequireSignIn?.();
+                  if (onRequireSignIn) leaveReader(onRequireSignIn);
                   return;
                 }
                 void save();
@@ -368,8 +384,10 @@ export default function ReaderScreen({
               }}
               onPressLink={() => setNotice('External links are unavailable in this reader.')}
               onLoadComplete={(count) => {
-                if (count > 0) setTotalPages(count);
-                if (!restoredInitialPage.current && initialPage > 1 && count > 0) {
+                if (closing.current || count <= 0) return;
+                hasOpenedPdf.current = true;
+                setTotalPages(count);
+                if (!restoredInitialPage.current && initialPage > 1) {
                   restoredInitialPage.current = true;
                   pdf.current?.setPage(Math.min(initialPage, count));
                 }

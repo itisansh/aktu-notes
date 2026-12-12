@@ -916,9 +916,11 @@ function LibraryContent({
     });
   }
 
-  const closeReader = useCallback(() => {
+  const closeReader = useCallback((savedPosition: Promise<void>) => {
     setReader(null);
-    void refresh().catch(() => {});
+    void savedPosition.catch(() => {}).then(() => {
+      if (alive.current) return refresh();
+    }).catch(() => {});
   }, [refresh]);
 
   const storedKeys = useMemo(
@@ -3120,8 +3122,8 @@ function LibraryContent({
             path={reader.path}
             online={online}
             canSaveOffline={Boolean(owner)}
-            onRequireSignIn={() => {
-              setReader(null);
+            onRequireSignIn={(savedPosition) => {
+              closeReader(savedPosition);
               onSignIn();
             }}
             appTheme={prefs.theme}

@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   BackHandler,
   Linking,
-  Pressable,
   StyleSheet,
   TurboModuleRegistry,
   View
@@ -14,6 +13,7 @@ import type WebViewType from 'react-native-webview';
 import type { ShouldStartLoadRequest, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes';
 import Action from '../components/Action';
 import FallbackErrorBoundary from '../components/FallbackErrorBoundary';
+import IconButton from '../components/IconButton';
 import { BackIcon, ExternalLinkIcon, RefreshIcon } from '../components/StudyArtwork';
 import { Text } from '../components/Typography';
 import {
@@ -189,27 +189,15 @@ export default function ResourceWebViewScreen({
   const WebViewComponent = getNativeWebViewComponent();
   const hostLabel = formatResourceHostLabel(currentUrl || url);
 
-  const renderBackIconBtn = () => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={backLabel}
-      hitSlop={6}
-      onPress={onClose}
-      style={({ pressed }) => [
-        s.iconBtn,
-        { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-        pressed && { opacity: 0.72 }
-      ]}
-    >
-      <BackIcon color={palette.text} size={20} />
-    </Pressable>
+  const backButton = (
+    <IconButton label={backLabel} palette={palette} onPress={onClose} icon={color => <BackIcon color={color} />} />
   );
 
   if (!approvedInitialUrl) {
     return (
       <SafeAreaView edges={['top', 'bottom']} style={[s.root, { backgroundColor: palette.panel }]}>
         <View style={[s.topBar, { borderBottomColor: palette.lineSoft }]}>
-          {renderBackIconBtn()}
+          {backButton}
           <View style={s.grow}>
             <Text numberOfLines={1} style={[s.title, { color: palette.text }]}>
               {title}
@@ -222,7 +210,7 @@ export default function ResourceWebViewScreen({
             This resource URL is not on the approved AKTU links list and cannot be opened here.
           </Text>
           <View style={s.errorActions}>
-            <Action label="Close" theme={theme} onPress={onClose} />
+            <Action label="Close" shape="pill" theme={theme} onPress={onClose} />
           </View>
         </View>
       </SafeAreaView>
@@ -234,8 +222,8 @@ export default function ResourceWebViewScreen({
       <Text style={[s.errorTitle, { color: palette.text }]}>Unable to load page</Text>
       <Text style={[s.errorCopy, { color: palette.muted }]}>{WEBVIEW_ERROR_COPY}</Text>
       <View style={s.errorActions}>
-        <Action label="Retry" theme={theme} onPress={handleReload} />
-        <Action label="Open in Browser" secondary theme={theme} onPress={() => void handleOpenInBrowser()} />
+        <Action label="Retry" shape="pill" theme={theme} onPress={handleReload} />
+        <Action label="Open in Browser" shape="pill" secondary theme={theme} onPress={() => void handleOpenInBrowser()} />
       </View>
       {browserError ? (
         <Text style={[s.inlineError, { color: palette.danger }]}>{browserError}</Text>
@@ -248,8 +236,8 @@ export default function ResourceWebViewScreen({
       <Text style={[s.errorTitle, { color: palette.text }]}>In-app viewer unavailable</Text>
       <Text style={[s.errorCopy, { color: palette.muted }]}>{WEBVIEW_ERROR_COPY}</Text>
       <View style={s.errorActions}>
-        <Action label="Open in Browser" theme={theme} onPress={() => void handleOpenInBrowser()} />
-        <Action label="Close" secondary theme={theme} onPress={onClose} />
+        <Action label="Open in Browser" shape="pill" theme={theme} onPress={() => void handleOpenInBrowser()} />
+        <Action label="Close" shape="pill" secondary theme={theme} onPress={onClose} />
       </View>
       {browserError ? (
         <Text style={[s.inlineError, { color: palette.danger }]}>{browserError}</Text>
@@ -260,7 +248,7 @@ export default function ResourceWebViewScreen({
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[s.root, { backgroundColor: palette.panel }]}>
       <View style={[s.topBar, { borderBottomColor: palette.lineSoft }]}>
-        {renderBackIconBtn()}
+        {backButton}
         <View style={s.grow}>
           <Text numberOfLines={1} style={[s.title, { color: palette.text }]}>
             {title}
@@ -273,46 +261,25 @@ export default function ResourceWebViewScreen({
         </View>
         <View style={s.actions}>
           {canGoBack ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Previous page"
-              hitSlop={6}
+            <IconButton
+              label="Previous page"
+              palette={palette}
               onPress={handleWebViewBack}
-              style={({ pressed }) => [
-                s.iconBtn,
-                { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-                pressed && { opacity: 0.72 }
-              ]}
-            >
-              <BackIcon color={palette.text} size={17} />
-            </Pressable>
+              icon={color => <BackIcon color={color} size={17} />}
+            />
           ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Reload page"
-            hitSlop={6}
+          <IconButton
+            label="Reload page"
+            palette={palette}
             onPress={handleReload}
-            style={({ pressed }) => [
-              s.iconBtn,
-              { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-              pressed && { opacity: 0.72 }
-            ]}
-          >
-            <RefreshIcon color={palette.text} size={17} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open in browser"
-            hitSlop={6}
+            icon={color => <RefreshIcon color={color} size={17} />}
+          />
+          <IconButton
+            label="Open in browser"
+            palette={palette}
             onPress={() => void handleOpenInBrowser()}
-            style={({ pressed }) => [
-              s.iconBtn,
-              { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-              pressed && { opacity: 0.72 }
-            ]}
-          >
-            <ExternalLinkIcon color={palette.text} size={17} />
-          </Pressable>
+            icon={color => <ExternalLinkIcon color={color} size={17} />}
+          />
         </View>
       </View>
 
@@ -427,14 +394,6 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6
-  },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center'
   },
   warningBanner: {
     paddingHorizontal: 14,

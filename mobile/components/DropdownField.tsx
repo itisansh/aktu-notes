@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { CheckIcon, ChevronIcon } from './StudyArtwork';
 import { Text } from './Typography';
 import type { ThemePalette } from '../services/theme';
 
@@ -55,7 +56,7 @@ export default function DropdownField({
             {selected?.label || 'Select'}
           </Text>
         </View>
-        <Text style={[s.chevron, { color: palette.muted }]}>▾</Text>
+        <ChevronIcon direction="down" color={palette.muted} size={16} />
       </Pressable>
 
       <Modal
@@ -111,7 +112,7 @@ export default function DropdownField({
                         <Text style={[s.optionSub, { color: palette.muted }]}>{opt.subtitle}</Text>
                       )}
                     </View>
-                    {active && <Text style={[s.check, { color: palette.mode === 'dark' ? palette.text : palette.accentStrong }]}>✓</Text>}
+                    {active && <CheckIcon color={palette.mode === 'dark' ? palette.text : palette.accentStrong} />}
                   </Pressable>
                 );
               })}
@@ -152,7 +153,6 @@ const s = StyleSheet.create({
   fullLabel: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase' },
   compactValue: { fontSize: 13, fontWeight: '700' },
   fullValue: { fontSize: 14.5, fontWeight: '700' },
-  chevron: { fontSize: 13, fontWeight: '800' },
   backdropWrap: {
     flex: 1,
     justifyContent: 'center',
@@ -190,6 +190,5 @@ const s = StyleSheet.create({
   },
   optionTextWrap: { flex: 1, minWidth: 0, gap: 2 },
   optionLabel: { fontSize: 14.5, fontWeight: '700' },
-  optionSub: { fontSize: 12, fontWeight: '500' },
-  check: { fontSize: 16, fontWeight: '800' }
+  optionSub: { fontSize: 12, fontWeight: '500' }
 });

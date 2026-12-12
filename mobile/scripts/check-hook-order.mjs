@@ -42,16 +42,73 @@ test('guard detects the hook-order crash present in the older APK', () => {
 });
 
 
-function libraryStatements() {
-  const text = readFileSync(new URL('../screens/LibraryScreen.tsx', import.meta.url), 'utf8');
-  const source = ts.createSourceFile('LibraryScreen.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const component = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'LibraryContent');
+function screenStatements(file = 'LibraryScreen.tsx', componentName = 'LibraryContent') {
+  const text = readFileSync(new URL('../screens/' + file, import.meta.url), 'utf8');
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const component = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === componentName);
   return component.body.statements.map(node => node.getText(source));
 }
+
+const libraryStatements = () => screenStatements();
 
 function evaluate(code, context) {
   return runInNewContext(ts.transpileModule(code, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 } }).outputText, context);
 }
+
+test('closing the PDF refreshes Continue Reading after the rendered page is saved', async () => {
+  const close = libraryStatements().find(text => text.startsWith('const closeReader ='));
+  const reader = screenStatements('ReaderScreen.tsx', 'ReaderScreen').filter(text =>
+    /^const (persistReadingPosition|leaveReader|changed) =/.test(text));
+  const writes = [];
+  const refreshedPages = [];
+  const owner = 'guest-current';
+  const material = { _id: 'note' };
+  let storedPage = 2;
+  let finishSave;
+  let closeCount = 0;
+  const context = {
+    owner, material,
+    alive: { current: true },
+    hasOpenedPdf: { current: false },
+    closing: { current: false },
+    currentPage: { current: 1 },
+    timer: { current: undefined },
+    useCallback: fn => fn,
+    clearTimeout() {}, setTimeout() {},
+    setPage() {}, setTotalPages() {}, setNotice() {},
+    setReader() { closeCount++; },
+    refresh() { refreshedPages.push(storedPage); },
+    libraryStore: async () => ({
+      savePage: (...args) => {
+        writes.push(args);
+        return new Promise(resolve => {
+          finishSave = () => { storedPage = args[2]; resolve(); };
+        });
+      }
+    })
+  };
+  const { leaveReader, changed } = evaluate(
+    '(function () { ' + [close, 'const onClose = closeReader;', ...reader,
+      'return { leaveReader, changed };'].join('\n') + ' })()', context);
+
+  leaveReader();
+  await new Promise(setImmediate);
+  assert.deepEqual(writes, [], 'an unopened or failed PDF never creates a reading entry');
+  assert.deepEqual(refreshedPages, [2]);
+
+  context.closing.current = false;
+  changed(5, 10);
+  leaveReader();
+  leaveReader();
+  changed(6, 10);
+  await new Promise(setImmediate);
+  assert.equal(closeCount, 2, 'a repeated exit is ignored');
+  assert.deepEqual(writes, [[owner, material, 5]]);
+  assert.deepEqual(refreshedPages, [2], 'history cannot refresh while the last page write is pending');
+  finishSave();
+  await new Promise(setImmediate);
+  assert.deepEqual(refreshedPages, [2, 5]);
+});
 
 test('Resources native callbacks execute after the Resources early return', () => {
   const statements = libraryStatements().filter(text => text.startsWith('const openSection =') || text.startsWith('if (showResources)'));
