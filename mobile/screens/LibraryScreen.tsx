@@ -1919,7 +1919,7 @@ function LibraryContent({
       <View>
       <Pressable accessibilityRole="button" onPress={() => openInfo('about')}>
         <Text style={[s.credit, { color: palette.muted }]}>
-          Made by Ansh Vishwakarma and Aarti
+          Made by Ansh Vishwakarma and Aditya Chaubey
         </Text>
       </Pressable>
       <ProjectLinks theme={prefs.theme} />

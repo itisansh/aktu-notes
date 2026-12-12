@@ -177,7 +177,7 @@ const verify = [
 const PAGE_META: Record<Page, { title: string; subtitle: string; sections: readonly (readonly [string, string])[] }> = {
   about: {
     title: 'A little about us.',
-    subtitle: 'Made by Ansh Vishwakarma and Aarti',
+    subtitle: 'Made by Ansh Vishwakarma and Aditya Chaubey',
     sections: about
   },
   privacy: {
@@ -449,7 +449,7 @@ export default function ProjectInfo({
             <BrandMark size={32} theme={theme} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[s.toastName, { color: palette.text }]} numberOfLines={1}>
-                Made by Ansh Vishwakarma and Aarti
+                Made by Ansh Vishwakarma and Aditya Chaubey
               </Text>
               <Text style={[s.small, { color: palette.muted }]} numberOfLines={1}>
                 Free open-source student project · Tap About →
