@@ -58,6 +58,12 @@
   .scrim { display: grid; place-items: center; position: absolute; z-index: 4; inset: 0; padding: 16px; background: #11151d88; }
   .dialog { width: 100%; max-width: 450px; max-height: 100%; overflow-y: auto; background: var(--card); border-radius: 22px; padding: 16px; display: grid; gap: 10px; }
   .dialog h2 { margin: 0; }
+  .walkthrough { position: absolute; z-index: 5; inset: 0; }
+  .tour-shade { position: absolute; pointer-events: none; backdrop-filter: blur(6px); background: #11151d66; }
+  .tour-ring { position: absolute; pointer-events: none; border: 2px solid var(--accent); border-radius: 13px; }
+  .tour-arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; color: var(--accent); }
+  .tour-card { position: absolute; padding: 12px; display: flex; flex-direction: column; gap: 8px; width: min(340px, calc(100% - 24px)); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 20px; }
+  .tour-card h2 { margin: 0; }
   .dialog label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
   .dialog input { border: 1px solid var(--line); color: var(--ink); background: var(--panel); min-width: 0; min-height: 42px; padding: 7px 10px; border-radius: 11px; }
   .text-button { background: none; border: 0; font-size: 13px; font-weight: 750; padding: 8px 0; color: var(--accent); }
@@ -107,7 +113,15 @@
   const notes = Array.from({length: 41}, (_, i) => ({ id: 'n' + i, type: 'notes', title: (i < 5 ? subjects[0] : subjects[i % 5]) + ' · Unit ' + (i % 5 + 1), info: 'Study notes · Semester 5', pages: 12 + i, free: i % 5 === 0 }));
   const avatars = [['initials','Initials','S'],['reader','Reader','●'],['artist','Artist','✿'],['explorer','Explorer','▲'],['cat','Cat','∙ᴗ∙'],['fox','Fox','◕ᴥ◕'],['bear','Bear','ʕᴥʔ']];
   const all = [...notes, ...papers, ...syllabi];
-  const state = { tab:'home', route:'home', mode:'notes', flow:'sources', educator:'', subject:'', page:1, compact:false, dark:false, account:false, avatar:'initials', allSaved:new Set(), offline:new Set(), recent:[], library:'saved', overlay:'', notice:'Official', read:null, readPage:1, wide:false, filter:false, search:'' };
+  const state = { tab:'home', route:'home', mode:'notes', flow:'sources', educator:'', subject:'', page:1, compact:false, dark:false, account:false, avatar:'initials', allSaved:new Set(), offline:new Set(), recent:[], library:'saved', overlay:'', notice:'Official', read:null, readPage:1, wide:false, filter:false, search:'', tour:null };
+  const tourSteps = [
+    ['.header [data-action="notice"]','Notifications','The bell opens Official AKTU circulars and Developer updates.'],
+    ['.header [data-action="theme"]','Appearance','Switch between light and AMOLED dark mode here or in Settings.'],
+    ['[data-search]','Search','Use subject names or codes to find notes, handwritten notes and PYQs.'],
+    ['[data-tour="browse"]','Browse Library','Browse by subject or educator, open the four year syllabi, or preview PYQs as a guest.'],
+    ['[data-tour="tools"]','AKTU Tools & Circulars','Find official circulars, results, university resources and the grade calculator.'],
+    ['.dock [data-value="settings"]','Settings','Edit academic preferences or your avatar, manage downloads and replay the walkthrough.']
+  ];
   const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#' + name + '"/></svg>';
   const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const circle = (iconName,label,action,value='',disabled=false,selected=false) => '<button class="circle' + (selected?' selected':'') + '" aria-label="' + escape(label) + '" data-action="' + action + '" data-value="' + escape(value) + '"' + (disabled?' disabled':'') + '>' + icon(iconName) + '</button>';
@@ -138,10 +152,10 @@
   const search = () => '<form class="row" data-search><input type="search" class="search" aria-label="Search notes" placeholder="Search subjects, notes, PYQs…" value="' + escape(state.search) + '">' + circle('search','Search','search') + '</form>';
   function home() {
     return '<div class="row context">' + pill('3rd Year','nav','settings',true) + pill('Sem 5–6 · CSE','nav','settings') + (state.account?'':pill('Guest · Log in','signin')) + '</div>' +
-      search() + '<h2>Browse Library</h2><div class="grid">' + categories.map(([id,title,glyph]) => '<button class="card tile" data-action="category" data-value="' + id + '">' + icon(glyph) + label(title,id === 'syllabus'?'Years 1–4':id === 'pyq'?'Previous-year papers':id === 'handwritten'?'Handwritten study notes':'By subject or educator') + '</button>').join('') + '</div>' +
+      search() + '<h2 data-tour="browse">Browse Library</h2><div class="grid">' + categories.map(([id,title,glyph]) => '<button class="card tile" data-action="category" data-value="' + id + '">' + icon(glyph) + label(title,id === 'syllabus'?'Years 1–4':id === 'pyq'?'Previous-year papers':id === 'handwritten'?'Handwritten study notes':'By subject or educator') + '</button>').join('') + '</div>' +
       (state.recent.length ? '<h2>Continue Reading</h2><div class="card-list">' + state.recent.map(item => row('book',find(item.id).title,'Page ' + item.page,'read',item.id)).join('') + '</div>' : '') +
       '<h2>Relevant for You</h2>' + fileRow(notes[0]) + pill('View all','flow','materials') +
-      '<h2>AKTU Tools &amp; Circulars</h2><div class="card-list">' + row('bell','Official AKTU Announcements','Exam and result notices','notice','Official') +
+      '<h2 data-tour="tools">AKTU Tools &amp; Circulars</h2><div class="card-list">' + row('bell','Official AKTU Announcements','Exam and result notices','notice','Official') +
       row('bell','Developer Notifications','Changes to the app','notice','Developer') +
       row('tools','Check AKTU Result','Official AKTU OneView','tools','result') +
       row('tools','Resources & SGPA Calculator','Academic tools','tools','resources') +
@@ -184,7 +198,7 @@
       (state.account ? row('info','Change / Reset password','Email verification','auth-mode','forgot') : '') +
       '<h2>Help &amp; About</h2>' + row('info','Installation and verification','APK and checksum information','tools','about') +
       row('book','Privacy & materials policy','How local reading data is stored','tools','privacy') +
-      row('info','App walkthrough & guide','Walkthrough target reference','tools','guide');
+      row('info','App walkthrough & guide','Replay the walkthrough','tour-open');
   }
   function reader() {
     const item = state.read;
@@ -239,9 +253,45 @@
         tabs.map(([id,title,glyph]) => '<button aria-label="' + title + '" data-action="nav" data-value="' + id + '"' + (state.tab===id?' aria-current="page"':'') + '>' + (id==='settings'?avatar(false):icon(glyph)) + '<span class="tab-label">' + title + '</span></button>').join('') + '</nav></div>';
     }
     overlay.innerHTML = modal();
+    app.inert = state.tour !== null;
     const content = app.querySelector('.content');
     if (content) content.scrollTop = scroll;
+    if (state.tour !== null) requestAnimationFrame(drawTour);
   }
+  function drawTour() {
+    if (state.tour === null) return;
+    const [selector,title,body] = tourSteps[state.tour];
+    const target = app.querySelector(selector);
+    const content = target?.closest('.content');
+    if (content) {
+      const visible = content.getBoundingClientRect();
+      const rect = target.getBoundingClientRect();
+      if (rect.top < visible.top || rect.bottom > visible.bottom) content.scrollTop += rect.top - visible.top - 14;
+    }
+    const frame = device.getBoundingClientRect();
+    const rect = target?.getBoundingClientRect();
+    const css = (x,y,w,h) => 'left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px';
+    let regions = [[0,0,frame.width,frame.height]], ring = '', arrow = '', cardPosition = 'top:12px;left:12px';
+    if (rect) {
+      const x = Math.max(0,rect.left-frame.left-5), y = Math.max(0,rect.top-frame.top-5);
+      const right = Math.min(frame.width,rect.right-frame.left+5), bottom = Math.min(frame.height,rect.bottom-frame.top+5);
+      const center = rect.left-frame.left+rect.width/2;
+      regions = [[0,0,frame.width,y],[0,y,x,bottom-y],[right,y,frame.width-right,bottom-y],[0,bottom,frame.width,frame.height-bottom]];
+      ring = '<div class="tour-ring" style="' + css(x,y,right-x,bottom-y) + '"></div>';
+      const below = frame.height-bottom >= y;
+      const y1 = below ? bottom+18 : y-18;
+      const y2 = below ? rect.bottom-frame.top-2 : rect.top-frame.top+2;
+      const left = Math.max(12,Math.min(frame.width-Math.min(340,frame.width-24)-12,center-170));
+      cardPosition = 'left:'+left+'px;'+(below?'top:'+y1:'bottom:'+(frame.height-y1))+'px;max-height:' + Math.max(70,below ? frame.height-y1-10 : y1-10) + 'px';
+      arrow = '<svg class="tour-arrow" aria-hidden="true" viewBox="0 0 '+frame.width+' '+frame.height+'"><path d="M '+center+' '+y1+' L '+center+' '+y2+' M '+(center-4)+' '+(y2+(below?7:-7))+' L '+center+' '+y2+' L '+(center+4)+' '+(y2+(below?7:-7))+'"/></svg>';
+    }
+    overlay.innerHTML = '<div role="dialog" aria-modal="true" aria-label="App walkthrough" class="walkthrough" data-action="tour-next">' +
+      regions.filter(([, ,w,h])=>w>0&&h>0).map(b=>'<div class="tour-shade" style="'+css(...b)+'"></div>').join('') + ring + arrow +
+      '<section class="tour-card" style="'+cardPosition+'"><p class="section-title">'+(state.tour+1)+' / '+tourSteps.length+'</p><h2>'+escape(title)+'</h2><p class="meta">'+escape(body)+'</p><div class="row">'+
+      pill('Skip','tour-skip') + (state.tour>0?circle('left','Previous step','tour-previous'):'') + pill(state.tour===tourSteps.length-1?'Finish':'Next','tour-next','',false,true) +
+      '</div></section></div>';
+  }
+  window.addEventListener('resize', () => { if (state.tour !== null) requestAnimationFrame(drawTour); });
   function trackReading() {
     const item = { id:state.read.id, page:state.readPage };
     state.recent = [item,...state.recent.filter(x=>x.id !== item.id)].slice(0,4);
@@ -277,6 +327,10 @@
       case 'share': state.overlay=state.account?'demo':'signin'; state.message='Demo only. The native share sheet lists compatible apps installed on the device.'; break;
       case 'save': if(!state.account) state.overlay='signin'; else if(!state.allSaved.delete(item.id)) state.allSaved.add(item.id); break;
       case 'theme': state.dark=!state.dark; break;
+      case 'tour-open': state.overlay=''; state.tab=state.route='home'; state.compact=false; state.tour=0; reset=true; break;
+      case 'tour-next': state.tour=state.tour===tourSteps.length-1?null:state.tour+1; break;
+      case 'tour-previous': state.tour=Math.max(0,state.tour-1); break;
+      case 'tour-skip': state.tour=null; break;
       case 'notice': state.notice=value; state.overlay='notice'; break;
       case 'tools': state.overlay=value; state.compact=true; break;
       case 'avatar': state.overlay='avatar'; break;

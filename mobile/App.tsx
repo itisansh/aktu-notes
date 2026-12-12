@@ -13,6 +13,7 @@ import {
 import { Text, TextInput } from './components/Typography';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { BlurTargetView } from 'expo-blur';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
@@ -21,7 +22,7 @@ import { authClient, apiURL, apiUrlError } from './auth-client';
 import LibraryScreen from './screens/LibraryScreen';
 import ProjectInfo from './components/ProjectInfo';
 import OnboardingTutorial from './components/OnboardingTutorial';
-import type { TutorialRect, TutorialTargetId } from './components/OnboardingTutorial';
+import type { TutorialBridge } from './services/tutorial-model';
 import { BrandMark } from './components/BrandMark';
 import {
   formatCooldown,
@@ -66,7 +67,7 @@ export default function App() {
   const [prefsReady, setPrefsReady] = useState(false);
   const [onboardingSeen, setOnboardingSeen] = useState(true);
   const [tutorialOpen, setTutorialOpen] = useState(false);
-  const tutorialMeasureRef = useRef<((id: TutorialTargetId) => Promise<TutorialRect | null>) | null>(null);
+  const tutorialBridge = useRef<TutorialBridge | null>(null);
 
   useEffect(() => {
     setReaderRotation(false);
@@ -75,13 +76,8 @@ export default function App() {
     void Promise.all([loadPreferences(), loadOnboardingSeen()])
       .then(([loaded, seen]) => {
         setPrefs(loaded);
-        if (!seen) {
-          setTutorialOpen(true);
-          setOnboardingSeen(true);
-          void saveOnboardingSeen(true);
-        } else {
-          setOnboardingSeen(true);
-        }
+        setOnboardingSeen(seen);
+        if (!seen) setTutorialOpen(true);
         setPrefsReady(true);
       })
       .catch(() => setPrefsReady(true));
@@ -139,15 +135,9 @@ export default function App() {
             prefs={prefs}
             onUpdatePref={updatePref}
             onOpenTutorial={() => setTutorialOpen(true)}
-            tutorialMeasureRef={tutorialMeasureRef}
-          />
-          <OnboardingTutorial
-            visible={tutorialOpen}
-            theme={prefs.theme}
-            onDone={dismissTutorial}
-            measureTarget={(id) =>
-              tutorialMeasureRef.current ? tutorialMeasureRef.current(id) : Promise.resolve(null)
-            }
+            tutorialOpen={tutorialOpen}
+            onFinishTutorial={dismissTutorial}
+            tutorialBridge={tutorialBridge}
           />
         </ProjectInfo>
       </SafeAreaProvider>
@@ -159,14 +149,19 @@ function AccountApp({
   prefs,
   onUpdatePref,
   onOpenTutorial,
-  tutorialMeasureRef
+  tutorialOpen,
+  onFinishTutorial,
+  tutorialBridge
 }: {
   prefs: UserPreferences;
   onUpdatePref: <K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => void;
   onOpenTutorial: () => void;
-  tutorialMeasureRef: React.MutableRefObject<((id: TutorialTargetId) => Promise<TutorialRect | null>) | null>;
+  tutorialOpen: boolean;
+  onFinishTutorial: () => void;
+  tutorialBridge: React.RefObject<TutorialBridge | null>;
 }) {
   const insets = useSafeAreaInsets();
+  const tutorialBackdrop = useRef<View | null>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
@@ -484,6 +479,7 @@ function AccountApp({
   }, [signedIn, mode]);
 
   const accountName = signedIn ? session!.user.name : (prefs.displayName.trim() || 'Student');
+  const tutorialActive = tutorialOpen && !authOpen && appUpdate.status !== 'required' && !busy;
 
   const button = (label: string, action: () => void, secondary = false, disabled = false) => (
     <Pressable
@@ -504,6 +500,13 @@ function AccountApp({
 
   return (
     <View style={[s.root, { backgroundColor: palette.panel }]}>
+      <BlurTargetView
+        ref={tutorialBackdrop}
+        style={s.root}
+        pointerEvents={tutorialActive ? 'none' : 'auto'}
+        accessibilityElementsHidden={tutorialActive}
+        importantForAccessibility={tutorialActive ? 'no-hide-descendants' : 'auto'}
+      >
       <LibraryScreen
         key={signedIn ? session!.user.id : 'guest'}
         owner={signedIn ? session!.user.id : ''}
@@ -524,7 +527,8 @@ function AccountApp({
           setAuthOpen(true);
         }}
         onOpenTutorial={onOpenTutorial}
-        tutorialMeasureRef={tutorialMeasureRef}
+        tutorialActive={tutorialActive}
+        tutorialBridge={tutorialBridge}
         onChangePassword={() => {
           change('forgot');
           if (session?.user?.email) setEmail(session.user.email);
@@ -548,6 +552,14 @@ function AccountApp({
           setScreenNotice(signOutMsg);
         }}
       />
+      </BlurTargetView>
+
+      {tutorialActive && <OnboardingTutorial
+        theme={prefs.theme}
+        onDone={onFinishTutorial}
+        bridge={tutorialBridge}
+        blurTarget={tutorialBackdrop}
+      />}
 
       <Modal
         visible={authOpen}

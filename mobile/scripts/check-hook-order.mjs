@@ -56,6 +56,34 @@ function evaluate(code, context) {
   return runInNewContext(ts.transpileModule(code, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 } }).outputText, context);
 }
 
+test('first run opens the walkthrough and only dismissal persists completion', async () => {
+  const statements = screenStatements('App.tsx', 'App', '.');
+  const setup = statements.find(text => text.startsWith('useEffect(') && text.includes('loadOnboardingSeen'));
+  const dismiss = statements.find(text => text.startsWith('const dismissTutorial ='));
+  for (const initialSeen of [false, true]) {
+    let seen;
+    let open = false;
+    let writes = 0;
+    const context = {
+      useEffect: action => action(), useCallback: action => action,
+      setReaderRotation() {}, clearSavedResultDetails() {},
+      loadPreferences: async () => ({}), loadOnboardingSeen: async () => initialSeen,
+      setPrefs() {}, setPrefsReady() {}, setOnboardingSeen: value => { seen = value; },
+      setTutorialOpen: value => { open = value; },
+      saveOnboardingSeen: async () => { writes++; },
+      onboardingSeen: initialSeen
+    };
+    evaluate(setup, context);
+    await new Promise(setImmediate);
+    assert.equal(open, !initialSeen);
+    assert.equal(seen, initialSeen);
+    assert.equal(writes, 0);
+    evaluate(dismiss + '\ndismissTutorial();', context);
+    assert.equal(open, false);
+    assert.equal(writes, initialSeen ? 0 : 1);
+  }
+});
+
 test('tab preview lifts on finger-down and selects once on a valid release', () => {
   const source = screenStatements('GlassTabBar.tsx', 'GlassTabBar', 'components/glass-tab-bar').find(text => text.startsWith('const gesture ='));
   for (const collapseProgress of [0, 1]) {
@@ -191,7 +219,7 @@ test('hardware Back returns non-Home tabs to Home and exits only at Home root', 
     let nextTab = tab;
     evaluate(effect, {
       useEffect: fn => fn(), BackHandler: { addEventListener: (_, fn) => { handler = fn; return { remove() {} }; } },
-      showResults: false, showResources: false, showCalculator: false, showSubjectSyllabus: false,
+      tutorialActive: false, showResults: false, showResources: false, showCalculator: false, showSubjectSyllabus: false,
       reader: null, isBrowseTab: tab === 'home' || tab === 'search', isDashboard: tab === 'home',
       browse: {}, tab, prefs: { year: '3' }, clearBrowseSearch() {}, expand() {},
       stepBackBrowseFlow: () => null, createInitialBrowseState: () => ({}), setBrowse() {},
@@ -205,7 +233,7 @@ test('hardware Back returns non-Home tabs to Home and exits only at Home root', 
 
 test('nested screens own Back and browse steps unwind before Home', () => {
   const effect = libraryStatements().find(text => text.startsWith('useEffect(') && text.includes('hardwareBackPress'));
-  for (const overlay of ['showResults', 'showResources', 'showCalculator', 'showSubjectSyllabus', 'reader', 'browse']) {
+  for (const overlay of ['tutorialActive', 'showResults', 'showResources', 'showCalculator', 'showSubjectSyllabus', 'reader', 'browse']) {
     let handler;
     let removed = false;
     let changedBrowse;
@@ -213,7 +241,7 @@ test('nested screens own Back and browse steps unwind before Home', () => {
     const context = {
       useEffect: fn => { const cleanup = fn(); cleanup?.(); },
       BackHandler: { addEventListener: (_, fn) => { handler = fn; return { remove() { removed = true; } }; } },
-      showResults: false, showResources: false, showCalculator: false, showSubjectSyllabus: false,
+      tutorialActive: false, showResults: false, showResources: false, showCalculator: false, showSubjectSyllabus: false,
       reader: null, isBrowseTab: true, isDashboard: false, browse: {}, tab: 'search', prefs: { year: '3' },
       clearBrowseSearch() {}, expand() {}, stepBackBrowseFlow: () => previous,
       createInitialBrowseState: () => ({}), setBrowse: value => { changedBrowse = value; },
@@ -221,7 +249,7 @@ test('nested screens own Back and browse steps unwind before Home', () => {
     };
     if (overlay !== 'browse') context[overlay] = true;
     evaluate(effect, context);
-    if (overlay.startsWith('show')) assert.equal(handler, undefined);
+    if (overlay.startsWith('show') || overlay === 'tutorialActive') assert.equal(handler, undefined);
     else {
       assert.equal(removed, true);
       assert.equal(handler(), overlay === 'browse');

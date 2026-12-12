@@ -19,6 +19,7 @@ export interface GlassTabConfig {
 }
 
 interface TabItemProps {
+  tabRef?: React.Ref<View>;
   onActivate: () => void;
   onMeasure?: (index: number, x: number, width: number) => void;
   item: GlassTabConfig;
@@ -61,6 +62,7 @@ function TabVector({ name, color, active, cutout }: { name: BuiltinTabIcon; colo
 }
 
 export const TabItem = React.memo(function TabItem({
+  tabRef,
   item,
   onActivate,
   onMeasure,
@@ -108,6 +110,8 @@ export const TabItem = React.memo(function TabItem({
 
   return (
     <View
+      ref={tabRef}
+      collapsable={false}
       accessible
       onLayout={
         onMeasure

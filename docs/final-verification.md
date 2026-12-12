@@ -1,3 +1,50 @@
+# Final phase verification
+
+## 12 December 2026 · Phases 9–10
+
+### Automated and browser checks
+
+- Clean installs from the root and mobile lockfiles. The root suite passed 152 of 155 tests, with three skips for the private notes-sync files. The backend subset passed all 67 tests.
+- Mobile TypeScript passed, including unused locals and parameters. The hook suite passed 11 tests, the announcements suite passed five, and the toolchain check passed. Android autolinking found Expo Blur, Screen Orientation and Sharing.
+- Production Hermes exports succeeded for Android and iOS. The Android bytecode grew by about 1.5% versus the Phase 0 export. This comparison measures the JavaScript bundle across the full set of phases. No signed install, frame timing or native memory measurement was available.
+- Chrome exercised all six walkthrough steps in both themes at 360 × 740 and 390 × 844. Each spotlight surrounded the live prototype target, tooltips stayed clear of it, ordinary taps advanced once, and only Skip could end the tour early. The prototype kept the underlying controls inert. Native coordinates and device gestures require the checks below.
+- Cleanup removed the proxy target, fixed scroll offsets and waits, stale tutorial steps, premature completion write and three unused imports. The review found no reason to delete tracked files or change dependency manifests.
+
+### Issue register
+
+| ID | Expected result | Evidence for this revision | Native check still open |
+| --- | --- | --- | --- |
+| 01 | Separate rightmost Save from offline download | Material actions and bookmark/offline persistence checks | Button placement and Save through an app restart |
+| 02 | Current prototype and an accurately aligned, tap-through walkthrough | Chrome on both viewport sizes and themes, five model checks and first-run persistence check | Real target tracking, blur, large text, Android Back and Settings replay |
+| 03 | The held dashboard bubble clears the top edge in both themes | Dock layout and clipping review | Hold and cancel in each theme |
+| 04 | A new guest starts with no Continue Reading entries | Guest session, delayed setup, cleanup and cold restart checks | Fresh install and upgrade with retained account files |
+| 05 | One bell with Official and Developer feeds and no Sound action | Notification launchers reviewed, five announcements checks | Open both feeds and confirm badges |
+| 06 | Only one Forgot password entry | Account UI source and recovery checks | Navigate to recovery and receive a real code |
+| 07 | Centered login card and SVG password visibility control | Account layout and accessible icon review | Show and hide password with the keyboard open |
+| 08 | Syllabus opens directly to all four years | Browse route and syllabus catalogue checks | Scroll all four years and open each PDF |
+| 09 | Bottom SVG arrows on short Browse results | Page-boundary checks and Browse layout review | Verify short and tall result pages with the dock |
+| 10 | Unambiguous actions use icons with accessible labels | Shared icon and call-site review | Touch targets and screen-reader labels |
+| 11 | Tighter Subject and Educator spacing | Browse UI review | Confirm at small width and large text sizes |
+| 12 | Selecting a nested dashboard option compacts the dock | Navigation and compaction checks | Tap nested destinations and unwind with Back |
+| 13 | Settings retains account and app essentials | Settings route and current prototype review | Verify guest and signed-in Settings |
+| 14 | Lightweight avatar choices persist per user | Avatar selector and storage checks | Change avatar, restart and switch accounts |
+| 15 | Reader follows device orientation | Rotation lifecycle and toolchain checks | Rotate both ways in each PDF reader and then close it |
+| 16 | Short pages stay stationary while swipes can compact the dock | Overflow and stationary gesture checks | Swipe short and long lists without accidental navigation |
+| 17 | Dock bubble lifts on contact and selects on a valid release | Hook check for press-in, cancelled gestures and release | Slow holds and interrupted gestures |
+| 18 | Icon controls are circular and labelled actions use pills where appropriate | Shared control and prototype review | Verify hit areas and appearance in both themes |
+
+### PYQ policy and production backend
+
+Candidate API integration checks passed for guest rendered PYQ pages, rejection of guest original-PDF requests, signed-in PYQ export and rejection of raw export for other materials. The earlier offline journey also exercised app-private downloads and reopening. The native share sheet still needs to be exercised with WhatsApp and ChatGPT installed.
+
+Read-only production checks returned 200 for health, announcements, the one-shot and handwritten filters, and the public PYQ metadata. An unsigned original-file request returned 401 as expected. The new PYQ preview and export routes returned 404. Deploy the matching backend before distributing this mobile revision, then check both routes and the authenticated share flow.
+
+The signed Android build, native smoke test and iOS runtime walkthrough remain pending. The private notes-sync JSON audit remains deferred with the user's approval.
+
+<details>
+<summary>Historical verification from 9 December 2026</summary>
+
+
 # Final phase verification — 9 December 2026
 
 ## Automated checks
@@ -48,3 +95,5 @@ A successful JavaScript export is not a successful native APK build. Record the 
 - Read as a guest, close/relaunch the process and confirm guest history resets. Confirm signed-in reading data survives guest cleanup.
 
 No unrelated app behaviour, dependency versions or backend routes were changed during this final verification pass. Native runtime acceptance remains pending until the APK is built and exercised on a phone.
+
+</details>

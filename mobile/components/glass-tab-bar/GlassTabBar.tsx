@@ -33,9 +33,10 @@ export interface GlassTabBarProps {
   activeKey: string;
   onSelect: (key: string) => void;
   theme?: ThemeMode;
+  settingsTabRef?: React.Ref<View>;
 }
 
-export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: GlassTabBarProps) {
+export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light', settingsTabRef }: GlassTabBarProps) {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const { collapseProgress } = useTabBarContext();
@@ -250,6 +251,7 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
               <TabItem
                 key={item.key}
                 item={item}
+                tabRef={item.key === 'profile' ? settingsTabRef : undefined}
                 onActivate={() => triggerSelection(idx)}
                 onMeasure={handleMeasureTab}
                 index={idx}

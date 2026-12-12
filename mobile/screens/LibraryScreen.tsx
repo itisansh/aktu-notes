@@ -4,14 +4,12 @@ import {
   BackHandler,
   InteractionManager,
   KeyboardAvoidingView,
-  Linking,
   Modal,
   Platform,
   Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
-  useWindowDimensions,
   View
 } from 'react-native';
 import type { StyleProp, TextInput as RNTextInput, ViewStyle } from 'react-native';
@@ -24,7 +22,9 @@ import IconButton from '../components/IconButton';
 import ProfileAvatar from '../components/ProfileAvatar';
 import NotificationCenter from '../components/NotificationCenter';
 import { BrandMark } from '../components/BrandMark';
-import type { TutorialRect, TutorialTargetId } from '../components/OnboardingTutorial';
+import { measureTutorialView, nextTutorialFrame, sameTutorialRect } from '../services/tutorial-measure';
+import { availableTutorialTargets } from '../services/tutorial-model';
+import type { TutorialBridge, TutorialRect, TutorialTarget } from '../services/tutorial-model';
 import DropdownField from '../components/DropdownField';
 import type { DropdownOption } from '../components/DropdownField';
 import { FadeSlideIn, SkeletonList } from '../components/SkeletonList';
@@ -39,7 +39,6 @@ import {
   CloseIcon,
   DownloadedIcon,
   DownloadIcon,
-  ExternalLinkIcon,
   FilterSlidersIcon,
   InfoCircleIcon,
   LockIcon,
@@ -55,7 +54,6 @@ import {
   SunIcon,
   SyllabusIcon,
   TrashIcon,
-  UserIcon,
   VerifiedBadgeIcon
 } from '../components/StudyArtwork';
 import { GlassTabBar, TabBarProvider, useScrollViewport, useTabBarScroll } from '../components/glass-tab-bar';
@@ -164,7 +162,8 @@ type LibraryScreenProps = {
   onSignIn: () => void;
   onChangePassword?: () => void;
   onOpenTutorial?: () => void;
-  tutorialMeasureRef?: React.MutableRefObject<((id: TutorialTargetId) => Promise<TutorialRect | null>) | null>;
+  tutorialActive?: boolean;
+  tutorialBridge?: React.RefObject<TutorialBridge | null>;
   onSignOut: () => Promise<void>;
 };
 
@@ -216,12 +215,12 @@ function LibraryContent({
   onSignIn,
   onChangePassword,
   onOpenTutorial,
-  tutorialMeasureRef,
+  tutorialActive,
+  tutorialBridge,
   onSignOut
 }: LibraryScreenProps & { guestOwner?: string }) {
   const palette = getTheme(prefs.theme);
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
   const dockClearance = EXPANDED_HEIGHT + 24 + insets.bottom;
   const openInfo = useProjectInfo();
   const [tab, setTab] = useState<TabKey>(online ? 'home' : 'downloads');
@@ -296,13 +295,18 @@ function LibraryContent({
   const lastHandledRevision = useRef(0);
   const lastBrowseTapRef = useRef(0);
   const browseSearchInputRef = useRef<RNTextInput | null>(null);
-  const dashboardScrollRef = useRef<React.ComponentRef<typeof Animated.ScrollView> | null>(null);
-  const officialBellRef = useRef<View | null>(null);
+  const dashboardScrollRef = useRef<ScrollView | null>(null);
+  const dashboardFrameRef = useRef<View | null>(null);
+  const dashboardContentRef = useRef<View | null>(null);
+  const notificationsRef = useRef<View | null>(null);
   const themeSwitchRef = useRef<View | null>(null);
   const searchBarRef = useRef<View | null>(null);
-  const browseGridRef = useRef<View | null>(null);
-  const toolsStackRef = useRef<View | null>(null);
-  const profileTabSpotRef = useRef<View | null>(null);
+  const browseHeadingRef = useRef<View | null>(null);
+  const toolsHeadingRef = useRef<View | null>(null);
+  const settingsTabRef = useRef<View | null>(null);
+  const tutorialLayoutListener = useRef<(() => void) | null>(null);
+  const notifyTutorialLayout = useCallback(() => tutorialLayoutListener.current?.(), []);
+  const dashboardShowing = useRef(false);
   const { scrollHandler, expand, collapse, stopScrollTracking, stationaryHandlers } = useTabBarScroll();
   const dashboardViewport = useScrollViewport();
   const browseViewport = useScrollViewport();
@@ -386,6 +390,7 @@ function LibraryContent({
   const materialsView = syllabusView || (browseStep === 'materials' && !!subject);
   const showEducatorFilter = !section || sectionHasEducator(section);
   const isDashboard = tab === 'home' && !section && !subject && !search;
+  dashboardShowing.current = isDashboard;
   const readerOwner = owner || guestOwner!;
   const scope = `${browseStep}:${section || 'all'}:${selectedSource || 'all'}:${subject?._id || 'subjects'}:${browseYear || 'none'}:${semester ?? 'all'}:${search}:${notesStyle}:${page}:${browse.branch || 'all-branches'}`;
 
@@ -747,7 +752,7 @@ function LibraryContent({
 
   // Step-by-step Android hardware back navigation
   useEffect(() => {
-    if (showResults || showResources || showCalculator || showSubjectSyllabus) return;
+    if (tutorialActive || showResults || showResources || showCalculator || showSubjectSyllabus) return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (reader) return false;
       if (isDashboard) return false;
@@ -764,7 +769,7 @@ function LibraryContent({
       return true;
     });
     return () => listener.remove();
-  }, [showResults, showResources, showCalculator, showSubjectSyllabus, reader, isBrowseTab, isDashboard, browse, tab, prefs.year, clearBrowseSearch, expand]);
+  }, [tutorialActive, showResults, showResources, showCalculator, showSubjectSyllabus, reader, isBrowseTab, isDashboard, browse, tab, prefs.year, clearBrowseSearch, expand]);
 
   useEffect(() => {
     if (!owner) return;
@@ -793,40 +798,71 @@ function LibraryContent({
   }, [tab, browseStep, section, subject?._id]);
 
   useEffect(() => {
-    if (!tutorialMeasureRef) return;
-    tutorialMeasureRef.current = async (id: TutorialTargetId): Promise<TutorialRect | null> => {
-      stopScrollTracking();
-      if (tab !== 'home') setTab('home');
-      const scrollNode = dashboardScrollRef.current as unknown as { scrollTo?: (opts: { y: number; animated: boolean }) => void } | null;
-      if (scrollNode?.scrollTo) {
-        const y = id === 'browse-library' ? 180 : id === 'tools-about' ? 520 : 0;
-        scrollNode.scrollTo({ y, animated: true });
-        await new Promise((resolve) => setTimeout(resolve, 180));
-      } else {
-        await new Promise((resolve) => setTimeout(resolve, 60));
+    if (!tutorialBridge) return;
+    const targets: Record<TutorialTarget, React.RefObject<View | null>> = {
+      notifications: notificationsRef,
+      appearance: themeSwitchRef,
+      search: searchBarRef,
+      browse: browseHeadingRef,
+      tools: toolsHeadingRef,
+      settings: settingsTabRef
+    };
+    const bridge: TutorialBridge = {
+      onLayoutChange: listener => {
+        tutorialLayoutListener.current = listener;
+        return () => {
+          if (tutorialLayoutListener.current === listener) tutorialLayoutListener.current = null;
+        };
+      },
+      prepare: () => {
+        stopScrollTracking();
+        expand(true);
+        if (online) {
+          setTab('home');
+          setBrowse(createInitialBrowseState(prefs.year));
+          clearBrowseSearch();
+        }
+        return availableTutorialTargets(online);
+      },
+      measure: async (target, signal) => {
+        const usesDashboard = target !== 'settings';
+        const scrollTarget = target === 'search' || target === 'browse' || target === 'tools';
+        const deadline = Date.now() + 2200;
+        let previous: TutorialRect | null = null;
+        let lastScroll: number | null = null;
+        while (!signal.aborted && Date.now() < deadline) {
+          await nextTutorialFrame(signal);
+          if (usesDashboard && !dashboardShowing.current) continue;
+          const rect = await measureTutorialView(targets[target].current, signal);
+          if (!rect) { previous = null; continue; }
+          if (scrollTarget) {
+            const [frame, content] = await Promise.all([
+              measureTutorialView(dashboardFrameRef.current, signal),
+              measureTutorialView(dashboardContentRef.current, signal)
+            ]);
+            if (!frame || !content || signal.aborted) continue;
+            if (rect.y < frame.y || rect.y + rect.height > frame.y + frame.height) {
+              const scrollY = Math.max(0, rect.y - content.y);
+              if (lastScroll === null || Math.abs(lastScroll - scrollY) > 1) {
+                lastScroll = scrollY;
+                stopScrollTracking();
+                dashboardScrollRef.current?.scrollTo({ y: scrollY, animated: false });
+              }
+              previous = null;
+              continue;
+            }
+          }
+          if (sameTutorialRect(previous, rect)) return rect;
+          previous = rect;
+        }
+        return null;
       }
-      const targetMap: Record<TutorialTargetId, View | null> = {
-        'official-bell': officialBellRef.current,
-        'dev-bell': officialBellRef.current,
-        'theme-switch': themeSwitchRef.current,
-        'search-bar': searchBarRef.current,
-        'browse-library': browseGridRef.current,
-        'tools-about': toolsStackRef.current,
-        'profile-tab': profileTabSpotRef.current
-      };
-      const node = targetMap[id];
-      if (!node || typeof node.measureInWindow !== 'function') return null;
-      return new Promise((resolve) => {
-        node.measureInWindow((x, y, width, height) => {
-          if (width > 0 && height > 0) resolve({ x, y, width, height });
-          else resolve(null);
-        });
-      });
     };
+    tutorialBridge.current = bridge;
     return () => {
-      tutorialMeasureRef.current = null;
+      if (tutorialBridge.current === bridge) tutorialBridge.current = null;
     };
-  }, [tutorialMeasureRef, tab, stopScrollTracking]);
+  }, [tutorialBridge, online, prefs.year, expand, stopScrollTracking, clearBrowseSearch]);
 
   const handleTabSelect = useCallback(
     (nextKey: string) => {
@@ -1625,8 +1661,8 @@ function LibraryContent({
         </View>
       )}
 
-      <View ref={browseGridRef} collapsable={false} style={{ gap: 10 }}>
-      <View style={s.sectionHeaderRow}>
+      <View style={{ gap: 10 }}>
+      <View ref={browseHeadingRef} collapsable={false} style={s.sectionHeaderRow}>
         <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>Browse Library</Text>
         <Text style={[s.entryMetaTag, { color: palette.muted }]}>
           {prefs.year ? YEAR_LABELS[prefs.year] : 'All Years'}
@@ -1738,8 +1774,10 @@ function LibraryContent({
         </View>
       )}
 
-      <View ref={toolsStackRef} collapsable={false} style={{ gap: 10 }}>
-      <Text style={[s.heading, { color: palette.text }]}>AKTU Tools &amp; Circulars</Text>
+      <View style={{ gap: 10 }}>
+      <View ref={toolsHeadingRef} collapsable={false} style={{ alignSelf: 'flex-start' }}>
+        <Text style={[s.heading, { color: palette.text }]}>AKTU Tools &amp; Circulars</Text>
+      </View>
       <View style={s.compactToolsList}>
         <Pressable
           accessibilityRole="button"
@@ -1889,7 +1927,7 @@ function LibraryContent({
   }
 
   const topHeader = (<>
-      <View style={[s.header, isDashboard && s.headerStacked]}>
+      <View onLayout={notifyTutorialLayout} style={[s.header, isDashboard && s.headerStacked]}>
         <View style={isDashboard ? s.headerBrandFull : s.headerBrandInline}>
           <BrandMark size={isDashboard ? 42 : 38} theme={prefs.theme} />
           <View style={s.grow}>
@@ -1907,7 +1945,7 @@ function LibraryContent({
           </View>
         </View>
         <View style={isDashboard ? s.headerUtilityRow : s.headerUtilityInline}>
-          <View ref={officialBellRef} collapsable={false}>
+          <View ref={notificationsRef} collapsable={false}>
             <NotificationCenter
               theme={prefs.theme}
               online={online}
@@ -2368,7 +2406,7 @@ function LibraryContent({
         </FadeSlideIn>
       ) : null}
 
-      <View style={[s.scrollSurface, { display: isDashboard ? 'flex' : 'none' }]} {...(!dashboardViewport.scrollEnabled ? stationaryHandlers : {})}>
+      <View ref={dashboardFrameRef} collapsable={false} style={[s.scrollSurface, { display: isDashboard ? 'flex' : 'none' }]} {...(!dashboardViewport.scrollEnabled ? stationaryHandlers : {})}>
       <Animated.ScrollView
         ref={dashboardScrollRef}
         showsVerticalScrollIndicator={false}
@@ -2379,7 +2417,9 @@ function LibraryContent({
         overScrollMode={dashboardViewport.scrollEnabled ? 'auto' : 'never'}
         contentContainerStyle={[s.list, { paddingBottom: dockClearance }]}
       >
-        {renderDashboardHeader()}
+        <View ref={dashboardContentRef} collapsable={false} onLayout={notifyTutorialLayout}>
+          {renderDashboardHeader()}
+        </View>
       </Animated.ScrollView>
       </View>
 
@@ -2720,26 +2760,7 @@ function LibraryContent({
         </FadeSlideIn>
       )}
 
-        {(() => {
-          const dockWidth = Math.max(240, Math.min(windowWidth - 32, 520));
-          const dockLeft = (windowWidth - dockWidth) / 2;
-          const slotW = (dockWidth - 16) / 4;
-          return (
-            <View
-              ref={profileTabSpotRef}
-              collapsable={false}
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                bottom: Math.max(insets.bottom, 0) + 14,
-                left: dockLeft + 8 + slotW * 3,
-                width: slotW,
-                height: 60
-              }}
-            />
-          );
-        })()}
-        <GlassTabBar tabs={tabs} activeKey={tab} onSelect={handleTabSelect} theme={prefs.theme} />
+        <GlassTabBar tabs={tabs} activeKey={tab} onSelect={handleTabSelect} theme={prefs.theme} settingsTabRef={settingsTabRef} />
       </SafeAreaView>
 
       <Modal visible={editingProfile} animationType="slide" onRequestClose={() => setEditingProfile(false)}>

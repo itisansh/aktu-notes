@@ -6,7 +6,7 @@ export const COLLAPSE_SPRING = { damping: 18, stiffness: 190, mass: 0.9 } as con
 
 export interface TabBarContextValue {
   collapseProgress: SharedValue<number>;
-  expand: () => void;
+  expand: (immediate?: boolean) => void;
 }
 
 const TabBarContext = createContext<TabBarContextValue | null>(null);
@@ -14,8 +14,8 @@ const TabBarContext = createContext<TabBarContextValue | null>(null);
 export function TabBarProvider({ children }: { children: React.ReactNode }) {
   const collapseProgress = useSharedValue(0);
 
-  const expand = useCallback(() => {
-    collapseProgress.value = withSpring(0, COLLAPSE_SPRING);
+  const expand = useCallback((immediate = false) => {
+    collapseProgress.value = immediate ? 0 : withSpring(0, COLLAPSE_SPRING);
   }, [collapseProgress]);
 
   const value = useMemo(
