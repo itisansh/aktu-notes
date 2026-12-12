@@ -1,0 +1,1079 @@
+{
+  "university": "AKTU",
+  "programme": "B.Tech",
+  "year": 1,
+  "syllabusVersion": "2026-27",
+  "scheme": "AICTE Model Curriculum & NEP2020",
+  "stream": "CSE Stream",
+  "branches": [
+    "CSE"
+  ],
+  "sourceFile": "Syllabus/1st Year/CSE Stream_AKTU_UG_B.Tech._Course Structure_Syllabus_Evaluation Scheme (1).pdf",
+  "note": "First-year courses run in two alternating semester groups (e.g., Physics/Chemistry, Electrical/Electronics, IKS/Professional Communication, AI/Mechanical, CAED/Design Thinking, Language Lab/Environment & Sustainability). Both semester 1 and semester 2 codes are listed.",
+  "semesters": {
+    "1": {
+      "totalCredits": 21,
+      "totalMarks": 900,
+      "subjects": [
+        {
+          "code": "AAS101E",
+          "name": "Quantum Physics and Applications",
+          "category": "BSC",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "alternateWith": "AAS102D",
+          "aliases": [
+            "Physics",
+            "Quantum Physics",
+            "Engineering Physics"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Fundamentals of Quantum Mechanics",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Quantum Theory of Solids",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Quantum Computing and Communication",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Photonics (Fiber Optics & Laser)",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Superconductors & Nano-materials",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AAS102D",
+          "name": "Applied Chemistry for Smart Systems",
+          "category": "BSC",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "alternateWith": "AAS101E",
+          "aliases": [
+            "Chemistry",
+            "Applied Chemistry",
+            "Engineering Chemistry"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Chemistry of Hardware Materials for Computing and Electronic Devices",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Energy Storage and Power Chemistry",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Sensors and Chemical Detection",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Nanomaterials and Functional Materials for Smart Systems",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Green Chemistry and E-waste Management",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AAS103D",
+          "name": "Calculus and Linear Algebra",
+          "category": "BSC",
+          "ltp": "3-1-0",
+          "credits": 4,
+          "aliases": [
+            "Maths 1",
+            "Mathematics 1",
+            "Engineering Mathematics 1"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Calculus",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Multiple Integrals",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Vector Calculus",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Matrices",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Introduction to Vector Space",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AEE101A",
+          "name": "Fundamentals of Electrical Engineering",
+          "category": "ESC",
+          "ltp": "2-1-0",
+          "credits": 3,
+          "alternateWith": "AEC101A",
+          "aliases": [
+            "BEE",
+            "Electrical Engineering",
+            "Electrical"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Basic Electrical Quantities and DC Circuits",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "AC Circuits",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Three-Phase Systems",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Magnetic Circuits, Transformers",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Electrical Machines and Emerging Electrical Systems",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AEC101A",
+          "name": "Fundamentals of Electronics Engineering",
+          "category": "ESC",
+          "ltp": "2-1-0",
+          "credits": 3,
+          "alternateWith": "AEE101A",
+          "aliases": [
+            "Electronics Engineering",
+            "Electronics",
+            "ECE"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Diodes and Power Supply Circuits",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Transistors as Switches and Amplifiers",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Operational Amplifier (Op-Amp)",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Digital Electronics Basics",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Electronic Systems and Emerging Applications",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "ACS101",
+          "name": "Programming Languages",
+          "category": "ESC",
+          "ltp": "2-1-0",
+          "credits": 3,
+          "aliases": [
+            "C and Python",
+            "PPS",
+            "Programming"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Programming Basics (C)",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Decision Making and Control Flow (C)",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Advanced Programming Concepts (C)",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Python Introduction",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Python Data Structures and Emerging Applications",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AAS104",
+          "name": "Introduction to Indian Knowledge System",
+          "category": "HSMC",
+          "ltp": "2-0-0",
+          "credits": 2,
+          "alternateWith": "AAS105",
+          "aliases": [
+            "IKS",
+            "Indian Knowledge System"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Foundations of the Indian Knowledge System",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Indian Mathematics, Astronomy and Scientific Thinking",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Engineering, Technology and Material Sciences",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Health, Wellness, Environment and Governance",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Contemporary Relevance, AI and Applications of IKS",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AAS105",
+          "name": "Professional Communication and Technical Writing",
+          "category": "HSMC",
+          "ltp": "2-0-0",
+          "credits": 2,
+          "alternateWith": "AAS104",
+          "aliases": [
+            "Professional Communication & Technical Writing",
+            "Professional Communication",
+            "Soft Skills"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Professional Communication and Workplace Readiness",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Grammar and Vocabulary for Technical Writing",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Public Speaking, Presentation and AI-Assisted Communication",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Emotional Intelligence and Critical Thinking for Workplace Communication",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Leadership, Workplace Well-being, and Mindful Communication",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AAI101",
+          "name": "Introduction to AI and Prompt Engineering",
+          "category": "ESC",
+          "ltp": "2-0-0",
+          "credits": 2,
+          "alternateWith": "AME101A",
+          "aliases": [
+            "Introduction to AI & Prompt Engineering",
+            "AI and Prompt Engineering",
+            "Prompt Engineering"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction to Artificial Intelligence",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Core AI Concepts",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Generative AI and Large Language Models",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "AI Applications Across Engineering Domains",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Prompt Engineering",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AME101A",
+          "name": "Fundamentals of Mechanical Engineering",
+          "category": "ESC",
+          "ltp": "2-0-0",
+          "credits": 2,
+          "alternateWith": "AAI101",
+          "aliases": [
+            "FME",
+            "Mechanical Engineering",
+            "Mechanical"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Engineering Mechanics and Strength of Materials (Basics)",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Thermodynamics and Heat Transfer Basics",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Machine Elements and Power Transmission",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Manufacturing Processes",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Mechatronics, Robotics, and Emerging Mechanical Systems",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AAS151",
+          "name": "Applied Physics Lab",
+          "category": "BSC",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "alternateWith": "AAS152D",
+          "aliases": [
+            "Physics Lab"
+          ]
+        },
+        {
+          "code": "AAS152D",
+          "name": "Applied Chemistry for Smart Systems Lab",
+          "category": "BSC",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "alternateWith": "AAS151",
+          "aliases": [
+            "Applied Chemistry Lab",
+            "Chemistry Lab"
+          ]
+        },
+        {
+          "code": "AEE151A",
+          "name": "Electrical Engineering Lab",
+          "category": "ESC",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "alternateWith": "AEC151A",
+          "aliases": [
+            "BEE Lab",
+            "Electrical Lab"
+          ]
+        },
+        {
+          "code": "AEC151A",
+          "name": "Electronics Engineering Lab",
+          "category": "ESC",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "alternateWith": "AEE151A",
+          "aliases": [
+            "Electronics Lab"
+          ]
+        },
+        {
+          "code": "ACE151E",
+          "name": "Computer Aided Engineering Drawing Lab",
+          "category": "ESC/SDC",
+          "ltp": "0-1-2",
+          "credits": 2,
+          "alternateWith": "AID151",
+          "aliases": [
+            "Computer-Aided Engineering Drawing Lab",
+            "CAED",
+            "CAED Lab",
+            "Engineering Drawing"
+          ]
+        },
+        {
+          "code": "AID151",
+          "name": "Innovation & Design Thinking Lab",
+          "category": "ESC/SDC",
+          "ltp": "0-1-2",
+          "credits": 2,
+          "alternateWith": "ACE151E",
+          "aliases": [
+            "Innovation & Design Thinking Lab (Project-Based Learning)",
+            "Design Thinking Lab",
+            "IDT"
+          ]
+        },
+        {
+          "code": "AAS153",
+          "name": "Language Lab",
+          "category": "BSC",
+          "ltp": "0-0-2",
+          "credits": 0,
+          "alternateWith": "AAC101",
+          "aliases": [
+            "English Lab"
+          ]
+        },
+        {
+          "code": "AAC101",
+          "name": "Environment & Sustainability",
+          "category": "NCMC",
+          "ltp": "2-0-0",
+          "credits": 0,
+          "alternateWith": "AAS153",
+          "aliases": [
+            "Environment and Sustainability",
+            "EVS",
+            "Environment"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Environment and Ecosystems"
+            },
+            {
+              "unit": 2,
+              "title": "Natural Resources and their Conservation"
+            },
+            {
+              "unit": 3,
+              "title": "Environmental Pollution"
+            },
+            {
+              "unit": 4,
+              "title": "Climate Change and Sustainable Development"
+            },
+            {
+              "unit": 5,
+              "title": "Environmental Protection, Law and the Role of Engineers"
+            }
+          ]
+        },
+        {
+          "code": "AGP151",
+          "name": "General Proficiency",
+          "category": "NCMC",
+          "ltp": "0-0-2",
+          "credits": 0,
+          "aliases": [
+            "GP"
+          ]
+        }
+      ]
+    },
+    "2": {
+      "totalCredits": 21,
+      "totalMarks": 900,
+      "subjects": [
+        {
+          "code": "AAS201E",
+          "name": "Quantum Physics and Applications",
+          "category": "BSC",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "alternateWith": "AAS202D",
+          "aliases": [
+            "Physics",
+            "Quantum Physics",
+            "Engineering Physics"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Fundamentals of Quantum Mechanics",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Quantum Theory of Solids",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Quantum Computing and Communication",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Photonics (Fiber Optics & Laser)",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Superconductors & Nano-materials",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AAS202D",
+          "name": "Applied Chemistry for Smart Systems",
+          "category": "BSC",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "alternateWith": "AAS201E",
+          "aliases": [
+            "Chemistry",
+            "Applied Chemistry",
+            "Engineering Chemistry"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Chemistry of Hardware Materials for Computing and Electronic Devices",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Energy Storage and Power Chemistry",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Sensors and Chemical Detection",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Nanomaterials and Functional Materials for Smart Systems",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Green Chemistry and E-waste Management",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AAS203D",
+          "name": "Numerical Methods",
+          "category": "BSC",
+          "ltp": "3-1-0",
+          "credits": 4,
+          "aliases": [
+            "Maths 2",
+            "Mathematics 2",
+            "Engineering Mathematics 2"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Differential Equations",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Complex Analysis",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Laplace Transform",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Fourier Series & Fourier Transform",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Applied Linear Algebra",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AEE201A",
+          "name": "Fundamentals of Electrical Engineering",
+          "category": "ESC",
+          "ltp": "2-1-0",
+          "credits": 3,
+          "alternateWith": "AEC201A",
+          "aliases": [
+            "BEE",
+            "Electrical Engineering",
+            "Electrical"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Basic Electrical Quantities and DC Circuits",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "AC Circuits",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Three-Phase Systems",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Magnetic Circuits, Transformers",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Electrical Machines and Emerging Electrical Systems",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AEC201A",
+          "name": "Fundamentals of Electronics Engineering",
+          "category": "ESC",
+          "ltp": "2-1-0",
+          "credits": 3,
+          "alternateWith": "AEE201A",
+          "aliases": [
+            "Electronics Engineering",
+            "Electronics",
+            "ECE"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Diodes and Power Supply Circuits",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Transistors as Switches and Amplifiers",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Operational Amplifier (Op-Amp)",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Digital Electronics Basics",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Electronic Systems and Emerging Applications",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "ACS201",
+          "name": "Essentials of Data Structures",
+          "category": "ESC",
+          "ltp": "2-1-0",
+          "credits": 3,
+          "aliases": [
+            "Essentials of Data Structure",
+            "Data Structures 1st Year"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction and Arrays",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Linked List",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Stack and Queue",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Searching and Sorting",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Trees and Graphs (Concept Level)",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AAS204",
+          "name": "Introduction to Indian Knowledge System",
+          "category": "HSMC",
+          "ltp": "2-0-0",
+          "credits": 2,
+          "alternateWith": "AAS205",
+          "aliases": [
+            "IKS",
+            "Indian Knowledge System"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Foundations of the Indian Knowledge System",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Indian Mathematics, Astronomy and Scientific Thinking",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Engineering, Technology and Material Sciences",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Health, Wellness, Environment and Governance",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Contemporary Relevance, AI and Applications of IKS",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AAS205",
+          "name": "Professional Communication and Technical Writing",
+          "category": "HSMC",
+          "ltp": "2-0-0",
+          "credits": 2,
+          "alternateWith": "AAS204",
+          "aliases": [
+            "Professional Communication & Technical Writing",
+            "Professional Communication",
+            "Soft Skills"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Professional Communication and Workplace Readiness",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Grammar and Vocabulary for Technical Writing",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Public Speaking, Presentation and AI-Assisted Communication",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Emotional Intelligence and Critical Thinking for Workplace Communication",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Leadership, Workplace Well-being, and Mindful Communication",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AAI201",
+          "name": "Introduction to AI and Prompt Engineering",
+          "category": "ESC",
+          "ltp": "2-0-0",
+          "credits": 2,
+          "alternateWith": "AME201A",
+          "aliases": [
+            "Introduction to AI & Prompt Engineering",
+            "AI and Prompt Engineering",
+            "Prompt Engineering"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction to Artificial Intelligence",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Core AI Concepts",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Generative AI and Large Language Models",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "AI Applications Across Engineering Domains",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Prompt Engineering",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AME201A",
+          "name": "Fundamentals of Mechanical Engineering",
+          "category": "ESC",
+          "ltp": "2-0-0",
+          "credits": 2,
+          "alternateWith": "AAI201",
+          "aliases": [
+            "FME",
+            "Mechanical Engineering",
+            "Mechanical"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Engineering Mechanics and Strength of Materials (Basics)",
+              "weightage": "20%"
+            },
+            {
+              "unit": 2,
+              "title": "Thermodynamics and Heat Transfer Basics",
+              "weightage": "20%"
+            },
+            {
+              "unit": 3,
+              "title": "Machine Elements and Power Transmission",
+              "weightage": "20%"
+            },
+            {
+              "unit": 4,
+              "title": "Manufacturing Processes",
+              "weightage": "20%"
+            },
+            {
+              "unit": 5,
+              "title": "Mechatronics, Robotics, and Emerging Mechanical Systems",
+              "weightage": "20%"
+            }
+          ]
+        },
+        {
+          "code": "AAS251",
+          "name": "Applied Physics Lab",
+          "category": "BSC",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "alternateWith": "AAS252D",
+          "aliases": [
+            "ASS251",
+            "Physics Lab"
+          ]
+        },
+        {
+          "code": "AAS252D",
+          "name": "Applied Chemistry for Smart Systems Lab",
+          "category": "BSC",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "alternateWith": "AAS251",
+          "aliases": [
+            "Applied Chemistry Lab",
+            "Chemistry Lab"
+          ]
+        },
+        {
+          "code": "AEE251A",
+          "name": "Electrical Engineering Lab",
+          "category": "ESC",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "alternateWith": "AEC251A",
+          "aliases": [
+            "BEE Lab",
+            "Electrical Lab"
+          ]
+        },
+        {
+          "code": "AEC251A",
+          "name": "Electronics Engineering Lab",
+          "category": "ESC",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "alternateWith": "AEE251A",
+          "aliases": [
+            "Electronics Lab"
+          ]
+        },
+        {
+          "code": "ACE251E",
+          "name": "Computer Aided Engineering Drawing Lab",
+          "category": "ESC/SDC",
+          "ltp": "0-1-2",
+          "credits": 2,
+          "alternateWith": "AID251",
+          "aliases": [
+            "Computer-Aided Engineering Drawing Lab",
+            "CAED",
+            "CAED Lab",
+            "Engineering Drawing"
+          ]
+        },
+        {
+          "code": "AID251",
+          "name": "Innovation & Design Thinking Lab",
+          "category": "ESC/SDC",
+          "ltp": "0-1-2",
+          "credits": 2,
+          "alternateWith": "ACE251E",
+          "aliases": [
+            "Innovation & Design Thinking Lab (Project-Based Learning)",
+            "Design Thinking Lab",
+            "IDT"
+          ]
+        },
+        {
+          "code": "AAS253",
+          "name": "Language Lab",
+          "category": "BSC",
+          "ltp": "0-0-2",
+          "credits": 0,
+          "alternateWith": "AAC201",
+          "aliases": [
+            "English Lab"
+          ]
+        },
+        {
+          "code": "AAC201",
+          "name": "Environment & Sustainability",
+          "category": "NCMC",
+          "ltp": "2-0-0",
+          "credits": 0,
+          "alternateWith": "AAS253",
+          "aliases": [
+            "Environment and Sustainability",
+            "EVS",
+            "Environment"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Environment and Ecosystems"
+            },
+            {
+              "unit": 2,
+              "title": "Natural Resources and their Conservation"
+            },
+            {
+              "unit": 3,
+              "title": "Environmental Pollution"
+            },
+            {
+              "unit": 4,
+              "title": "Climate Change and Sustainable Development"
+            },
+            {
+              "unit": 5,
+              "title": "Environmental Protection, Law and the Role of Engineers"
+            }
+          ]
+        },
+        {
+          "code": "AGP251",
+          "name": "General Proficiency",
+          "category": "NCMC",
+          "ltp": "0-0-2",
+          "credits": 0,
+          "aliases": [
+            "GP"
+          ]
+        }
+      ]
+    }
+  }
+}

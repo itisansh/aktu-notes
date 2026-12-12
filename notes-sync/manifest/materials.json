@@ -1,0 +1,2395 @@
+[
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Data Analytics (BCS052)/Unit 1/Data Analytics Unit-1 notes.pdf",
+    "title": "Data Analytics — Unit 1: Data Analytics Unit 1 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Data Analytics (BCS052)/Unit 2/Data Analytics Unit-2 notes.pdf",
+    "title": "Data Analytics — Unit 2: Data Analytics Unit 2 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Data Analytics (BCS052)/Unit 3/Data Analytics Unit-3 notes.pdf",
+    "title": "Data Analytics — Unit 3: Data Analytics Unit 3 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Data Analytics (BCS052)/Unit 4/Data Analytics Unit-4 notes.pdf",
+    "title": "Data Analytics — Unit 4: Data Analytics Unit 4 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "4"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Data Analytics (BCS052)/Unit 5/Data Analytics Unit-5 notes.pdf",
+    "title": "Data Analytics — Unit 5: Data Analytics Unit 5 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "5"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 1/DBMS Unit-1 notes.pdf",
+    "title": "Database Management Systems — Unit 1: DBMS Unit 1 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 2/DBMS Unit-2 notes.pdf",
+    "title": "Database Management Systems — Unit 2: DBMS Unit 2 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 3/DBMS Unit-3 notes.pdf",
+    "title": "Database Management Systems — Unit 3: DBMS Unit 3 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 4/DBMS Unit-4 notes.pdf",
+    "title": "Database Management Systems — Unit 4: DBMS Unit 4 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "4"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 5/DBMS Unit-5 notes.pdf",
+    "title": "Database Management Systems — Unit 5: DBMS Unit 5 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "5"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/Unit 1/DAA unit-1 notes.pdf",
+    "title": "Design and Analysis of Algorithms — Unit 1: DAA unit 1 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/Unit 2/DAA UNIT-2 notes.pdf",
+    "title": "Design and Analysis of Algorithms — Unit 2: DAA UNIT 2 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/Unit 3/DAA unit-3 notes.pdf",
+    "title": "Design and Analysis of Algorithms — Unit 3: DAA unit 3 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/Unit 4/DAA Unit-4 notes.pdf",
+    "title": "Design and Analysis of Algorithms — Unit 4: DAA Unit 4 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "4"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/Unit 5/DAA unit-5 notes.pdf",
+    "title": "Design and Analysis of Algorithms — Unit 5: DAA unit 5 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "5"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 1/MLT Unit-1 notes (2).pdf",
+    "title": "Machine Learning Techniques — Unit 1: MLT Unit 1 notes (2)",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 2/MLT Unit-2 notes.pdf",
+    "title": "Machine Learning Techniques — Unit 2: MLT Unit 2 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 3/MLT Unit-3 notes (2).pdf",
+    "title": "Machine Learning Techniques — Unit 3: MLT Unit 3 notes (2)",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 4/MLT Unit-4 notes (2).pdf",
+    "title": "Machine Learning Techniques — Unit 4: MLT Unit 4 notes (2)",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "4"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 5/MLT Unit-5 notes.pdf",
+    "title": "Machine Learning Techniques — Unit 5: MLT Unit 5 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "5"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Web Technology (BCS502)/Unit 1/Web Technology Unit-1 notes.pdf",
+    "title": "Web Technology — Unit 1: Web Technology Unit 1 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Web Technology (BCS502)/Unit 2/Web Technology Unit-2 notes.pdf",
+    "title": "Web Technology — Unit 2: Web Technology Unit 2 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Web Technology (BCS502)/Unit 3/Web Technology Unit-3 notes.pdf",
+    "title": "Web Technology — Unit 3: Web Technology Unit 3 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Web Technology (BCS502)/Unit 4/Web Technology Unit-4 notes.pdf",
+    "title": "Web Technology — Unit 4: Web Technology Unit 4 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "4"
+  },
+  {
+    "file": "Handwritten/Core Concepts/3rd Year/Sem 5/Web Technology (BCS502)/Unit 5/Web Technology Unit-5 notes.pdf",
+    "title": "Web Technology — Unit 5: Web Technology Unit 5 notes",
+    "type": "handwritten",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "5"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Data Analytics (BCS052)/Unit 2/Data Analytics Unit-2 One Shot Notes by Multi Atoms.pdf",
+    "title": "Data Analytics — Unit 2: Data Analytics Unit 2 One Shot Notes by Multi Atoms",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Data Analytics (BCS052)/Unit 3/Data Analytics Unit-3 One Shot Notes by Multi Atoms.pdf",
+    "title": "Data Analytics — Unit 3: Data Analytics Unit 3 One Shot Notes by Multi Atoms",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/Unit 1/DAA Unit-1 One-Shot Notes.pdf",
+    "title": "Design and Analysis of Algorithms — Unit 1: DAA Unit 1 One Shot Notes",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/Unit 2/DAA Unit-2 One-Shot Notes.pdf",
+    "title": "Design and Analysis of Algorithms — Unit 2: DAA Unit 2 One Shot Notes",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/Unit 3/DAA Unit-3 One-Shot Notes.pdf",
+    "title": "Design and Analysis of Algorithms — Unit 3: DAA Unit 3 One Shot Notes",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/Unit 4/Daa Unit-4 Notes (2).pdf",
+    "title": "Design and Analysis of Algorithms — Unit 4: Daa Unit 4 Notes (2)",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "4"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/Unit 5/Daa Unit-5 Notes (2).pdf",
+    "title": "Design and Analysis of Algorithms — Unit 5: Daa Unit 5 Notes (2)",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "5"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 1/MLT Unit-1 Notes.pdf",
+    "title": "Machine Learning Techniques — Unit 1: MLT Unit 1 Notes",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 2/MLT Unit-2 Notes.pdf",
+    "title": "Machine Learning Techniques — Unit 2: MLT Unit 2 Notes",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 3/MLT Unit-3 Notes.pdf",
+    "title": "Machine Learning Techniques — Unit 3: MLT Unit 3 Notes",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 4/MLT Unit-4 Notes.pdf",
+    "title": "Machine Learning Techniques — Unit 4: MLT Unit 4 Notes",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "4"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Object Oriented System Design with C++ (BCS054)/Unit 1/OOSD With C++ Unit-1 Notes.pdf",
+    "title": "Object Oriented System Design with C++ — Unit 1: OOSD With C++ Unit 1 Notes",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Object Oriented System Design with C++",
+      "code": "BCS054",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Object Oriented System Design with C++ (BCS054)/Unit 2/OOSD With C++ _ OOPS Unit-2 Notes.pdf",
+    "title": "Object Oriented System Design with C++ — Unit 2: OOSD With C++ OOPS Unit 2 Notes",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Object Oriented System Design with C++",
+      "code": "BCS054",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Object Oriented System Design with C++ (BCS054)/Unit 3/OOSD With C++ _ OOPS Unit-3 Notes.pdf",
+    "title": "Object Oriented System Design with C++ — Unit 3: OOSD With C++ OOPS Unit 3 Notes",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Object Oriented System Design with C++",
+      "code": "BCS054",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Object Oriented System Design with C++ (BCS054)/Unit 4/OOSD With C++ _ OOPS Notes Unit-4 Notes.pdf",
+    "title": "Object Oriented System Design with C++ — Unit 4: OOSD With C++ OOPS Notes Unit 4 Notes",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Object Oriented System Design with C++",
+      "code": "BCS054",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "4"
+  },
+  {
+    "file": "Handwritten/Multi Atoms/3rd Year/Sem 5/Object Oriented System Design with C++ (BCS054)/Unit 5/OOSD With C++ _ OOPS Unit-5 Notes.pdf",
+    "title": "Object Oriented System Design with C++ — Unit 5: OOSD With C++ OOPS Unit 5 Notes",
+    "type": "handwritten",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Object Oriented System Design with C++",
+      "code": "BCS054",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "5"
+  },
+  {
+    "file": "Notes/Core Concepts/3rd Year/Sem 5/Constitution of India (BNC501)/Unit 1/Unit-1 COI notes.pdf",
+    "title": "Constitution of India — Unit 1 COI notes",
+    "type": "notes",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Constitution of India",
+      "code": "BNC501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "Notes/Core Concepts/3rd Year/Sem 5/Constitution of India (BNC501)/Unit 2/Unit-2 COI notes.pdf",
+    "title": "Constitution of India — Unit 2 COI notes",
+    "type": "notes",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Constitution of India",
+      "code": "BNC501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "Notes/Core Concepts/3rd Year/Sem 5/Constitution of India (BNC501)/Unit 3/Unit-3 COI notes.pdf",
+    "title": "Constitution of India — Unit 3 COI notes",
+    "type": "notes",
+    "source": "Core Concepts",
+    "status": "published",
+    "subject": {
+      "name": "Constitution of India",
+      "code": "BNC501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Data Analytics (BCS052)/Unit 1/DA UNIT 1 COMPLETE NOTES (notes).pdf",
+    "title": "Data Analytics — Unit 1: One Shot: DA UNIT 1 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Data Warehousing and Data Mining (BCS058)/Unit 1/DWDM UNIT 1 COMPLETE NOTES (notes).pdf",
+    "title": "Data Warehousing and Data Mining — Unit 1: One Shot: DWDM UNIT 1 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Data Warehousing and Data Mining",
+      "code": "BCS058",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Data Warehousing and Data Mining (BCS058)/Unit 2/DWDM UNIT 2 COMPLETE NOTES (notes).pdf",
+    "title": "Data Warehousing and Data Mining — Unit 2: One Shot: DWDM UNIT 2 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Data Warehousing and Data Mining",
+      "code": "BCS058",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Data Warehousing and Data Mining (BCS058)/Unit 3/DWDM UNIT 3 COMPLETE NOTES (notes).pdf",
+    "title": "Data Warehousing and Data Mining — Unit 3: One Shot: DWDM UNIT 3 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Data Warehousing and Data Mining",
+      "code": "BCS058",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 1/DBMS UNIT 1 COMPLETE NOTES (notes).pdf",
+    "title": "Database Management Systems — Unit 1: One Shot: DBMS UNIT 1 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 2/DBMS UNIT 2 COMPLETE NOTES (notes).pdf",
+    "title": "Database Management Systems — Unit 2: One Shot: DBMS UNIT 2 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 3/DBMS UNIT 3 COMPLETE NOTES (notes).pdf",
+    "title": "Database Management Systems — Unit 3: One Shot: DBMS UNIT 3 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 4/DBMS UNIT 4 COMPLETE NOTES (notes).pdf",
+    "title": "Database Management Systems — Unit 4: One Shot: DBMS UNIT 4 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "4"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 5/DBMS UNIT 5 COMPLETE NOTES (notes).pdf",
+    "title": "Database Management Systems — Unit 5: One Shot: DBMS UNIT 5 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "5"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/Unit 1/DAA UNIT 1 COMPLETE NOTES (notes).pdf",
+    "title": "Design and Analysis of Algorithms — Unit 1: One Shot: DAA UNIT 1 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/Unit 2/DAA UNIT 2 COMPLETE NOTES (notes).pdf",
+    "title": "Design and Analysis of Algorithms — Unit 2: One Shot: DAA UNIT 2 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/Unit 3/DAA UNIT 3 COMPLETE NOTES (notes).pdf",
+    "title": "Design and Analysis of Algorithms — Unit 3: One Shot: DAA UNIT 3 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 1/MLT UNIT 1 COMPLETE NOTES (notes).pdf",
+    "title": "Machine Learning Techniques — Unit 1: One Shot: MLT UNIT 1 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 2/MLT UNIT 2 COMPLETE NOTES (notes).pdf",
+    "title": "Machine Learning Techniques — Unit 2: One Shot: MLT UNIT 2 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 3/MLT UNIT 3 COMPLETE NOTES (notes).pdf",
+    "title": "Machine Learning Techniques — Unit 3: One Shot: MLT UNIT 3 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 4/MLT UNIT 4 COMPLETE NOTES (notes).pdf",
+    "title": "Machine Learning Techniques — Unit 4: One Shot: MLT UNIT 4 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "4"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Object Oriented System Design with C++ (BCS054)/Unit 1/OOSD UNIT 1 COMPLETE NOTES (notes).pdf",
+    "title": "Object Oriented System Design with C++ — Unit 1: One Shot: OOSD UNIT 1 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Object Oriented System Design with C++",
+      "code": "BCS054",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Object Oriented System Design with C++ (BCS054)/Unit 2/OOSD UNIT 2 COMPLETE NOTES (notes).pdf",
+    "title": "Object Oriented System Design with C++ — Unit 2: One Shot: OOSD UNIT 2 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Object Oriented System Design with C++",
+      "code": "BCS054",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Object Oriented System Design with C++ (BCS054)/Unit 3/OOSD UNIT 3 COMPLETE NOTES (notes).pdf",
+    "title": "Object Oriented System Design with C++ — Unit 3: One Shot: OOSD UNIT 3 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Object Oriented System Design with C++",
+      "code": "BCS054",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Web Technology (BCS502)/Unit 1/WT UNIT 1 COMPLETE NOTES (notes).pdf",
+    "title": "Web Technology — Unit 1: One Shot: WT UNIT 1 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Web Technology (BCS502)/Unit 2/WT UNIT 2 COMPLETE NOTES (notes).pdf",
+    "title": "Web Technology — Unit 2: One Shot: WT UNIT 2 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Web Technology (BCS502)/Unit 3/WT UNIT 3 COMPLETE NOTES (notes).pdf",
+    "title": "Web Technology — Unit 3: One Shot: WT UNIT 3 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Web Technology (BCS502)/Unit 4/WT UNIT 4 COMPLETE NOTES (notes).pdf",
+    "title": "Web Technology — Unit 4: One Shot: WT UNIT 4 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "4"
+  },
+  {
+    "file": "One Shot/Bitwise Learning/3rd Year/Sem 5/Web Technology (BCS502)/Unit 5/WT UNIT 5 COMPLETE NOTES (notes).pdf",
+    "title": "Web Technology — Unit 5: One Shot: WT UNIT 5 COMPLETE NOTES (notes)",
+    "type": "notes",
+    "source": "Bitwise Learning",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "5"
+  },
+  {
+    "file": "One Shot/Multi Atoms/3rd Year/Sem 5/Data Analytics (BCS052)/Unit 1/Data Analytics Unit-1 One Shot Notes by Multi Atoms.pdf",
+    "title": "Data Analytics — Unit 1: Data Analytics Unit 1 One Shot Notes by Multi Atoms",
+    "type": "notes",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "One Shot/Multi Atoms/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 1/DBMS-Unit-1-By-Multi-Atoms-Plus (1).pdf",
+    "title": "Database Management Systems — Unit 1: One Shot: DBMS Unit 1 By Multi Atoms Plus (1)",
+    "type": "notes",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "1"
+  },
+  {
+    "file": "One Shot/Multi Atoms/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 2/DBMS-Unit-2-Notes-By-Multi-Atoms-Plus (1).pdf",
+    "title": "Database Management Systems — Unit 2: One Shot: DBMS Unit 2 Notes By Multi Atoms Plus (1)",
+    "type": "notes",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "2"
+  },
+  {
+    "file": "One Shot/Multi Atoms/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 3/DBMS-Unit-3-Notes-By-MultiAtomsPlus (1) (1).pdf",
+    "title": "Database Management Systems — Unit 3: One Shot: DBMS Unit 3 Notes By MultiAtomsPlus (1) (1)",
+    "type": "notes",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "3"
+  },
+  {
+    "file": "One Shot/Multi Atoms/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 4/DBMS-Unit-4-Notes-By-MultiAtomsPlus (2).pdf",
+    "title": "Database Management Systems — Unit 4: One Shot: DBMS Unit 4 Notes By MultiAtomsPlus (2)",
+    "type": "notes",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "4"
+  },
+  {
+    "file": "One Shot/Multi Atoms/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 5/DBMS-Unit-5-By-Multi-Atoms-Plus (1).pdf",
+    "title": "Database Management Systems — Unit 5: One Shot: DBMS Unit 5 By Multi Atoms Plus (1)",
+    "type": "notes",
+    "source": "Multi Atoms",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "unit": "5"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Constitution of India (BNC501)/O-Constitution of India 2025-26.pdf",
+    "title": "Constitution of India — 2025-26 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Constitution of India",
+      "code": "BNC501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2025-26"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Constitution of India (BNC501)/o21-22 (3).pdf",
+    "title": "Constitution of India — 2021-22 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Constitution of India",
+      "code": "BNC501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2021-22"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Constitution of India (BNC501)/o22-23 (3).pdf",
+    "title": "Constitution of India — 2022-23 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Constitution of India",
+      "code": "BNC501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2022-23"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Constitution of India (BNC501)/o23-24 (2).pdf",
+    "title": "Constitution of India — 2023-24 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Constitution of India",
+      "code": "BNC501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2023-24"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Constitution of India (BNC501)/o24-25 (3).pdf",
+    "title": "Constitution of India — 2024-25 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Constitution of India",
+      "code": "BNC501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2024-25"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Data Analytics (BCS052)/e 21-22 DATA-ANALYTICS-KIT601.pdf",
+    "title": "Data Analytics — KIT601 2021-22 (Even) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2021-22"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Data Analytics (BCS052)/e 22-23 DATA-ANALYTICS-KIT-601.pdf",
+    "title": "Data Analytics — KIT601 2022-23 (Even) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2022-23"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Data Analytics (BCS052)/e-Data_Analytics_2025-26.pdf",
+    "title": "Data Analytics — 2025-26 (Even) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2025-26"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Data Analytics (BCS052)/o 25-26 BCS052-DATA-ANALYTICS.pdf",
+    "title": "Data Analytics — BCS052 2025-26 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2025-26"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Data Analytics (BCS052)/o21-22 (4).pdf",
+    "title": "Data Analytics — 2021-22 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2021-22"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Data Analytics (BCS052)/o22-23 (4).pdf",
+    "title": "Data Analytics — 2022-23 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2022-23"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Data Analytics (BCS052)/o23-24 (3).pdf",
+    "title": "Data Analytics — 2023-24 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2023-24"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Data Analytics (BCS052)/o24-25 (4).pdf",
+    "title": "Data Analytics — 2024-25 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Data Analytics",
+      "code": "BCS052",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2024-25"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Data Warehousing and Data Mining (BCS058)/Data_Warehousing_and_Data_Mining_BCS058_Sem5_2025-26.pdf",
+    "title": "Data Warehousing and Data Mining — 2025-26 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Data Warehousing and Data Mining",
+      "code": "BCS058",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2025-26"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Database Management Systems (BCS501)/Database Management System 2025-26.pdf",
+    "title": "Database Management Systems — 2025-26 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2025-26"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Database Management Systems (BCS501)/o20-21.pdf",
+    "title": "Database Management Systems — 2020-21 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2020-21"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Database Management Systems (BCS501)/o21-22.pdf",
+    "title": "Database Management Systems — 2021-22 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2021-22"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Database Management Systems (BCS501)/o22-23.pdf",
+    "title": "Database Management Systems — 2022-23 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2022-23"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Database Management Systems (BCS501)/o23-24.pdf",
+    "title": "Database Management Systems — 2023-24 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2023-24"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Database Management Systems (BCS501)/o24-25.pdf",
+    "title": "Database Management Systems — 2024-25 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Database Management Systems",
+      "code": "BCS501",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2024-25"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/Design and Analysis of Algorithm 2025-26.pdf",
+    "title": "Design and Analysis of Algorithms — 2025-26 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2025-26"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/o20-21 (1).pdf",
+    "title": "Design and Analysis of Algorithms — 2020-21 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2020-21"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/o21-22 (1).pdf",
+    "title": "Design and Analysis of Algorithms — 2021-22 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2021-22"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/o22-23 (1).pdf",
+    "title": "Design and Analysis of Algorithms — 2022-23 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2022-23"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/o23-24 (1).pdf",
+    "title": "Design and Analysis of Algorithms — 2023-24 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2023-24"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/o24-25 (1).pdf",
+    "title": "Design and Analysis of Algorithms — 2024-25 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Design and Analysis of Algorithms",
+      "code": "BCS503",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2024-25"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Essence of Indian Traditional Knowledge (BNC502)/BNC502 2024-25.pdf",
+    "title": "Essence of Indian Traditional Knowledge — BNC502 2024-25 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Essence of Indian Traditional Knowledge",
+      "code": "BNC502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2024-25"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Essence of Indian Traditional Knowledge (BNC502)/KNC502 2021-22.pdf",
+    "title": "Essence of Indian Traditional Knowledge — KNC502 2021-22 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Essence of Indian Traditional Knowledge",
+      "code": "BNC502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2021-22"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Essence of Indian Traditional Knowledge (BNC502)/KNC502 2022-23.pdf",
+    "title": "Essence of Indian Traditional Knowledge — KNC502 2022-23 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Essence of Indian Traditional Knowledge",
+      "code": "BNC502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2022-23"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Essence of Indian Traditional Knowledge (BNC502)/KNC502 2023-24.pdf",
+    "title": "Essence of Indian Traditional Knowledge — KNC502 2023-24 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Essence of Indian Traditional Knowledge",
+      "code": "BNC502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2023-24"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/o 25-26 BCS055-MACHINE-LEARNING-TECHNIQUES.pdf",
+    "title": "Machine Learning Techniques — BCS055 2025-26 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2025-26"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/o20-21 (2).pdf",
+    "title": "Machine Learning Techniques — 2020-21 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2020-21"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/o21-22 (5).pdf",
+    "title": "Machine Learning Techniques — 2021-22 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2021-22"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/o22-23 (5).pdf",
+    "title": "Machine Learning Techniques — 2022-23 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2022-23"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/o23-24 (4).pdf",
+    "title": "Machine Learning Techniques — 2023-24 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2023-24"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/o24-25 (5).pdf",
+    "title": "Machine Learning Techniques — 2024-25 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Machine Learning Techniques",
+      "code": "BCS055",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2024-25"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Object Oriented System Design with C++ (BCS054)/o20-21 (3).pdf",
+    "title": "Object Oriented System Design with C++ — 2020-21 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Object Oriented System Design with C++",
+      "code": "BCS054",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2020-21"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Object Oriented System Design with C++ (BCS054)/o21-22 (6).pdf",
+    "title": "Object Oriented System Design with C++ — 2021-22 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Object Oriented System Design with C++",
+      "code": "BCS054",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2021-22"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Object Oriented System Design with C++ (BCS054)/o23-24 (5).pdf",
+    "title": "Object Oriented System Design with C++ — 2023-24 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Object Oriented System Design with C++",
+      "code": "BCS054",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2023-24"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Object Oriented System Design with C++ (BCS054)/o24-25 (6).pdf",
+    "title": "Object Oriented System Design with C++ — 2024-25 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Object Oriented System Design with C++",
+      "code": "BCS054",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2024-25"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Object Oriented System Design with C++ (BCS054)/Object Oriented System Design with C++ 2025-26.pdf",
+    "title": "Object Oriented System Design with C++ — 2025-26 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Object Oriented System Design with C++",
+      "code": "BCS054",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2025-26"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Web Technology (BCS502)/e 21-22 WEB-TECHNOLOGY-KCS602.pdf",
+    "title": "Web Technology — KCS602 2021-22 (Even) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2021-22"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Web Technology (BCS502)/e 22-23 WEB-TECHNOLOGY-KCS-602.pdf",
+    "title": "Web Technology — KCS602 2022-23 (Even) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2022-23"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Web Technology (BCS502)/o 25-26 BCS502-WEB-TECHNOLOGY.pdf",
+    "title": "Web Technology — BCS502 2025-26 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2025-26"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Web Technology (BCS502)/o21-22 (2).pdf",
+    "title": "Web Technology — 2021-22 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2021-22"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Web Technology (BCS502)/o22-23 (2).pdf",
+    "title": "Web Technology — 2022-23 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2022-23"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 5/Web Technology (BCS502)/o24-25 (2).pdf",
+    "title": "Web Technology — 2024-25 (Odd) PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Web Technology",
+      "code": "BCS502",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2024-25"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Computer Networks (BCS603)/BCS603 2024-25.pdf",
+    "title": "Computer Networks — BCS603 2024-25 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Computer Networks",
+      "code": "BCS603",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2024-25"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Computer Networks (BCS603)/BCS603 2025-26.pdf",
+    "title": "Computer Networks — BCS603 2025-26 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Computer Networks",
+      "code": "BCS603",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2025-26"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Computer Networks (BCS603)/KCS603 2021-22.pdf",
+    "title": "Computer Networks — KCS603 2021-22 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Computer Networks",
+      "code": "BCS603",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2021-22"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Computer Networks (BCS603)/KCS603 2022-23.pdf",
+    "title": "Computer Networks — KCS603 2022-23 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Computer Networks",
+      "code": "BCS603",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2022-23"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Computer Networks (BCS603)/RCS601 2021-22.pdf",
+    "title": "Computer Networks — RCS601 2021-22 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Computer Networks",
+      "code": "BCS603",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2021-22"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Constitution of India (BNC601)/KNC601 2021-22.pdf",
+    "title": "Constitution of India — KNC601 2021-22 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Constitution of India",
+      "code": "BNC601",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2021-22"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Constitution of India (BNC601)/KNC601 2022-23.pdf",
+    "title": "Constitution of India — KNC601 2022-23 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Constitution of India",
+      "code": "BNC601",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2022-23"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Constitution of India (BNC601)/KNC601 2023-24.pdf",
+    "title": "Constitution of India — KNC601 2023-24 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Constitution of India",
+      "code": "BNC601",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2023-24"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Essence of Indian Traditional Knowledge (BNC602)/BNC602 2024-25.pdf",
+    "title": "Essence of Indian Traditional Knowledge — BNC602 2024-25 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Essence of Indian Traditional Knowledge",
+      "code": "BNC602",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2024-25"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Essence of Indian Traditional Knowledge (BNC602)/BNC602 2025-26.pdf",
+    "title": "Essence of Indian Traditional Knowledge — BNC602 2025-26 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Essence of Indian Traditional Knowledge",
+      "code": "BNC602",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2025-26"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Essence of Indian Traditional Knowledge (BNC602)/KNC602 2021-22.pdf",
+    "title": "Essence of Indian Traditional Knowledge — KNC602 2021-22 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Essence of Indian Traditional Knowledge",
+      "code": "BNC602",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2021-22"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Essence of Indian Traditional Knowledge (BNC602)/KNC602 2022-23.pdf",
+    "title": "Essence of Indian Traditional Knowledge — KNC602 2022-23 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Essence of Indian Traditional Knowledge",
+      "code": "BNC602",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2022-23"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Essence of Indian Traditional Knowledge (BNC602)/KNC602 2023-24.pdf",
+    "title": "Essence of Indian Traditional Knowledge — KNC602 2023-24 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Essence of Indian Traditional Knowledge",
+      "code": "BNC602",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2023-24"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Software Engineering (BCS601)/BCS601 2024-25.pdf",
+    "title": "Software Engineering — BCS601 2024-25 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Software Engineering",
+      "code": "BCS601",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2024-25"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Software Engineering (BCS601)/BCS601 2025-26.pdf",
+    "title": "Software Engineering — BCS601 2025-26 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Software Engineering",
+      "code": "BCS601",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2025-26"
+  },
+  {
+    "file": "PYQs/3rd Year/Sem 6/Software Engineering (BCS601)/KCS601 2022-23.pdf",
+    "title": "Software Engineering — KCS601 2022-23 PYQ",
+    "type": "pyq",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "Software Engineering",
+      "code": "BCS601",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 6,
+      "syllabusVersion": "2024-25"
+    },
+    "examSession": "2022-23"
+  },
+  {
+    "file": "Syllabus/1st Year/CSE Stream_AKTU_UG_B.Tech._Course Structure_Syllabus_Evaluation Scheme (1).pdf",
+    "title": "1st Year — CSE Stream AKTU UG B.Tech. Course Structure Syllabus Evaluation Scheme (1)",
+    "type": "syllabus",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "1st Year B.Tech Syllabus",
+      "code": "SYLLABUS-Y1",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 1,
+      "syllabusVersion": "2026-27"
+    }
+  },
+  {
+    "file": "Syllabus/2nd Year/B.Tech_2nd_Yr_CSE_v3.pdf",
+    "title": "2nd Year — B.Tech 2nd Yr CSE",
+    "type": "syllabus",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "2nd Year B.Tech Syllabus",
+      "code": "SYLLABUS-Y2",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 3,
+      "syllabusVersion": "2023-24"
+    }
+  },
+  {
+    "file": "Syllabus/3rd Year/B.Tech. CS_CE and CSE Syllabus  3rd Year 2024-25.pdf",
+    "title": "B.Tech. CS CE and CSE Syllabus 3rd Year 2024 25",
+    "type": "syllabus",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "3rd Year B.Tech Syllabus",
+      "code": "SYLLABUS-Y3",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2024-25"
+    }
+  },
+  {
+    "file": "Syllabus/4th Year/B.Tech. CS_CE and CSE Syllabus  4th Year 2025-26.pdf",
+    "title": "B.Tech. CS CE and CSE Syllabus 4th Year 2025 26",
+    "type": "syllabus",
+    "source": "AKTU",
+    "status": "published",
+    "subject": {
+      "name": "4th Year B.Tech Syllabus",
+      "code": "SYLLABUS-Y4",
+      "branches": [
+        "CSE"
+      ],
+      "semester": 7,
+      "syllabusVersion": "2025-26"
+    }
+  }
+]
