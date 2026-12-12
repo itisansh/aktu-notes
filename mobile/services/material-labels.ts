@@ -194,7 +194,10 @@ function formatUnitLabel(
       String(material.examSession || '').trim() ||
       /(20\d{2}[-–]\d{2,4})/.exec(title)?.[1].replace('–', '-') ||
       '';
-    return session ? `PYQ ${session}` : 'PYQ';
+    const parityMatch = /\((Odd|Even)\)|\b(Odd|Even)(?:\s+Sem(?:ester)?)?\b/i.exec(title);
+    const parityRaw = parityMatch ? (parityMatch[1] || parityMatch[2]) : '';
+    const parity = parityRaw ? ` (${parityRaw[0].toUpperCase()}${parityRaw.slice(1).toLowerCase()})` : '';
+    return session ? `PYQ ${session}${parity}` : `PYQ${parity}`;
   }
   if (material.type === 'syllabus') {
     return 'Syllabus';

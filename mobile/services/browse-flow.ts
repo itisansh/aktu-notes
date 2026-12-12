@@ -207,8 +207,18 @@ function extractMaterialUnitRank(material: Pick<Material, 'unit' | 'title'>): nu
 }
 
 /**
+ * Ranks Even above Odd within the same academic session (Even runs after Odd).
+ */
+function extractPyqParityRank(material: Pick<Material, 'title'>): number {
+  const title = String(material.title || '');
+  if (/\(Even\)|\bEven(?:\s+Sem(?:ester)?)?\b/i.test(title)) return 2;
+  if (/\(Odd\)|\bOdd(?:\s+Sem(?:ester)?)?\b/i.test(title)) return 1;
+  return 0;
+}
+
+/**
  * Sorts materials predictably for students:
- * - PYQs: latest exam year first to oldest last.
+ * - PYQs: latest exam year first to oldest last (Even before Odd within the same session).
  * - Notes / Handwritten: Unit 1 first through Unit 5 (then All Units / One Shot), latest tie-broken.
  */
 export function sortMaterialsForDisplay(items: Material[]): Material[] {
@@ -218,6 +228,8 @@ export function sortMaterialsForDisplay(items: Material[]): Material[] {
     if (aPyq && bPyq) {
       const yearDiff = extractMaterialYearScore(b) - extractMaterialYearScore(a);
       if (yearDiff !== 0) return yearDiff;
+      const parityDiff = extractPyqParityRank(b) - extractPyqParityRank(a);
+      if (parityDiff !== 0) return parityDiff;
       const aTime = a.createdAt ? Date.parse(a.createdAt) || 0 : 0;
       const bTime = b.createdAt ? Date.parse(b.createdAt) || 0 : 0;
       if (bTime !== aTime) return bTime - aTime;

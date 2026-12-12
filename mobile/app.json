@@ -3,8 +3,8 @@
     "name": "AKTU Notes",
     "slug": "aktu-notes",
     "scheme": "aktunotes",
-    "version": "1.0.2",
-    "orientation": "default",
+    "version": "1.0.3",
+    "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "splash": {
@@ -25,7 +25,7 @@
     },
     "android": {
       "package": "xyz.itsansh.aktunotes",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#000000"
@@ -43,7 +43,11 @@
         "android.permission.RECORD_AUDIO"
       ],
       "permissions": [
-        "android.permission.ACCESS_NETWORK_STATE"
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.DOWNLOAD_WITHOUT_NOTIFICATION",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
       ]
     },
     "plugins": [
@@ -84,8 +88,9 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "cec16311-381c-4ccb-9731-33bbea338dff"
+        "projectId": "e056dc50-0b09-4ef4-bbfe-609b1e4002e7"
       }
-    }
+    },
+    "owner": "anshops-team"
   }
 }
