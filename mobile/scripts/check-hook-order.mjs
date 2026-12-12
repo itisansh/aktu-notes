@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
+import { computeShellWidth, tabIndexFromX, tabPositionFromX } from '../components/glass-tab-bar/tab-layout.ts';
 
 const mobileRequire = createRequire(new URL('../package.json', import.meta.url));
 const ts = mobileRequire('typescript');
@@ -42,8 +43,8 @@ test('guard detects the hook-order crash present in the older APK', () => {
 });
 
 
-function screenStatements(file = 'LibraryScreen.tsx', componentName = 'LibraryContent') {
-  const text = readFileSync(new URL('../screens/' + file, import.meta.url), 'utf8');
+function screenStatements(file = 'LibraryScreen.tsx', componentName = 'LibraryContent', folder = 'screens') {
+  const text = readFileSync(new URL('../' + folder + '/' + file, import.meta.url), 'utf8');
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const component = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === componentName);
   return component.body.statements.map(node => node.getText(source));
@@ -54,6 +55,48 @@ const libraryStatements = () => screenStatements();
 function evaluate(code, context) {
   return runInNewContext(ts.transpileModule(code, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 } }).outputText, context);
 }
+
+test('tab preview lifts on finger-down and selects once on a valid release', () => {
+  const source = screenStatements('GlassTabBar.tsx', 'GlassTabBar', 'components/glass-tab-bar').find(text => text.startsWith('const gesture ='));
+  for (const collapseProgress of [0, 1]) {
+    const events = {};
+    const manual = {};
+    for (const name of ['onTouchesDown','onTouchesMove','onTouchesUp','onTouchesCancelled','onFinalize']) {
+      manual[name] = fn => { events[name] = fn; return manual; };
+    }
+    const ref = value => ({ value });
+    const pressProgress = ref(0);
+    const indicatorPos = ref(1);
+    const selected = [];
+    const manager = { activate() {}, end() { events.onFinalize({}, true); }, fail() { events.onFinalize({}, false); } };
+    evaluate(source, {
+      useMemo: fn => fn(), Gesture: { Manual: () => manual }, EXPANDED_HEIGHT: 72, COLLAPSED_HEIGHT: 56,
+      count: 4, fullBarWidth: ref(360), collapseProgress: ref(collapseProgress),
+      computeShellWidth, tabIndexFromX, tabPositionFromX, indicatorPos, targetPos: ref(1),
+      pressProgress, selectedIndex: ref(1), pointerId: ref(-1), releasedIndex: ref(-1),
+      PRESS_SPRING: {}, INDICATOR_SPRING: {}, withSpring: value => value, runOnJS: fn => fn,
+      triggerHaptic() {}, triggerSelection: value => { selected.push(value); }
+    });
+    const touch = (fraction, y = 20, numberOfTouches = 1) => ({
+      numberOfTouches, changedTouches: [{id: 7, x: computeShellWidth(360, collapseProgress) * fraction, y}]
+    });
+    events.onTouchesDown(touch(.13), manager);
+    assert.equal(pressProgress.value, 1);
+    assert.equal(indicatorPos.value, 0);
+    assert.deepEqual(selected, []);
+    events.onTouchesMove(touch(.86), manager);
+    events.onTouchesUp(touch(.86), manager);
+    events.onFinalize({}, true);
+    assert.deepEqual(selected, [3]);
+    assert.equal(pressProgress.value, 0);
+
+    events.onTouchesDown(touch(.13), manager);
+    events.onTouchesMove(touch(.13, -30), manager);
+    assert.equal(indicatorPos.value, 1);
+    assert.equal(pressProgress.value, 0);
+    assert.deepEqual(selected, [3]);
+  }
+});
 
 test('closing the PDF refreshes Continue Reading after the rendered page is saved', async () => {
   const close = libraryStatements().find(text => text.startsWith('const closeReader ='));
@@ -122,7 +165,7 @@ test('Resources native callbacks execute after the Resources early return', () =
         setShowCalculator: value => { changes.calculator = value; }, setShowResults: value => { changes.result = value; }, setNotice: () => {},
         setTab: value => { changes.tab = value; }, setBrowse: value => { changes.browse = value; },
         enterBrowseSection: (section, year) => ({ section, year }),
-        setNotesStyle: () => {}, setHighlightFilter: () => {}, clearBrowseSearch: () => {}
+        setNotesStyle: () => {}, setHighlightFilter: () => {}, clearBrowseSearch: () => {}, collapse: () => {}
       });
       assert.doesNotThrow(() => props[action]());
       if (section === 'calculator' || section === 'result') {
@@ -222,11 +265,11 @@ test('guest setup failure does not display any previous guest library', async ()
 
 test('Relevant View all carries the selected academic preferences into Browse', () => {
   const statement=libraryStatements().find(text=>text.startsWith('const openRelevantInBrowse ='));
-  let state;let tab;
+  let state;let tab;let collapsed=0;
   evaluate('(function () { '+statement+'; openRelevantInBrowse(); })()', {
     prefs:{preferredType:'all',preferredSource:'Bitwise Learning',year:'3',semester:5,branch:'CSE'},
-    sectionHasEducator:()=>true,clearBrowseSearch() {},setTab:value=>{tab=value;},setBrowse:value=>{state=value;}
+    sectionHasEducator:()=>true,clearBrowseSearch() {},collapse:()=>{collapsed++;},setTab:value=>{tab=value;},setBrowse:value=>{state=value;}
   });
-  assert.equal(tab,'search');assert.equal(state.section,'notes');assert.equal(state.branch,'CSE');
+  assert.equal(tab,'search');assert.equal(collapsed,1);assert.equal(state.section,'notes');assert.equal(state.branch,'CSE');
   assert.equal(state.semester,5);assert.equal(state.browseYear,'3');assert.equal(state.selectedSource,'Bitwise Learning');
 });

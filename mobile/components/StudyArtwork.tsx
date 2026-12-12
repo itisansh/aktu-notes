@@ -3,10 +3,38 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 type IconProps = { color?: string; size?: number };
 
+export function CloseIcon({ color = '#0F1115', size = 18 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round">
+      <Path d="m6 6 12 12M18 6 6 18" />
+    </Svg>
+  );
+}
+
+export function ZoomIcon({ color = '#0F1115', size = 18, increase = false }: IconProps & { increase?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round">
+      <Path d={increase ? 'M5 12h14M12 5v14' : 'M5 12h14'} />
+    </Svg>
+  );
+}
+
+export function ShareIcon({ color = '#0F1115', size = 20 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="m8 10 8-4M8 14l8 4" />
+      <Circle cx={5.5} cy={12} r={2.5} />
+      <Circle cx={18.5} cy={5} r={2.5} />
+      <Circle cx={18.5} cy={19} r={2.5} />
+    </Svg>
+  );
+}
+
 const chevronPaths = {
   left: 'm15 18-6-6 6-6',
   right: 'm9 6 6 6-6 6',
-  down: 'm6 9 6 6 6-6'
+  down: 'm6 9 6 6 6-6',
+  up: 'm6 15 6-6 6 6'
 };
 
 export function ChevronIcon({

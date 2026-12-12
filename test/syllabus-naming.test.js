@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   SYLLABUS_SUBJECTS,
   findSyllabusSubject,
@@ -148,16 +149,16 @@ test('formatSimpleMaterialTitle resolves canonical names, parenthesized codes, u
   );
 });
 
-test('mobile syllabus catalog has full parity with local notes-sync syllabus-*.json and subjects.json when present', async () => {
-  const syncDir = './notes-sync';
-  if (!existsSync(syncDir)) return;
+test('mobile syllabus catalog has full parity with local notes-sync syllabus-*.json and subjects.json when present', async t => {
+  const syncDir = fileURLToPath(new URL('../notes-sync/', import.meta.url));
+  if (!existsSync(syncDir)) return t.skip('Local notes-sync folder is unavailable.');
 
   const entries = await readdir(syncDir, { withFileTypes: true });
   const syllabusFiles = entries
     .filter((entry) => entry.isFile() && /^syllabus-.*\.json$/i.test(entry.name))
     .map((entry) => join(syncDir, entry.name))
     .sort();
-  if (syllabusFiles.length === 0) return;
+  assert.ok(syllabusFiles.length, 'The notes-sync folder must contain at least one syllabus JSON file.');
 
   const expected = new Map();
   for (const file of syllabusFiles) {

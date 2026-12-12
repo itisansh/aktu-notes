@@ -254,8 +254,8 @@ Fetches metadata for a single **published** material by 24-hex ObjectId (`400` i
 
 ---
 
-### `GET /api/materials/:id/file` *(Auth required)*
-Streams the PDF bytes for a **published** material stored on the server's private disk (`UPLOAD_DIR`). Supports HTTP byte ranges for streaming/in-app reading.
+### `GET /api/materials/:id/file`
+Streams a published file for the app reader and app-private offline storage. Supports HTTP byte ranges. Unit 1 notes and handwritten materials remain guest-readable. The original PYQ requires sign-in. Guests view PYQ pages through the preview endpoint.
 
 **Response Headers (`200` / `206`):**
 - `Content-Type: application/pdf`
@@ -269,6 +269,12 @@ Streams the PDF bytes for a **published** material stored on the server's privat
 - `401` if not signed in
 - `400` if `:id` is invalid
 - `404` (`{ "error": "PDF unavailable" }`) if unpublished or missing on disk
+
+### `GET /api/materials/:id/preview/:version/:page`
+Returns one rendered PNG page of a published PYQ. Guest access is permitted. Use the material's `contentHash` as `:version` and a one-based page number within `pageCount`. Missing materials, stale hashes and out-of-range pages return `404`. A busy renderer may return `503`, which the app lets a reader retry.
+
+### `GET /api/materials/:id/export` *(Auth required)*
+Returns the original PDF attachment for a published PYQ. Guests receive `401`. Authenticated requests to export other material types receive `403`. The app uses this endpoint for saving a PYQ outside its private library or sharing it through the native share sheet.
 
 ---
 

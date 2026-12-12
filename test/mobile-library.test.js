@@ -174,13 +174,14 @@ test('version-one bookmarks migrate to Saved once without losing downloads or po
   assert.deepEqual(await upgraded.bookmarks(owner, f.material), [2]);
 });
 
-test('guest access helper allows only unit 1 notes/handwritten and isolates guest cache', async t => {
+test('guests can view PYQs and Unit 1 notes, with isolated local history', async t => {
   const f = await fixture(t);
   assert.equal(isGuestFreeMaterial({ type: 'notes', unit: '1' }), true);
   assert.equal(isGuestFreeMaterial({ type: 'handwritten', unit: 'U1' }), true);
   assert.equal(isGuestFreeMaterial({ type: 'notes', unit: '2' }), false);
   assert.equal(isGuestFreeMaterial({ type: 'notes', unit: 'ALL' }), false);
-  assert.equal(isGuestFreeMaterial({ type: 'pyq', unit: '1' }), false);
+  assert.equal(isGuestFreeMaterial({ type: 'pyq' }), true);
+  assert.equal(isGuestFreeMaterial({ type: 'pyq', unit: '5' }), true);
   assert.equal(isGuestFreeMaterial({ type: 'syllabus', unit: '1' }), false);
 
   const guestPath = await f.manager.readable(GUEST_ACCOUNT_ID, { ...f.material, unit: '1' }, true);

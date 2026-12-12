@@ -16,10 +16,12 @@ The PDF/blob plugins match Expo SDK 55's [compatibility table](https://github.co
 - `screens/LibraryScreen.tsx`: real catalogue search, PDF opening, download/remove controls.
 - `screens/ReaderScreen.tsx`: native continuous PDF scrolling, zoom, saved page and bookmarks.
 - `services/private-downloads.ts`: private file lifecycle, integrity, storage and cancellation checks.
-- `services/downloads.ts`: native filesystem/network adapter. It never uses public Downloads, MediaStore, DownloadManager or share APIs.
+- `services/downloads.ts`: native PDF transfer and app-private filesystem adapter.
+- `services/pyq-export.ts`: authenticated PYQ transfer to Android Downloads or the native share sheet.
+- `screens/GuestPyqPreview.tsx`: guest viewing of server-rendered PYQ pages, with session-scoped reading progress.
 - `services/library-repository.ts`: account/version-scoped local reading index; no backend credentials are stored here.
 
-The Downloads section uses the application's private Documents directory. Android shared-storage permissions are blocked and backup is disabled. iOS file sharing and opening documents in place are disabled. Online reading uses an app-private cache, released after closing the reader. Signing out removes that account's offline files and local reading data after confirmation. Rooted devices and extraction through privileged tools remain outside this protection.
+The Library's Downloaded section uses app-private Documents. The PYQ export action is separate and uses MediaStore on Android 10 or later. On other supported devices, choose a file destination from the system share sheet. WhatsApp and ChatGPT appear when the installed app registers support for incoming PDFs. Export a PYQ on a current native build with Expo Sharing included. Other materials remain in the private reader and offline library.
 
 ## Checks
 

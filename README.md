@@ -108,7 +108,7 @@ Production requires an absolute `UPLOAD_DIR`. Files outside a Render disk mount 
 
 The app now browses real subjects/materials, renders continuously scrolling PDFs with zoom, saves page position/bookmarks, and provides a Downloads section. Downloads are verified against the server's size/SHA-256 before being advertised as ready. Failed/cancelled downloads are cleaned up and can be retried; interrupted downloads restart rather than resuming partial bytes.
 
-PDFs use account-scoped app-private directories, not Android's public Downloads/MediaStore or iOS file sharing. There are no Share/Export actions. Local SQLite holds only the download index, bookmarks and reading position; server data still uses Mongoose. Signing out asks for confirmation and removes that account's local PDFs and saved reading data. Better Auth's SecureStore cache permits offline access during an unexpired session; after expiry, sign in online again.
+The reader and offline library use account-scoped app-private directories. Only signed-in users can export previous-year question papers (PYQs) to public storage or the native share sheet. Local SQLite tracks downloads, saved references, bookmarks and reading positions. Signing out asks for confirmation and clears that account's local library. Better Auth's SecureStore cache permits offline access during an unexpired session.
 
 The PDF reader requires a development/native build, not Expo Go. Expo SDK 55-compatible PDF/blob plugins are pinned. Follow [mobile/README.md](mobile/README.md) for build and device checks. TypeScript, Android bundle generation, native prebuild configuration, and private-storage integration tests are checked; an actual APK/device test is still required. App-private storage is not DRM and cannot guarantee protection on a rooted/modified device.
 
@@ -117,7 +117,7 @@ References: [Resend domains](https://resend.com/docs/dashboard/domains/introduct
 
 ## About, privacy and extensible catalogue
 
-The app now opens to a guest-browsable dashboard. Login and signup use a bottom sheet with mode tabs and Google/email options. PDF delivery still requires an authenticated account, including Unit 1; the artifact's guest Unit 1 access is not a production permission rule. Verification/reset still use real emailed links, not prototype codes.
+The app opens to a guest-browsable dashboard with a centered sign-in dialog. Guests can preview every published PYQ as rendered pages and read eligible Unit 1 notes in the app. Downloading the original PYQ or sharing it as a file requires sign-in. Other materials use the private reader and offline library without a public export action. Account verification and recovery use the configured email service.
 
 About and Privacy & materials are available on the dashboard and Profile. A creator banner appears on app launch/foreground, disappears after five seconds, supports left/right swipe dismissal and an explicit close button, and opens About on tap. Persistent links remain after it disappears. Contact: hnkhbno@gmail.com.
 
@@ -128,6 +128,6 @@ The dashboard entry cards wrap on narrow layouts. About/privacy content scrolls,
 
 ### Artifact visual alignment
 
-Dashboard/auth now bundle Manrope 400–800 and JetBrains Mono Bold for offline use. The dashboard has adjustable year/semester chips, reference-sized reading cards with SVG artwork, gradients, pages-left badges and progress bars, and two primary library entry cards. Handwritten/Syllabus remain secondary entries. Year defaults to the reference third-year view and can be changed from its chip; preferences are device/account scoped. The API now accepts year=1..4 and rejects conflicting semester selections. Deploy backend and mobile changes together.
+The mobile app bundles Plus Jakarta Sans and JetBrains Mono. The dashboard provides four library entry points and shows Continue Reading only when the current account or guest session has reading activity. The syllabus list opens directly to Years 1–4. See the [mobile prototype verification notes](docs/ui-verification.md) for the current reference and pending native checks. Deploy the PYQ API changes before releasing the matching mobile build.
 
 Auth sheets use the reference 92 px offset above navigation (plus the safe-area inset), compact field/tab spacing and the Google mark; keyboard opening reduces the lower offset. Native rebuild is required for font/SVG modules. Screenshot/device verification remains pending, so pixel-identical rendering is not yet certified.

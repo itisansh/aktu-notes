@@ -53,7 +53,7 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
     });
 
     const pressScale = interpolate(pressProgress.value, [0, 1], [1, 1.12], Extrapolation.CLAMP);
-    const liftY = interpolate(pressProgress.value, [0, 1], [0, -2], Extrapolation.CLAMP);
+    const liftY = interpolate(pressProgress.value, [0, 1], [0, -14], Extrapolation.CLAMP);
 
     return {
       width: capsuleW,
@@ -76,7 +76,7 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
     opacity: interpolate(
       pressProgress.value,
       [0, 1],
-      [isDark ? 0.85 : 0.85, isDark ? 1 : 0.96],
+      [0.85, isDark ? 1 : 0.96],
       Extrapolation.CLAMP
     )
   }));
@@ -124,8 +124,7 @@ const styles = StyleSheet.create({
     shadowColor: '#0F1115',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 4
+    shadowRadius: 10
   },
   clip: {
     flex: 1,

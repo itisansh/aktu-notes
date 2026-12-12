@@ -49,7 +49,7 @@ import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-san
 import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
 import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
 import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono/700Bold';
-import { EyeIcon, GoogleMark } from './components/StudyArtwork';
+import { CloseIcon, EyeIcon, GoogleMark } from './components/StudyArtwork';
 
 type Mode = AuthMode;
 
@@ -631,7 +631,7 @@ function AccountApp({
                     busy && { opacity: 0.45 }
                   ]}
                 >
-                  <Text style={[s.closeIconText, { color: palette.muted }]}>✕</Text>
+                  <CloseIcon color={palette.muted} />
                 </Pressable>
               </View>
 
@@ -929,7 +929,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  closeIconText: { fontSize: 15, fontWeight: '700' },
   stepHeader: { marginBottom: 14, gap: 4 },
   title: { fontSize: 22, fontWeight: '800' },
   stepSub: { fontSize: 13.5, lineHeight: 19 },

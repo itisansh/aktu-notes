@@ -110,6 +110,35 @@ test('direct file registration and authenticated PDF delivery', async t => {
       assert.equal(connection.records.materials.length, 1);
       connection.failInsert = false;
     });
+    await t.test('guests get rendered PYQ pages and only signed-in users can export the original PYQ', async () => {
+      await writeFile(join(directory, 'subject', 'pyq.pdf'), bytes);
+      const [paper] = await importMaterials(connection, [{
+        ...entry, file: 'subject/pyq.pdf', type: 'pyq', title: 'Previous-year question paper', examSession: '2025', status: 'published'
+      }], { env });
+      const materialUrl = `${origin}/api/materials/${paper.id}`;
+      const metadata = await (await fetch(materialUrl)).json();
+      const page = await fetch(`${materialUrl}/preview/${metadata.contentHash}/1`);
+      assert.equal(page.status, 200);
+      assert.equal(page.headers.get('content-type'), 'image/png');
+      const image = Buffer.from(await page.arrayBuffer());
+      assert.equal(image.subarray(1, 4).toString(), 'PNG');
+      assert.equal((await fetch(`${materialUrl}/preview/${metadata.contentHash}/2`)).status, 404);
+      assert.equal((await fetch(`${materialUrl}/preview/${'0'.repeat(64)}/1`)).status, 404);
+      assert.equal((await getFile(paper.id, false)).status, 401);
+      assert.equal((await getFile(paper.id)).status, 200);
+      assert.equal((await fetch(`${materialUrl}/export`)).status, 401);
+      const headers = { 'x-test-session': 'test' };
+      const attachment = await fetch(`${materialUrl}/export`, { headers });
+      assert.equal(attachment.status, 200);
+      assert.match(attachment.headers.get('content-disposition'), /^attachment;/);
+      assert.deepEqual(new Uint8Array(await attachment.arrayBuffer()), bytes);
+      assert.equal((await fetch(`${origin}/api/materials/${result.id}/export`, { headers })).status, 403);
+      assert.equal((await fetch(`${origin}/api/materials/${result.id}/preview/${metadata.contentHash}/1`)).status, 404);
+      const paperRecord = connection.records.materials.find(item => String(item._id) === paper.id);
+      paperRecord.status = 'archived';
+      assert.equal((await fetch(`${materialUrl}/preview/${metadata.contentHash}/1`)).status, 404);
+      assert.equal((await fetch(`${materialUrl}/export`, { headers })).status, 404);
+    });
     await t.test('archiving withdraws file access and a stored path cannot escape the disk', async () => {
       await importMaterials(connection, [{ ...entry, status: 'archived' }], { env });
       assert.equal((await getFile(result.id)).status, 404);

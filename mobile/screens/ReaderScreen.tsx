@@ -4,10 +4,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Pdf from 'react-native-pdf';
 import type { PdfRef } from 'react-native-pdf';
 import Action from '../components/Action';
+import IconButton from '../components/IconButton';
 import FallbackErrorBoundary from '../components/FallbackErrorBoundary';
-import { BackIcon, BookmarkIcon, DownloadedIcon, DownloadIcon } from '../components/StudyArtwork';
+import { BackIcon, BookmarkIcon, DownloadedIcon, DownloadIcon, MoonIcon, ShareIcon, SunIcon, ZoomIcon } from '../components/StudyArtwork';
 import { Text } from '../components/Typography';
 import { downloads } from '../services/downloads';
+import { exportPyq } from '../services/pyq-export';
+import type { PyqAction } from '../services/pyq-export';
 import { libraryStore } from '../services/library-store';
 import { formatSimpleMaterialTitle } from '../services/material-labels';
 import {
@@ -47,6 +50,7 @@ export default function ReaderScreen({
 }) {
   const insets = useSafeAreaInsets();
   const pdf = useRef<PdfRef>(null);
+  const pyqTransfer = useRef<AbortController | null>(null);
   const currentPage = useRef(1);
   const hasOpenedPdf = useRef(false);
   const closing = useRef(false);
@@ -73,6 +77,7 @@ export default function ReaderScreen({
   const scrubTargetRef = useRef(1);
   const palette = getTheme(readerTheme);
   const isDark = readerTheme === 'dark';
+  const isPyq = material.type === 'pyq';
   const hudBg = isDark ? 'rgba(0, 0, 0, 0.94)' : 'rgba(255, 255, 255, 0.94)';
   const source = useMemo(
     () => ({ uri: path.startsWith('file://') ? path : `file://${path}`, cache: false }),
@@ -103,6 +108,27 @@ export default function ReaderScreen({
     clearTimeout(timer.current);
     leave(persistReadingPosition());
   }, [onClose, persistReadingPosition]);
+
+  async function transferPyq(action: PyqAction) {
+    if (busy || pyqTransfer.current || !online) return;
+    if (!canSaveOffline) {
+      if (onRequireSignIn) leaveReader(onRequireSignIn);
+      return;
+    }
+    const controller = new AbortController();
+    pyqTransfer.current = controller;
+    setBusy(true);
+    setNotice('');
+    try {
+      const result = await exportPyq(material, action, controller.signal);
+      if (result === 'downloads' && !controller.signal.aborted) setNotice('PDF saved in Downloads → AKTU Notes.');
+    } catch (error) {
+      if (!controller.signal.aborted) setNotice(error instanceof Error ? error.message : 'Could not export this paper.');
+    } finally {
+      pyqTransfer.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -138,6 +164,7 @@ export default function ReaderScreen({
       });
     return () => {
       active = false;
+      pyqTransfer.current?.abort();
       clearTimeout(timer.current);
       if (!closing.current) void persistReadingPosition().catch(() => {});
       void downloads()
@@ -308,9 +335,7 @@ export default function ReaderScreen({
               onPress={() => setReaderTheme((mode) => (mode === 'dark' ? 'light' : 'dark'))}
               style={({ pressed }) => [s.iconBtn, { backgroundColor: palette.cardAlt }, pressed && { opacity: 0.72 }]}
             >
-              <Text style={[s.themeGlyph, { color: palette.text }]}>
-                {isDark ? '☀' : '☾'}
-              </Text>
+              {isDark ? <SunIcon color={palette.text} size={18} /> : <MoonIcon color={palette.text} size={18} />}
             </Pressable>
 
             <Pressable
@@ -329,9 +354,15 @@ export default function ReaderScreen({
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={!canSaveOffline ? 'Log in to save' : saved ? 'Saved offline' : 'Download for offline'}
-              disabled={busy || (canSaveOffline && (saved || !online))}
+              accessibilityLabel={isPyq
+                ? canSaveOffline ? 'Download PYQ PDF' : 'Sign in to download PYQ PDF'
+                : !canSaveOffline ? 'Sign in to save offline' : saved ? 'Saved offline' : 'Download for offline reading'}
+              disabled={busy || (isPyq ? !online : canSaveOffline && (saved || !online))}
               onPress={() => {
+                if (isPyq) {
+                  void transferPyq('download');
+                  return;
+                }
                 if (!canSaveOffline) {
                   if (onRequireSignIn) leaveReader(onRequireSignIn);
                   return;
@@ -340,12 +371,12 @@ export default function ReaderScreen({
               }}
               style={({ pressed }) => [
                 s.iconBtn,
-                { backgroundColor: saved ? 'rgba(22, 163, 74, 0.14)' : palette.cardAlt },
-                (busy || (canSaveOffline && !saved && !online)) && { opacity: 0.45 },
+                { backgroundColor: saved && !isPyq ? 'rgba(22, 163, 74, 0.14)' : palette.cardAlt },
+                (busy || !online) && { opacity: 0.45 },
                 pressed && { opacity: 0.72 }
               ]}
             >
-              {saved ? (
+              {saved && !isPyq ? (
                 <DownloadedIcon color={palette.greenInk} size={19} />
               ) : (
                 <DownloadIcon color={palette.text} size={19} />
@@ -433,7 +464,7 @@ export default function ReaderScreen({
                 pressed && { opacity: 0.75 }
               ]}
             >
-              <Text style={[s.miniBtnText, { color: palette.text }]}>−</Text>
+              <ZoomIcon color={palette.text} size={16} />
             </Pressable>
 
             <Pressable
@@ -448,8 +479,18 @@ export default function ReaderScreen({
                 pressed && { opacity: 0.75 }
               ]}
             >
-              <Text style={[s.miniBtnText, { color: palette.text }]}>+</Text>
+              <ZoomIcon increase color={palette.text} size={16} />
             </Pressable>
+
+            {isPyq && (
+              <IconButton
+                label={canSaveOffline ? 'Share PYQ PDF' : 'Sign in to share PYQ PDF'}
+                palette={palette}
+                disabled={busy || !online}
+                onPress={() => void transferPyq('share')}
+                icon={color => <ShareIcon color={color} size={18} />}
+              />
+            )}
 
             <View
               accessible
@@ -537,11 +578,10 @@ const s = StyleSheet.create({
   iconBtn: {
     width: 36,
     height: 36,
-    borderRadius: 11,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  themeGlyph: { fontSize: 15, fontWeight: '700' },
   noticeFloat: {
     position: 'absolute',
     bottom: 10,
@@ -580,7 +620,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  miniBtnText: { fontSize: 15, fontWeight: '700', lineHeight: 17 },
   sliderTouch: {
     flex: 1,
     height: 26,

@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AccessibilityInfo, Animated, Easing, Linking, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Text } from './Typography';
-import { BackIcon } from './StudyArtwork';
+import { BackIcon, CloseIcon } from './StudyArtwork';
 import { BrandMark } from './BrandMark';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { shouldShowCreatorToast } from '../services/preferences-model';
@@ -467,7 +467,7 @@ export default function ProjectInfo({
             ]}
             onPress={() => dismiss()}
           >
-            <Text style={[s.toastCloseText, { color: palette.muted }]}>✕</Text>
+            <CloseIcon color={palette.muted} size={15} />
           </Pressable>
         </Animated.View>
       )}
@@ -623,7 +623,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  toastCloseText: { fontSize: 13, fontWeight: '700' },
   toastName: { fontSize: 14, fontWeight: '800' },
   small: { fontSize: 12, marginTop: 1, fontWeight: '600' },
   safetyLinks: { gap: 8, marginTop: 4 },

@@ -2,6 +2,11 @@ import type { CataloguePage, Material, Subject } from './types';
 import { sortMaterialsForDisplay } from './browse-flow.ts';
 import type { MaterialSection, NotesStyleFilter } from './browse-flow';
 export const BROWSE_PAGE_SIZE = 20;
+
+export function browsePageBounds(page: number, total: number) {
+  const lastPage = Math.max(1, Math.ceil(total / BROWSE_PAGE_SIZE));
+  return { lastPage, canGoBack: page > 1, canGoForward: page < lastPage };
+}
 export function syllabusYearForSemester(semester: number): number | null {
   return Number.isInteger(semester) && semester >= 1 && semester <= 8 ? Math.ceil(semester / 2) : null;
 }

@@ -5,14 +5,15 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { PDFDocument } from 'pdf-lib';
 import { importMaterials } from '../src/services/material-import.service.js';
 
-const SYNC_PATH = './notes-sync/sync.mjs';
+const syncDir = fileURLToPath(new URL('../notes-sync/', import.meta.url));
 
 test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-run import parity when present', async (t) => {
-  if (!existsSync(SYNC_PATH)) return;
+  if (!existsSync(join(syncDir, 'sync.mjs'))) return t.skip('Local notes-sync tools are unavailable.');
 
   const {
     buildEntry,
@@ -25,7 +26,7 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
     sanitizeFolderSegment
   } = await import('../notes-sync/sync.mjs');
 
-  const { subjects, yearMeta } = await loadSubjectsAndSyllabus('./notes-sync');
+  const { subjects, yearMeta } = await loadSubjectsAndSyllabus(syncDir);
   assert.equal(Object.keys(subjects).length, 104);
   assert.equal(yearMeta[1]?.syllabusVersion, '2026-27');
   assert.equal(yearMeta[2]?.syllabusVersion, '2023-24');
@@ -164,8 +165,7 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
 });
 
 test('notes-sync compress selects oversized PDFs, steps presets safely, and protects originals on failure', async (t) => {
-  const compressPath = './notes-sync/compress.mjs';
-  if (!existsSync(compressPath)) return;
+  if (!existsSync(join(syncDir, 'compress.mjs'))) return t.skip('Local notes-sync compressor is unavailable.');
 
   const {
     QUALITY_PRESETS,

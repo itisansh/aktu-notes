@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AKTU Notes · Mobile prototype</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
+  body { margin: 0; color: #0f1115; background: #e8ebef; }
+  button, input, select { font: inherit; }
+  button { cursor: pointer; color: inherit; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #b45309; outline-offset: 3px; }
+  button:disabled { opacity: .4; cursor: default; }
+  svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .defs { position: absolute; width: 0; height: 0; }
+  .stage { min-height: 100dvh; display: grid; place-items: center; padding: 18px; }
+  .device { --panel: #f4f5f7; --card: #fff; --alt: #edeff1; --line: #0f111517; --ink: #0f1115; --inverse: #fff; --muted: #5b6470; --accent: #b45309; --banner: #fff7ed; --glass: #ffffffed; width: min(100%, 404px); height: min(850px, calc(100dvh - 36px)); min-height: 410px; display: flex; flex-direction: column; position: relative; overflow: hidden; background: var(--panel); color: var(--ink); border-radius: 32px; border: 1px solid var(--line); box-shadow: 0 24px 72px #1c243526; }
+  .device.dark { color-scheme: dark; --panel: #000; --card: #151517; --alt: #242428; --line: #ffffff1a; --ink: #f4f4f6; --inverse: #0b0b0d; --muted: #9f9fa5; --accent: #fbbf24; --banner: #f59e0b1f; --glass: #161618eb; }
+  .device.wide { width: min(100%, 760px); height: min(440px, calc(100dvh - 36px)); }
+  .demo-label { font-size: 11px; letter-spacing: .05em; color: var(--muted); text-align: center; padding: 7px 12px 4px; border-bottom: 1px solid var(--line); }
+  .header { display: flex; gap: 9px; align-items: center; padding: 10px 16px 7px; }
+  .header h1 { margin: 0; flex: 1; min-width: 0; font-size: 20px; line-height: 1.2; }
+  .header.stacked { flex-direction: column; align-items: stretch; }
+  .brand { width: 38px; height: 38px; border-radius: 14px; background: var(--ink); color: var(--inverse); display: grid; place-items: center; flex: none; }
+  .surface { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .content { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 9px 16px 105px; display: flex; flex-direction: column; gap: 11px; }
+  .content.short { overflow-y: hidden; }
+  h2 { font-size: 17px; margin: 8px 0 0; }
+  p { margin: 0; }
+  .meta { color: var(--muted); font-size: 12px; line-height: 1.38; }
+  .section-title { color: var(--muted); font-size: 11px; letter-spacing: .05em; font-weight: 750; }
+  .row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .grow { flex: 1; min-width: 0; }
+  .card { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 17px; padding: 10px 11px; text-align: left; width: 100%; }
+  .card strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
+  .card-list { display: grid; gap: 8px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .tile { min-height: 96px; display: grid; align-content: start; gap: 5px; }
+  .tile svg { color: var(--accent); }
+  .circle { border-radius: 50%; width: 42px; height: 42px; flex: none; display: inline-grid; place-items: center; color: var(--ink); background: var(--alt); border: 1px solid var(--line); }
+  .circle.selected, .pill.selected { color: var(--inverse); background: var(--ink); }
+  .circle.small { width: 36px; height: 36px; }
+  .pill { display: inline-grid; min-height: 40px; place-items: center; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-weight: 700; font-size: 13px; }
+  .pill.primary { color: var(--inverse); background: var(--ink); }
+  .context .pill { min-height: 32px; font-size: 11px; padding: 5px 10px; }
+  .search { flex: 1; min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); padding: 9px 15px; }
+  .chips { overflow-x: auto; scrollbar-width: none; padding: 0 0 1px; }
+  .chips .pill { flex: none; }
+  .pages { display: flex; align-items: center; justify-content: center; gap: 15px; padding: 6px; margin-top: auto; }
+  .paper-card .open { text-align: left; border: 0; background: none; align-self: stretch; }
+  .dock-wrap { position: absolute; bottom: 12px; left: 0; right: 0; display: grid; place-items: center; pointer-events: none; }
+  .dock { --position: 0; position: relative; width: calc(100% - 34px); height: 72px; display: flex; align-items: stretch; padding: 6px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line); box-shadow: 0 6px 25px #171b2424; backdrop-filter: blur(9px); transition: width .23s, height .23s; touch-action: none; pointer-events: auto; }
+  .dock.compact { width: 72%; height: 56px; }
+  .dock button { position: relative; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 3px; width: 25%; background: none; border: 0; font-size: 10px; font-weight: 750; }
+  .dock.compact .tab-label { display: none; }
+  .bubble { pointer-events: none; position: absolute; top: 6px; left: calc(6px + (100% - 12px) * var(--position) / 4); height: calc(100% - 12px); width: calc((100% - 12px) / 4); border-radius: 999px; background: var(--alt); border: 1px solid var(--line); box-shadow: 0 5px 15px #11111122; transition: transform .15s, left .14s; }
+  .dock.holding .bubble { transform: translateY(-14px) scale(1.1); }
+  .scrim { display: grid; place-items: center; position: absolute; z-index: 4; inset: 0; padding: 16px; background: #11151d88; }
+  .dialog { width: 100%; max-width: 450px; max-height: 100%; overflow-y: auto; background: var(--card); border-radius: 22px; padding: 16px; display: grid; gap: 10px; }
+  .dialog h2 { margin: 0; }
+  .dialog label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+  .dialog input { border: 1px solid var(--line); color: var(--ink); background: var(--panel); min-width: 0; min-height: 42px; padding: 7px 10px; border-radius: 11px; }
+  .text-button { background: none; border: 0; font-size: 13px; font-weight: 750; padding: 8px 0; color: var(--accent); }
+  .avatar { display: inline-grid; place-items: center; border-radius: 50%; width: 26px; height: 26px; color: var(--inverse); background: var(--ink); font-weight: 750; flex: none; }
+  .avatar.big { width: 54px; height: 54px; }
+  .avatar svg { width: 100%; height: 100%; stroke-width: 1.5; }
+  .reader { padding-bottom: 14px; }
+  .mock-page { background: #fff; color: #172033; padding: clamp(17px, 6vw, 38px); border: 1px solid #d3d7df; min-height: 320px; display: grid; gap: 10px; align-content: start; }
+  .paper-lines { height: 125px; background: repeating-linear-gradient(transparent 0 19px, #e6e9ef 19px 20px); }
+  @media(max-width: 510px) { .stage { padding: 0; } .device, .device.wide { width: 100%; height: 100dvh; min-height: 0; border: 0; border-radius: 0; box-shadow: none; } }
+</style>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v11h-6v-6H9v6H3z"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6c-3-3-6-3-10-2v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-1-10 2v15"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 13h6m-6 4h6"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 7-3 9h18c0-2-3-3-3-9m-8 13h4"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2m0-14-2 2M7 17l-2 2"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 4a9 9 0 1 0 10 10Z"/></symbol>
+  <symbol id="left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="save" viewBox="0 0 24 24"><path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-4-6 4z"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M4 17v3h16v-3"/></symbol>
+  <symbol id="share" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="m8 11 8-5M8 13l8 5"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12c2-4 6-7 10-7s8 3 10 7c-2 4-6 7-10 7S4 16 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+  <symbol id="tools" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2m4 0h2m-8 4h2m4 0h2"/></symbol>
+</svg>
+<main class="stage">
+  <div class="device" id="device">
+    <div class="demo-label">INTERACTIVE PROTOTYPE · SAMPLE CONTENT</div>
+    <div class="surface" id="app"></div>
+    <div id="overlay"></div>
+  </div>
+</main>
+<script>
+  const app = document.querySelector('#app');
+  const device = document.querySelector('#device');
+  const overlay = document.querySelector('#overlay');
+  const tabs = [['home','Home','home'], ['browse','Browse','search'], ['library','Library','book'], ['settings','Settings','info']];
+  const categories = [['notes','Notes','book'], ['handwritten','Handwritten','file'], ['pyq','AKTU PYQs','file'], ['syllabus','Syllabus','book']];
+  const subjects = ['Database Management Systems', 'Data Structures', 'Computer Networks', 'Engineering Mathematics', 'Operating Systems'];
+  const papers = [2025, 2024, 2023, 2022].map((year, id) => ({ id: 'p' + id, type: 'pyq', title: 'Database Management Systems · ' + year, info: 'PYQ · Semester 5', pages: 6 }));
+  const syllabi = ['2026–27','2023–24','2024–25','2025–26'].map((version, i) => ({ id: 's' + i, type: 'syllabus', title: 'Year ' + (i+1) + ' syllabus', info: 'AKTU · ' + version, pages: [98,18,37,9][i] }));
+  const notes = Array.from({length: 41}, (_, i) => ({ id: 'n' + i, type: 'notes', title: (i < 5 ? subjects[0] : subjects[i % 5]) + ' · Unit ' + (i % 5 + 1), info: 'Study notes · Semester 5', pages: 12 + i, free: i % 5 === 0 }));
+  const avatars = [['initials','Initials','S'],['reader','Reader','●'],['artist','Artist','✿'],['explorer','Explorer','▲'],['cat','Cat','∙ᴗ∙'],['fox','Fox','◕ᴥ◕'],['bear','Bear','ʕᴥʔ']];
+  const all = [...notes, ...papers, ...syllabi];
+  const state = { tab:'home', route:'home', mode:'notes', flow:'sources', educator:'', subject:'', page:1, compact:false, dark:false, account:false, avatar:'initials', allSaved:new Set(), offline:new Set(), recent:[], library:'saved', overlay:'', notice:'Official', read:null, readPage:1, wide:false, filter:false, search:'' };
+  const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#' + name + '"/></svg>';
+  const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  const circle = (iconName,label,action,value='',disabled=false,selected=false) => '<button class="circle' + (selected?' selected':'') + '" aria-label="' + escape(label) + '" data-action="' + action + '" data-value="' + escape(value) + '"' + (disabled?' disabled':'') + '>' + icon(iconName) + '</button>';
+  const pill = (label,action,value='',selected=false,primary=false) => '<button class="pill' + (selected?' selected':'') + (primary?' primary':'') + '" data-action="' + action + '" data-value="' + escape(value) + '">' + escape(label) + '</button>';
+  const find = id => all.find(item => item.id === id);
+  const label = (title, meta) => '<span class="grow"><strong>' + escape(title) + '</strong>' + (meta ? '<span class="meta">' + escape(meta) + '</span>' : '') + '</span>';
+  const row = (glyph,title,meta,action,value='') => '<button class="card row" data-action="' + action + '" data-value="' + escape(value) + '">' + icon(glyph) + label(title,meta) + icon('right') + '</button>';
+  function avatar(big) {
+    let face = 'S';
+    if (['cat','fox','bear'].includes(state.avatar)) {
+      const color = state.avatar === 'fox' ? '#b94d25' : state.avatar === 'cat' ? '#8060b4' : '#856142';
+      const ears = state.avatar === 'bear' ? 'M7 13a4 4 0 1 1 5-7m0 0m12 0a4 4 0 1 1 5 7' : 'M7 16 6 7l10 5m13 4 1-9-10 5';
+      face = '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="18" fill="#f1e2d1" stroke="none"/><path d="' + ears + '" stroke="' + color + '" fill="' + color + '"/><circle cx="18" cy="19" r="11" stroke="none" fill="' + color + '"/><path d="M9 22q4-2 9 2 5-4 9-2a10 10 0 0 1-18 0" stroke="none" fill="#fff2dc"/><path d="M13 18h.1m9.9 0h.1m-6 4 1 1 1-1" stroke="#271722"/></svg>';
+    } else if (state.avatar !== 'initials') {
+      const color = state.avatar === 'artist' ? '#963e64' : state.avatar === 'explorer' ? '#2d7058' : '#4452a4';
+      face = '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="18" fill="#dce3ff" stroke="none"/><path d="M7 31c2-6 6-8 11-8s9 2 11 8a18 18 0 0 1-22 0Z" stroke="none" fill="' + color + '"/><circle cx="18" cy="17" r="8" fill="#be7753" stroke="none"/><path d="M9 17c0-7 4-10 9-10 5 0 9 4 9 10-5 0-9-2-11-5-2 3-4 4-7 5Z" fill="#211b2b" stroke="none"/><path d="M14 18h.1m7.9 0h.1m-6 3c1 1 3 1 4 0" stroke="#211725"/></svg>';
+    }
+    return '<span aria-hidden="true" class="avatar' + (big?' big':'') + '">' + face + '</span>';
+  }
+  const empty = text => '<div class="card"><p class="meta">' + escape(text) + '</p></div>';
+  function fileRow(item) {
+    const paper = item.type === 'pyq';
+    return '<div class="card row paper-card"><button class="open grow" data-action="read" data-value="' + item.id + '">' + label(item.title,item.info + ' · ' + item.pages + ' pages' + (!state.account && (paper || item.free) ? ' · Free' : '')) + '</button>' +
+      circle('download',paper?'Download PYQ PDF':'Download for offline reading','download', item.id, !paper && state.offline.has(item.id)) +
+      (paper ? circle('share','Share PYQ PDF','share',item.id) : '') +
+      circle('save',state.allSaved.has(item.id)?'Remove from Saved':'Save to Library','save',item.id,false,state.allSaved.has(item.id)) + '</div>';
+  }
+  const search = () => '<form class="row" data-search><input type="search" class="search" aria-label="Search notes" placeholder="Search subjects, notes, PYQs…" value="' + escape(state.search) + '">' + circle('search','Search','search') + '</form>';
+  function home() {
+    return '<div class="row context">' + pill('3rd Year','nav','settings',true) + pill('Sem 5–6 · CSE','nav','settings') + (state.account?'':pill('Guest · Log in','signin')) + '</div>' +
+      search() + '<h2>Browse Library</h2><div class="grid">' + categories.map(([id,title,glyph]) => '<button class="card tile" data-action="category" data-value="' + id + '">' + icon(glyph) + label(title,id === 'syllabus'?'Years 1–4':id === 'pyq'?'Previous-year papers':id === 'handwritten'?'Handwritten study notes':'By subject or educator') + '</button>').join('') + '</div>' +
+      (state.recent.length ? '<h2>Continue Reading</h2><div class="card-list">' + state.recent.map(item => row('book',find(item.id).title,'Page ' + item.page,'read',item.id)).join('') + '</div>' : '') +
+      '<h2>Relevant for You</h2>' + fileRow(notes[0]) + pill('View all','flow','materials') +
+      '<h2>AKTU Tools &amp; Circulars</h2><div class="card-list">' + row('bell','Official AKTU Announcements','Exam and result notices','notice','Official') +
+      row('bell','Developer Notifications','Changes to the app','notice','Developer') +
+      row('tools','Check AKTU Result','Official AKTU OneView','tools','result') +
+      row('tools','Resources & SGPA Calculator','Academic tools','tools','resources') +
+      row('info','About AKTU Notes','Project and contributors','tools','about') + '</div>';
+  }
+  function browse() {
+    const selected = categories.find(item => item[0] === state.mode);
+    const base = '<div class="row">' + circle('left','Back','back') + '<span class="meta">' + escape(selected[1] + (state.educator ? ' › ' + state.educator : '') + (state.subject ? ' › ' + state.subject : '')) + '</span></div>' + search() +
+      '<div class="row chips">' + categories.map(([id,title]) => pill(title,'category',id,id === state.mode)).join('') + '</div>';
+    if (state.mode === 'syllabus') return base + pill('Official AKTU syllabus website','tools','syllabus') + syllabi.map(fileRow).join('');
+    if (state.mode === 'pyq') return base + papers.map(fileRow).join('');
+    if (state.flow === 'sources') {
+      return base + row('book','Browse by Subject','Notes from all educators','flow','subjects') +
+        '<p class="section-title">OR CHOOSE BY EDUCATOR</p>' +
+        ['Multi Atoms','Core Concepts','Bitwise Learning'].map(name => row('book',name,'Browse notes','educator',name)).join('') +
+        '<h2>One Shot &amp; Handwritten Notes</h2>' + fileRow(notes[0]) + fileRow(notes[1]);
+    }
+    const controls = '<div class="row">' + pill('Filters','filter') + pill('Syllabus','category','syllabus') + '</div>' +
+      (state.filter ? '<div class="card row"><span class="grow meta">Demo programme · Year 3</span>' + pill('Clear filters','clear') + '</div>' : '');
+    if (state.flow === 'subjects') return base + controls + subjects.map(subject => row('book',subject,'Semester 5','subject',subject)).join('');
+    const matches = notes.filter(item => !state.search || item.title.toLowerCase().includes(state.search.toLowerCase()));
+    const last = Math.max(1, Math.ceil(matches.length / 20));
+    const visible = matches.slice((state.page-1)*20,state.page*20);
+    return base + controls + (visible.length ? visible.map(fileRow).join('') : empty('No files match your search.')) +
+      (last > 1 ? '<div class="pages">' + circle('left','Previous page','page','-1',state.page === 1) +
+      '<span aria-label="Page ' + state.page + ' of ' + last + '" class="meta">' + state.page + ' / ' + last + '</span>' +
+      circle('right','Next page','page','1',state.page === last) + '</div>' : '');
+  }
+  function library() {
+    const files = state.library === 'saved' ? state.allSaved : state.offline;
+    return '<div class="row">' + pill('Saved (' + state.allSaved.size + ')','library','saved',state.library === 'saved') +
+      pill('Downloaded (' + state.offline.size + ')','library','offline',state.library === 'offline') + '</div>' +
+      (files.size ? [...files].map(id => fileRow(find(id))).join('') : empty(state.account ? 'No files here yet.' : 'Sign in to save files or download for offline reading.'));
+  }
+  function settings() {
+    return '<div class="card row">' + avatar(true) + label(state.account?'Demo student':'Guest account','Year 3 · CSE') + pill('Change avatar','avatar') + '</div>' +
+      pill('Edit profile','tools','profile') + row('download','Downloads','App-private offline files','nav','library') +
+      row(state.dark?'sun':'moon','Appearance',state.dark?'AMOLED dark':'Light theme','theme') +
+      row('info',state.account?'Sign out':'Sign in / Create account','Account and learning preferences',state.account?'logout':'signin') +
+      (state.account ? row('info','Change / Reset password','Email verification','auth-mode','forgot') : '') +
+      '<h2>Help &amp; About</h2>' + row('info','Installation and verification','APK and checksum information','tools','about') +
+      row('book','Privacy & materials policy','How local reading data is stored','tools','privacy') +
+      row('info','App walkthrough & guide','Walkthrough target reference','tools','guide');
+  }
+  function reader() {
+    const item = state.read;
+    const preview = !state.account && item.type === 'pyq';
+    return '<header class="header">' + circle('left','Back','close-reader') + '<h1>' + escape(item.title) + '</h1>' +
+      circle(state.dark?'sun':'moon','Reader appearance','theme') + '</header><div class="content reader">' +
+      '<div class="row"><p class="meta grow">' + (preview?'Free preview · ':'') + 'Page ' + state.readPage + ' of ' + item.pages + '</p>' +
+      pill(state.wide?'Portrait viewport':'Landscape viewport','rotate') + '</div>' +
+      '<div class="mock-page"><p class="meta">SAMPLE PAGE</p><h2>' + escape(item.title) + '</h2><p>Question ' + state.readPage + ' · Explain the concept and illustrate it with an example.</p><div class="paper-lines"></div></div>' +
+      '<div class="row">' + circle('left','Previous PDF page','read-page','-1',state.readPage===1) + circle('right','Next PDF page','read-page','1',state.readPage===item.pages) +
+      (item.type === 'pyq' ? circle('download','Download PYQ PDF','download',item.id) + circle('share','Share PYQ PDF','share',item.id) : pill('Bookmark page','demo-message','Bookmark toggled')) + '</div></div>';
+  }
+  function modal() {
+    if (!state.overlay) return '';
+    const close = circle('close','Close','close');
+    let body;
+    if (state.overlay === 'signin' || state.overlay === 'signup' || state.overlay === 'forgot') {
+      const forgot = state.overlay === 'forgot';
+      body = '<div class="row"><h2 class="grow">' + (forgot?'Reset password':state.overlay === 'signup'?'Create account':'Log in') + '</h2>' + close + '</div>' +
+        (forgot ? '' : '<div class="row">' + pill('Log in','auth-mode','signin',state.overlay==='signin') + pill('Create account','auth-mode','signup',state.overlay==='signup') + '</div>') +
+        '<label>Email<input type="email" placeholder="you@example.com" autocomplete="off"></label>' +
+        (state.overlay === 'signin' ? '<button class="text-button" data-action="auth-mode" data-value="forgot">Forgot password?</button>' : '') +
+        (forgot ? '' : '<label>Password<span class="row"><input id="demo-password" class="grow" type="password" placeholder="Password" autocomplete="off">' + circle('eye','Show password','eye') + '</span></label>') +
+        pill(forgot?'Simulate sending a reset code':'Continue as demo student',forgot?'demo-message':'login',forgot?'The prototype does not send email.':'',false,true) +
+        '<p class="meta">Demo only. No credentials are sent or stored.</p>';
+    } else if (state.overlay === 'notice') {
+      body = '<div class="row"><h2 class="grow">Notifications</h2>' + close + '</div><div class="row">' + ['Official','Developer'].map(tab => pill(tab,'notice',tab,tab===state.notice)).join('') + '</div>' +
+        empty(state.notice === 'Official' ? 'Sample · AKTU academic calendar reminder' : 'Sample · New previous-year papers are available');
+    } else if (state.overlay === 'avatar') {
+      body = '<div class="row"><h2 class="grow">Choose an avatar</h2>' + close + '</div><div class="grid">' + avatars.map(([id,name,symbol]) => pill(symbol+' '+name,'select-avatar',id,id===state.avatar)).join('') + '</div>';
+    } else {
+      const tools = { result:'Check AKTU Result', resources:'Resources & SGPA Calculator', syllabus:'Official AKTU syllabus website', about:'About AKTU Notes', profile:'Edit profile', privacy:'Privacy & materials policy', guide:'App walkthrough & guide' };
+      body = '<div class="row"><h2 class="grow">' + escape(tools[state.overlay] || 'Prototype') + '</h2>' + close + '</div>' + empty(state.message || (state.overlay === 'guide' ? 'The walkthrough will be updated after these layouts are verified.' : 'This preview represents the app destination. No live service is called.'));
+    }
+    return '<div class="scrim"><section class="dialog" role="dialog" aria-modal="true">' + body + '</section></div>';
+  }
+  function render(reset=false) {
+    const scroll = reset ? 0 : app.querySelector('.content')?.scrollTop || 0;
+    device.classList.toggle('dark',state.dark);
+    device.classList.toggle('wide',state.wide);
+    if (state.read) app.innerHTML = reader();
+    else {
+      const title = state.route === 'home' ? 'Namaste, ' + (state.account?'Demo student':'Student') : state.route === 'library' ? 'Library' : state.route === 'settings' ? 'Settings' : 'Browse';
+      const index = Math.max(0,tabs.findIndex(([id]) => id === state.tab));
+      const brand = '<span class="brand">' + icon('book') + '</span><h1>' + title + '</h1>';
+      const utilities = circle('bell','Notifications','notice','Official') + pill('About','tools','about');
+      const header = state.route === 'home'
+        ? '<header class="header stacked"><div class="row">' + brand + '</div><div class="row">' + utilities + '<span class="grow"></span>' + circle(state.dark?'sun':'moon','Change appearance','theme') + '</div></header>'
+        : '<header class="header">' + brand + utilities + '</header>';
+      app.innerHTML = header + '<div class="content">' +
+        (state.route === 'home' ? home() : state.route === 'browse' ? browse() : state.route === 'library' ? library() : settings()) + '</div><div class="dock-wrap"><nav aria-label="Main navigation" class="dock' + (state.compact?' compact':'') + '" style="--position:' + index + '"><span class="bubble"></span>' +
+        tabs.map(([id,title,glyph]) => '<button aria-label="' + title + '" data-action="nav" data-value="' + id + '"' + (state.tab===id?' aria-current="page"':'') + '>' + (id==='settings'?avatar(false):icon(glyph)) + '<span class="tab-label">' + title + '</span></button>').join('') + '</nav></div>';
+    }
+    overlay.innerHTML = modal();
+    const content = app.querySelector('.content');
+    if (content) content.scrollTop = scroll;
+  }
+  function trackReading() {
+    const item = { id:state.read.id, page:state.readPage };
+    state.recent = [item,...state.recent.filter(x=>x.id !== item.id)].slice(0,4);
+  }
+  function action(name,value) {
+    let reset = false;
+    if (!['tools','demo-message'].includes(name)) state.message = '';
+    const item = find(value);
+    switch(name) {
+      case 'nav': state.tab = state.route = value; state.compact = false; reset = true; break;
+      case 'category': state.route='browse'; state.mode=value; state.flow='sources'; state.educator=state.subject=state.search=''; state.page=1; state.compact=true; reset=true; break;
+      case 'flow': state.route='browse'; state.flow=value; state.page=1; state.compact=true; reset=true; break;
+      case 'educator': state.educator=value; state.flow='subjects'; state.compact=true; reset=true; break;
+      case 'subject': state.subject=value; state.flow='materials'; state.page=1; state.compact=true; reset=true; break;
+      case 'filter': state.filter=!state.filter; break;
+      case 'clear': state.search=''; state.page=1; state.filter=false; break;
+      case 'back': if(state.flow==='materials') state.flow='subjects'; else if(state.flow==='subjects') state.flow='sources'; else state.tab=state.route='home'; reset=true; break;
+      case 'page': state.page += Number(value); reset=true; break;
+      case 'search': state.search=app.querySelector('[data-search] input')?.value || ''; state.tab=state.route='browse'; state.flow='materials'; state.page=1; state.compact=true; reset=true; break;
+      case 'library': state.library=value; break;
+      case 'read':
+        if (!state.account && item.type!=='pyq' && !item.free) state.overlay='signin';
+        else { state.read=item; state.readPage=state.recent.find(x=>x.id===item.id)?.page || 1; state.compact=true; trackReading(); reset=true; }
+        break;
+      case 'read-page': state.readPage += Number(value); trackReading(); reset=true; break;
+      case 'close-reader': state.read=null; state.wide=false; reset=true; break;
+      case 'rotate': state.wide=!state.wide; break;
+      case 'download':
+        if(!state.account) state.overlay='signin';
+        else if(item.type==='pyq') { state.overlay='demo'; state.message='Demo only. The native app exports this question paper.'; }
+        else state.offline.add(item.id);
+        break;
+      case 'share': state.overlay=state.account?'demo':'signin'; state.message='Demo only. The native share sheet lists compatible apps installed on the device.'; break;
+      case 'save': if(!state.account) state.overlay='signin'; else if(!state.allSaved.delete(item.id)) state.allSaved.add(item.id); break;
+      case 'theme': state.dark=!state.dark; break;
+      case 'notice': state.notice=value; state.overlay='notice'; break;
+      case 'tools': state.overlay=value; state.compact=true; break;
+      case 'avatar': state.overlay='avatar'; break;
+      case 'select-avatar': state.avatar=value; state.overlay=''; break;
+      case 'signin': state.overlay='signin'; break;
+      case 'auth-mode': state.overlay=value; break;
+      case 'login': state.account=true; state.recent=[]; state.avatar='initials'; state.overlay=''; break;
+      case 'logout': state.account=false; state.allSaved.clear(); state.offline.clear(); state.recent=[]; state.avatar='initials'; break;
+      case 'close': state.overlay=''; break;
+      case 'demo-message': state.overlay='demo'; state.message=value; break;
+    }
+    render(reset);
+  }
+  let ignoreDockClickUntil=0;
+  device.addEventListener('click', event => {
+    const button=event.target.closest('[data-action]');
+    if(!button || button.disabled) return;
+    if(event.detail>0 && button.closest('.dock') && Date.now()<ignoreDockClickUntil) return;
+    event.preventDefault();
+    if(button.dataset.action === 'eye') {
+      const password = overlay.querySelector('#demo-password');
+      password.type = password.type === 'password' ? 'text' : 'password';
+      button.setAttribute('aria-label',password.type === 'password'?'Show password':'Hide password');
+      return;
+    }
+    action(button.dataset.action,button.dataset.value);
+  });
+  device.addEventListener('submit', event => { event.preventDefault(); action('search',''); });
+  let gesture;
+  device.addEventListener('pointerdown', event => {
+    const dock=event.target.closest('.dock');
+    const content=event.target.closest('.content');
+    gesture={ dock, content, x:event.clientX, y:event.clientY, id:event.pointerId };
+    if(dock) {
+      const index=[...dock.querySelectorAll('button')].indexOf(event.target.closest('button'));
+      if(index>=0) dock.style.setProperty('--position',index);
+      dock.classList.add('holding');
+    }
+  });
+  device.addEventListener('pointermove', event => {
+    if(!gesture || gesture.id !== event.pointerId || !gesture.dock) return;
+    const bounds=gesture.dock.getBoundingClientRect();
+    gesture.dock.style.setProperty('--position',Math.max(0,Math.min(3,Math.floor((event.clientX-bounds.left)*4/bounds.width))));
+  });
+  function finishPointer(event) {
+    if(!gesture || gesture.id !== event.pointerId) return;
+    const { dock, content, x, y }=gesture;
+    gesture=null;
+    if(dock) {
+      const bounds=dock.getBoundingClientRect();
+      if(event.type==='pointerup' && event.clientX>=bounds.left && event.clientX<=bounds.right && event.clientY>=bounds.top-12 && event.clientY<=bounds.bottom+12) {
+        const target = Math.max(0,Math.min(3,Math.floor((event.clientX-bounds.left)*4/bounds.width)));
+        ignoreDockClickUntil=Date.now()+200;
+        action('nav',tabs[target][0]);
+      } else {
+        ignoreDockClickUntil=Date.now()+200;
+        dock.classList.remove('holding');
+        dock.style.setProperty('--position',Math.max(0,tabs.findIndex(([id])=>id===state.tab)));
+      }
+    }
+    else if(content && !state.read && event.type!=='pointercancel' && content.scrollHeight<=content.clientHeight+1) {
+      const dy=event.clientY-y, dx=event.clientX-x;
+      if(Math.abs(dy)>=22 && Math.abs(dy)>Math.abs(dx)*1.2) {
+        state.compact=dy<0;
+        app.querySelector('.dock')?.classList.toggle('compact',state.compact);
+      }
+    }
+  }
+  window.addEventListener('pointerup',finishPointer);
+  window.addEventListener('pointercancel',finishPointer);
+  app.addEventListener('scroll',event=>{
+    const content=event.target;
+    if(!gesture?.content || gesture.content!==content || state.read) return;
+    const delta=gesture.scroll===undefined ? content.scrollTop : content.scrollTop-gesture.scroll;
+    if(Math.abs(delta)>20 || content.scrollTop===0) {
+      state.compact=delta>0 && content.scrollTop!==0;
+      app.querySelector('.dock')?.classList.toggle('compact',state.compact);
+      gesture.scroll=content.scrollTop;
+    }
+  },true);
+  render(true);
+</script>
+</body>
+</html>

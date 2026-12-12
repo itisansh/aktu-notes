@@ -5,7 +5,6 @@ import type { SharedValue } from 'react-native-reanimated';
 export const COLLAPSE_SPRING = { damping: 18, stiffness: 190, mass: 0.9 } as const;
 
 export interface TabBarContextValue {
-  scrollY: SharedValue<number>;
   collapseProgress: SharedValue<number>;
   expand: () => void;
 }
@@ -13,7 +12,6 @@ export interface TabBarContextValue {
 const TabBarContext = createContext<TabBarContextValue | null>(null);
 
 export function TabBarProvider({ children }: { children: React.ReactNode }) {
-  const scrollY = useSharedValue(0);
   const collapseProgress = useSharedValue(0);
 
   const expand = useCallback(() => {
@@ -21,8 +19,8 @@ export function TabBarProvider({ children }: { children: React.ReactNode }) {
   }, [collapseProgress]);
 
   const value = useMemo(
-    () => ({ scrollY, collapseProgress, expand }),
-    [scrollY, collapseProgress, expand]
+    () => ({ collapseProgress, expand }),
+    [collapseProgress, expand]
   );
 
   return <TabBarContext.Provider value={value}>{children}</TabBarContext.Provider>;

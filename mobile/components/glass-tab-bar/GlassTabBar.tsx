@@ -38,7 +38,7 @@ export interface GlassTabBarProps {
 export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: GlassTabBarProps) {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
-  const { collapseProgress, expand } = useTabBarContext();
+  const { collapseProgress } = useTabBarContext();
   const isDark = theme === 'dark';
 
   const activeIndex = useMemo(() => {
@@ -56,8 +56,9 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
   const indicatorPos = useSharedValue(activeIndex);
   const targetPos = useSharedValue(activeIndex);
   const pressProgress = useSharedValue(0);
-  const panActivated = useSharedValue(false);
-  const lastCrossedIndex = useSharedValue(activeIndex);
+  const selectedIndex = useSharedValue(activeIndex);
+  const pointerId = useSharedValue(-1);
+  const releasedIndex = useSharedValue(-1);
 
   useEffect(() => {
     fullBarWidth.value = fullBarWidthPx;
@@ -98,8 +99,8 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
   useEffect(() => {
     targetPos.value = activeIndex;
     indicatorPos.value = withSpring(activeIndex, INDICATOR_SPRING);
-    lastCrossedIndex.value = activeIndex;
-  }, [activeIndex, indicatorPos, targetPos, lastCrossedIndex]);
+    selectedIndex.value = activeIndex;
+  }, [activeIndex, indicatorPos, targetPos, selectedIndex]);
 
   const selectIndexRef = useRef((_idx: number) => {});
   selectIndexRef.current = (idx: number) => {
@@ -117,90 +118,72 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
   }, []);
 
   const gesture = useMemo(() => {
-    const updateFromX = (x: number) => {
+    const getWidth = () => {
       'worklet';
-      const shellW = computeShellWidth(fullBarWidth.value, collapseProgress.value);
-      const pos = tabPositionFromX(x, count, shellW, BAR_HORIZONTAL_PADDING);
-      indicatorPos.value = pos;
-      targetPos.value = pos;
-      const nearest = Math.max(0, Math.min(count - 1, Math.round(pos)));
-      if (nearest !== lastCrossedIndex.value) {
-        lastCrossedIndex.value = nearest;
-      }
-      return nearest;
+      return computeShellWidth(fullBarWidth.value, collapseProgress.value);
     };
-
-    const createPan = (longPressMs?: number) => {
-      const pan = Gesture.Pan();
-      if (longPressMs) pan.activateAfterLongPress(longPressMs);
-      else pan.minDistance(6);
-
-      return pan
-        .onTouchesDown(() => {
-          'worklet';
-          if (!longPressMs && collapseProgress.value <= 0.45) {
-            pressProgress.value = withSpring(1, PRESS_SPRING);
-          }
-        })
-        .onTouchesCancelled(() => {
-          'worklet';
-          pressProgress.value = withSpring(0, PRESS_SPRING);
-        })
-        .onStart((event) => {
-          'worklet';
-          panActivated.value = true;
-          if (collapseProgress.value > 0.45) {
-            runOnJS(expand)();
-          }
-          pressProgress.value = withSpring(1, PRESS_SPRING);
-          updateFromX(event.x);
-          if (longPressMs) runOnJS(triggerHaptic)();
-        })
-        .onUpdate((event) => {
-          'worklet';
-          updateFromX(event.x);
-        })
-        .onFinalize((_, success) => {
-          'worklet';
-          const wasActivated = panActivated.value;
-          panActivated.value = false;
-          pressProgress.value = withSpring(0, PRESS_SPRING);
-          if (!success) {
-            if (wasActivated) {
-              targetPos.value = activeIndex;
-              indicatorPos.value = withSpring(activeIndex, INDICATOR_SPRING);
-            }
-            return;
-          }
-          const nearest = Math.max(0, Math.min(count - 1, Math.round(indicatorPos.value)));
-          targetPos.value = nearest;
-          indicatorPos.value = withSpring(nearest, INDICATOR_SPRING);
-          if (!longPressMs) runOnJS(triggerHaptic)();
-          runOnJS(triggerSelection)(nearest);
-        });
+    const isInside = (x: number, y: number) => {
+      'worklet';
+      const height = EXPANDED_HEIGHT + (COLLAPSED_HEIGHT - EXPANDED_HEIGHT) * collapseProgress.value;
+      return x >= 0 && x <= getWidth() && y >= -12 && y <= height + 12;
     };
-
-    const tap = Gesture.Tap()
-      .maxDuration(250)
-      .onEnd((event, success) => {
+    return Gesture.Manual()
+      .onTouchesDown((event, manager) => {
         'worklet';
-        pressProgress.value = withSpring(0, PRESS_SPRING);
-        if (!success) return;
-        if (collapseProgress.value > 0.45) {
-          runOnJS(expand)();
+        const touch = event.changedTouches[0];
+        if (!touch || event.numberOfTouches !== 1 || pointerId.value !== -1) {
+          manager.fail();
           return;
         }
-        const shellW = computeShellWidth(fullBarWidth.value, collapseProgress.value);
-        const idx = tabIndexFromX(event.x, count, shellW, BAR_HORIZONTAL_PADDING);
-        targetPos.value = idx;
-        indicatorPos.value = withSpring(idx, INDICATOR_SPRING);
-        lastCrossedIndex.value = idx;
-        runOnJS(triggerHaptic)();
-        runOnJS(triggerSelection)(idx);
+        pointerId.value = touch.id;
+        releasedIndex.value = -1;
+        const index = tabIndexFromX(touch.x, count, getWidth());
+        targetPos.value = index;
+        indicatorPos.value = withSpring(index, INDICATOR_SPRING);
+        pressProgress.value = withSpring(1, PRESS_SPRING);
+        manager.activate();
+      })
+      .onTouchesMove((event, manager) => {
+        'worklet';
+        const touch = event.changedTouches.find(item => item.id === pointerId.value);
+        if (!touch) return;
+        if (!isInside(touch.x, touch.y)) {
+          manager.fail();
+          return;
+        }
+        const position = tabPositionFromX(touch.x, count, getWidth());
+        targetPos.value = position;
+        indicatorPos.value = position;
+      })
+      .onTouchesUp((event, manager) => {
+        'worklet';
+        const touch = event.changedTouches.find(item => item.id === pointerId.value);
+        if (!touch || !isInside(touch.x, touch.y)) {
+          manager.fail();
+          return;
+        }
+        releasedIndex.value = tabIndexFromX(touch.x, count, getWidth());
+        manager.end();
+      })
+      .onTouchesCancelled((_, manager) => {
+        'worklet';
+        manager.fail();
+      })
+      .onFinalize((_, success) => {
+        'worklet';
+        const index = releasedIndex.value;
+        releasedIndex.value = -1;
+        pointerId.value = -1;
+        pressProgress.value = withSpring(0, PRESS_SPRING);
+        const target = success && index >= 0 ? index : selectedIndex.value;
+        targetPos.value = target;
+        indicatorPos.value = withSpring(target, INDICATOR_SPRING);
+        if (success && index >= 0) {
+          runOnJS(triggerHaptic)();
+          runOnJS(triggerSelection)(index);
+        }
       });
-
-    return Gesture.Exclusive(createPan(), createPan(130), tap);
-  }, [activeIndex, count, collapseProgress, fullBarWidth, indicatorPos, targetPos, pressProgress, panActivated, lastCrossedIndex, expand, triggerHaptic, triggerSelection]);
+  }, [count, collapseProgress, fullBarWidth, indicatorPos, targetPos, pressProgress, selectedIndex, pointerId, releasedIndex, triggerHaptic, triggerSelection]);
 
   const shellStyle = useAnimatedStyle(() => {
     const w = computeShellWidth(fullBarWidth.value, collapseProgress.value, COLLAPSE_WIDTH_RATIO);
@@ -267,7 +250,7 @@ export function GlassTabBar({ tabs, activeKey, onSelect, theme = 'light' }: Glas
               <TabItem
                 key={item.key}
                 item={item}
-                onActivate={() => { expand(); triggerSelection(idx); }}
+                onActivate={() => triggerSelection(idx)}
                 onMeasure={handleMeasureTab}
                 index={idx}
                 active={idx === activeIndex}
@@ -298,7 +281,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.16,
     shadowRadius: 24,
-    elevation: 12
+    elevation: 12,
+    overflow: 'visible'
   },
   glassClip: {
     ...StyleSheet.absoluteFillObject,
@@ -333,6 +317,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: BAR_HORIZONTAL_PADDING
+    paddingHorizontal: BAR_HORIZONTAL_PADDING,
+    zIndex: 1
   }
 });

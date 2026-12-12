@@ -110,3 +110,11 @@ export function fetchMaterialById(id: string, signal?: AbortSignal): Promise<Mat
 export function materialFileUrl(id: string): string {
   return apiEndpoint(`/api/materials/${encodeURIComponent(id)}/file`);
 }
+
+export function pyqExportUrl(id: string): string {
+  return apiEndpoint(`/api/materials/${encodeURIComponent(id)}/export`);
+}
+
+export function pyqPreviewUrl(id: string, contentHash: string, page: number): string {
+  return apiEndpoint(`/api/materials/${encodeURIComponent(id)}/preview/${encodeURIComponent(contentHash)}/${page}`);
+}

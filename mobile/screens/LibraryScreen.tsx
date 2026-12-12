@@ -36,6 +36,7 @@ import {
   CalculatorIcon,
   ChevronIcon,
   ChevronRightIcon,
+  CloseIcon,
   DownloadedIcon,
   DownloadIcon,
   ExternalLinkIcon,
@@ -49,6 +50,7 @@ import {
   RefreshIcon,
   ResultChartIcon,
   SearchIcon,
+  ShareIcon,
   ShieldCheckIcon,
   SunIcon,
   SyllabusIcon,
@@ -56,17 +58,21 @@ import {
   UserIcon,
   VerifiedBadgeIcon
 } from '../components/StudyArtwork';
-import { GlassTabBar, TabBarProvider, useTabBarScroll } from '../components/glass-tab-bar';
+import { GlassTabBar, TabBarProvider, useScrollViewport, useTabBarScroll } from '../components/glass-tab-bar';
+import { EXPANDED_HEIGHT } from '../components/glass-tab-bar/tab-layout';
 import type { GlassTabConfig } from '../components/glass-tab-bar';
 import ReaderScreen from './ReaderScreen';
+import GuestPyqPreview from './GuestPyqPreview';
 import ResourcesScreen from './ResourcesScreen';
 import ResourceWebViewScreen from './ResourceWebViewScreen';
 import ResultsScreen from './ResultsScreen';
 import CalculatorScreen from './CalculatorScreen';
 import { ApiError, fetchMaterials, fetchSources, fetchSubjects } from '../services/api';
-import { BROWSE_PAGE_SIZE, loadBrowseCatalogue, sortSyllabusMaterials, syllabusYearForSemester } from '../services/browse-catalogue';
+import { browsePageBounds, loadBrowseCatalogue, sortSyllabusMaterials, syllabusYearForSemester } from '../services/browse-catalogue';
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
+import { exportPyq } from '../services/pyq-export';
+import type { PyqAction } from '../services/pyq-export';
 import { beginGuestLibrarySession } from '../services/guest-session-storage';
 import {
   apiSearchQuery,
@@ -115,6 +121,12 @@ import type { AcademicYear, ThemePalette } from '../services/theme';
 
 type TabKey = 'home' | 'search' | 'downloads' | 'profile';
 type LibraryViewTab = 'saved' | 'downloaded';
+type CatalogueCacheEntry = {
+  items: (Subject | Material)[];
+  total: number;
+  loadedThrough: number;
+  matchedMaterials?: Material[];
+};
 
 type HomeSearchHit =
   | { kind: 'subject'; item: Subject }
@@ -209,7 +221,8 @@ function LibraryContent({
 }: LibraryScreenProps & { guestOwner?: string }) {
   const palette = getTheme(prefs.theme);
   const insets = useSafeAreaInsets();
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
+  const dockClearance = EXPANDED_HEIGHT + 24 + insets.bottom;
   const openInfo = useProjectInfo();
   const [tab, setTab] = useState<TabKey>(online ? 'home' : 'downloads');
   const [libTab, setLibTab] = useState<LibraryViewTab>('downloaded');
@@ -227,15 +240,11 @@ function LibraryContent({
   const [highlightFilter, setHighlightFilter] = useState<'all' | 'one-shot' | 'handwritten'>('all');
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
-  const [remote, setRemote] = useState<{
-    scope: string;
-    items: (Subject | Material)[];
-    total: number;
-    matchedMaterials?: Material[];
-  }>({
+  const [remote, setRemote] = useState<CatalogueCacheEntry & { scope: string }>({
     scope: '',
     items: [],
     total: 0,
+    loadedThrough: 0,
     matchedMaterials: []
   });
   const [recent, setRecent] = useState<LocalDocument[]>([]);
@@ -246,7 +255,7 @@ function LibraryContent({
   const [loadingMore, setLoadingMore] = useState(false);
   const [fraction, setFraction] = useState(0);
   const [notice, setNotice] = useState('');
-  const [reader, setReader] = useState<{ material: ReadableMaterial; path: string } | null>(null);
+  const [reader, setReader] = useState<{ material: ReadableMaterial; path: string | null } | null>(null);
   const [inspectedMaterial, setInspectedMaterial] = useState<Material | null>(null);
   const [relevantItems, setRelevantItems] = useState<Material[]>([]);
   const [relevantLoading, setRelevantLoading] = useState(false);
@@ -275,9 +284,9 @@ function LibraryContent({
   const [devPillDismissed, setDevPillDismissed] = useState(false);
   const [electives, setElectives] = useState<string[]>([]);
   const alive = useRef(true);
-  const catalogueCache = useRef(
-    new Map<string, { items: (Subject | Material)[]; total: number; matchedMaterials?: Material[] }>()
-  );
+  const pyqTransfer = useRef<AbortController | null>(null);
+  const catalogueCache = useRef(new Map<string, CatalogueCacheEntry>());
+  const loadMoreRequest = useRef<AbortController | null>(null);
   const sourceCache = useRef(new Map<string, SourceSummary[]>());
   const sourceInFlight = useRef(new Map<string, Promise<SourceSummary[]>>());
   const highlightCache = useRef<{ year: AcademicYear | ''; revision: number; items: Material[] } | null>(null);
@@ -294,7 +303,10 @@ function LibraryContent({
   const browseGridRef = useRef<View | null>(null);
   const toolsStackRef = useRef<View | null>(null);
   const profileTabSpotRef = useRef<View | null>(null);
-  const { scrollHandler, expand, handleTouchStart, handleTouchMove, handleTouchEnd } = useTabBarScroll();
+  const { scrollHandler, expand, collapse, stopScrollTracking, stationaryHandlers } = useTabBarScroll();
+  const dashboardViewport = useScrollViewport();
+  const browseViewport = useScrollViewport();
+  const settingsViewport = useScrollViewport();
   const handleDevLatestChange = useCallback(
     (info: { latest: DeveloperNotice | null; unreadCount: number }) => setDevNoticeState(info),
     []
@@ -356,7 +368,7 @@ function LibraryContent({
   }, []);
 
   const cacheResult = useCallback(
-    (key: string, value: { items: (Subject | Material)[]; total: number; matchedMaterials?: Material[] }) => {
+    (key: string, value: CatalogueCacheEntry) => {
       const cache = catalogueCache.current;
       if (cache.has(key)) cache.delete(key);
       else if (cache.size >= 30) {
@@ -394,34 +406,36 @@ function LibraryContent({
 
   const loadMoreMaterials = useCallback(() => {
     if (!online || !isBrowseTab || isDashboard || !materialsView || loading || loadingMore || page !== 1) return;
-    if (remote.scope !== scope || remote.items.length >= remote.total) return;
+    if (remote.scope !== scope || !browsePageBounds(remote.loadedThrough, remote.total).canGoForward) return;
+    if (loadMoreRequest.current) return;
 
-    const nextPage = Math.floor(remote.items.length / BROWSE_PAGE_SIZE) + 1;
+    const controller = new AbortController();
+    loadMoreRequest.current = controller;
+    const nextPage = remote.loadedThrough + 1;
     setLoadingMore(true);
     void loadBrowseCatalogue(
       buildBrowseParams(nextPage, true),
       {
-        materials: (query) => fetchMaterials(query),
-        subjects: (query) => fetchSubjects(query)
+        materials: query => fetchMaterials(query, controller.signal),
+        subjects: query => fetchSubjects(query, controller.signal)
       }
     )
       .then((data) => {
-        if (!alive.current) return;
-        setRemote((prev) => {
-          if (prev.scope !== scope) return prev;
-          const seen = new Set(prev.items.map((item) => String(item._id)));
-          const appended = [...prev.items, ...data.items.filter((item) => !seen.has(String(item._id)))];
-          const sortedAppended = syllabusView ? sortSyllabusMaterials(appended as Material[]) : materialsView
-            ? sortMaterialsForDisplay(appended as Material[])
-            : appended;
-          const updated = { scope, items: sortedAppended, total: data.total, matchedMaterials: prev.matchedMaterials || [] };
-          cacheResult(scope, { items: updated.items, total: updated.total, matchedMaterials: updated.matchedMaterials });
-          return updated;
-        });
+        if (!alive.current || controller.signal.aborted) return;
+        const appended = mergeUniqueMaterials(remote.items as Material[], data.items as Material[]);
+        const items = syllabusView ? sortSyllabusMaterials(appended) : sortMaterialsForDisplay(appended);
+        const updated = { scope, items, total: data.total, loadedThrough: nextPage, matchedMaterials: remote.matchedMaterials };
+        cacheResult(scope, updated);
+        setRemote(updated);
       })
-      .catch(() => {})
+      .catch(() => {
+        if (alive.current && !controller.signal.aborted) setNotice('Could not load more files. Tap the down arrow to retry.');
+      })
       .finally(() => {
-        if (alive.current) setLoadingMore(false);
+        if (loadMoreRequest.current === controller) {
+          loadMoreRequest.current = null;
+          if (alive.current) setLoadingMore(false);
+        }
       });
   }, [
     online,
@@ -432,13 +446,19 @@ function LibraryContent({
     loading,
     loadingMore,
     page,
-    remote.scope,
-    remote.items.length,
-    remote.total,
+    remote,
     scope,
     buildBrowseParams,
     cacheResult
   ]);
+
+  useEffect(() => {
+    setLoadingMore(false);
+    return () => {
+      loadMoreRequest.current?.abort();
+      loadMoreRequest.current = null;
+    };
+  }, [scope, revision, online, tab]);
 
   useEffect(() => {
     if (externalNotice) {
@@ -469,6 +489,7 @@ function LibraryContent({
     });
     return () => {
       alive.current = false;
+      pyqTransfer.current?.abort();
       void downloads()
         .then((manager) => manager.cancel(readerOwner))
         .catch(() => {});
@@ -652,7 +673,7 @@ function LibraryContent({
     if (!forceRefresh) {
       const cached = catalogueCache.current.get(scope);
       if (cached) {
-        setRemote({ scope, items: cached.items, total: cached.total, matchedMaterials: cached.matchedMaterials || [] });
+        setRemote({ scope, ...cached });
         setLoading(false);
         setNotice('');
         return;
@@ -673,13 +694,13 @@ function LibraryContent({
     load()
       .then((data) => {
         if (!active) return;
-        const entry = { items: data.items, total: data.total, matchedMaterials: data.matchedMaterials || [] };
+        const entry = { items: data.items, total: data.total, loadedThrough: page, matchedMaterials: data.matchedMaterials || [] };
         cacheResult(scope, entry);
         setRemote({ scope, ...entry });
       })
       .catch(() => {
         if (active) {
-          setRemote({ scope, items: [], total: 0, matchedMaterials: [] });
+          setRemote({ scope, items: [], total: 0, loadedThrough: page, matchedMaterials: [] });
           setNotice('Could not reach the library. Your downloaded PDFs still work offline.');
         }
       })
@@ -774,6 +795,7 @@ function LibraryContent({
   useEffect(() => {
     if (!tutorialMeasureRef) return;
     tutorialMeasureRef.current = async (id: TutorialTargetId): Promise<TutorialRect | null> => {
+      stopScrollTracking();
       if (tab !== 'home') setTab('home');
       const scrollNode = dashboardScrollRef.current as unknown as { scrollTo?: (opts: { y: number; animated: boolean }) => void } | null;
       if (scrollNode?.scrollTo) {
@@ -804,11 +826,12 @@ function LibraryContent({
     return () => {
       tutorialMeasureRef.current = null;
     };
-  }, [tutorialMeasureRef, tab]);
+  }, [tutorialMeasureRef, tab, stopScrollTracking]);
 
   const handleTabSelect = useCallback(
     (nextKey: string) => {
       const next = nextKey as TabKey;
+      stopScrollTracking();
       expand();
       if (!online && (next === 'home' || next === 'search')) {
         setTab('downloads');
@@ -862,7 +885,7 @@ function LibraryContent({
         void refresh().catch(() => setNotice('Could not refresh Library.'));
       }
     },
-    [online, expand, refresh, prefs.year, clearBrowseSearch, tab, section, browseStep, selectedSource, subject, search]
+    [online, expand, refresh, prefs.year, clearBrowseSearch, tab, section, browseStep, selectedSource, subject, search, stopScrollTracking]
   );
 
   const run = useCallback(async (action: () => Promise<void>) => {
@@ -892,14 +915,45 @@ function LibraryContent({
     }
     void run(async () => {
       const material = readableMaterial(input);
+      if (!owner && material.type === 'pyq') {
+        if (!online) throw new LibraryError('Connect to preview this question paper.');
+        collapse();
+        setReader({ material, path: null });
+        return;
+      }
       const path = await (await downloads()).readable(readerOwner, material, online, (value) => {
         if (alive.current) setFraction(value);
       });
-      if (alive.current) setReader({ material, path });
+      if (alive.current) {
+        collapse();
+        setReader({ material, path });
+      }
     });
-  }, [owner, readerOwner, onSignIn, run, online]);
+  }, [owner, readerOwner, onSignIn, run, online, collapse]);
+
+  const transferPyq = useCallback((input: Material, action: PyqAction) => {
+    if (pyqTransfer.current) return;
+    if (!owner) {
+      onSignIn();
+      return;
+    }
+    void run(async () => {
+      const controller = new AbortController();
+      pyqTransfer.current = controller;
+      try {
+        const result = await exportPyq(input, action, controller.signal);
+        if (result === 'downloads' && alive.current) setNotice('PDF saved in Downloads → AKTU Notes.');
+      } finally {
+        if (pyqTransfer.current === controller) pyqTransfer.current = null;
+      }
+    });
+  }, [owner, onSignIn, run]);
 
   const downloadMaterial = useCallback((input: Material) => {
+    if (input.type === 'pyq') {
+      transferPyq(input, 'download');
+      return;
+    }
     if (!owner) {
       onSignIn();
       return;
@@ -912,6 +966,8 @@ function LibraryContent({
       if (alive.current) setNotice('Downloaded. You can read it offline from Library.');
     });
   }, [owner, onSignIn, run, refresh]);
+
+  const shareMaterial = useCallback((input: Material) => transferPyq(input, 'share'), [transferPyq]);
 
   const setMaterialSaved = useCallback((input: Material, saved: boolean) => {
     if (!owner) {
@@ -964,6 +1020,7 @@ function LibraryContent({
     [savedDocs]
   );
   const handleSelectSubject = useCallback((value: Subject) => {
+    collapse();
     setBrowse((prev) => ({
       ...prev,
       subject: value,
@@ -971,7 +1028,7 @@ function LibraryContent({
     }));
     setNotesStyle('all');
     clearBrowseSearch();
-  }, [clearBrowseSearch]);
+  }, [clearBrowseSearch, collapse]);
   const totalSavedBytes = useMemo(
     () => local.reduce((sum, item) => sum + item.material.size, 0),
     [local]
@@ -1006,6 +1063,7 @@ function LibraryContent({
     remote.items.length > 0 && remote.items.length >= remote.total
     ? [1, 2, 3, 4].filter(year => !remote.items.some(item => syllabusYearForSemester(item.semester) === year))
     : [];
+  const pageBounds = browsePageBounds(page, remote.total);
   const showMaterialStyleFilter = materialsView && (!section || section === 'notes');
   const highlightCounts = useMemo(
     () => ({
@@ -1121,6 +1179,7 @@ function LibraryContent({
   }, [prefs.year, prefs.semester, prefs.branch, prefs.preferredSource, electives]);
 
   const openSection = (nextSection: MaterialSection) => {
+    collapse();
     setBrowse(enterBrowseSection(nextSection, prefs.year));
     setNotesStyle('all');
     setHighlightFilter('all');
@@ -1211,6 +1270,7 @@ function LibraryContent({
   };
 
   const openRelevantInBrowse = () => {
+    collapse();
     const targetType: MaterialSection =
       prefs.preferredType !== 'all' ? prefs.preferredType : 'notes';
     setTab('search');
@@ -1229,6 +1289,7 @@ function LibraryContent({
   };
 
   const openYearList = () => {
+    collapse();
     setBrowse((prev) => ({
       ...prev,
       step: 'years',
@@ -1286,6 +1347,7 @@ function LibraryContent({
       palette={palette}
       onOpen={onOpen}
       onDownload={downloadMaterial}
+      onShare={shareMaterial}
       onSetSaved={setMaterialSaved}
       onRemove={remove}
       onInspect={setInspectedMaterial}
@@ -1298,6 +1360,7 @@ function LibraryContent({
     const showHits = universalDropdownOpen && trimmed.length > 0;
     const goGlobalBrowse = () => {
       if (!trimmed) return;
+      collapse();
       setUniversalDropdownOpen(false);
       setTab('search');
       const targetSection = parsedSearch.targetSection;
@@ -1353,6 +1416,7 @@ function LibraryContent({
             key={`subj-${hit.item._id}`}
             accessibilityRole="button"
             onPress={() => {
+              collapse();
               setTab('search');
               setBrowse({
                 section: targetSection,
@@ -1433,7 +1497,7 @@ function LibraryContent({
               }}
               style={s.clearBtn}
             >
-              <Text style={{ color: palette.muted, fontWeight: '700' }}>×</Text>
+              <CloseIcon color={palette.muted} size={15} />
             </Pressable>
           )}
         </View>
@@ -1556,7 +1620,7 @@ function LibraryContent({
               pressed && { opacity: 0.72, transform: [{ scale: 0.9 }] }
             ]}
           >
-            <Text style={{ color: palette.faint, fontWeight: '700', fontSize: 12 }}>×</Text>
+            <CloseIcon color={palette.faint} size={14} />
           </Pressable>
         </View>
       )}
@@ -1679,7 +1743,7 @@ function LibraryContent({
       <View style={s.compactToolsList}>
         <Pressable
           accessibilityRole="button"
-          onPress={() => openAnnouncementsRef.current?.()}
+          onPress={() => { collapse(); openAnnouncementsRef.current?.(); }}
           style={({ pressed }) => [
             s.compactToolCard,
             { backgroundColor: palette.card, borderColor: palette.lineSoft },
@@ -1704,7 +1768,7 @@ function LibraryContent({
 
         <Pressable
           accessibilityRole="button"
-          onPress={() => openDevNoticesRef.current?.()}
+          onPress={() => { collapse(); openDevNoticesRef.current?.(); }}
           style={({ pressed }) => [
             s.compactToolCard,
             { backgroundColor: palette.card, borderColor: palette.lineSoft },
@@ -1730,7 +1794,7 @@ function LibraryContent({
 
         <Pressable
           accessibilityRole="button"
-          onPress={() => setShowResults(true)}
+          onPress={() => { collapse(); setShowResults(true); }}
           style={({ pressed }) => [
             s.compactToolCard,
             { backgroundColor: palette.card, borderColor: palette.lineSoft },
@@ -1753,7 +1817,7 @@ function LibraryContent({
 
         <Pressable
           accessibilityRole="button"
-          onPress={() => setShowResources(true)}
+          onPress={() => { collapse(); setShowResources(true); }}
           style={({ pressed }) => [
             s.compactToolCard,
             { backgroundColor: palette.card, borderColor: palette.lineSoft },
@@ -1912,20 +1976,13 @@ function LibraryContent({
   const browseControls = isBrowseTab && !isDashboard ? (
         <View style={s.searchBox}>
           <View style={s.navRow}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={browseStep === 'sources' && tab === 'home' ? 'Back to Home' : 'Back'}
-              hitSlop={6}
+            <IconButton
+              label={browseStep === 'sources' && tab === 'home' ? 'Back to Home' : 'Back'}
+              palette={palette}
               disabled={busy}
               onPress={stepBack}
-              style={({ pressed }) => [
-                s.browseIconButton,
-                { backgroundColor: palette.card, borderColor: palette.lineSoft, opacity: busy ? 0.45 : 1 },
-                pressed && !busy && { opacity: 0.72 }
-              ]}
-            >
-              <BackIcon color={palette.text} size={20} />
-            </Pressable>
+              icon={color => <BackIcon color={color} />}
+            />
             {!!breadcrumbText && (
               <View style={[s.crumb, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
                 <Text numberOfLines={1} style={[s.crumbText, { color: palette.muted }]}>
@@ -1974,7 +2031,7 @@ function LibraryContent({
                   <Text style={[s.filterActionText, { color: palette.text }]}>
                     Filters{hasActiveFilters ? ' · Applied' : ''}
                   </Text>
-                  <Text style={{ color: palette.muted, fontSize: 12 }}>{filtersExpanded ? '▴' : '▾'}</Text>
+                  <ChevronIcon direction={filtersExpanded ? 'up' : 'down'} color={palette.muted} size={14} />
                 </Pressable>
 
                 <Action
@@ -2084,15 +2141,8 @@ function LibraryContent({
                     onPress={clearAllFilters}
                   />
                 )}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Refresh"
-                  style={[s.browseIconButton, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft, opacity: busy || loading ? 0.45 : 1 }]}
-                  disabled={busy || loading}
-                  onPress={() => setRevision((v) => v + 1)}
-                >
-                  <RefreshIcon color={palette.text} size={20} />
-                </Pressable>
+                <IconButton label="Refresh Browse" palette={palette} disabled={busy} loading={loading}
+                  onPress={() => setRevision(value => value + 1)} icon={color => <RefreshIcon color={color} />} />
               </View>
               </>}
             </>
@@ -2163,16 +2213,15 @@ function LibraryContent({
 
       {tab === 'profile' ? (
         <FadeSlideIn transitionKey="profile" style={{ flex: 1 }}>
+          <View style={s.scrollSurface} {...(!settingsViewport.scrollEnabled ? stationaryHandlers : {})}>
           <Animated.ScrollView
             showsVerticalScrollIndicator={false}
-            overScrollMode="always"
             onScroll={scrollHandler}
             scrollEventThrottle={16}
-            onTouchStart={(e) => handleTouchStart(e.nativeEvent.pageY)}
-            onTouchMove={(e) => handleTouchMove(e.nativeEvent.pageY)}
-            onTouchEnd={handleTouchEnd}
-            onTouchCancel={handleTouchEnd}
-            contentContainerStyle={[s.profileBody, { minHeight: windowHeight + 44 }]}
+            {...settingsViewport}
+            bounces={settingsViewport.scrollEnabled}
+            overScrollMode={settingsViewport.scrollEnabled ? 'auto' : 'never'}
+            contentContainerStyle={[s.profileBody, { paddingBottom: dockClearance }]}
           >
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft, padding: 18, gap: 14 }]}>
             <Pressable accessibilityRole="button" accessibilityLabel="Change avatar" disabled={busy || avatarId === null} onPress={() => setAvatarOptionsOpen(true)} style={[s.row, { alignItems: 'center' }]}>
@@ -2315,44 +2364,42 @@ function LibraryContent({
             )}
           </View>
           </Animated.ScrollView>
+          </View>
         </FadeSlideIn>
       ) : null}
 
+      <View style={[s.scrollSurface, { display: isDashboard ? 'flex' : 'none' }]} {...(!dashboardViewport.scrollEnabled ? stationaryHandlers : {})}>
       <Animated.ScrollView
         ref={dashboardScrollRef}
         showsVerticalScrollIndicator={false}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
-        onTouchStart={(e) => handleTouchStart(e.nativeEvent.pageY)}
-        onTouchMove={(e) => handleTouchMove(e.nativeEvent.pageY)}
-        onTouchEnd={handleTouchEnd}
-        onTouchCancel={handleTouchEnd}
-        bounces
-        overScrollMode="always"
-        contentContainerStyle={[s.list, { minHeight: windowHeight + 44 }]}
-        style={{ flex: 1, display: isDashboard ? 'flex' : 'none' }}
+        {...dashboardViewport}
+        bounces={dashboardViewport.scrollEnabled}
+        overScrollMode={dashboardViewport.scrollEnabled ? 'auto' : 'never'}
+        contentContainerStyle={[s.list, { paddingBottom: dockClearance }]}
       >
         {renderDashboardHeader()}
       </Animated.ScrollView>
+      </View>
 
       {tab !== 'profile' && (
         <FadeSlideIn
           transitionKey={isDashboard ? 'dashboard' : `${tab}:${section || ''}:${browseStep}:${selectedSource || ''}:${subject?._id || ''}`}
           style={{ flex: 1, display: isDashboard ? 'none' : 'flex' }}
         >
+          <View style={s.scrollSurface} {...(!browseViewport.scrollEnabled ? stationaryHandlers : {})}>
           <Animated.FlatList<Subject | Material | LocalDocument>
             data={hideFlatListItems ? [] : records}
             showsVerticalScrollIndicator={false}
-            overScrollMode="always"
+            {...browseViewport}
+            bounces={browseViewport.scrollEnabled}
+            overScrollMode={browseViewport.scrollEnabled ? 'auto' : 'never'}
             onScroll={scrollHandler}
             scrollEventThrottle={16}
-            onTouchStart={(e) => handleTouchStart(e.nativeEvent.pageY)}
-            onTouchMove={(e) => handleTouchMove(e.nativeEvent.pageY)}
-            onTouchEnd={handleTouchEnd}
-            onTouchCancel={handleTouchEnd}
             onEndReached={loadMoreMaterials}
             onEndReachedThreshold={0.4}
-            removeClippedSubviews
+            removeClippedSubviews={browseViewport.scrollEnabled}
             initialNumToRender={8}
             maxToRenderPerBatch={8}
             windowSize={5}
@@ -2360,7 +2407,8 @@ function LibraryContent({
             keyExtractor={(item) =>
               'material' in item ? `${item.material._id}:${item.material.contentHash}` : item._id
             }
-            contentContainerStyle={[s.list, { minHeight: windowHeight + 44 }]}
+            contentContainerStyle={[s.list, s.fillList, { paddingBottom: dockClearance }]}
+            ListFooterComponentStyle={s.listFooter}
             style={{ flex: 1 }}
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={<>
@@ -2375,6 +2423,7 @@ function LibraryContent({
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => {
+                      collapse();
                       setBrowse((prev) => enterDirectSubjectBrowse(prev, prefs.year));
                       setNotesStyle('all');
                       clearBrowseSearch();
@@ -2405,20 +2454,15 @@ function LibraryContent({
                       <View style={s.grow}>
                         <Text style={[s.cardTitle, { color: palette.text }]}>Browse by Subject</Text>
                         <Text style={[s.muted, { color: palette.muted }]}>
-                          Open any subject directly · notes from all educators together
+                          Notes from all educators
                         </Text>
                       </View>
                       <ChevronRightIcon color={palette.faint} size={16} />
                     </View>
                   </Pressable>
 
-                  <Text style={[s.profileSectionLabel, { color: palette.faint }]}>OR CHOOSE BY EDUCATOR</Text>
-                  <View style={s.sectionHeaderRow}>
-                    <Text style={[s.muted, s.grow, { color: palette.muted }]}>
-                      {section === 'notes'
-                        ? 'Choose an educator, then a subject to see their available notes.'
-                        : `Choose an educator to open their ${section ? SECTION_META[section].title.toLowerCase() : 'study materials'}.`}
-                    </Text>
+                  <View style={s.educatorHeading}>
+                    <Text style={[s.profileSectionLabel, { color: palette.faint, marginTop: 0 }]}>OR CHOOSE BY EDUCATOR</Text>
                     {sourcesLoading && !(sourcesBySection[section || 'notes']?.length) && (
                       <ActivityIndicator size="small" accessibilityLabel="Updating educator counts" color={palette.accent} />
                     )}
@@ -2429,6 +2473,7 @@ function LibraryContent({
                       item={item}
                       palette={palette}
                       onSelect={(chosen) => {
+                        collapse();
                         setBrowse((prev) => selectEducatorSource(prev, chosen.source, prefs.year));
                         setNotesStyle('all');
                         clearBrowseSearch();
@@ -2610,37 +2655,27 @@ function LibraryContent({
                 <Text style={[s.privateNote, { color: palette.muted }]}>
                   {displaySize(totalSavedBytes)} stored offline · Only inside this app
                 </Text>
-              ) : (records.length > 0 || page > 1 || (remote.scope === scope && (remote.matchedMaterials?.length || 0) > 0)) ? (
-                materialsView && page === 1 && remote.items.length >= remote.total ? (
-                  <Text style={[s.privateNote, { color: palette.muted }]}>
-                    Showing all {remote.items.length} {remote.items.length === 1 ? 'file' : 'files'}
-                  </Text>
-                ) : materialsView && page === 1 && loadingMore ? (
-                  <View style={s.status}>
-                    <ActivityIndicator color={palette.accent} />
-                    <Text style={[s.muted, { color: palette.muted }]}>
-                      Loading more ({remote.items.length} of {remote.total})…
-                    </Text>
+              ) : remote.scope !== scope ? null : materialsView ? (
+                loadingMore ? (
+                  <View style={s.pagination}>
+                    <ActivityIndicator accessibilityLabel="Loading more files" color={palette.accent} />
                   </View>
-                ) : (
+                ) : browsePageBounds(remote.loadedThrough, remote.total).canGoForward ? (
+                  <View style={s.pagination}>
+                    <IconButton label="Load more files" palette={palette} disabled={busy || loading} onPress={loadMoreMaterials}
+                      icon={color => <ChevronIcon direction="down" color={color} />} />
+                  </View>
+                ) : null
+              ) : page > 1 || pageBounds.canGoForward ? (
                 <View style={s.pagination}>
-                  <Action
-                    label="Previous"
-                    secondary
-                    theme={prefs.theme}
-                    disabled={busy || loading || page === 1}
-                    onPress={() => setPage((value) => value - 1)}
-                  />
-                  <Text style={[s.muted, { color: palette.muted }]}>Page {page}</Text>
-                  <Action
-                    label="Next"
-                    secondary
-                    theme={prefs.theme}
-                    disabled={busy || loading || remote.items.length >= remote.total}
-                    onPress={() => setPage((value) => value + 1)}
-                  />
+                  <IconButton label="Previous page" palette={palette} disabled={busy || loading || !pageBounds.canGoBack}
+                    onPress={() => setPage(page - 1)} icon={color => <ChevronIcon direction="left" color={color} />} />
+                  <Text accessibilityLabel={`Page ${page} of ${pageBounds.lastPage}`} style={[s.muted, { color: palette.muted }]}>
+                    {page} / {pageBounds.lastPage}
+                  </Text>
+                  <IconButton label="Next page" palette={palette} disabled={busy || loading || !pageBounds.canGoForward}
+                    onPress={() => setPage(page + 1)} icon={color => <ChevronIcon direction="right" color={color} />} />
                 </View>
-                )
               ) : null
             }
             renderItem={({ item }) => {
@@ -2673,6 +2708,7 @@ function LibraryContent({
                   palette={palette}
                   onOpen={open}
                   onDownload={downloadMaterial}
+                  onShare={shareMaterial}
                   onSetSaved={setMaterialSaved}
                   onRemove={remove}
                   onInspect={setInspectedMaterial}
@@ -2680,6 +2716,7 @@ function LibraryContent({
               );
             }}
           />
+          </View>
         </FadeSlideIn>
       )}
 
@@ -3001,7 +3038,15 @@ function LibraryContent({
 
       {reader && (
         <View style={s.readerOverlay}>
-          <ReaderScreen
+          {reader.path === null ? (
+            <GuestPyqPreview
+              owner={readerOwner}
+              material={reader.material}
+              theme={prefs.theme}
+              onClose={closeReader}
+              onRequireSignIn={onSignIn}
+            />
+          ) : <ReaderScreen
             owner={readerOwner}
             material={reader.material}
             path={reader.path}
@@ -3013,7 +3058,7 @@ function LibraryContent({
             }}
             appTheme={prefs.theme}
             onClose={closeReader}
-          />
+          />}
         </View>
       )}
     </>
@@ -3272,6 +3317,7 @@ const MaterialCard = React.memo(function MaterialCard({
   palette,
   onOpen,
   onDownload,
+  onShare,
   onSetSaved,
   onRemove,
   onInspect
@@ -3290,6 +3336,7 @@ const MaterialCard = React.memo(function MaterialCard({
   palette: ThemePalette;
   onOpen: (material: Material) => void;
   onDownload: (material: Material) => void;
+  onShare: (material: Material) => void;
   onSetSaved: (material: Material, saved: boolean) => void;
   onRemove: (material: ReadableMaterial) => void;
   onInspect: (material: Material) => void;
@@ -3301,6 +3348,8 @@ const MaterialCard = React.memo(function MaterialCard({
       : `U${material.unit}`
     : material.type.slice(0, 4).toUpperCase();
   const locked = !owner && !freeForGuest;
+  const isPyq = material.type === 'pyq';
+  const downloaded = stored && !isPyq;
   const displayTitle = formatSimpleMaterialTitle(material, subjectName);
   const pageLabel = formatPageCount(material.pageCount);
   const syllabusYear = material.type === 'syllabus' ? syllabusYearForSemester(material.semester) : null;
@@ -3373,25 +3422,36 @@ const MaterialCard = React.memo(function MaterialCard({
       ) : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={stored ? `${material.title} downloaded` : `Download ${material.title}`}
-          disabled={busy || stored || !online}
+          accessibilityLabel={isPyq
+            ? `${owner ? 'Download' : 'Sign in to download'} ${displayTitle} as a PDF`
+            : downloaded ? `${material.title} downloaded` : `Download ${material.title} for offline reading`}
+          disabled={busy || downloaded || !online}
           hitSlop={compact ? 6 : undefined}
           onPress={() => onDownload(material)}
           style={({ pressed }) => [
             compact ? s.materialIconBtnCompact : s.materialIconBtn,
-            stored
+            downloaded
               ? { backgroundColor: 'rgba(22, 163, 74, 0.12)', borderColor: 'rgba(22, 163, 74, 0.32)' }
               : { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-            (busy || (!stored && !online)) && { opacity: 0.42 },
-            pressed && !busy && !stored && online && { opacity: 0.72 }
+            (busy || (!downloaded && !online)) && { opacity: 0.42 },
+            pressed && !busy && !downloaded && online && { opacity: 0.72 }
           ]}
         >
-          {stored ? (
+          {downloaded ? (
             <DownloadedIcon color={palette.greenInk} size={compact ? 17 : 20} />
           ) : (
             <DownloadIcon color={palette.text} size={compact ? 17 : 20} />
           )}
         </Pressable>
+      )}
+      {isPyq && (
+        <IconButton
+          label={`${owner ? 'Share' : 'Sign in to share'} ${displayTitle} as a PDF`}
+          palette={palette}
+          disabled={busy || !online}
+          onPress={() => onShare(material)}
+          icon={color => <ShareIcon color={color} size={18} />}
+        />
       )}
       <IconButton
         label={saved ? `Remove ${displayTitle} from Saved` : `Save ${displayTitle}`}
@@ -3587,13 +3647,15 @@ const s = StyleSheet.create({
   chipRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 },
   chipText: { fontSize: 12.5, fontWeight: '700' },
-  browseIconButton: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 4 },
   libTabsWrap: { paddingHorizontal: 20, paddingVertical: 6 },
   pillTabs: { flexDirection: 'row', gap: 8 },
   pillTab: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
   pillTabText: { fontSize: 13, fontWeight: '700' },
-  list: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 116, gap: 12 },
+  scrollSurface: { flex: 1 },
+  list: { paddingHorizontal: 20, paddingTop: 10, gap: 12 },
+  fillList: { flexGrow: 1 },
+  listFooter: { marginTop: 'auto' },
   profileBody: { padding: 20, paddingBottom: 116, gap: 16 },
   dashboard: { gap: 15 },
   entries: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
@@ -3755,7 +3817,8 @@ const s = StyleSheet.create({
   segBtnText: { fontSize: 12.5, fontWeight: '700' },
   emptyDashed: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 16, padding: 18 },
   emptyActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  flowList: { gap: 14, paddingBottom: 6 },
+  flowList: { gap: 9, paddingBottom: 6 },
+  educatorHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   filterGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   formCard: { borderWidth: 1, borderRadius: 24, padding: 20, gap: 15 },
@@ -3794,5 +3857,5 @@ const s = StyleSheet.create({
   status: { padding: 12, gap: 8, alignItems: 'center' },
   notice: { paddingHorizontal: 20, lineHeight: 20, marginTop: 6, fontWeight: '600', fontSize: 13 },
   privateNote: { textAlign: 'center', padding: 12, fontSize: 12.5 },
-  pagination: { padding: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }
+  pagination: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14, paddingVertical: 4 }
 });

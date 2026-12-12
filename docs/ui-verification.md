@@ -1,13 +1,16 @@
-# Artifact verification
+# Mobile prototype verification
 
-Reference: `artifacts/aktu-notes-screens.html`. Source review is complete; visual sign-off is pending an actual current Android build on a phone.
+The current reference is [AKTU Notes mobile prototype, revision 2](./aktu-notes-mobile-prototype-r2.html). It uses simulated login, files, notices and tools. Its guest starts with empty reading history. Use it to compare controls and routes with a native build before updating the walkthrough.
 
-| Screen | Source comparison | Still required |
+| Walkthrough target | Native component and label | Scroll container or prerequisite |
 | --- | --- | --- |
-| Dashboard | Light background, greeting, search, reading history and study cards exist. Handwritten and Syllabus are requested additions. | Match Manrope typography, year context, coloured icons and spacing; verify small-screen scrolling. Source/year navigation still differs. |
-| Login/signup | Guest browsing and modal auth tabs, Google and email inputs exist. | Match sheet position, spacing, Google icon, field placeholders and link styling; check keyboard and font scaling. |
-| About/privacy | Founder credits, thanks, dismissible banner and policy exist. | Verify modal navigation and banner gestures on-device; confirm the published contact address. |
+| Notifications | `NotificationCenter`, Notifications button with Official and Developer tabs | Main header on Home. The selected feed controls what is marked read. |
+| Appearance | `ThemeModeSwitch`, theme switch | Home header. Appearance also exists in Settings. |
+| Search | `LibraryScreen`, Search subjects, notes, one-shot, handwritten, and PYQs | Home scroll view. Browse has its own search field. |
+| Browse Library | `LibraryScreen`, Browse Library section | Home scroll view. Open Notes for Browse by Subject or educator, or Syllabus for the direct list. |
+| Tools | `LibraryScreen`, AKTU Tools & Circulars | Home scroll view, below the relevant files. |
+| Settings | `GlassTabBar`, Settings tab | Bottom dock. The same slot remains available when the dock is compact. |
 
-The artifact's demo PDF pages, sample counts, mock codes and guest permissions are reference content, not production authentication or catalogue rules. Keep real email links, authenticated PDF delivery and continuous native PDF scrolling.
+The prototype includes saved and downloaded states, the avatar selector, the guest PYQ preview, the signed-in export controls, and light and dark layouts. The prototype viewport switch simulates the aspect ratio change in the reader. The app follows the physical device's rotation.
 
-Do not mark these screens visually verified using this source review alone.
+Native sign-off remains open. Capture small- and large-phone screenshots in both themes, then verify held and cancelled dock gestures, short-page scrolling, page arrows above the dock, keyboard behaviour, rotation and the actual system PDF share sheet. The HTML reference cannot verify those native behaviours.
