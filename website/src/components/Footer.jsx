@@ -1,8 +1,11 @@
 import BrandLogo from './BrandLogo.jsx';
+import { CREATORS } from '../data/siteData.js';
 
 export default function Footer({ onNavigate }) {
   const links = [
-    { href: 'https://github.com/itisansh/aktu-notes', label: 'GitHub', arrow: true },
+    { href: 'https://github.com/itisansh/aktu-notes', label: 'GitHub', arrow: true, external: true },
+    { href: CREATORS[0].linkedin, label: 'Ansh (LinkedIn)', arrow: true, external: true },
+    { href: CREATORS[1].linkedin, label: 'Aditya (LinkedIn)', arrow: true, external: true },
     { to: '/privacy', label: 'Privacy & materials' },
     { href: 'mailto:hnkhbno@gmail.com', label: 'Say hello', arrow: true },
   ];
@@ -26,11 +29,13 @@ export default function Footer({ onNavigate }) {
         <p className="m-0 text-[15px] text-[#525965]">Education should be free.</p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-6">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {links.map((item) => (
           <a
             key={item.label}
             href={item.to || item.href}
+            target={item.external ? '_blank' : undefined}
+            rel={item.external ? 'noreferrer' : undefined}
             onClick={item.to ? (e) => onNavigate(item.to, e) : undefined}
             className="group relative inline-flex items-center gap-1 py-1 text-[15.5px] font-semibold text-[#525965] transition-colors hover:text-[#0f1115]"
           >

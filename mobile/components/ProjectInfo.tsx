@@ -7,7 +7,7 @@ import { BrandMark } from './BrandMark';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { shouldShowCreatorToast } from '../services/preferences-model';
 import { getTheme } from '../services/theme';
-import type { ThemeMode } from '../services/theme';
+import type { ThemeMode, ThemePalette } from '../services/theme';
 
 export type ProjectInfoPage = 'about' | 'privacy' | 'dmca' | 'safety' | 'play-protect' | 'verify';
 type Page = ProjectInfoPage;
@@ -17,13 +17,51 @@ const SAFETY_LINKS = [
   { label: 'GitHub Releases & SHA-256 checksums ↗', url: 'https://github.com/itisansh/aktu-notes/releases' },
   { label: 'Inspect source code on GitHub ↗', url: 'https://github.com/itisansh/aktu-notes' },
   {
-    label: 'VirusTotal scan report (0 / 58 engines) ↗',
-    url: 'https://www.virustotal.com/gui/file/d5f77da869a30ad2fad55513626c22537824d5293b77bedbde8ed1f70f39cd2'
+    label: 'VirusTotal scan report (0 / 62 engines) ↗',
+    url: 'https://www.virustotal.com/gui/file/f4949403702a0a8b7d82e826a5f675e2d7199afd931641a22db60577633eea77'
   }
+] as const;
+
+const CREATOR_LINKS = [
+  { label: 'Ansh Vishwakarma on LinkedIn ↗', url: 'https://www.linkedin.com/in/anshkumarvishwakarma' },
+  { label: 'Aditya Chaubey on LinkedIn ↗', url: 'https://www.linkedin.com/in/adityakchaubey' }
 ] as const;
 
 const InfoContext = createContext<(page: Page) => void>(() => {});
 export const useProjectInfo = () => useContext(InfoContext);
+
+/** Renders a card of external links (LinkedIn profiles or verification URLs). */
+function ExternalLinksCard({
+  title,
+  items,
+  palette
+}: {
+  title: string;
+  items: readonly { readonly label: string; readonly url: string }[];
+  palette: ThemePalette;
+}) {
+  return (
+    <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+      <Text style={[s.heading, { color: palette.text }]}>{title}</Text>
+      <View style={s.safetyLinks}>
+        {items.map((item) => (
+          <Pressable
+            key={item.url}
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(item.url).catch(() => {})}
+            style={({ pressed }) => [
+              s.safetyBtn,
+              { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+              pressed && { opacity: 0.78 }
+            ]}
+          >
+            <Text style={[s.safetyBtnText, { color: palette.text }]}>{item.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
 
 export function ProjectLinks({ theme = 'light' }: { theme?: ThemeMode }) {
   const open = useProjectInfo();
@@ -162,7 +200,7 @@ const playProtect = [
 const verify = [
   [
     '1. Check the VirusTotal security certificate',
-    'You can view our independent multi-engine malware scan on VirusTotal (0 / 58 engines flagged). Every signed APK release is tested before being linked on our website.'
+    'You can view our independent multi-engine malware scan on VirusTotal (0 / 62 engines flagged). Every signed APK release is tested before being linked on our website.'
   ],
   [
     '2. Verify the SHA-256 checksum on GitHub Releases',
@@ -537,26 +575,11 @@ export default function ProjectInfo({
                 </Pressable>
               </View>
             )}
+            {page === 'about' && (
+              <ExternalLinksCard title="Connect with the creators" items={CREATOR_LINKS} palette={palette} />
+            )}
             {(page === 'safety' || page === 'play-protect' || page === 'verify') && (
-              <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-                <Text style={[s.heading, { color: palette.text }]}>Verify independently</Text>
-                <View style={s.safetyLinks}>
-                  {SAFETY_LINKS.map((item) => (
-                    <Pressable
-                      key={item.url}
-                      accessibilityRole="link"
-                      onPress={() => void Linking.openURL(item.url).catch(() => {})}
-                      style={({ pressed }) => [
-                        s.safetyBtn,
-                        { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-                        pressed && { opacity: 0.78 }
-                      ]}
-                    >
-                      <Text style={[s.safetyBtnText, { color: palette.text }]}>{item.label}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
+              <ExternalLinksCard title="Verify independently" items={SAFETY_LINKS} palette={palette} />
             )}
             <ProjectLinks theme={theme} />
           </ScrollView>

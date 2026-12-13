@@ -1,3 +1,5 @@
+import { CREATORS } from '../data/siteData.js';
+
 const inlineLinkClass =
   'font-semibold text-[#0f1115] underline decoration-black/30 underline-offset-4 transition-colors hover:text-[#b45309] hover:decoration-[#b45309]';
 
@@ -24,9 +26,16 @@ export default function PrivacyPage() {
         Privacy &amp; materials
       </h1>
       <p className="mb-9 text-[18px] sm:text-[19px] leading-[1.72] text-[#0f1115]">
-        Made by Ansh Vishwakarma and Aditya Chaubey, third-year B.Tech students at
-        BBDITM. We built AKTU Notes as a side project to help fellow students. Education should be
-        free.
+        Made by{' '}
+        <a className={inlineLinkClass} href={CREATORS[0].linkedin} target="_blank" rel="noreferrer">
+          {CREATORS[0].name}
+        </a>{' '}
+        and{' '}
+        <a className={inlineLinkClass} href={CREATORS[1].linkedin} target="_blank" rel="noreferrer">
+          {CREATORS[1].name}
+        </a>
+        , third-year B.Tech students at BBDITM. We built AKTU Notes as a side project to help fellow
+        students. Education should be free.
       </p>
 
       <Section title="Zero device permissions and personal data">

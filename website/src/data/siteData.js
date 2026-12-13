@@ -14,6 +14,11 @@ export const RELEASE_INFO = {
   virusTotalUrl: 'https://www.virustotal.com/gui/file/f4949403702a0a8b7d82e826a5f675e2d7199afd931641a22db60577633eea77',
 };
 
+export const CREATORS = [
+  { name: 'Ansh Vishwakarma', linkedin: 'https://www.linkedin.com/in/anshkumarvishwakarma' },
+  { name: 'Aditya Chaubey', linkedin: 'https://www.linkedin.com/in/adityakchaubey' },
+];
+
 // Add reviewed contributions only after the contributor agrees to public credit.
 // Each entry: { name: 'Public credit name', notes: 2, corrections: 1 }.
 // 10 points per accepted original notes set, 5 per accepted correction.
