@@ -6,12 +6,12 @@ export const RELEASE_INFO = {
   versionCode: 1,
   packageName: 'xyz.itsansh.aktunotes',
   size: '24.5 MB',
-  sizeBytes: 25662055,
+  sizeBytes: 25664363,
   minAndroid: 'Android 7.0+',
   targetSdk: 36,
-  sha256: 'a8af5113828612a8f31eacdfea3a95484d894da12a2b808e58cf601cf38a8473',
+  sha256: 'f4949403702a0a8b7d82e826a5f675e2d7199afd931641a22db60577633eea77',
   releaseUrl: 'https://github.com/itisansh/aktu-notes/releases/tag/v1.0.0',
-  virusTotalUrl: 'https://www.virustotal.com/gui/file/a8af5113828612a8f31eacdfea3a95484d894da12a2b808e58cf601cf38a8473',
+  virusTotalUrl: 'https://www.virustotal.com/gui/file/f4949403702a0a8b7d82e826a5f675e2d7199afd931641a22db60577633eea77',
 };
 
 // Add reviewed contributions only after the contributor agrees to public credit.
