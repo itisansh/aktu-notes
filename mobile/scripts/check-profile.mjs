@@ -52,7 +52,7 @@ test('avatar persistence distinguishes a new account from initials and isolates 
   assert.equal(await context.store.loadAccountAvatar(first), 'initials');
 });
 
-test('profile single tap selects once and double tap opens only account options', () => {
+test('profile single tap selects once and double tap opens Settings plus account options', () => {
   const timers = new Map();
   const selections = [];
   let menus = 0;
@@ -72,13 +72,16 @@ test('profile single tap selects once and double tap opens only account options'
   assert.equal(selections.length, 0);
   const single = [...timers.values()][0]; timers.clear(); single();
   assert.deepEqual(selections, [3]);
-  context.targetPos.value = 3;
-  context.indicatorPos.value = 3;
+  context.selectedIndex.value = 0;
+  context.targetPos.value = 0;
+  context.indicatorPos.value = 0;
   actions.triggerSelection(3);
   actions.pauseProfileTap();
   actions.triggerSelection(3);
   assert.equal(menus, 1);
-  assert.equal(context.indicatorPos.value, 0);
+  assert.equal(context.selectedIndex.value, 3);
+  assert.equal(context.targetPos.value, 3);
+  assert.equal(context.indicatorPos.value, 3);
   assert.equal(timers.size, 0);
   assert.deepEqual(selections, [3]);
   actions.triggerSelection(3);
@@ -87,7 +90,7 @@ test('profile single tap selects once and double tap opens only account options'
   assert.deepEqual(selections, [3, 0]);
 });
 
-test('profile hold opens options before release without navigating and cancelled holds stay closed', () => {
+test('profile hold opens Settings plus account options without reverting and cancelled holds stay closed', () => {
   const events = {};
   const manual = {};
   for (const name of ['onTouchesDown', 'onTouchesMove', 'onTouchesUp', 'onTouchesCancelled', 'onFinalize']) {
@@ -113,7 +116,13 @@ test('profile hold opens options before release without navigating and cancelled
     withTiming: (_, options, callback) => ({ finish: callback }),
     cancelAnimation: value => { if (value.value?.finish) value.value.finish(false); value.value = 0; },
     triggerHaptic() {}, pauseProfileTap() {}, cancelProfileTap() {},
-    triggerSelection: index => { selected.push(index); }, triggerProfileMenu: () => { menus++; }
+    triggerSelection: index => { selected.push(index); },
+    triggerProfileMenu: () => {
+      menus++;
+      context.selectedIndex.value = 3;
+      context.targetPos.value = 3;
+      context.indicatorPos.value = 3;
+    }
   };
   evaluate(dock.find(text => text.startsWith('const gesture =')), context);
   const manager = { activate() {}, end: () => events.onFinalize({}, true), fail: () => events.onFinalize({}, false) };
@@ -124,11 +133,27 @@ test('profile hold opens options before release without navigating and cancelled
   assert.equal(menus, 1);
   events.onTouchesUp(touch(20), manager);
   assert.deepEqual(selected, []);
-  assert.equal(context.indicatorPos.value, 1);
+  assert.equal(context.selectedIndex.value, 3);
+  assert.equal(context.indicatorPos.value, 3);
+  context.selectedIndex.value = 1;
+  context.targetPos.value = 1;
+  context.indicatorPos.value = 1;
   events.onTouchesDown(touch(20), manager);
   events.onTouchesMove(touch(-40), manager);
   assert.equal(menus, 1);
+  assert.equal(context.indicatorPos.value, 1);
   assert.deepEqual(selected, []);
+
+  const openMenu = statements('../screens/LibraryScreen.tsx', 'LibraryContent').find(text => text.startsWith('const openAccountMenu ='));
+  const opened = [];
+  evaluate(openMenu + '\nopenAccountMenu();', {
+    useCallback: fn => fn,
+    stopScrollTracking: () => opened.push('stop'),
+    expand: () => opened.push('expand'),
+    setTab: t => opened.push(`tab:${t}`),
+    setAccountMenuOpen: v => opened.push(`modal:${v}`)
+  });
+  assert.deepEqual(opened, ['stop', 'expand', 'tab:profile', 'modal:true']);
 });
 
 test('guest Settings selection opens the login card and signed-in selection stays in Settings', () => {

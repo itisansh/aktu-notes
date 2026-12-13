@@ -104,12 +104,12 @@ export const TabItem = React.memo(function TabItem({
   });
 
   const iconColor = active
-    ? (isDark ? '#FFFFFF' : '#0F1115')
-    : (isDark ? 'rgba(244, 244, 246, 0.56)' : '#5B6470');
+    ? (isDark ? '#F2F2F7' : '#0F1115')
+    : (isDark ? '#98989D' : '#5B6470');
   const labelColor = active
-    ? (isDark ? '#FFFFFF' : '#0F1115')
-    : (isDark ? 'rgba(244, 244, 246, 0.56)' : '#5B6470');
-  const cutoutColor = isDark ? '#161618' : '#E8EAED';
+    ? (isDark ? '#F2F2F7' : '#0F1115')
+    : (isDark ? '#98989D' : '#5B6470');
+  const cutoutColor = isDark ? '#1C1C1E' : '#E8EAED';
 
   return (
     <View
@@ -140,13 +140,13 @@ export const TabItem = React.memo(function TabItem({
           <View
             style={[
               styles.avatarCircle,
-              { backgroundColor: isDark ? '#2B2B30' : '#0F1115' },
+              { backgroundColor: isDark ? '#2C2C2E' : '#0F1115' },
               active && (isDark ? styles.avatarActiveDark : styles.avatarActiveLight)
             ]}
           >
             <AccountAvatar id={item.avatarId} photo={item.avatarPhoto} size={20}
               initial={(item.avatarText || item.label[0] || 'A').toUpperCase()}
-              background={isDark ? '#2B2B30' : '#0F1115'} color="#FFFFFF" />
+              background={isDark ? '#2C2C2E' : '#0F1115'} color="#FFFFFF" />
           </View>
         ) : (
           <TabVector name={item.icon} color={iconColor} active={active} cutout={cutoutColor} />

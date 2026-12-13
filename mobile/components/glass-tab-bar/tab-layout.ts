@@ -82,7 +82,7 @@ export function computeCapsuleSize(params: {
   const expandedCapsuleW = Math.max(40, expSlotW - 4);
   const collapsedCapsuleW = Math.min(Math.max(36, colSlotW - 4), 48);
   const capsuleW = lerp(expandedCapsuleW, collapsedCapsuleW, collapseProgress);
-  const capsuleH = lerp(EXPANDED_HEIGHT - 12, COLLAPSED_HEIGHT - 12, collapseProgress);
+  const capsuleH = lerp(EXPANDED_HEIGHT - 14, COLLAPSED_HEIGHT - 14, collapseProgress);
 
   return { capsuleW, capsuleH };
 }

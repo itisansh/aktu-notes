@@ -837,7 +837,12 @@ function LibraryContent({
     ],
     [avatarInitial, vectorAvatar, avatarPhoto]
   );
-  const openAccountMenu = useCallback(() => setAccountMenuOpen(true), []);
+  const openAccountMenu = useCallback(() => {
+    stopScrollTracking();
+    expand();
+    setTab('profile');
+    setAccountMenuOpen(true);
+  }, [stopScrollTracking, expand]);
 
   useEffect(() => {
     setFiltersExpanded(false);
@@ -1818,7 +1823,7 @@ function LibraryContent({
             s.devMiniPill,
             {
               backgroundColor: palette.card,
-              borderColor: palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : palette.lineSoft
+              borderColor: palette.mode === 'dark' ? palette.line : palette.lineSoft
             }
           ]}
         >

@@ -69,7 +69,7 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
       collapsedSlotWidth: collapsedSlotWidth.value
     });
 
-    const pressScale = interpolate(pressProgress.value, [0, 1], [1, 1.09], Extrapolation.CLAMP);
+    const pressScale = interpolate(pressProgress.value, [0, 1], [1, 1.06], Extrapolation.CLAMP);
 
     return {
       transform: [
@@ -98,13 +98,13 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
       <View
         style={[
           styles.clip,
-          { borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.9)' }
+          { borderColor: isDark ? 'rgba(84,84,88,0.45)' : 'rgba(255,255,255,0.9)' }
         ]}
       >
         <Animated.View
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: isDark ? 'rgba(255,255,255,0.14)' : '#E8EAED' },
+            { backgroundColor: isDark ? '#2C2C2E' : '#E8EAED' },
             frostOverlayStyle
           ]}
         />
@@ -113,12 +113,6 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
             style={[
               styles.rimBorder,
               { backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,17,21,0.03)' }
-            ]}
-          />
-          <View
-            style={[
-              styles.topGlare,
-              { backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.95)' }
             ]}
           />
         </Animated.View>
@@ -131,7 +125,7 @@ const styles = StyleSheet.create({
   capsule: {
     position: 'absolute',
     left: 0,
-    top: 6,
+    top: 7,
     zIndex: 0,
     shadowColor: '#0F1115',
     shadowOffset: { width: 0, height: 4 },
@@ -147,13 +141,5 @@ const styles = StyleSheet.create({
   rimBorder: {
     ...StyleSheet.absoluteFillObject,
     opacity: 0.5
-  },
-  topGlare: {
-    position: 'absolute',
-    top: 0,
-    left: 10,
-    right: 10,
-    height: 1.5,
-    borderRadius: 1
   }
 });

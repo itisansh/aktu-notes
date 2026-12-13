@@ -129,11 +129,13 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
     pendingProfileTap.current = undefined;
     runOnUI(() => {
       'worklet';
-      targetPos.value = selectedIndex.value;
-      indicatorPos.value = withSpring(selectedIndex.value, INDICATOR_SPRING);
+      const destination = profileIndex >= 0 ? profileIndex : selectedIndex.value;
+      selectedIndex.value = destination;
+      targetPos.value = destination;
+      indicatorPos.value = withSpring(destination, INDICATOR_SPRING);
     })();
     profileMenuRef.current?.();
-  }, [targetPos, selectedIndex, indicatorPos]);
+  }, [profileIndex, targetPos, selectedIndex, indicatorPos]);
 
   const triggerSelection = useCallback((idx: number) => {
     if (idx === profileIndex && profileMenuRef.current) {
@@ -283,15 +285,9 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
                 StyleSheet.absoluteFill,
                 styles.strokeRing,
                 {
-                  borderColor: isDark ? 'rgba(255,255,255,0.13)' : 'rgba(15,17,21,0.08)',
+                  borderColor: isDark ? 'rgba(84,84,88,0.52)' : 'rgba(15,17,21,0.08)',
                   backgroundColor: isDark ? 'transparent' : 'rgba(255,255,255,0.06)'
                 }
-              ]}
-            />
-            <View
-              style={[
-                styles.topEdgeHighlight,
-                { backgroundColor: isDark ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.9)' }
               ]}
             />
           </View>
@@ -365,22 +361,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.96)'
   },
   darkIosOverlay: {
-    backgroundColor: 'rgba(22, 22, 24, 0.88)'
+    backgroundColor: 'rgba(28, 28, 30, 0.88)'
   },
   darkAndroidFallback: {
-    backgroundColor: 'rgba(22, 22, 24, 0.94)'
+    backgroundColor: 'rgba(28, 28, 30, 0.94)'
   },
   strokeRing: {
     ...StyleSheet.absoluteFillObject,
     borderRadius: 999,
     borderWidth: 1
-  },
-  topEdgeHighlight: {
-    position: 'absolute',
-    top: 0,
-    left: 22,
-    right: 22,
-    height: 1
   },
   row: {
     flex: 1,

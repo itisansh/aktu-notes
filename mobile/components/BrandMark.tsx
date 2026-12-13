@@ -14,8 +14,8 @@ const PALETTES = {
     bar: '#D97706'
   },
   onDark: {
-    tile: '#151517',
-    letter: '#FFFFFF',
+    tile: '#1C1C1E',
+    letter: '#F2F2F7',
     notes: '#F59E0B',
     apage: '#FFFFFF',
     flap: '#D1D5DB',
