@@ -236,6 +236,10 @@ function AccountApp({
 
   const link = Linking.useURL();
   useEffect(() => {
+    if (network.isConnected === false || network.isInternetReachable === false) {
+      setProviderState('error');
+      return;
+    }
     const controller = new AbortController();
     setProviderState('loading');
     loadAuthProviders(apiURL!, controller.signal)

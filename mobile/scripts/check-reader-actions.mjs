@@ -71,12 +71,15 @@ test('ChatGPT export verifies the PDF, preserves guest rules and retains only su
       unlink: async path => { removed.push(path); }
     } },
     './api': { pyqExportUrl: id => `/materials/${id}/export` },
-    './downloads': { downloadPdfToFile: async (url, path, signInRequired) => { requests.push({ url, signInRequired }); } },
+    './downloads': { downloadPdfToFile: async (url, path, signInRequired, _signal, progress) => { requests.push({ url, signInRequired, progress }); progress?.(0.5); } },
     './types': { isGuestFreeMaterial, LibraryError, readableMaterial },
     './reader-native': { sharePdfWithChatGpt: async path => { sent.push(path); } }
   });
-  assert.equal(await exporter.exportPyq(material, 'chatgpt', new AbortController().signal), 'chatgpt');
+  const progressCalls = [];
+  assert.equal(await exporter.exportPyq(material, 'chatgpt', new AbortController().signal, v => progressCalls.push(v)), 'chatgpt');
   assert.equal(requests[0].signInRequired, false);
+  assert.equal(typeof requests[0].progress, 'function');
+  assert.deepEqual(progressCalls, [0.5]);
   assert.equal(removed.length, 0);
   assert.equal(sent.length, 1);
   valid = false;
@@ -164,6 +167,7 @@ test('ChatGPT icon uses the official blossom knot and PDF opening/downloading di
   const library = readFileSync(new URL('../screens/LibraryScreen.tsx', import.meta.url), 'utf8');
   assert.match(library, /accessibilityLabel="Opening PDF"[\s\S]{0,220}Math\.round\(Math\.max\(0, Math\.min\(1, fraction\)\) \* 100\)/);
   assert.match(library, /\{busy && !openingPdf && \([\s\S]{0,220}Math\.round\(Math\.max\(0, Math\.min\(1, fraction\)\) \* 100\)/);
+  assert.match(library, /const cancelActiveTransfer = useCallback\(\(\) => \{\s*pyqTransfer\.current\?\.abort\(\);/);
 
   const reader = readFileSync(new URL('../screens/ReaderScreen.tsx', import.meta.url), 'utf8');
   assert.match(reader, /renderActivityIndicator=\{\(progress\) =>/);

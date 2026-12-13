@@ -360,7 +360,7 @@ export default function ReaderScreen({
               style={({ pressed }) => [
                 s.iconBtn,
                 { backgroundColor: saved && !isPyq ? 'rgba(22, 163, 74, 0.14)' : palette.cardAlt },
-                (busy || !online) && { opacity: 0.45 },
+                (busy || ((isPyq || canSaveOffline) && !online && !(saved && !isPyq))) && { opacity: 0.45 },
                 pressed && { opacity: 0.72 }
               ]}
             >

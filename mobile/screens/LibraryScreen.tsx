@@ -1024,13 +1024,20 @@ function LibraryContent({
       const controller = new AbortController();
       pyqTransfer.current = controller;
       try {
-        const result = await exportPyq(input, action, controller.signal);
+        const result = await exportPyq(input, action, controller.signal, (value) => {
+          if (alive.current) setFraction(value);
+        });
         if (result === 'downloads' && alive.current) setNotice('PDF saved in Downloads → AKTU Notes.');
       } finally {
         if (pyqTransfer.current === controller) pyqTransfer.current = null;
       }
     });
   }, [owner, onSignIn, run]);
+
+  const cancelActiveTransfer = useCallback(() => {
+    pyqTransfer.current?.abort();
+    void downloads().then((manager) => manager.cancel(readerOwner));
+  }, [readerOwner]);
 
   const downloadMaterial = useCallback((input: Material) => {
     if (input.type === 'pyq') {
@@ -2426,9 +2433,7 @@ function LibraryContent({
             label="Cancel download"
             secondary
             theme={prefs.theme}
-            onPress={() =>
-              void downloads().then((manager) => manager.cancel(readerOwner))
-            }
+            onPress={cancelActiveTransfer}
           />
         </View>
       )}
@@ -3261,7 +3266,7 @@ function LibraryContent({
           {`${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`}
         </Text>
         <Action label="Cancel download" shape="pill" secondary theme={prefs.theme}
-          onPress={() => void downloads().then(manager => manager.cancel(readerOwner))} />
+          onPress={cancelActiveTransfer} />
       </View>}
       {reader && (
         <View style={s.readerOverlay}>

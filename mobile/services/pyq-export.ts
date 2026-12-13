@@ -10,7 +10,12 @@ export type PyqAction = 'download' | 'share' | 'chatgpt';
 const RETAIN_MS = 24 * 60 * 60 * 1000;
 let exportSequence = 0;
 
-export async function exportPyq(input: Material, action: PyqAction, signal: AbortSignal) {
+export async function exportPyq(
+  input: Material,
+  action: PyqAction,
+  signal: AbortSignal,
+  progress: (fraction: number) => void = () => {}
+) {
   if (input.type !== 'pyq') throw new LibraryError('Only previous-year papers can be exported.');
   const material = readableMaterial(input);
   const saveToDownloads = action === 'download' && Platform.OS === 'android' && Number(Platform.Version) >= 29;
@@ -38,7 +43,7 @@ export async function exportPyq(input: Material, action: PyqAction, signal: Abor
   let keepForSharing = false;
 
   try {
-    await downloadPdfToFile(pyqExportUrl(material._id), path, !isGuestFreeMaterial(material), signal);
+    await downloadPdfToFile(pyqExportUrl(material._id), path, !isGuestFreeMaterial(material), signal, progress);
     const stat = await fs.stat(path);
     if (Number(stat.size) !== material.size || await fs.hash(path, 'sha256') !== material.contentHash) {
       throw new LibraryError('This paper changed. Refresh Browse and try again.');
