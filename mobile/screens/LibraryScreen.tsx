@@ -233,6 +233,9 @@ function LibraryContent({
   const dockClearance = EXPANDED_HEIGHT + 24 + insets.bottom;
   const openInfo = useProjectInfo();
   const [tab, setTab] = useState<TabKey>(online ? 'home' : 'downloads');
+  const initialTabRef = useRef(tab);
+  const userNavigatedRef = useRef(false);
+  const startupOfflineAppliedRef = useRef(!online);
   const [libTab, setLibTab] = useState<LibraryViewTab>('downloaded');
   const [browse, setBrowse] = useState<BrowseFlowState>(() => createInitialBrowseState(prefs.year));
   const [sourcesBySection, setSourcesBySection] = useState<Record<string, SourceSummary[]>>({});
@@ -764,8 +767,19 @@ function LibraryContent({
   ]);
 
   useEffect(() => {
-    if (!online && isBrowseTab) setTab('downloads');
-  }, [online, isBrowseTab]);
+    if (tab !== initialTabRef.current) userNavigatedRef.current = true;
+  }, [tab]);
+
+  useEffect(() => {
+    if (online) {
+      startupOfflineAppliedRef.current = true;
+      return;
+    }
+    if (!startupOfflineAppliedRef.current && !userNavigatedRef.current) {
+      startupOfflineAppliedRef.current = true;
+      setTab('downloads');
+    }
+  }, [online]);
 
   const clearBrowseSearch = useCallback(() => {
     setPage(1);
@@ -902,15 +916,10 @@ function LibraryContent({
       expand();
       if (next === 'profile' && !owner) {
         setTab('profile');
-        onSignIn();
+        if (online) onSignIn();
         return;
       }
-      if (!online && (next === 'home' || next === 'search')) {
-        setTab('downloads');
-        setNotice('You are offline. Showing your Library.');
-        return;
-      }
-      if (next === 'search') {
+      if (next === 'search' && online) {
         const now = Date.now();
         const isDoubleTap = now - lastBrowseTapRef.current < 420;
         lastBrowseTapRef.current = now;
@@ -1124,7 +1133,7 @@ function LibraryContent({
 
   const libraryRecords = libTab === 'saved' ? savedDocs : local;
   const isFlowSelectionView = isBrowseTab && (browseStep === 'sources' || browseStep === 'years');
-  const hideFlatListItems = isDashboard || isFlowSelectionView;
+  const hideFlatListItems = isDashboard || isFlowSelectionView || (isBrowseTab && !online);
   const records: (Subject | Material | LocalDocument)[] =
     tab === 'downloads'
       ? libraryRecords
@@ -1610,7 +1619,136 @@ function LibraryContent({
     );
   };
 
-  const renderDashboardHeader = () => (
+  const renderContinueReadingSection = (items: LocalDocument[]) => {
+    if (items.length === 0) return null;
+    return (
+      <>
+        <Text style={[s.heading, { color: palette.text }]}>Continue Reading</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          {items.map((item, idx) => {
+            const pagesLeft = Math.max(0, item.material.pageCount - item.page);
+            const pct = Math.max(4, Math.min(100, Math.round((item.page / Math.max(1, item.material.pageCount)) * 100)));
+            const cardBg = idx % 2 === 0 ? '#2E2410' : '#0F2E21';
+            return (
+              <Pressable
+                key={`${item.material._id}:${item.material.contentHash}`}
+                accessibilityRole="button"
+                onPress={() => open(item.material)}
+                onLongPress={() => setInspectedMaterial(item.material)}
+                delayLongPress={320}
+                style={[
+                  s.resume,
+                  {
+                    backgroundColor: cardBg,
+                    borderColor: palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.14)' : cardBg
+                  }
+                ]}
+              >
+                <View style={s.resumeTop}>
+                  <Text style={s.resumeTag}>{item.material.type.toUpperCase()}</Text>
+                  <View style={s.resumeBadge}>
+                    <Text style={s.resumeBadgeText}>
+                      {pagesLeft === 0 ? 'Finished' : `${formatPageCount(pagesLeft)} left`}
+                    </Text>
+                  </View>
+                </View>
+                <Text numberOfLines={2} style={s.resumeTitle}>
+                  {formatSimpleMaterialTitle(item.material)}
+                </Text>
+                <Text style={s.resumeCopy}>
+                  Page {item.page} of {item.material.pageCount} · Continue →
+                </Text>
+                <View style={s.resumeBarTrack}>
+                  <View style={[s.resumeBarFill, { width: `${pct}%` }]} />
+                </View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </>
+    );
+  };
+
+  const renderDashboardHeader = () => {
+    if (!online) {
+      const offlineRecent = recent.filter((item) =>
+        storedKeys.has(`${item.material._id}:${item.material.contentHash}`)
+      );
+      return (
+        <View style={s.dashboard}>
+          <OfflineStateCard
+            palette={palette}
+            theme={prefs.theme}
+            title="You’re offline"
+            body="Connect to Wi-Fi or mobile data to search subjects, browse notes & PYQs, or check live circulars. Your downloaded PDFs and SGPA Calculator work offline."
+            onOpenLibrary={() => handleTabSelect('downloads')}
+            onOpenCalculator={() => { collapse(); setShowCalculator(true); }}
+          />
+
+          {renderContinueReadingSection(offlineRecent)}
+
+          <Text style={[s.heading, { color: palette.text }]}>Available Offline</Text>
+          <View style={s.compactToolsList}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => { collapse(); setShowCalculator(true); }}
+              style={({ pressed }) => [
+                s.compactToolCard,
+                { backgroundColor: palette.card, borderColor: palette.lineSoft },
+                pressed && { opacity: 0.86 }
+              ]}
+            >
+              <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+                <CalculatorIcon color={palette.text} size={18} />
+              </View>
+              <View style={s.grow}>
+                <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
+                  SGPA &amp; CGPA Calculator
+                </Text>
+                <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
+                  Calculate AKTU SGPA &amp; CGPA offline
+                </Text>
+              </View>
+              <ChevronRightIcon color={palette.faint} size={16} />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openInfo('about')}
+              style={({ pressed }) => [
+                s.compactToolCard,
+                { backgroundColor: palette.card, borderColor: palette.lineSoft },
+                pressed && { opacity: 0.86 }
+              ]}
+            >
+              <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+                <InfoCircleIcon color={palette.text} size={18} />
+              </View>
+              <View style={s.grow}>
+                <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
+                  About AKTU Notes
+                </Text>
+                <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
+                  Creators, contributors, Safety, Play Protect &amp; DMCA
+                </Text>
+              </View>
+              <ChevronRightIcon color={palette.faint} size={16} />
+            </Pressable>
+          </View>
+
+          <View>
+            <Pressable accessibilityRole="button" onPress={() => openInfo('about')}>
+              <Text style={[s.credit, { color: palette.muted }]}>
+                Made by Ansh Vishwakarma and Aditya Chaubey
+              </Text>
+            </Pressable>
+            <ProjectLinks theme={prefs.theme} />
+          </View>
+        </View>
+      );
+    }
+
+    return (
     <View style={s.dashboard}>
       <View style={s.ctxRow}>
         <Pressable
@@ -1744,52 +1882,7 @@ function LibraryContent({
       </View>
       </View>
 
-      {recent.length > 0 && (
-        <>
-          <Text style={[s.heading, { color: palette.text }]}>Continue Reading</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {recent.map((item, idx) => {
-              const pagesLeft = Math.max(0, item.material.pageCount - item.page);
-              const pct = Math.max(4, Math.min(100, Math.round((item.page / Math.max(1, item.material.pageCount)) * 100)));
-              const cardBg = idx % 2 === 0 ? '#2E2410' : '#0F2E21';
-              return (
-                <Pressable
-                  key={`${item.material._id}:${item.material.contentHash}`}
-                  accessibilityRole="button"
-                  onPress={() => open(item.material)}
-                  onLongPress={() => setInspectedMaterial(item.material)}
-                  delayLongPress={320}
-                  style={[
-                    s.resume,
-                    {
-                      backgroundColor: cardBg,
-                      borderColor: palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.14)' : cardBg
-                    }
-                  ]}
-                >
-                  <View style={s.resumeTop}>
-                    <Text style={s.resumeTag}>{item.material.type.toUpperCase()}</Text>
-                    <View style={s.resumeBadge}>
-                      <Text style={s.resumeBadgeText}>
-                        {pagesLeft === 0 ? 'Finished' : `${formatPageCount(pagesLeft)} left`}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text numberOfLines={2} style={s.resumeTitle}>
-                    {formatSimpleMaterialTitle(item.material)}
-                  </Text>
-                  <Text style={s.resumeCopy}>
-                    Page {item.page} of {item.material.pageCount} · Continue →
-                  </Text>
-                  <View style={s.resumeBarTrack}>
-                    <View style={[s.resumeBarFill, { width: `${pct}%` }]} />
-                  </View>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </>
-      )}
+      {renderContinueReadingSection(recent)}
 
       <View style={s.sectionHeaderRow}>
         <View style={s.grow}>
@@ -1950,7 +2043,8 @@ function LibraryContent({
       <ProjectLinks theme={prefs.theme} />
       </View>
     </View>
-  );
+    );
+  };
 
   function chooseAvatar(id: AvatarChoice) {
     if (busy || !avatarReady) return;
@@ -1988,7 +2082,9 @@ function LibraryContent({
                   ? 'Settings'
                   : tab === 'downloads'
                     ? 'Library'
-                    : subject?.name || selectedSource || (section ? SECTION_META[section].title : 'Browse')}
+                    : !online
+                      ? 'Browse'
+                      : subject?.name || selectedSource || (section ? SECTION_META[section].title : 'Browse')}
             </Text>
           </View>
         </View>
@@ -2032,12 +2128,11 @@ function LibraryContent({
         </View>
       </View>
 
-      {!online && (
+      {!online && tab === 'downloads' && (
         <View style={[s.offlineBannerRow, { backgroundColor: palette.bannerBg }]}>
           <Text style={[s.offlineBannerText, { color: palette.bannerText }]}>
-            You’re offline. Downloaded PDFs are available in Library.
+            You’re offline. Showing your downloaded PDFs in Library.
           </Text>
-          <Action label="Resources" secondary theme={prefs.theme} onPress={() => setShowResources(true)} />
         </View>
       )}
 
@@ -2403,7 +2498,13 @@ function LibraryContent({
               title={owner ? 'Sign out' : 'Sign in / Create account'}
               subtitle={owner ? 'Clears reading history, saved files and downloads on this device.' : 'Sign in with Google or email.'}
               palette={palette}
-              onPress={owner ? signOut : onSignIn}
+              onPress={owner ? signOut : () => {
+                if (!online) {
+                  setNotice('You are offline. Connect to sign in.');
+                  return;
+                }
+                onSignIn();
+              }}
             />
 
             {owner && onChangePassword && (
@@ -2543,6 +2644,15 @@ function LibraryContent({
             style={{ flex: 1 }}
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={<>
+              {isBrowseTab && !isDashboard && !online ? (
+                <OfflineStateCard
+                  palette={palette}
+                  theme={prefs.theme}
+                  title="You’re offline"
+                  body="Search and online catalogue browsing require an internet connection. Your downloaded PDFs are ready in Library."
+                  onOpenLibrary={() => handleTabSelect('downloads')}
+                />
+              ) : <>
               {isBrowseTab && !isDashboard && <View style={{ marginHorizontal: -20 }}>{browseControls}</View>}
               {missingSyllabusYears.length > 0 && (
                 <Text style={[s.muted, { color: palette.muted }]}>
@@ -2722,6 +2832,7 @@ function LibraryContent({
                   )}
                 </View>
               ) : null}
+              </>}
             </>}
             ListEmptyComponent={
               hideFlatListItems ||
@@ -3179,6 +3290,40 @@ function LibraryContent({
     </>
   );
 }
+const OfflineStateCard = React.memo(function OfflineStateCard({
+  palette,
+  theme,
+  title,
+  body,
+  onOpenLibrary,
+  onOpenCalculator
+}: {
+  palette: ThemePalette;
+  theme: 'light' | 'dark';
+  title: string;
+  body: string;
+  onOpenLibrary: () => void;
+  onOpenCalculator?: () => void;
+}) {
+  return (
+    <View style={[s.offlineCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+      <View style={[s.offlinePill, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+        <Text style={[s.offlinePillText, { color: palette.bannerText }]}>OFFLINE</Text>
+      </View>
+      <Text accessibilityRole="header" style={[s.offlineCardTitle, { color: palette.text }]}>
+        {title}
+      </Text>
+      <Text style={[s.muted, { color: palette.muted }]}>{body}</Text>
+      <View style={s.offlineActions}>
+        <Action label="Open Library" theme={theme} onPress={onOpenLibrary} />
+        {onOpenCalculator && (
+          <Action label="SGPA Calculator" secondary theme={theme} onPress={onOpenCalculator} />
+        )}
+      </View>
+    </View>
+  );
+});
+
 const ThemeModeSwitch = React.memo(function ThemeModeSwitch({
   theme,
   palette,
@@ -3638,6 +3783,22 @@ const s = StyleSheet.create({
     paddingVertical: 8
   },
   offlineBannerText: { flex: 1, fontWeight: '600', fontSize: 13 },
+  offlineCard: {
+    borderWidth: 1,
+    borderRadius: 20,
+    padding: 20,
+    gap: 10
+  },
+  offlinePill: {
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4
+  },
+  offlinePillText: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 },
+  offlineCardTitle: { fontSize: 20, fontWeight: '800' },
+  offlineActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
   updateBanner: {
     marginHorizontal: 20,
     marginTop: 4,

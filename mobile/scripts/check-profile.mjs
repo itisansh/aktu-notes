@@ -148,3 +148,28 @@ test('guest Settings selection opens the login card and signed-in selection stay
     assert.equal(signIns, owner ? 0 : 1);
   }
 });
+
+test('offline mode defaults to Library, allows Home/Search/Settings tabs, and scopes offline banner to Library', () => {
+  const source = readFileSync(new URL('../screens/LibraryScreen.tsx', import.meta.url), 'utf8');
+  assert.match(source, /const \[tab, setTab\] = useState<TabKey>\(online \? 'home' : 'downloads'\);/);
+  assert.match(source, /\{!online && tab === 'downloads' && \(/);
+  assert.doesNotMatch(source, /if \(!online && \(next === 'home' \|\| next === 'search'\)\)/);
+
+  const callback = statements('../screens/LibraryScreen.tsx', 'LibraryContent').find(text => text.startsWith('const handleTabSelect ='));
+  const tabs = [];
+  let signIns = 0;
+  const context = {
+    useCallback: fn => fn, owner: '', online: false, tab: 'downloads', section: null, subject: null,
+    search: '', browseStep: 'sources', selectedSource: null, prefs: { year: '' },
+    stopScrollTracking() {}, expand() {}, refresh: async () => {}, clearBrowseSearch() {},
+    createInitialBrowseState: () => ({}), enterBrowseSection: () => ({}),
+    setBrowse() {}, setNotesStyle() {}, setHighlightFilter() {},
+    onSignIn: () => { signIns++; }, setTab: t => tabs.push(t), setNotice() {}
+  };
+  evaluate(callback + '\nglobalThis.select = handleTabSelect;', context);
+  context.select('home');
+  context.select('search');
+  context.select('profile');
+  assert.deepEqual(tabs, ['home', 'search', 'profile']);
+  assert.equal(signIns, 0);
+});
