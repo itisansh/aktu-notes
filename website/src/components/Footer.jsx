@@ -8,7 +8,7 @@ export default function Footer({ onNavigate }) {
   ];
 
   return (
-    <footer className="mx-auto flex w-full max-w-[1080px] flex-col items-start justify-between gap-4 border-t border-black/10 px-4 sm:px-7 pt-8 pb-11 md:flex-row md:items-center md:gap-6">
+    <footer className="mx-auto flex w-full max-w-[1080px] flex-col items-start justify-between gap-3 border-t border-black/10 px-4 pt-6 pb-8 sm:gap-4 sm:px-7 md:flex-row md:items-center md:gap-6">
       <div className="flex flex-wrap items-center gap-4">
         <a
           href="/"

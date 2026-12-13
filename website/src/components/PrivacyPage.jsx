@@ -4,10 +4,10 @@ const inlineLinkClass =
 function Section({ title, children }) {
   return (
     <>
-      <h2 className="mt-10 mb-3 font-serif text-[25px] font-bold tracking-[-0.015em] text-[#0f1115]">
+      <h2 className="mt-7 mb-2 font-serif text-[22px] font-bold tracking-[-0.015em] text-[#0f1115] sm:text-[24px]">
         {title}
       </h2>
-      <p className="mb-5 sm:mb-4.5 text-[16.5px] sm:text-[17px] leading-[1.78] text-[#525965]">
+      <p className="mb-3.5 text-[15.5px] leading-[1.7] text-[#525965] sm:text-[16.5px]">
         {children}
       </p>
     </>
@@ -16,7 +16,7 @@ function Section({ title, children }) {
 
 export default function PrivacyPage() {
   return (
-    <main id="main" className="mx-auto w-full max-w-[780px] px-4 sm:px-7 pt-10 pb-20">
+    <main id="main" className="mx-auto w-full max-w-[780px] px-4 pt-6 pb-12 sm:px-7 sm:pt-8 sm:pb-16">
       <span className="inline-flex items-center gap-2 text-[13px] font-extrabold tracking-[0.1em] uppercase text-[#b45309]">
         UPDATED 13 DECEMBER 2026
       </span>

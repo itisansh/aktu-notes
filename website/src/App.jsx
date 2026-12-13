@@ -7,16 +7,16 @@ import { APK_URL, CONTRIBUTORS, RELEASE_INFO } from './data/siteData.js';
 
 const PrivacyPage = lazy(() => import('./components/PrivacyPage.jsx'));
 
-const eyebrowClass = 'inline-flex items-center gap-2 text-[13px] font-extrabold tracking-[0.1em] uppercase text-[#b45309]';
-const sectionClass = 'cv-auto mx-auto w-full max-w-[1080px] px-4 pt-18 sm:px-7 md:pt-24';
+const eyebrowClass = 'inline-flex items-center gap-2 text-[12px] sm:text-[13px] font-extrabold tracking-[0.1em] uppercase text-[#b45309]';
+const sectionClass = 'cv-auto mx-auto w-full max-w-[1080px] px-4 pt-10 sm:px-7 md:pt-14';
 const sectionTitleClass =
-  'mt-3 font-serif text-[clamp(1.9rem,7vw,2.25rem)] font-bold leading-[1.13] tracking-[-0.02em] sm:text-[clamp(2rem,3.3vw,2.75rem)]';
+  'mt-2.5 font-serif text-[clamp(1.75rem,6.5vw,2.2rem)] font-bold leading-[1.13] tracking-[-0.02em] sm:text-[clamp(2rem,3.3vw,2.65rem)]';
 const featureCardClass =
-  'group flex h-full flex-col rounded-[22px] border border-black/10 bg-white p-6 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-black/20 hover:shadow-[0_4px_10px_rgba(15,17,21,0.04),0_18px_38px_rgba(15,17,21,0.07)] sm:p-[30px]';
+  'group flex h-full flex-col rounded-[18px] border border-black/10 bg-white p-4 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-black/20 hover:shadow-[0_4px_10px_rgba(15,17,21,0.04),0_18px_38px_rgba(15,17,21,0.07)] sm:rounded-[22px] sm:p-6';
 const inlineLinkClass =
   'font-semibold text-[#0f1115] underline decoration-black/30 underline-offset-4 hover:text-[#b45309] hover:decoration-[#b45309]';
 const primaryBtnClass =
-  'group inline-flex items-center justify-center gap-2.5 rounded-[14px] border border-white/10 bg-[#0f1115] px-6 py-3 text-base font-bold tracking-[-0.01em] text-white shadow-[0_6px_18px_rgba(15,17,21,0.14)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#232730] hover:shadow-[0_10px_24px_rgba(15,17,21,0.2)]';
+  'group inline-flex items-center justify-center gap-2 rounded-[12px] border border-white/10 bg-[#0f1115] px-5 py-2.5 text-[15px] font-bold tracking-[-0.01em] text-white shadow-[0_6px_18px_rgba(15,17,21,0.14)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#232730] hover:shadow-[0_10px_24px_rgba(15,17,21,0.2)] sm:rounded-[14px] sm:px-6 sm:py-3 sm:text-base';
 
 const FOLDER_ROWS = [
   { label: 'Notes & One-Shot', tag: 'Unit PDFs', offset: '', shift: 'group-hover:translate-x-1' },
@@ -175,11 +175,11 @@ export default function App() {
         </>
       ),
       visual: (
-        <div aria-hidden="true" className="mt-auto grid gap-2.5 pt-6">
+        <div aria-hidden="true" className="mt-auto grid gap-2 pt-4">
           {FOLDER_ROWS.map((row) => (
             <div
               key={row.label}
-              className={`flex items-center gap-3 rounded-xl border border-black/10 bg-[#f5f5f2] px-3.5 py-2.5 text-[14.5px] font-bold transition-all duration-200 group-hover:border-amber-600/35 group-hover:bg-[#fffcf7] sm:text-[15px] ${row.offset} ${row.shift}`}
+              className={`flex items-center gap-2.5 rounded-xl border border-black/10 bg-[#f5f5f2] px-3 py-2 text-[13.5px] font-bold transition-all duration-200 group-hover:border-amber-600/35 group-hover:bg-[#fffcf7] sm:text-[14.5px] ${row.offset} ${row.shift}`}
             >
               <span className="text-sm text-[#d97706]">▣</span>
               <span>{row.label}</span>
@@ -200,14 +200,14 @@ export default function App() {
         </>
       ),
       visual: (
-        <div aria-hidden="true" className="mt-auto pt-6">
-          <div className="rounded-[14px] border border-[#eadbc5] bg-gradient-to-br from-[#fdf6eb] to-[#faf8f4] p-4.5">
-            <span className="block text-[11.5px] font-extrabold tracking-[0.08em] text-[#b45309]">CONTINUE READING</span>
-            <strong className="mt-1.5 mb-3 block text-[16.5px] font-extrabold tracking-[-0.02em]">DBMS — Unit 3</strong>
-            <div className="mb-2.5 h-2 overflow-hidden rounded-full bg-[#e9decd]">
+        <div aria-hidden="true" className="mt-auto pt-4">
+          <div className="rounded-xl border border-[#eadbc5] bg-gradient-to-br from-[#fdf6eb] to-[#faf8f4] p-3.5 sm:p-4">
+            <span className="block text-[11px] font-extrabold tracking-[0.08em] text-[#b45309]">CONTINUE READING</span>
+            <strong className="mt-1 mb-2 block text-[15.5px] font-extrabold tracking-[-0.02em]">DBMS — Unit 3</strong>
+            <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-[#e9decd]">
               <div className="h-full rounded-full bg-[#d97706] transition-[width] duration-900 ease-out" style={{ width: featuresVisible ? '68%' : '12%' }} />
             </div>
-            <small className="block text-[13.5px] font-semibold text-[#525965]">Page 18 of 26 · Remembered</small>
+            <small className="block text-[12.5px] font-semibold text-[#525965]">Page 18 of 26 · Remembered</small>
           </div>
         </div>
       ),
@@ -224,14 +224,14 @@ export default function App() {
         </>
       ),
       visual: (
-        <div aria-hidden="true" className="mt-auto pt-6">
-          <div className="flex items-center gap-3.5 rounded-[14px] border border-[#d4e7d8] bg-[#f3f8f4] p-4.5">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#e7f4eb] text-base font-extrabold text-[#15803d] transition-transform duration-200 group-hover:scale-105 group-hover:bg-[#d5eedc]">
+        <div aria-hidden="true" className="mt-auto pt-4">
+          <div className="flex items-center gap-3 rounded-xl border border-[#d4e7d8] bg-[#f3f8f4] p-3.5 sm:p-4">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e7f4eb] text-sm font-extrabold text-[#15803d] transition-transform duration-200 group-hover:scale-105 group-hover:bg-[#d5eedc]">
               ✓
             </span>
             <div>
-              <strong className="block text-[16px] font-bold">Saved offline</strong>
-              <small className="mt-0.5 block text-[13.5px] text-[#525965]">SHA-256 verified · Ready without Wi-Fi</small>
+              <strong className="block text-[15px] font-bold">Saved offline</strong>
+              <small className="mt-0.5 block text-[12.5px] text-[#525965]">SHA-256 verified · Ready without Wi-Fi</small>
             </div>
           </div>
         </div>
@@ -248,23 +248,23 @@ export default function App() {
         </>
       ),
       visual: (
-        <div aria-hidden="true" className="mt-auto grid gap-2.5 pt-6">
-          <div className="flex items-center justify-between gap-3 rounded-[14px] border border-black/10 bg-[#f8f8f6] px-4 py-3 transition-colors group-hover:border-amber-600/35 group-hover:bg-[#fffcf7]">
+        <div aria-hidden="true" className="mt-auto grid gap-2 pt-4">
+          <div className="flex items-center justify-between gap-2.5 rounded-xl border border-black/10 bg-[#f8f8f6] px-3.5 py-2.5 transition-colors group-hover:border-amber-600/35 group-hover:bg-[#fffcf7]">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#d97706]" />
               <div className="min-w-0">
-                <strong className="block truncate text-[14px] font-bold">AKTU Circulars</strong>
+                <strong className="block truncate text-[13.5px] font-bold">AKTU Circulars</strong>
                 <small className="block truncate text-[12px] text-[#525965]">Practical dates, exams &amp; results</small>
               </div>
             </div>
-            <span className="shrink-0 rounded-lg bg-amber-500/12 px-2 py-1 text-[11px] font-extrabold text-[#b45309]">AUTO</span>
+            <span className="shrink-0 rounded-lg bg-amber-500/12 px-2 py-0.5 text-[10.5px] font-extrabold text-[#b45309]">AUTO</span>
           </div>
-          <div className="flex items-center justify-between gap-3 rounded-[14px] border border-black/10 bg-[#f8f8f6] px-4 py-3">
+          <div className="flex items-center justify-between gap-2.5 rounded-xl border border-black/10 bg-[#f8f8f6] px-3.5 py-2.5">
             <div>
-              <strong className="block text-[14px] font-bold">SGPA Calculator &amp; OneView</strong>
+              <strong className="block text-[13.5px] font-bold">SGPA Calculator &amp; OneView</strong>
               <small className="block text-[12px] text-[#525965]">Instant grade points · Official portal</small>
             </div>
-            <span className="shrink-0 font-mono text-[14px] font-extrabold text-[#15803d]">8.73</span>
+            <span className="shrink-0 font-mono text-[13.5px] font-extrabold text-[#15803d]">8.73</span>
           </div>
         </div>
       ),
@@ -355,17 +355,17 @@ export default function App() {
           {/* Hero */}
           <section
             aria-labelledby="hero-title"
-            className="mx-auto grid w-full max-w-[1080px] grid-cols-1 items-start gap-12 px-4 pt-5 pb-12 sm:px-7 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] lg:items-center lg:gap-12 lg:pt-6 lg:pb-14"
+            className="mx-auto grid w-full max-w-[1080px] grid-cols-1 items-start gap-8 px-4 pt-3 pb-8 sm:px-7 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] lg:items-center lg:gap-10 lg:pt-5 lg:pb-12"
           >
-            <div className="min-w-0 pb-2 lg:pb-6">
-              <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-black/10 bg-white/85 px-3.5 py-1.5 text-[11.5px] font-extrabold tracking-[0.07em] uppercase text-[#b45309] shadow-xs sm:text-[12.5px]">
+            <div className="min-w-0 pb-1 lg:pb-4">
+              <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-black/10 bg-white/85 px-3 py-1 text-[11px] font-extrabold tracking-[0.07em] uppercase text-[#b45309] shadow-xs sm:px-3.5 sm:py-1.5 sm:text-[12px]">
                 <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#15803d] shadow-[0_0_0_4px_rgba(21,128,61,0.14)]" />
                 {APK_URL ? `${RELEASE_INFO.version} LIVE · ANDROID APK` : 'FREE & OPEN-SOURCE PROJECT'}
               </div>
 
               <h1
                 id="hero-title"
-                className="mt-5 mb-6 font-serif text-[clamp(2.65rem,11.2vw,3.25rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#0f1115] sm:mt-5 sm:text-[clamp(3rem,4.8vw,4.25rem)]"
+                className="mt-3.5 mb-4 font-serif text-[clamp(2.4rem,10.5vw,3.1rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#0f1115] sm:mt-4.5 sm:mb-5 sm:text-[clamp(2.9rem,4.6vw,4.1rem)]"
               >
                 Less searching.
                 <br />
@@ -379,16 +379,16 @@ export default function App() {
                 </span>
               </h1>
 
-              <p className="mb-7 max-w-[46ch] text-[16px] leading-[1.68] text-[#525965] sm:mb-8 sm:text-[18px]">
+              <p className="mb-5 max-w-[46ch] text-[15.5px] leading-[1.62] text-[#525965] sm:mb-6 sm:text-[17.5px]">
                 Notes, handwritten sets, previous year papers, SGPA tools, and official AKTU circulars — sorted by year and subject in one calm app.
               </p>
 
-              <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5">
+              <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-5">
                 <a
                   href={APK_URL || '/download'}
                   download={APK_URL ? 'aktu-notes-v1.0.0.apk' : undefined}
                   onClick={APK_URL ? undefined : (e) => navigate('/download', e)}
-                  className={`${primaryBtnClass} min-h-[48px] px-5.5 text-[15px] sm:min-h-[50px] sm:px-6 sm:text-base`}
+                  className={`${primaryBtnClass} min-h-[44px] sm:min-h-[48px]`}
                 >
                   {APK_URL ? `Download APK (${RELEASE_INFO.version})` : 'Android APK coming soon'}
                   <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-y-0.5">↓</span>
@@ -396,17 +396,17 @@ export default function App() {
                 <a
                   href="/demo"
                   onClick={(e) => navigate('/demo', e)}
-                  className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[15px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309] sm:text-[15.5px]"
+                  className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[14.5px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309] sm:text-[15.5px]"
                 >
                   Try the live preview
                   <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5">→</span>
                 </a>
               </div>
 
-              <ul aria-label="Highlights" className="mt-7 mb-1 flex list-none flex-wrap gap-x-4 gap-y-2.5 p-0 sm:gap-x-5">
+              <ul aria-label="Highlights" className="mt-5 mb-1 flex list-none flex-wrap gap-x-3.5 gap-y-2 p-0 sm:gap-x-5">
                 {['100% free PDFs', 'Offline library', 'AMOLED dark mode', 'Open source'].map((item) => (
-                  <li key={item} className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-[#525965] sm:text-[15px]">
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-4 w-4 shrink-0 text-[#15803d]">
+                  <li key={item} className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#525965] sm:text-[14.5px]">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#15803d] sm:h-4 sm:w-4">
                       <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
                     </svg>
                     {item}
@@ -414,9 +414,9 @@ export default function App() {
                 ))}
               </ul>
 
-              <div className="mt-6 inline-flex max-w-full items-center gap-2.5 rounded-2xl border border-black/10 bg-white/85 px-4 py-2.5 shadow-sm sm:mt-8 sm:rounded-full sm:px-4.5">
-                <span aria-hidden="true" className="shrink-0 text-[15px] leading-none text-[#d97706]">✦</span>
-                <p className="m-0 text-[14px] leading-snug text-[#525965] sm:text-[15px]">
+              <div className="mt-4.5 inline-flex max-w-full items-center gap-2 rounded-xl border border-black/10 bg-white/85 px-3.5 py-2 shadow-sm sm:mt-6 sm:rounded-full sm:px-4">
+                <span aria-hidden="true" className="shrink-0 text-[14px] leading-none text-[#d97706]">✦</span>
+                <p className="m-0 text-[13px] leading-snug text-[#525965] sm:text-[14.5px]">
                   Built by <strong className="font-bold text-[#0f1115]">Ansh Vishwakarma &amp; Aditya Chaubey</strong> · 3rd-year B.Tech, BBDITM
                 </p>
               </div>
@@ -442,46 +442,46 @@ export default function App() {
           </section>
 
           {/* Principles strip */}
-          <Reveal className="mx-auto flex w-full max-w-[1080px] flex-col items-start justify-between gap-2.5 border-y border-black/10 px-4 py-5.5 sm:px-7 md:flex-row md:items-center md:gap-5">
-            <span className="whitespace-nowrap text-[13px] font-extrabold tracking-[0.1em] text-[#6e7582]">FOR THE WAY YOU STUDY</span>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-              <p className="m-0 text-[17px] font-bold tracking-[-0.01em]">Find it fast</p>
-              <span aria-hidden="true" className="text-base text-black/20">/</span>
-              <p className="m-0 text-[17px] font-bold tracking-[-0.01em]">Read without clutter</p>
-              <span aria-hidden="true" className="text-base text-black/20">/</span>
-              <p className="m-0 text-[17px] font-bold tracking-[-0.01em]">Save offline</p>
-              <span aria-hidden="true" className="text-base text-black/20">/</span>
-              <p className="m-0 text-[17px] font-bold tracking-[-0.01em]">Never miss a circular</p>
+          <Reveal className="mx-auto flex w-full max-w-[1080px] flex-col items-start justify-between gap-2 border-y border-black/10 px-4 py-4 sm:px-7 md:flex-row md:items-center md:gap-5">
+            <span className="whitespace-nowrap text-[12px] font-extrabold tracking-[0.1em] text-[#6e7582]">FOR THE WAY YOU STUDY</span>
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 sm:gap-x-5 sm:gap-y-2">
+              <p className="m-0 text-[15px] font-bold tracking-[-0.01em] sm:text-[16.5px]">Find it fast</p>
+              <span aria-hidden="true" className="text-sm text-black/20">/</span>
+              <p className="m-0 text-[15px] font-bold tracking-[-0.01em] sm:text-[16.5px]">Read without clutter</p>
+              <span aria-hidden="true" className="text-sm text-black/20">/</span>
+              <p className="m-0 text-[15px] font-bold tracking-[-0.01em] sm:text-[16.5px]">Save offline</p>
+              <span aria-hidden="true" className="text-sm text-black/20">/</span>
+              <p className="m-0 text-[15px] font-bold tracking-[-0.01em] sm:text-[16.5px]">Never miss a circular</p>
             </div>
           </Reveal>
 
           {/* Features */}
           <section id="features" aria-labelledby="features-title" className={sectionClass}>
-            <Reveal className="mb-7 md:mb-9 md:flex md:items-end md:justify-between md:gap-8">
+            <Reveal className="mb-5 md:mb-7 md:flex md:items-end md:justify-between md:gap-8">
               <div>
                 <span className={eyebrowClass}>THE APP</span>
                 <h2 id="features-title" className={sectionTitleClass}>
                   Your study material.<br />Finally in one place.
                 </h2>
               </div>
-              <p className="mt-4 max-w-[40ch] text-[16.5px] leading-[1.68] text-[#525965] sm:text-[17px] md:mt-0">
+              <p className="mt-2.5 max-w-[40ch] text-[15px] leading-[1.6] text-[#525965] sm:text-[16.5px] md:mt-0">
                 From Unit 1 lectures and handwritten revision sets to night-before-exam PYQs and official AKTU notices.
               </p>
             </Reveal>
 
-            <div ref={featuresRef} className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div ref={featuresRef} className="grid grid-cols-1 gap-3.5 sm:gap-4.5 md:grid-cols-2">
               {features.map((f) => (
                 <article key={f.num} className={featureCardClass}>
-                  <div className="mb-5 flex items-center justify-between sm:mb-6">
-                    <span className="text-[13px] font-extrabold tracking-[0.08em] text-[#6e7582]">{f.num}</span>
-                    <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-xl border border-black/10 bg-[#f5f5f2] text-[#0f1115] transition-colors duration-200 group-hover:border-[#0f1115] group-hover:bg-[#0f1115] group-hover:text-white">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                  <div className="mb-3.5 flex items-center justify-between sm:mb-4.5">
+                    <span className="text-[12px] font-extrabold tracking-[0.08em] text-[#6e7582] sm:text-[13px]">{f.num}</span>
+                    <span aria-hidden="true" className="grid h-9 w-9 place-items-center rounded-xl border border-black/10 bg-[#f5f5f2] text-[#0f1115] transition-colors duration-200 group-hover:border-[#0f1115] group-hover:bg-[#0f1115] group-hover:text-white">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4.5 w-4.5">
                         {f.icon}
                       </svg>
                     </span>
                   </div>
-                  <h3 className="m-0 mb-3 font-serif text-[23px] font-bold leading-[1.24] tracking-[-0.015em] sm:text-[24px]">{f.title}</h3>
-                  <p className="m-0 text-[15.5px] leading-[1.65] text-[#525965] sm:text-[16px]">{f.desc}</p>
+                  <h3 className="m-0 mb-2 font-serif text-[20px] font-bold leading-[1.24] tracking-[-0.015em] sm:text-[23px]">{f.title}</h3>
+                  <p className="m-0 text-[14.5px] leading-[1.6] text-[#525965] sm:text-[15.5px]">{f.desc}</p>
                   {f.visual}
                 </article>
               ))}
@@ -490,46 +490,46 @@ export default function App() {
 
           {/* Trust */}
           <section id="trust" aria-labelledby="trust-title" className={sectionClass}>
-            <Reveal className="grid grid-cols-1 gap-8 rounded-[24px] border border-black/10 bg-[#eceee9] p-6 sm:rounded-[26px] sm:p-9 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)] lg:gap-14 lg:p-12">
+            <Reveal className="grid grid-cols-1 gap-5 rounded-[18px] border border-black/10 bg-[#eceee9] p-4 sm:gap-8 sm:rounded-[24px] sm:p-7 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)] lg:gap-10 lg:p-9">
               <div>
                 <span className={eyebrowClass}>PRIVACY &amp; OPEN CODE</span>
                 <h2 id="trust-title" className={sectionTitleClass}>Education should be free.</h2>
-                <p className="mt-4.5 mb-6 max-w-[38ch] text-[16.5px] leading-[1.68] text-[#525965] sm:text-[17px]">
+                <p className="mt-3 mb-4.5 max-w-[38ch] text-[15px] leading-[1.62] text-[#525965] sm:text-[16.5px]">
                   All notes, PYQs, and syllabi are free — no ads, no trackers, no paid locks. Verify the APK on VirusTotal or inspect every line on GitHub.
                 </p>
-                <div className="flex flex-wrap items-center gap-5">
-                  <a href="https://github.com/itisansh/aktu-notes" target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[15.5px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309]">
+                <div className="flex flex-wrap items-center gap-4">
+                  <a href="https://github.com/itisansh/aktu-notes" target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[14.5px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309] sm:text-[15.5px]">
                     View source on GitHub
                     <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
                   </a>
-                  <a href={RELEASE_INFO.releaseUrl} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[15.5px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309]">
+                  <a href={RELEASE_INFO.releaseUrl} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[14.5px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309] sm:text-[15.5px]">
                     Release {RELEASE_INFO.version}
                     <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
                   </a>
                   {RELEASE_INFO.virusTotalUrl && (
-                    <a href={RELEASE_INFO.virusTotalUrl} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[15.5px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309]">
+                    <a href={RELEASE_INFO.virusTotalUrl} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[14.5px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309] sm:text-[15.5px]">
                       VirusTotal scan
                       <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
                     </a>
                   )}
                 </div>
-                <div className="mt-7 flex items-center gap-2.5 text-[13px] font-extrabold tracking-[0.08em] text-[#525965]">
-                  <span aria-hidden="true" className="rounded-lg border border-black/10 bg-white px-2.5 py-1 text-sm font-extrabold text-[#0f1115]">&lt;/&gt;</span>
+                <div className="mt-5 flex items-center gap-2.5 text-[12px] font-extrabold tracking-[0.08em] text-[#525965] sm:text-[13px]">
+                  <span aria-hidden="true" className="rounded-lg border border-black/10 bg-white px-2 py-0.5 text-[13px] font-extrabold text-[#0f1115]">&lt;/&gt;</span>
                   PUBLIC APP &amp; BACKEND CODE
                 </div>
               </div>
 
-              <div className="grid auto-rows-fr gap-4">
+              <div className="grid auto-rows-fr gap-2.5 sm:gap-3.5">
                 {TRUST_ITEMS.map((item) => (
-                  <article key={item.title} className="flex h-full items-start gap-4 rounded-[18px] border border-black/[0.06] bg-white/80 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-black/10 hover:bg-white sm:p-5.5">
-                    <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-black/10 bg-white text-[#0f1115]">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                  <article key={item.title} className="flex h-full items-start gap-3 rounded-[14px] border border-black/[0.06] bg-white/80 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-black/10 hover:bg-white sm:rounded-[16px] sm:p-4.5">
+                    <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-black/10 bg-white text-[#0f1115] sm:h-10 sm:w-10">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4.5 w-4.5 sm:h-5 sm:w-5">
                         {item.icon}
                       </svg>
                     </span>
                     <div>
-                      <h3 className="m-0 mb-1.5 text-[17.5px] font-extrabold tracking-[-0.015em] sm:text-[18px]">{item.title}</h3>
-                      <p className="m-0 text-[15px] leading-[1.6] text-[#525965] sm:text-[15.5px]">{item.desc}</p>
+                      <h3 className="m-0 mb-1 text-[16px] font-extrabold tracking-[-0.015em] sm:text-[17px]">{item.title}</h3>
+                      <p className="m-0 text-[14px] leading-[1.55] text-[#525965] sm:text-[15px]">{item.desc}</p>
                     </div>
                   </article>
                 ))}
@@ -538,19 +538,19 @@ export default function App() {
           </section>
 
           {/* Community */}
-          <section id="contribute" aria-labelledby="community-title" className={`${sectionClass} grid grid-cols-1 items-center gap-9 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14`}>
+          <section id="contribute" aria-labelledby="community-title" className={`${sectionClass} grid grid-cols-1 items-center gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-10`}>
             <Reveal>
               <span className={eyebrowClass}>PASS IT ON</span>
               <h2 id="community-title" className={sectionTitleClass}>Your notes could save someone’s semester.</h2>
-              <p className="mt-4.5 mb-4 max-w-[44ch] text-[16.5px] leading-[1.68] text-[#525965] sm:text-[17.5px]">
+              <p className="mt-3 mb-3 max-w-[44ch] text-[15px] leading-[1.62] text-[#525965] sm:text-[17px]">
                 Share original notes you created — or material you have permission to share — and earn public credit.
               </p>
-              <p className="mt-0 mb-6.5 text-[15px] leading-[1.65] text-[#6e7582] sm:text-[15.5px]">
+              <p className="mt-0 mb-4.5 text-[14px] leading-[1.6] text-[#6e7582] sm:text-[15px]">
                 Original or authorized material only. Buying someone else’s notes does not grant redistribution rights.
               </p>
               <a
                 href="mailto:hnkhbno@gmail.com?subject=AKTU%20Notes%20contribution&body=Name%3A%0ASubject%20and%20semester%3A%0AMaterial%20link%3A%0AAuthor%20and%20sharing%20permission%20or%20licence%3A%0APreferred%20public%20credit%20name%20(optional)%3A%0A"
-                className="group inline-flex min-h-[50px] items-center justify-center gap-2.5 rounded-[14px] border border-black/20 bg-white px-6 py-3 text-base font-bold tracking-[-0.01em] text-[#0f1115] shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0f1115] hover:shadow-[0_4px_10px_rgba(15,17,21,0.04),0_18px_38px_rgba(15,17,21,0.07)]"
+                className="group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[12px] border border-black/20 bg-white px-5 py-2.5 text-[15px] font-bold tracking-[-0.01em] text-[#0f1115] shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0f1115] hover:shadow-[0_4px_10px_rgba(15,17,21,0.04),0_18px_38px_rgba(15,17,21,0.07)] sm:min-h-[48px] sm:rounded-[14px] sm:px-6 sm:py-3 sm:text-base"
               >
                 Share your notes
                 <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
@@ -558,57 +558,57 @@ export default function App() {
             </Reveal>
 
             <Reveal delay={80}>
-              <aside aria-labelledby="contributors-title" className="rounded-[22px] border border-black/10 bg-white p-6 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] sm:p-7">
-                <div className="mb-5 flex items-center gap-3.5">
-                  <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#fbf3e6] text-xl text-[#b45309]">✳</span>
+              <aside aria-labelledby="contributors-title" className="rounded-[18px] border border-black/10 bg-white p-4 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] sm:rounded-[20px] sm:p-6">
+                <div className="mb-3.5 flex items-center gap-3">
+                  <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#fbf3e6] text-lg text-[#b45309] sm:h-10 sm:w-10">✳</span>
                   <div>
-                    <h3 id="contributors-title" className="m-0 mb-0.5 text-[19.5px] font-extrabold tracking-[-0.02em] sm:text-[20px]">Contributors</h3>
-                    <p className="m-0 text-[14.5px] text-[#525965]">Reviewed student helpers</p>
+                    <h3 id="contributors-title" className="m-0 mb-0.5 text-[18px] font-extrabold tracking-[-0.02em] sm:text-[19px]">Contributors</h3>
+                    <p className="m-0 text-[13.5px] text-[#525965]">Reviewed student helpers</p>
                   </div>
                 </div>
 
-                <div aria-hidden="true" className="flex justify-between border-b border-black/10 pb-2.5 text-[12px] font-extrabold tracking-[0.08em] text-[#6e7582]">
+                <div aria-hidden="true" className="flex justify-between border-b border-black/10 pb-2 text-[11.5px] font-extrabold tracking-[0.08em] text-[#6e7582]">
                   <span>CONTRIBUTOR</span>
                   <span>POINTS</span>
                 </div>
 
                 <ol className="m-0 list-none p-0">
                   {contributorRows.length === 0 ? (
-                    <li className="flex items-center gap-3.5 border-b border-black/10 py-3.5">
-                      <span className="text-[14px] font-extrabold tabular-nums text-[#6e7582]">01</span>
+                    <li className="flex items-center gap-3 border-b border-black/10 py-2.5 sm:py-3">
+                      <span className="text-[13px] font-extrabold tabular-nums text-[#6e7582]">01</span>
                       <div>
-                        <strong className="block text-[15.5px] font-bold sm:text-[16px]">Your name could be first.</strong>
-                        <small className="mt-0.5 block text-[13.5px] text-[#525965] sm:text-[14px]">Scores start once contributions are reviewed.</small>
+                        <strong className="block text-[14.5px] font-bold sm:text-[15.5px]">Your name could be first.</strong>
+                        <small className="mt-0.5 block text-[13px] text-[#525965] sm:text-[13.5px]">Scores start once contributions are reviewed.</small>
                       </div>
-                      <span className="ml-auto text-[15.5px] font-extrabold tabular-nums text-[#0f1115] sm:text-[16px]">—</span>
+                      <span className="ml-auto text-[14.5px] font-extrabold tabular-nums text-[#0f1115] sm:text-[15.5px]">—</span>
                     </li>
                   ) : (
                     contributorRows.map((person, index) => (
-                      <li key={person.name} className="flex items-center gap-3.5 border-b border-black/10 py-3.5">
-                        <span className="text-[14px] font-extrabold tabular-nums text-[#6e7582]">{String(index + 1).padStart(2, '0')}</span>
+                      <li key={person.name} className="flex items-center gap-3 border-b border-black/10 py-2.5 sm:py-3">
+                        <span className="text-[13px] font-extrabold tabular-nums text-[#6e7582]">{String(index + 1).padStart(2, '0')}</span>
                         <div>
-                          <strong className="block text-[15.5px] font-bold sm:text-[16px]">{person.name}</strong>
-                          <small className="mt-0.5 block text-[13.5px] text-[#525965] sm:text-[14px]">
+                          <strong className="block text-[14.5px] font-bold sm:text-[15.5px]">{person.name}</strong>
+                          <small className="mt-0.5 block text-[13px] text-[#525965] sm:text-[13.5px]">
                             {person.notes} notes sets · {person.corrections} corrections
                           </small>
                         </div>
-                        <span className="ml-auto whitespace-nowrap text-[15.5px] font-extrabold tabular-nums text-[#0f1115] sm:text-[16px]">{person.points} pts</span>
+                        <span className="ml-auto whitespace-nowrap text-[14.5px] font-extrabold tabular-nums text-[#0f1115] sm:text-[15.5px]">{person.points} pts</span>
                       </li>
                     ))
                   )}
                 </ol>
 
-                <p className="mt-3.5 mb-0 text-[14px] text-[#525965]">
+                <p className="mt-2.5 mb-0 text-[13.5px] text-[#525965]">
                   {contributorRows.length ? 'Thank you for helping fellow students. Updated after review.' : 'No scores published yet.'}
                 </p>
 
-                <details className="group mt-2.5">
-                  <summary className="relative cursor-pointer list-none py-2 pr-6 text-[15px] font-bold text-[#0f1115] marker:hidden sm:text-[15.5px]">
+                <details className="group mt-2">
+                  <summary className="relative cursor-pointer list-none py-1.5 pr-6 text-[14.5px] font-bold text-[#0f1115] marker:hidden sm:text-[15px]">
                     How points work
-                    <span aria-hidden="true" className="absolute top-1.5 right-0 text-lg font-medium text-[#525965] group-open:hidden">+</span>
-                    <span aria-hidden="true" className="absolute top-1.5 right-0 hidden text-lg font-medium text-[#0f1115] group-open:inline">−</span>
+                    <span aria-hidden="true" className="absolute top-1 right-0 text-lg font-medium text-[#525965] group-open:hidden">+</span>
+                    <span aria-hidden="true" className="absolute top-1 right-0 hidden text-lg font-medium text-[#0f1115] group-open:inline">−</span>
                   </summary>
-                  <p className="mt-1 mb-1 text-[14px] leading-[1.6] text-[#525965] sm:text-[14.5px]">
+                  <p className="mt-1 mb-0.5 text-[13.5px] leading-[1.55] text-[#525965] sm:text-[14px]">
                     10 points per accepted original notes set; 5 per accepted correction. No points for duplicates or unauthorized material.
                   </p>
                 </details>
@@ -617,11 +617,11 @@ export default function App() {
           </section>
 
           {/* FAQ */}
-          <section aria-labelledby="faq-title" className={`${sectionClass} grid grid-cols-1 items-start gap-9 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-14`}>
+          <section aria-labelledby="faq-title" className={`${sectionClass} grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-10`}>
             <Reveal>
               <span className={eyebrowClass}>GOOD TO KNOW</span>
               <h2 id="faq-title" className={sectionTitleClass}>Quick answers.</h2>
-              <p className="mt-4.5 max-w-[34ch] text-base leading-[1.65] text-[#525965]">
+              <p className="mt-3 max-w-[34ch] text-[15px] leading-[1.6] text-[#525965] sm:text-base">
                 Built by <strong className="font-bold text-[#0f1115]">Ansh Vishwakarma</strong> &amp;{' '}
                 <strong className="font-bold text-[#0f1115]">Aditya Chaubey</strong>, 3rd-year B.Tech students at BBDITM.
               </p>
@@ -630,41 +630,41 @@ export default function App() {
             <Reveal delay={80} className="border-t border-black/10">
               {faqs.map((item) => (
                 <details key={item.q} className="group border-b border-black/10">
-                  <summary className="relative cursor-pointer list-none py-5 pr-8 text-[18.5px] font-bold tracking-[-0.015em] transition-colors hover:text-[#b45309] marker:hidden">
+                  <summary className="relative cursor-pointer list-none py-3.5 pr-7 text-[16.5px] font-bold tracking-[-0.015em] transition-colors hover:text-[#b45309] marker:hidden sm:py-4 sm:text-[18px]">
                     {item.q}
-                    <span aria-hidden="true" className="absolute top-4 right-0.5 text-[22px] font-medium leading-none text-[#525965] group-open:hidden">+</span>
-                    <span aria-hidden="true" className="absolute top-4 right-0.5 hidden text-[22px] font-medium leading-none text-[#0f1115] group-open:inline">−</span>
+                    <span aria-hidden="true" className="absolute top-3 right-0.5 text-[20px] font-medium leading-none text-[#525965] group-open:hidden sm:top-3.5">+</span>
+                    <span aria-hidden="true" className="absolute top-3 right-0.5 hidden text-[20px] font-medium leading-none text-[#0f1115] group-open:inline sm:top-3.5">−</span>
                   </summary>
-                  <p className="mt-0 mr-7 mb-5.5 text-[16.5px] leading-[1.68] text-[#525965]">{item.a}</p>
+                  <p className="mt-0 mr-5 mb-4 text-[15px] leading-[1.62] text-[#525965] sm:text-[16px]">{item.a}</p>
                 </details>
               ))}
             </Reveal>
           </section>
 
           {/* Download CTA */}
-          <section id="download" aria-labelledby="download-title" className={`${sectionClass} pb-14 md:pb-20`}>
-            <Reveal className="group relative flex flex-col items-start justify-between gap-9 overflow-hidden rounded-[24px] border border-[#e2d5be] bg-gradient-to-br from-[#f3e9d8] to-[#efe9df] p-6 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] sm:rounded-[26px] sm:p-10 md:flex-row md:items-center lg:p-13">
+          <section id="download" aria-labelledby="download-title" className={`${sectionClass} pb-10 md:pb-14`}>
+            <Reveal className="group relative flex flex-col items-start justify-between gap-5 overflow-hidden rounded-[18px] border border-[#e2d5be] bg-gradient-to-br from-[#f3e9d8] to-[#efe9df] p-4.5 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] sm:gap-8 sm:rounded-[24px] sm:p-8 md:flex-row md:items-center lg:p-10">
               <div className="max-w-[600px]">
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className={eyebrowClass}>ANDROID RELEASE · {RELEASE_INFO.version}</span>
-                  <span className="rounded-full border border-[#d97706]/30 bg-white/70 px-2.5 py-0.5 text-[11.5px] font-extrabold text-[#574e42]">
+                  <span className="rounded-full border border-[#d97706]/30 bg-white/70 px-2.5 py-0.5 text-[11px] font-extrabold text-[#574e42]">
                     {RELEASE_INFO.size} · {RELEASE_INFO.minAndroid}
                   </span>
                 </div>
-                <h2 id="download-title" className="mt-3 font-serif text-[clamp(2.1rem,3.6vw,2.85rem)] font-bold leading-[1.12] tracking-[-0.02em]">
+                <h2 id="download-title" className="mt-2 font-serif text-[clamp(1.85rem,3.4vw,2.65rem)] font-bold leading-[1.12] tracking-[-0.02em]">
                   Next semester,<br />come prepared.
                 </h2>
-                <p className="mt-4.5 mb-7 max-w-[48ch] text-[17px] leading-[1.65] text-[#574e42] sm:text-[18px]">
+                <p className="mt-3 mb-5 max-w-[48ch] text-[15px] leading-[1.6] text-[#574e42] sm:text-[17px]">
                   {APK_URL
                     ? 'AKTU Notes for Android is ready. Download the signed APK from our official GitHub release.'
                     : 'AKTU Notes for Android is almost ready. Grab the APK from GitHub Releases when it drops.'}
                 </p>
-                <div className="flex flex-wrap items-center gap-4">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5">
                   <a
                     id="apk-link"
                     href={APK_URL || 'https://github.com/itisansh/aktu-notes/releases'}
                     download={APK_URL ? 'aktu-notes-v1.0.0.apk' : undefined}
-                    className={`${primaryBtnClass} min-h-[50px]`}
+                    className={`${primaryBtnClass} min-h-[44px] sm:min-h-[48px]`}
                   >
                     {APK_URL ? 'Download Android APK ↓' : 'Check GitHub Releases'}
                     {!APK_URL && (
@@ -675,7 +675,7 @@ export default function App() {
                     href={RELEASE_INFO.releaseUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-[50px] items-center gap-1.5 rounded-[14px] border border-black/15 bg-white/75 px-4.5 py-2.5 text-[14.5px] font-bold text-[#0f1115] transition-colors hover:border-black/35 hover:bg-white"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[12px] border border-black/15 bg-white/75 px-4 py-2 text-[14px] font-bold text-[#0f1115] transition-colors hover:border-black/35 hover:bg-white sm:min-h-[48px] sm:rounded-[14px] sm:px-4.5 sm:text-[14.5px]"
                   >
                     Release notes ↗
                   </a>
@@ -684,13 +684,13 @@ export default function App() {
                       href={RELEASE_INFO.virusTotalUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-[50px] items-center gap-1.5 rounded-[14px] border border-black/15 bg-white/75 px-4.5 py-2.5 text-[14.5px] font-bold text-[#0f1115] transition-colors hover:border-black/35 hover:bg-white"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[12px] border border-black/15 bg-white/75 px-4 py-2 text-[14px] font-bold text-[#0f1115] transition-colors hover:border-black/35 hover:bg-white sm:min-h-[48px] sm:rounded-[14px] sm:px-4.5 sm:text-[14.5px]"
                     >
                       VirusTotal scan ↗
                     </a>
                   )}
                 </div>
-                <p className="mt-5 mb-0 border-l-2 border-[#d97706]/55 pl-3.5 text-[13.5px] leading-[1.6] text-[#574e42] sm:text-[14px]">
+                <p className="mt-4 mb-0 border-l-2 border-[#d97706]/55 pl-3 text-[13px] leading-[1.58] text-[#574e42] sm:text-[13.5px]">
                   <strong className="font-bold text-[#0f1115]">Install note:</strong> All notes, PYQs, and syllabus PDFs are 100% free. Zero device permissions (no storage, photos, location, or contacts access) and 100% open-source.
                   Because this free student app isn’t on the Play Store yet, Play Protect may show an unrecognized-app warning — tap <strong className="font-bold text-[#0f1115]">More details → Install anyway</strong>.
                 </p>

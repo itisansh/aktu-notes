@@ -23,7 +23,7 @@ const UNIT_STEPS = [
 const YEAR_KEYS = ['1', '2', '3', '4'];
 const PAPER_YEARS = ['2024–25', '2023–24', '2022–23', '2021–22'];
 const GRADE_OPTIONS = Object.keys(GRADE_POINTS);
-const SCROLL_WRAP = 'no-scrollbar absolute inset-0 overflow-y-auto px-[18px] pt-3 pb-24';
+const SCROLL_WRAP = 'no-scrollbar absolute inset-0 overflow-y-auto px-3.5 pt-2.5 pb-20 sm:px-[18px] sm:pt-3 sm:pb-24';
 
 const yearSems = (year) => {
   const a = (parseInt(year, 10) - 1) * 2 + 1;
@@ -70,7 +70,7 @@ const LockIcon = ({ className = 'w-4 h-4' }) => (
 
 function ScreenHeader({ title, subtitle, onBack, smallTitle, theme }) {
   return (
-    <div className="mt-1 mb-4 flex items-center gap-3">
+    <div className="mt-0.5 mb-3 flex items-center gap-2.5">
       <button type="button" onClick={onBack} className={theme.iconBtn} aria-label="Back">
         <BackIcon />
       </button>
@@ -84,7 +84,7 @@ function ScreenHeader({ title, subtitle, onBack, smallTitle, theme }) {
 
 function Crumb({ parts, theme }) {
   return (
-    <div className={`mb-4 flex flex-wrap items-center gap-1.5 rounded-[10px] border px-3 py-2 text-[11px] font-bold shadow-sm ${theme.surface}`}>
+    <div className={`mb-3 flex flex-wrap items-center gap-1.5 rounded-[10px] border px-2.5 py-1.5 text-[11px] font-bold shadow-sm ${theme.surface}`}>
       {parts.map((part, i) => (
         <span key={`${part}-${i}`} className="contents">
           {i > 0 && <span className={theme.faint}>›</span>}
@@ -97,7 +97,7 @@ function Crumb({ parts, theme }) {
 
 function FilterChips({ label, options, value, onChange, theme }) {
   return (
-    <div className="mb-3.5 flex flex-wrap gap-1.5">
+    <div className="mb-2.5 flex flex-wrap gap-1.5">
       <span className={`w-full text-[10.5px] font-extrabold tracking-wider uppercase ${theme.faint}`}>{label}</span>
       {options.map((opt) => (
         <button
@@ -138,7 +138,7 @@ function YearSemFilters({ year, sem, onYearChange, onSemChange, theme }) {
 
 function RowCard({ thumb, thumbAmber, title, badge, meta, locked, onClick, theme }) {
   return (
-    <button type="button" onClick={onClick} className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3.5 text-left shadow-sm transition-transform active:scale-[0.99] ${theme.surface}`}>
+    <button type="button" onClick={onClick} className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border p-2.5 text-left shadow-sm transition-transform active:scale-[0.99] sm:gap-3 sm:rounded-2xl sm:p-3 ${theme.surface}`}>
       <div
         className={`grid h-[52px] w-[44px] shrink-0 place-items-center rounded-lg border text-center text-[10.5px] font-bold leading-tight ${
           thumbAmber ? 'border-amber-700/30 bg-amber-400/15 text-[#B45309]' : theme.thumbBg
@@ -536,9 +536,9 @@ export default function PhonePreview() {
                       key={card.title}
                       type="button"
                       onClick={card.onClick}
-                      className={`flex h-full cursor-pointer flex-col rounded-[18px] border p-3.5 text-left shadow-sm transition-transform active:scale-[0.98] ${theme.surface}`}
+                      className={`flex h-full cursor-pointer flex-col rounded-2xl border p-3 text-left shadow-sm transition-transform active:scale-[0.98] ${theme.surface}`}
                     >
-                      <span className={`mb-2 grid h-9 w-9 place-items-center rounded-xl text-white ${card.iconBg}`}>
+                      <span className={`mb-1.5 grid h-8 w-8 place-items-center rounded-xl text-white ${card.iconBg}`}>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]">
                           {card.icon}
                         </svg>
@@ -669,7 +669,7 @@ export default function PhonePreview() {
             {screen === 'calculator' && (
               <div className={SCROLL_WRAP}>
                 <ScreenHeader title="SGPA Calculator" subtitle="Tap any grade to recalculate" onBack={() => setScreen('home')} theme={theme} />
-                <div className={`mb-3.5 flex items-center justify-between rounded-2xl border p-4 shadow-sm ${theme.surface}`}>
+                <div className={`mb-3 flex items-center justify-between rounded-xl border p-3 shadow-sm sm:rounded-2xl sm:p-3.5 ${theme.surface}`}>
                   <div>
                     <span className={`block text-[10.5px] font-extrabold tracking-wider uppercase ${theme.faint}`}>Estimated SGPA</span>
                     <strong className="text-[28px] font-extrabold tracking-tight text-[#B45309] tabular-nums">{sgpaValue}</strong>
@@ -708,7 +708,7 @@ export default function PhonePreview() {
                 </p>
                 <ScreenHeader title="Browse Library" subtitle="3 placeholder sample collections" onBack={() => setScreen('home')} theme={theme} />
                 <Crumb parts={['Choose a source']} theme={theme} />
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {DEMO_SOURCES.map((src) => (
                     <button
                       key={src.name}
@@ -719,7 +719,7 @@ export default function PhonePreview() {
                         setNotesSem('All');
                         setScreen('subjects');
                       }}
-                      className={`flex w-full cursor-pointer items-center gap-3 rounded-[18px] border p-4 text-left shadow-sm ${theme.surface}`}
+                      className={`flex w-full cursor-pointer items-center gap-2.5 rounded-2xl border p-3 text-left shadow-sm sm:gap-3 sm:p-3.5 ${theme.surface}`}
                     >
                       <span
                         className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-xl text-[15px] font-extrabold text-white"
@@ -1037,8 +1037,8 @@ export default function PhonePreview() {
 
             {screen === 'profile' && (
               <div className={SCROLL_WRAP}>
-                <h3 className="mt-2 mb-3.5 text-[30px] font-extrabold tracking-[-0.02em]">Profile</h3>
-                <div className={`mb-4 rounded-[22px] border p-4 shadow-sm ${theme.surface}`}>
+                <h3 className="mt-1.5 mb-3 text-[26px] font-extrabold tracking-[-0.02em] sm:text-[28px]">Profile</h3>
+                <div className={`mb-3 rounded-[18px] border p-3.5 shadow-sm sm:rounded-[20px] sm:p-4 ${theme.surface}`}>
                   <div className="mb-3.5">
                     <label htmlFor="demo-pf-name" className={`mb-1.5 block text-[11px] font-extrabold tracking-wider uppercase ${theme.faint}`}>
                       Your name
@@ -1095,8 +1095,8 @@ export default function PhonePreview() {
                   </div>
                 </div>
 
-                <div className={`overflow-hidden rounded-[22px] border shadow-sm ${theme.surface}`}>
-                  <div className="flex items-center gap-3 p-4">
+                <div className={`overflow-hidden rounded-[18px] border shadow-sm sm:rounded-[20px] ${theme.surface}`}>
+                  <div className="flex items-center gap-3 p-3.5">
                     <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${darkTheme ? 'bg-[#26272C] text-[#F4F5F7]' : 'bg-[#EDEFF1] text-[#1F2937]'}`}>
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-[19px] w-[19px]">
                         <circle cx="12" cy="8" r="4" />
@@ -1108,7 +1108,7 @@ export default function PhonePreview() {
                       <p className={`m-0 text-[13px] font-medium ${theme.muted}`}>{signedIn ? 'All units unlocked in preview.' : 'Unit 1 free · Unit 2+ needs sign-in.'}</p>
                     </div>
                   </div>
-                  <button type="button" onClick={() => setSignedIn((s) => !s)} className={`flex w-full cursor-pointer items-center gap-3 border-t p-4 text-left ${darkTheme ? 'border-white/10' : 'border-black/[0.07]'}`}>
+                  <button type="button" onClick={() => setSignedIn((s) => !s)} className={`flex w-full cursor-pointer items-center gap-3 border-t p-3.5 text-left ${darkTheme ? 'border-white/10' : 'border-black/[0.07]'}`}>
                     <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${darkTheme ? 'bg-[#26272C] text-[#F4F5F7]' : 'bg-[#EDEFF1] text-[#1F2937]'}`}>
                       <LockIcon className="h-[19px] w-[19px]" />
                     </span>
