@@ -4,8 +4,8 @@ import { CREATORS } from '../data/siteData.js';
 export default function Footer({ onNavigate }) {
   const links = [
     { href: 'https://github.com/itisansh/aktu-notes', label: 'GitHub', arrow: true, external: true },
-    { href: CREATORS[0].linkedin, label: 'Ansh (LinkedIn)', arrow: true, external: true },
-    { href: CREATORS[1].linkedin, label: 'Aditya (LinkedIn)', arrow: true, external: true },
+    { href: CREATORS[0].linkedin, label: 'Ansh Kumar Vishwakarma (LinkedIn)', arrow: true, external: true },
+    { href: CREATORS[1].linkedin, label: 'Aditya Kumar Chaubey (LinkedIn)', arrow: true, external: true },
     { to: '/privacy', label: 'Privacy & materials' },
     { href: 'mailto:hnkhbno@gmail.com', label: 'Say hello', arrow: true },
   ];

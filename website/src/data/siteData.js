@@ -15,8 +15,8 @@ export const RELEASE_INFO = {
 };
 
 export const CREATORS = [
-  { name: 'Ansh Vishwakarma', linkedin: 'https://www.linkedin.com/in/anshkumarvishwakarma' },
-  { name: 'Aditya Chaubey', linkedin: 'https://www.linkedin.com/in/adityakchaubey' },
+  { name: 'Ansh Kumar Vishwakarma', linkedin: 'https://www.linkedin.com/in/anshkumarvishwakarma' },
+  { name: 'Aditya Kumar Chaubey', linkedin: 'https://www.linkedin.com/in/adityakchaubey' },
 ];
 
 // Add reviewed contributions only after the contributor agrees to public credit.

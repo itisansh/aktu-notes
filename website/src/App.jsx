@@ -417,15 +417,15 @@ export default function App() {
               <div className="mt-4.5 inline-flex max-w-full items-center gap-2 rounded-xl border border-black/10 bg-white/85 px-3.5 py-2 shadow-sm sm:mt-6 sm:rounded-full sm:px-4">
                 <span aria-hidden="true" className="shrink-0 text-[14px] leading-none text-[#d97706]">✦</span>
                 <p className="m-0 text-[13px] leading-snug text-[#525965] sm:text-[14.5px]">
-                  Built by{' '}
+                  Made by{' '}
                   <a href={CREATORS[0].linkedin} target="_blank" rel="noreferrer" className={inlineLinkClass}>
                     {CREATORS[0].name}
                   </a>
-                  {' & '}
+                  {' and '}
                   <a href={CREATORS[1].linkedin} target="_blank" rel="noreferrer" className={inlineLinkClass}>
                     {CREATORS[1].name}
                   </a>
-                  {' · 3rd-year B.Tech, BBDITM'}
+                  {' · You can visit us on LinkedIn'}
                 </p>
               </div>
             </div>
@@ -629,16 +629,16 @@ export default function App() {
             <Reveal>
               <span className={eyebrowClass}>GOOD TO KNOW</span>
               <h2 id="faq-title" className={sectionTitleClass}>Quick answers.</h2>
-              <p className="mt-3 max-w-[34ch] text-[15px] leading-[1.6] text-[#525965] sm:text-base">
-                Built by{' '}
+              <p className="mt-3 max-w-[38ch] text-[15px] leading-[1.6] text-[#525965] sm:text-base">
+                Made by{' '}
                 <a href={CREATORS[0].linkedin} target="_blank" rel="noreferrer" className={inlineLinkClass}>
                   {CREATORS[0].name}
                 </a>
-                {' & '}
+                {' and '}
                 <a href={CREATORS[1].linkedin} target="_blank" rel="noreferrer" className={inlineLinkClass}>
                   {CREATORS[1].name}
                 </a>
-                , 3rd-year B.Tech students at BBDITM.
+                {' — you can visit us on LinkedIn.'}
               </p>
             </Reveal>
 

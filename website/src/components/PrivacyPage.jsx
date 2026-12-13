@@ -34,7 +34,7 @@ export default function PrivacyPage() {
         <a className={inlineLinkClass} href={CREATORS[1].linkedin} target="_blank" rel="noreferrer">
           {CREATORS[1].name}
         </a>
-        , third-year B.Tech students at BBDITM. We built AKTU Notes as a side project to help fellow
+        . You can visit us on LinkedIn. We built AKTU Notes as a side project to help fellow
         students. Education should be free.
       </p>
 
@@ -95,7 +95,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="Study materials and ownership">
-        AKTU Notes is not affiliated with AKTU or BBDITM. The website preview uses fictional
+        AKTU Notes is not affiliated with AKTU. The website preview uses fictional
         placeholder collection names (Multi Atmos, CodeConcept, Bitvise Learning) and original
         illustrative pages; it provides no third-party PDFs. Contributions must be original work,
         public-domain material, or shared under a licence or permission allowing redistribution.
