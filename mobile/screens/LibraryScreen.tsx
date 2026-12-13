@@ -3275,6 +3275,10 @@ function LibraryContent({
               onRequireSignIn={onSignIn}
               onDownload={() => transferPyq(reader.material, 'download')}
               onChatGpt={() => transferPyq(reader.material, 'chatgpt')}
+              busy={busy && !openingPdf}
+              fraction={fraction}
+              notice={notice}
+              onCancel={cancelActiveTransfer}
             />
           ) : <ReaderScreen
             owner={readerOwner}

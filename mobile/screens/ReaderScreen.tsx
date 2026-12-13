@@ -16,6 +16,7 @@ import { exportPyq } from '../services/pyq-export';
 import type { PyqAction } from '../services/pyq-export';
 import { libraryStore } from '../services/library-store';
 import { formatSimpleMaterialTitle } from '../services/material-labels';
+import { LibraryError } from '../services/types';
 import {
   clampReaderZoom,
   DEFAULT_READER_ZOOM,
@@ -57,6 +58,7 @@ export default function ReaderScreen({
   const currentPage = useRef(1);
   const hasOpenedPdf = useRef(false);
   const closing = useRef(false);
+  const alive = useRef(true);
   const restoredInitialPage = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [initialPage, setInitialPage] = useState<number | null>(null);
@@ -68,6 +70,8 @@ export default function ReaderScreen({
   const [buttonScale, setButtonScale] = useState(DEFAULT_READER_ZOOM);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [transferring, setTransferring] = useState(false);
+  const [transferFraction, setTransferFraction] = useState(0);
   const [notice, setNotice] = useState('');
   const [pdfFailed, setPdfFailed] = useState(false);
   const [pdfReady, setPdfReady] = useState(false);
@@ -88,6 +92,13 @@ export default function ReaderScreen({
     () => ({ uri: path.startsWith('file://') ? path : `file://${path}`, cache: false }),
     [path]
   );
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!pdfReady || pdfFailed) return;
@@ -114,6 +125,11 @@ export default function ReaderScreen({
     leave(persistReadingPosition());
   }, [onClose, persistReadingPosition]);
 
+  const cancelTransfer = useCallback(() => {
+    pyqTransfer.current?.abort();
+    void downloads().then((manager) => manager.cancel(owner)).catch(() => {});
+  }, [owner]);
+
   async function transferPyq(action: PyqAction) {
     if (busy || pyqTransfer.current || !online) return;
     if (!canSaveOffline) {
@@ -123,15 +139,30 @@ export default function ReaderScreen({
     const controller = new AbortController();
     pyqTransfer.current = controller;
     setBusy(true);
+    setTransferring(true);
+    setTransferFraction(0);
     setNotice('');
     try {
-      const result = await exportPyq(material, action, controller.signal);
-      if (result === 'downloads' && !controller.signal.aborted) setNotice('PDF saved in Downloads → AKTU Notes.');
+      const result = await exportPyq(material, action, controller.signal, (value) => {
+        if (alive.current && !controller.signal.aborted) setTransferFraction(value);
+      });
+      if (result === 'downloads' && alive.current && !controller.signal.aborted) {
+        setNotice('PDF saved in Downloads → AKTU Notes.');
+      }
     } catch (error) {
-      if (!controller.signal.aborted) setNotice(error instanceof Error ? error.message : 'Could not export this paper.');
+      if (alive.current) {
+        setNotice(
+          controller.signal.aborted
+            ? 'Download cancelled.'
+            : error instanceof Error ? error.message : 'Could not export this paper.'
+        );
+      }
     } finally {
-      pyqTransfer.current = null;
-      if (!controller.signal.aborted) setBusy(false);
+      if (pyqTransfer.current === controller) pyqTransfer.current = null;
+      if (alive.current) {
+        setBusy(false);
+        setTransferring(false);
+      }
     }
   }
 
@@ -206,15 +237,35 @@ export default function ReaderScreen({
   const save = useCallback(async () => {
     if (busy) return;
     setBusy(true);
+    setTransferring(true);
+    setTransferFraction(0);
     setNotice('Saving for offline reading…');
     try {
-      await (await downloads()).save(owner, material, () => {}, true);
-      setSaved(true);
-      setNotice('Saved in Library → Downloaded for offline reading.');
-    } catch {
-      setNotice('Could not save this download. Check your connection and storage.');
+      await (await downloads()).save(
+        owner,
+        material,
+        (value) => {
+          if (alive.current) setTransferFraction(value);
+        },
+        true
+      );
+      if (alive.current) {
+        setSaved(true);
+        setNotice('Saved in Library → Downloaded for offline reading.');
+      }
+    } catch (error) {
+      if (alive.current) {
+        setNotice(
+          error instanceof LibraryError && /cancel/i.test(error.message)
+            ? 'Download cancelled.'
+            : 'Could not save this download. Check your connection and storage.'
+        );
+      }
     } finally {
-      setBusy(false);
+      if (alive.current) {
+        setBusy(false);
+        setTransferring(false);
+      }
     }
   }, [busy, owner, material]);
 
@@ -436,12 +487,22 @@ export default function ReaderScreen({
           </FallbackErrorBoundary>
         )}
 
-        {showControls && !!notice && (
-          <View pointerEvents="none" style={s.noticeFloat}>
-            <View style={[s.noticePill, { backgroundColor: hudBg, borderColor: palette.line }]}>
-              <Text accessibilityLiveRegion="polite" style={[s.noticeText, { color: palette.bannerText }]}>
-                {notice}
-              </Text>
+        {showControls && (transferring || !!notice) && (
+          <View pointerEvents={transferring ? 'auto' : 'none'} style={s.noticeFloat}>
+            <View style={[s.noticePill, s.noticeRow, { backgroundColor: hudBg, borderColor: palette.line }]}>
+              {transferring ? (
+                <>
+                  <LoadingIndicator size="small" color={palette.accent} />
+                  <Text style={[s.noticeText, { color: palette.text }]}>
+                    {`${Math.round(Math.max(0, Math.min(1, transferFraction)) * 100)}%`}
+                  </Text>
+                  <Action label="Cancel" secondary shape="pill" theme={readerTheme} onPress={cancelTransfer} />
+                </>
+              ) : (
+                <Text accessibilityLiveRegion="polite" style={[s.noticeText, { color: palette.bannerText }]}>
+                  {notice}
+                </Text>
+              )}
             </View>
           </View>
         )}
@@ -542,7 +603,7 @@ export default function ReaderScreen({
               </Pressable>
             )}
 
-            {busy && <LoadingIndicator size="small" color={palette.accent} />}
+            {busy && !transferring && <LoadingIndicator size="small" color={palette.accent} />}
           </ReaderToolbar>
         </View>
       )}
@@ -585,6 +646,11 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
     elevation: 4
+  },
+  noticeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10
   },
   noticeText: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
   bottomWrap: { paddingTop: 0 },

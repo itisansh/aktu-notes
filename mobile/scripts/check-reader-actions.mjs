@@ -168,8 +168,13 @@ test('ChatGPT icon uses the official blossom knot and PDF opening/downloading di
   assert.match(library, /accessibilityLabel="Opening PDF"[\s\S]{0,220}Math\.round\(Math\.max\(0, Math\.min\(1, fraction\)\) \* 100\)/);
   assert.match(library, /\{busy && !openingPdf && \([\s\S]{0,220}Math\.round\(Math\.max\(0, Math\.min\(1, fraction\)\) \* 100\)/);
   assert.match(library, /const cancelActiveTransfer = useCallback\(\(\) => \{\s*pyqTransfer\.current\?\.abort\(\);/);
+  assert.match(library, /<GuestPyqPreview[\s\S]{0,360}busy=\{busy && !openingPdf\}[\s\S]{0,120}fraction=\{fraction\}[\s\S]{0,120}notice=\{notice\}[\s\S]{0,120}onCancel=\{cancelActiveTransfer\}/);
 
   const reader = readFileSync(new URL('../screens/ReaderScreen.tsx', import.meta.url), 'utf8');
   assert.match(reader, /renderActivityIndicator=\{\(progress\) =>/);
   assert.match(reader, /Math\.round\(Math\.max\(0, Math\.min\(1, progress\)\) \* 100\)/);
+  assert.match(reader, /exportPyq\(material, action, controller\.signal, \(value\) =>/);
+  assert.match(reader, /downloads\(\)\)\.save\(\s*owner,\s*material,\s*\(value\) =>/);
+  assert.match(reader, /const cancelTransfer = useCallback\(/);
+  assert.match(reader, /setTransferring\(false\)/);
 });

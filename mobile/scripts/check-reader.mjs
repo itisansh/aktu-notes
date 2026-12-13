@@ -128,4 +128,10 @@ test('GuestPyqPreview supports finger pinch-to-zoom and double-tap zoom within r
   assert.equal(committed, 1.65);
   handlers.tapEnd({}, true);
   assert.equal(committed, DEFAULT_READER_ZOOM);
+
+  // Guard against empty page lists, post-pinch useLayoutEffect sync, and overlay transfer feedback
+  assert.match(rawSource, /const pageCount = Math\.max\(1, Math\.floor\(material\.pageCount \|\| 1\)\);/);
+  assert.match(rawSource, /useLayoutEffect\(\(\) => \{\s*baseZoom\.value = zoom;\s*pinchScale\.value = 1;/);
+  assert.match(rawSource, /onScrollToIndexFailed=/);
+  assert.match(rawSource, /\(busy \|\| !!notice\) && \(/);
 });

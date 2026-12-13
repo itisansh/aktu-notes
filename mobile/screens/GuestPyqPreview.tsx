@@ -1,5 +1,5 @@
 import LoadingIndicator from '../components/LoadingIndicator';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, FlatList, Image, Platform, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ViewToken } from 'react-native';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -20,7 +20,8 @@ import type { ThemeMode, ThemePalette } from '../services/theme';
 import type { ReadableMaterial } from '../services/types';
 
 export default function GuestPyqPreview({
-  material, owner, theme, onClose, onRequireSignIn, onDownload, onChatGpt
+  material, owner, theme, onClose, onRequireSignIn, onDownload, onChatGpt,
+  busy = false, fraction = 0, notice = '', onCancel
 }: {
   material: ReadableMaterial;
   owner: string;
@@ -29,6 +30,10 @@ export default function GuestPyqPreview({
   onRequireSignIn: () => void;
   onDownload: () => void;
   onChatGpt: () => void;
+  busy?: boolean;
+  fraction?: number;
+  notice?: string;
+  onCancel?: () => void;
 }) {
   const palette = getTheme(theme);
   const { width } = useWindowDimensions();
@@ -48,7 +53,8 @@ export default function GuestPyqPreview({
   const saved = useRef(Promise.resolve());
   const leaving = useRef(false);
   const viewability = useRef({ viewAreaCoveragePercentThreshold: 50 });
-  const pages = useMemo(() => Array.from({ length: material.pageCount }, (_, index) => index + 1), [material.pageCount]);
+  const pageCount = Math.max(1, Math.floor(material.pageCount || 1));
+  const pages = useMemo(() => Array.from({ length: pageCount }, (_, index) => index + 1), [pageCount]);
   const pageWidth = Math.max(1, width - 24) * zoom;
   const layouts = useMemo(() => {
     let offset = 12;
@@ -64,13 +70,13 @@ export default function GuestPyqPreview({
     let active = true;
     void libraryStore().then(store => store.page(owner, material)).then(position => {
       if (!active) return;
-      const restored = Math.max(1, Math.min(material.pageCount, position));
+      const restored = Math.max(1, Math.min(pageCount, position));
       currentPage.current = restored;
       setPage(restored);
       setInitialPage(restored);
     }).catch(() => { if (active) setInitialPage(1); });
     return () => { active = false; };
-  }, [owner, material]);
+  }, [owner, material, pageCount]);
 
   useEffect(() => {
     if (!canRotate) return;
@@ -78,14 +84,17 @@ export default function GuestPyqPreview({
     return () => setReaderRotation(false);
   }, [canRotate]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     baseZoom.value = zoom;
     pinchScale.value = 1;
   }, [zoom, baseZoom, pinchScale]);
 
   useEffect(() => {
-    if (initialPage !== null) list.current?.scrollToIndex({ index: currentPage.current - 1, animated: false });
-  }, [width, zoom, initialPage]);
+    if (initialPage !== null && pages.length > 0) {
+      const index = Math.max(0, Math.min(pages.length - 1, currentPage.current - 1));
+      list.current?.scrollToIndex({ index, animated: false });
+    }
+  }, [width, zoom, initialPage, pages.length]);
 
   const commitZoom = useCallback((next: number) => {
     setZoom(clampReaderZoom(next));
@@ -171,7 +180,7 @@ export default function GuestPyqPreview({
     <SafeAreaView edges={fullscreen ? [] : ['top', 'bottom', 'left', 'right']} style={[s.root, { backgroundColor: palette.panel }]}>
       <StatusBar hidden={Platform.OS === 'ios' && fullscreen} barStyle={theme === 'dark' ? 'light-content' : 'dark-content'} />
       {!fullscreen && <ReaderHeader title={material.title} subtitle="Free preview" palette={palette} onBack={close}>
-        {material.guestAccessible ? <IconButton label="Download PDF" palette={palette} onPress={onDownload}
+        {material.guestAccessible ? <IconButton label="Download PDF" palette={palette} disabled={busy} onPress={onDownload}
           icon={color => <DownloadIcon color={color} />} /> : <Action label="Sign in to export" secondary shape="pill" theme={theme} onPress={() => {
           close();
           onRequireSignIn();
@@ -186,8 +195,13 @@ export default function GuestPyqPreview({
               ref={list}
               data={pages}
               keyExtractor={number => String(number)}
-              initialScrollIndex={initialPage - 1}
+              initialScrollIndex={Math.max(0, Math.min(pages.length - 1, initialPage - 1))}
               getItemLayout={(_, index) => layouts[index]}
+              onScrollToIndexFailed={({ index }) => {
+                if (pages.length > 0) {
+                  list.current?.scrollToIndex({ index: Math.max(0, Math.min(pages.length - 1, index)), animated: false });
+                }
+              }}
               onViewableItemsChanged={visibleChanged}
               viewabilityConfig={viewability.current}
               initialNumToRender={2}
@@ -217,16 +231,35 @@ export default function GuestPyqPreview({
           icon={color => <FullscreenIcon color={color} />} />
         <IconButton label="Previous page" palette={palette} disabled={initialPage === null || page <= 1}
           onPress={() => changePage(page - 1)} icon={color => <ChevronIcon direction="left" color={color} />} />
-        <Text accessibilityLabel={`Page ${page} of ${material.pageCount}`} style={{ color: palette.text }}>
-          {initialPage === null ? '–' : page} / {material.pageCount}
+        <Text accessibilityLabel={`Page ${page} of ${pageCount}`} style={{ color: palette.text }}>
+          {initialPage === null ? '–' : page} / {pageCount}
         </Text>
-        <IconButton label="Next page" palette={palette} disabled={initialPage === null || page >= material.pageCount}
+        <IconButton label="Next page" palette={palette} disabled={initialPage === null || page >= pageCount}
           onPress={() => changePage(page + 1)} icon={color => <ChevronIcon direction="right" color={color} />} />
         <IconButton label="Toggle page zoom" palette={palette} onPress={() => setZoom(value => value > 1.05 ? DEFAULT_READER_ZOOM : 1.65)}
           icon={color => <ZoomIcon increase={zoom <= 1.05} color={color} />} />
         {chatGptAvailable && material.guestAccessible && <IconButton label="Share PDF with ChatGPT" palette={palette}
-          onPress={onChatGpt} icon={color => <ChatIcon color={color} />} />}
+          disabled={busy} onPress={onChatGpt} icon={color => <ChatIcon color={color} />} />}
       </ReaderToolbar>}
+      {(busy || !!notice) && (
+        <View pointerEvents={busy ? 'auto' : 'none'} style={s.transferFloat}>
+          <View style={[s.transferPill, { backgroundColor: palette.card, borderColor: palette.line }]}>
+            {busy ? (
+              <>
+                <LoadingIndicator size="small" color={palette.accent} />
+                <Text style={[s.transferText, { color: palette.text }]}>
+                  {`${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`}
+                </Text>
+                {onCancel && <Action label="Cancel" secondary shape="pill" theme={theme} onPress={onCancel} />}
+              </>
+            ) : (
+              <Text accessibilityLiveRegion="polite" style={[s.transferText, { color: palette.bannerText }]}>
+                {notice}
+              </Text>
+            )}
+          </View>
+        </View>
+      )}
       {fullscreen && <ReaderFullscreenExit palette={palette} onPress={() => setFullscreen(false)} />}
     </SafeAreaView>
   );
@@ -272,5 +305,23 @@ const s = StyleSheet.create({
   preview: { padding: 12 },
   imageRow: { flexGrow: 1, justifyContent: 'center' },
   loading: { position: 'absolute', alignSelf: 'center', top: 36 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10, padding: 16 }
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10, padding: 16 },
+  transferFloat: {
+    position: 'absolute',
+    bottom: 76,
+    left: 16,
+    right: 16,
+    alignItems: 'center'
+  },
+  transferPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    elevation: 6
+  },
+  transferText: { fontSize: 12.5, fontWeight: '700', textAlign: 'center' }
 });
