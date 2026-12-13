@@ -1,27 +1,31 @@
 import LoadingIndicator from './LoadingIndicator';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import MaskedView from '@react-native-masked-view/masked-view';
 import Action from './Action';
 import { Text } from './Typography';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
-import { measureTutorialView, nextTutorialFrame } from '../services/tutorial-measure';
+import { measureTutorialView, nextTutorialFrame, sameTutorialRect } from '../services/tutorial-measure';
 import { relativeTutorialRect, tutorialLayout, tutorialMaskPath, tutorialNavigation, tutorialRadius, TUTORIAL_STEPS } from '../services/tutorial-model';
 import type { TutorialBridge, TutorialRect, TutorialTarget } from '../services/tutorial-model';
 
 const PREPARE_TIMEOUT_MS = 3000;
+const INITIAL_PENDING_DELAY_MS = 350;
+
+type DisplayStep = {
+  index: number;
+  target: TutorialTarget;
+  rect: TutorialRect;
+};
 
 export default function OnboardingTutorial({
-  theme, onDone, bridge, blurTarget
+  theme, onDone, bridge
 }: {
   theme: ThemeMode;
   onDone: () => void;
   bridge: React.RefObject<TutorialBridge | null>;
-  blurTarget: React.RefObject<View | null>;
 }) {
   const [targets, setTargets] = useState<readonly TutorialTarget[] | null>(null);
   const [prepareFailed, setPrepareFailed] = useState(false);
@@ -29,7 +33,9 @@ export default function OnboardingTutorial({
   const [attempt, setAttempt] = useState(0);
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [frame, setFrame] = useState({ width: 0, height: 0 });
-  const [measurement, setMeasurement] = useState<{ key: string; rect: TutorialRect | null } | null>(null);
+  const [display, setDisplay] = useState<DisplayStep | null>(null);
+  const [measureFailed, setMeasureFailed] = useState(false);
+  const [showInitialPending, setShowInitialPending] = useState(false);
   const { fontScale, width: windowWidth, height: windowHeight } = useWindowDimensions();
   const overlay = useRef<View | null>(null);
   const stepLocked = useRef(false);
@@ -37,11 +43,7 @@ export default function OnboardingTutorial({
   const insets = useSafeAreaInsets();
   const palette = getTheme(theme);
   const target = targets?.[index];
-  const current = target ? TUTORIAL_STEPS[target] : null;
-  const key = [target, attempt, layoutVersion, frame.width, frame.height, windowWidth, windowHeight, fontScale, insets.top, insets.right, insets.bottom, insets.left].join(':');
-  const resolved = measurement?.key === key;
-  const rect = resolved ? measurement.rect : null;
-  const failed = prepareFailed || (resolved && !rect);
+  const failed = prepareFailed || measureFailed;
 
   useEffect(() => {
     if (targets) return bridge.current?.onLayoutChange(() => setLayoutVersion(value => value + 1));
@@ -51,6 +53,15 @@ export default function OnboardingTutorial({
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => subscription.remove();
   }, []);
+
+  useEffect(() => {
+    if (display || failed) {
+      setShowInitialPending(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowInitialPending(true), INITIAL_PENDING_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [display, failed, attempt]);
 
   useEffect(() => {
     if (targets) return;
@@ -82,19 +93,32 @@ export default function OnboardingTutorial({
       const origin = measured ? await measureTutorialView(overlay.current, signal) : null;
       if (signal.aborted) return;
       const next = measured && origin ? relativeTutorialRect(measured, origin) : null;
-      setMeasurement({ key, rect: next });
+      if (next) {
+        setMeasureFailed(false);
+        setDisplay(prev =>
+          prev && prev.index === index && prev.target === target && sameTutorialRect(prev.rect, next)
+            ? prev
+            : { index, target, rect: next }
+        );
+      } else {
+        setMeasureFailed(true);
+        setDisplay(null);
+      }
     };
     void resolve();
     return () => controller.abort();
-  }, [bridge, frame.width, frame.height, key, target]);
+  }, [bridge, frame.width, frame.height, index, target, attempt, layoutVersion, windowWidth, windowHeight, fontScale, insets.top, insets.right, insets.bottom, insets.left]);
 
   useLayoutEffect(() => {
-    if (resolved && rect) stepLocked.current = false;
-  }, [resolved, rect]);
+    if (display && display.index === index && !failed) {
+      stepLocked.current = false;
+    }
+  }, [display, index, failed]);
 
   function navigate(action: 'next' | 'previous' | 'skip') {
     if (finished.current) return;
-    const destination = tutorialNavigation(index, targets?.length ?? 0, action, !!rect, stepLocked.current);
+    const ready = Boolean(display && display.index === index && !failed);
+    const destination = tutorialNavigation(index, targets?.length ?? 0, action, ready, stepLocked.current);
     if (destination === null) return;
     if (destination === 'finished') {
       finished.current = true;
@@ -102,15 +126,22 @@ export default function OnboardingTutorial({
       return;
     }
     stepLocked.current = true;
+    setMeasureFailed(false);
     setIndex(destination);
   }
 
+  const activeStep = display;
+  const rect = activeStep ? activeStep.rect : null;
+  const shownTarget = activeStep ? activeStep.target : target;
+  const shownIndex = activeStep ? activeStep.index : index;
+  const current = shownTarget ? TUTORIAL_STEPS[shownTarget] : null;
   const layout = tutorialLayout(frame, insets, rect);
   const { spot } = layout;
-  const scrim = theme === 'dark' ? 'rgba(0,0,0,0.56)' : 'rgba(15,17,21,0.37)';
-  const radius = spot && target ? tutorialRadius(target, spot) : 0;
-  const finalStep = targets !== null && index === targets.length - 1;
+  const scrim = theme === 'dark' ? 'rgba(0,0,0,0.72)' : 'rgba(15,17,21,0.52)';
+  const radius = spot && shownTarget ? tutorialRadius(shownTarget, spot) : 0;
+  const finalStep = targets !== null && shownIndex === targets.length - 1;
   const title = failed ? 'Could not find this control' : current?.title ?? 'App walkthrough';
+  const showCard = frame.width > 0 && frame.height > 0 && (Boolean(spot) || failed || showInitialPending);
 
   return (
     <View
@@ -122,25 +153,22 @@ export default function OnboardingTutorial({
       }}
       style={s.overlay}
     >
-      {spot ? <MaskedView key={key} pointerEvents="none" style={StyleSheet.absoluteFill}
-        maskElement={<Svg width={frame.width} height={frame.height}>
-          <Path d={tutorialMaskPath(frame, spot, radius)} fill="black" fillRule="evenodd" />
-        </Svg>}>
-          <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus"
-            intensity={28} tint={theme} style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: scrim }]} />
-      </MaskedView> : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: scrim }]} />}
+      {spot && frame.width > 0 && frame.height > 0 ? (
+        <Svg pointerEvents="none" width={frame.width} height={frame.height} style={StyleSheet.absoluteFill}>
+          <Path d={tutorialMaskPath(frame, spot, radius)} fill={scrim} fillRule="evenodd" />
+        </Svg>
+      ) : (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: scrim }]} />
+      )}
       {spot && <View pointerEvents="none" style={[s.ring, {
         left: spot.x, top: spot.y, width: spot.width, height: spot.height, borderRadius: radius, borderColor: palette.accentStrong
       }]} />}
       <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={() => navigate('next')} />
-      {frame.width > 0 && frame.height > 0 && (
-        <Pressable accessible={false} onPress={() => navigate('next')} style={[
-          s.card, layout.card, { backgroundColor: palette.card, borderColor: palette.line }
-        ]}>
+      {showCard && (
+        <View style={[s.card, layout.card, { backgroundColor: palette.card, borderColor: palette.line }]}>
           <ScrollView style={s.copy} bounces={false} showsVerticalScrollIndicator>
             <Pressable accessible={false} onPress={() => navigate('next')}>
-              {targets && <Text style={[s.step, { color: palette.accentStrong }]}>{index + 1} / {targets.length}</Text>}
+              {targets && <Text style={[s.step, { color: palette.accentStrong }]}>{shownIndex + 1} / {targets.length}</Text>}
               <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[s.title, { color: palette.text }]}>{title}</Text>
               <Text style={[s.body, { color: palette.muted }]}>
                 {failed ? 'Try again to locate the control.' : rect ? current?.body : 'Finding the control…'}
@@ -151,21 +179,21 @@ export default function OnboardingTutorial({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Skip tutorial"
-              onPress={event => { event.stopPropagation(); navigate('skip'); }}
+              onPress={() => navigate('skip')}
               style={s.skip}
             >
               <Text style={{ color: palette.text, fontWeight: '700' }}>Skip</Text>
             </Pressable>
-            {failed ? <Action label="Try again" shape="pill" theme={theme} onPress={() => setAttempt(value => value + 1)} />
+            {failed ? <Action label="Try again" shape="pill" theme={theme} onPress={() => { setMeasureFailed(false); setAttempt(value => value + 1); }} />
               : rect ? (
                 <>
-                  {index > 0 && <Action label="Previous" secondary shape="pill" theme={theme}
+                  {shownIndex > 0 && <Action label="Previous" secondary shape="pill" theme={theme}
                     onPress={() => navigate('previous')} />}
                   <Action label={finalStep ? 'Finish' : 'Next'} shape="pill" theme={theme} onPress={() => navigate('next')} />
                 </>
               ) : <LoadingIndicator accessibilityLabel="Finding tutorial control" color={palette.accent} />}
           </View>
-        </Pressable>
+        </View>
       )}
     </View>
   );

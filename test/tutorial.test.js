@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { availableTutorialTargets, relativeTutorialRect, tutorialLayout, tutorialMaskPath, tutorialNavigation, tutorialRadius, tutorialScrollY, TUTORIAL_STEPS } from '../mobile/services/tutorial-model.ts';
 import { measureTutorialView, sameTutorialRect } from '../mobile/services/tutorial-measure.ts';
 
@@ -76,4 +77,11 @@ test('native measurements may arrive late and must be ignored after cancellation
   const ready = await measureTutorialView({ measureInWindow: cb => cb(14, 26, 44, 44) }, new AbortController().signal);
   assert.ok(sameTutorialRect(ready, { x: 14.4, y: 26.2, width: 44, height: 44 }));
   assert.equal(sameTutorialRect(ready, { x: 14, y: 30, width: 44, height: 44 }), false);
+});
+
+test('tutorial overlay updates spotlight path in place without MaskedView or key remounts', () => {
+  const source = readFileSync(new URL('../mobile/components/OnboardingTutorial.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /MaskedView|dimezisBlurViewSdk31Plus|key=\{key\}/);
+  assert.match(source, /<Path d=\{tutorialMaskPath\(frame, spot, radius\)\}/);
+  assert.match(source, /sameTutorialRect\(prev\.rect, next\)/);
 });

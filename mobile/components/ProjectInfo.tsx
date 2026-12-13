@@ -501,7 +501,7 @@ export default function ProjectInfo({
               <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
                 <Text style={[s.heading, { color: palette.text }]}>Installed app certificate info</Text>
                 <Text style={[s.copy, { color: palette.muted }]}>
-                  App: {Constants.expoConfig?.name || 'AKTU Notes'} · v{Constants.expoConfig?.version || '1.0.2'}{'\n'}
+                  App: {Constants.expoConfig?.name || 'AKTU Notes'} · v{Constants.expoConfig?.version || '1.0.0'}{'\n'}
                   Package ID: {Constants.expoConfig?.android?.package || 'xyz.itsansh.aktunotes'}{'\n'}
                   Sensitive Permissions: 0 (Storage, Camera, Mic, Contacts & Location blocked){'\n'}
                   Network Policy: HTTPS-only (cleartext traffic disabled)

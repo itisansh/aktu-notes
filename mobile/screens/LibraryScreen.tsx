@@ -846,6 +846,7 @@ function LibraryContent({
           setTab('home');
           setBrowse(createInitialBrowseState(prefs.year));
           clearBrowseSearch();
+          dashboardScrollRef.current?.scrollTo({ y: 0, animated: false });
         }
         return availableTutorialTargets(online);
       },

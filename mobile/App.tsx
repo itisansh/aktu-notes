@@ -13,7 +13,6 @@ import {
 import { Text, TextInput } from './components/Typography';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { BlurTargetView } from 'expo-blur';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
@@ -161,7 +160,6 @@ function AccountApp({
   tutorialBridge: React.RefObject<TutorialBridge | null>;
 }) {
   const insets = useSafeAreaInsets();
-  const tutorialBackdrop = useRef<View | null>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
@@ -500,8 +498,7 @@ function AccountApp({
 
   return (
     <View style={[s.root, { backgroundColor: palette.panel }]}>
-      <BlurTargetView
-        ref={tutorialBackdrop}
+      <View
         style={s.root}
         pointerEvents={tutorialActive ? 'none' : 'auto'}
         accessibilityElementsHidden={tutorialActive}
@@ -554,13 +551,12 @@ function AccountApp({
           setScreenNotice(signOutMsg);
         }}
       />
-      </BlurTargetView>
+      </View>
 
       {tutorialActive && <OnboardingTutorial
         theme={prefs.theme}
         onDone={onFinishTutorial}
         bridge={tutorialBridge}
-        blurTarget={tutorialBackdrop}
       />}
 
       <Modal
