@@ -395,7 +395,16 @@ export default function ReaderScreen({
               maxScale={MAX_READER_ZOOM}
               scale={buttonScale}
               enableDoubleTapZoom
-              renderActivityIndicator={() => <LoadingIndicator accessibilityLabel="Loading PDF" color={palette.accent} />}
+              renderActivityIndicator={(progress) => (
+                <View style={{ alignItems: 'center', gap: 10 }}>
+                  <LoadingIndicator accessibilityLabel="Loading PDF" color={palette.accent} />
+                  {typeof progress === 'number' && Number.isFinite(progress) && (
+                    <Text style={{ color: palette.text, fontSize: 13, fontWeight: '700' }}>
+                      {`${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%`}
+                    </Text>
+                  )}
+                </View>
+              )}
               trustAllCerts={false}
               enableTextSelection={false}
               onPageChanged={changed}

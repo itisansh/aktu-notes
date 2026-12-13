@@ -52,9 +52,10 @@ test('rounded masks and focus borders share geometry and access copy describes t
   const path = tutorialMaskPath({ width: 360, height: 740 }, rect, radius);
   assert.ok(path.startsWith('M0 0H360V740H0Z'));
   assert.ok(path.includes('A28 28 0 0 1 64 128'));
-  assert.match(TUTORIAL_STEPS.browse.body, /two older PYQs per subject/);
-  assert.match(TUTORIAL_STEPS.browse.body, /Syllabus and Unit 1 notes are free/);
-  assert.match(TUTORIAL_STEPS.settings.body, /sign in to save them offline/);
+  assert.match(TUTORIAL_STEPS.browse.body, /All notes, PYQs and syllabus are completely free/);
+  assert.match(TUTORIAL_STEPS.browse.body, /Unit 1 notes and two older PYQs per subject/);
+  assert.match(TUTORIAL_STEPS.settings.body, /The whole app is free/);
+  assert.match(TUTORIAL_STEPS.settings.body, /Log in with Google or create an account/);
 });
 
 test('taps advance once per measured step and Skip is the only early exit', () => {

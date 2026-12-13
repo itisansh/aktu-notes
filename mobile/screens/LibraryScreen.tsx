@@ -2419,8 +2419,8 @@ function LibraryContent({
       {busy && !openingPdf && (
         <View style={s.status}>
           <LoadingIndicator color={palette.accent} />
-          <Text style={[s.muted, { color: palette.muted }]}>
-            {fraction > 0 ? `${Math.round(fraction * 100)}%` : 'Please wait…'}
+          <Text style={[s.muted, { color: palette.text, fontWeight: '700' }]}>
+            {`${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`}
           </Text>
           <Action
             label="Cancel download"
@@ -3257,6 +3257,9 @@ function LibraryContent({
         zIndex: 60, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: palette.panel
       }]}>
         <LoadingIndicator accessibilityLabel="Opening PDF" color={palette.accent} />
+        <Text style={[s.muted, { color: palette.text, fontWeight: '700' }]}>
+          {`${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`}
+        </Text>
         <Action label="Cancel download" shape="pill" secondary theme={prefs.theme}
           onPress={() => void downloads().then(manager => manager.cancel(readerOwner))} />
       </View>}

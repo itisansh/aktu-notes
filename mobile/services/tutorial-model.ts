@@ -25,7 +25,7 @@ export const TUTORIAL_STEPS: Record<TutorialTarget, Step> = {
   },
   browse: {
     title: 'Browse Library',
-    body: 'Up to two older PYQs per subject are free to view, download and share without signing in. Other PYQs require sign-in. Syllabus and Unit 1 notes are free to read. Notes stay inside the app.'
+    body: 'All notes, PYQs and syllabus are completely free. Guest access includes syllabus, Unit 1 notes and two older PYQs per subject; sign in for full access.'
   },
   tools: {
     title: 'AKTU Tools & Circulars',
@@ -33,7 +33,7 @@ export const TUTORIAL_STEPS: Record<TutorialTarget, Step> = {
   },
   settings: {
     title: 'Settings',
-    body: 'Tap Settings to log in or create an account. Edit your preferences and avatar here. Hold or double-tap the tab for account options. Replay this guide anytime. Notes stay inside the app; sign in to save them offline.'
+    body: 'The whole app is free. Log in with Google or create an account in Settings to unlock all notes, PYQs and offline downloads. Edit preferences and replay this guide anytime.'
   }
 };
 

@@ -42,7 +42,7 @@ export async function downloadPdfToFile(
     .fetch('GET', url, headers);
   const cancel = () => { task.cancel(() => {}); };
   signal.addEventListener('abort', cancel);
-  task.progress({ interval: 250 }, (received, total) => progress(total > 0 ? Math.min(received / total, 1) : 0));
+  task.progress({ interval: 100 }, (received, total) => progress(total > 0 ? Math.max(0, Math.min(received / total, 1)) : 0));
   try {
     const response = await task;
     if (signal.aborted) throw new LibraryError('Download cancelled.');

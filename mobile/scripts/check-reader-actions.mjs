@@ -156,3 +156,16 @@ test('the default loader respects reduced motion and stops its native animation'
   assert.equal(first.props.accessibilityLabel, 'Opening PDF');
   cleanupMotion();
 });
+
+test('ChatGPT icon uses the official blossom knot and PDF opening/downloading displays percentage below the loader', () => {
+  const artwork = readFileSync(new URL('../components/StudyArtwork.tsx', import.meta.url), 'utf8');
+  assert.match(artwork, /export function ChatIcon[\s\S]*M22\.2819 9\.8211/);
+
+  const library = readFileSync(new URL('../screens/LibraryScreen.tsx', import.meta.url), 'utf8');
+  assert.match(library, /accessibilityLabel="Opening PDF"[\s\S]{0,220}Math\.round\(Math\.max\(0, Math\.min\(1, fraction\)\) \* 100\)/);
+  assert.match(library, /\{busy && !openingPdf && \([\s\S]{0,220}Math\.round\(Math\.max\(0, Math\.min\(1, fraction\)\) \* 100\)/);
+
+  const reader = readFileSync(new URL('../screens/ReaderScreen.tsx', import.meta.url), 'utf8');
+  assert.match(reader, /renderActivityIndicator=\{\(progress\) =>/);
+  assert.match(reader, /Math\.round\(Math\.max\(0, Math\.min\(1, progress\)\) \* 100\)/);
+});
