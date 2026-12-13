@@ -448,10 +448,10 @@ export default function ProjectInfo({
           >
             <BrandMark size={32} theme={theme} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[s.toastName, { color: palette.text }]} numberOfLines={1}>
-                Made by Ansh Vishwakarma and Aditya Chaubey
+              <Text style={[s.toastName, { color: palette.text }]} numberOfLines={2}>
+                {'Made by Ansh Vishwakarma\nand Aditya Chaubey'}
               </Text>
-              <Text style={[s.small, { color: palette.muted }]} numberOfLines={1}>
+              <Text style={[s.small, { color: palette.muted }]} numberOfLines={2}>
                 Free open-source student project · Tap About →
               </Text>
             </View>
@@ -595,7 +595,7 @@ const s = StyleSheet.create({
     maxWidth: 640,
     alignSelf: 'center',
     borderWidth: 1,
-    borderRadius: 28,
+    borderRadius: 24,
     paddingVertical: 11,
     paddingHorizontal: 14,
     flexDirection: 'row',
@@ -623,8 +623,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  toastName: { fontSize: 14, fontWeight: '800' },
-  small: { fontSize: 12, marginTop: 1, fontWeight: '600' },
+  toastName: { fontSize: 14, fontWeight: '800', lineHeight: 19 },
+  small: { fontSize: 12, marginTop: 2, fontWeight: '600', lineHeight: 16 },
   safetyLinks: { gap: 8, marginTop: 4 },
   safetyBtn: {
     borderWidth: 1,

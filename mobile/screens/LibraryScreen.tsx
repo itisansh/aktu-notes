@@ -1751,10 +1751,7 @@ function LibraryContent({
             {recent.map((item, idx) => {
               const pagesLeft = Math.max(0, item.material.pageCount - item.page);
               const pct = Math.max(4, Math.min(100, Math.round((item.page / Math.max(1, item.material.pageCount)) * 100)));
-              const cardBg =
-                palette.mode === 'dark'
-                  ? (idx % 2 === 0 ? '#18181B' : '#141A17')
-                  : (idx % 2 === 0 ? '#2E2410' : '#0F2E21');
+              const cardBg = idx % 2 === 0 ? '#2E2410' : '#0F2E21';
               return (
                 <Pressable
                   key={`${item.material._id}:${item.material.contentHash}`}
@@ -1764,8 +1761,10 @@ function LibraryContent({
                   delayLongPress={320}
                   style={[
                     s.resume,
-                    { backgroundColor: cardBg },
-                    prefs.theme === 'dark' && { borderWidth: 1, borderColor: palette.lineSoft }
+                    {
+                      backgroundColor: cardBg,
+                      borderColor: palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.14)' : cardBg
+                    }
                   ]}
                 >
                   <View style={s.resumeTop}>
@@ -3804,6 +3803,7 @@ const s = StyleSheet.create({
     minHeight: 138,
     marginRight: 12,
     borderRadius: 16,
+    borderWidth: 1,
     padding: 14,
     justifyContent: 'space-between',
     gap: 6,

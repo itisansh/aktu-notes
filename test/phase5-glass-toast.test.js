@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   BAR_HORIZONTAL_PADDING,
   COLLAPSE_WIDTH_RATIO,
@@ -99,4 +100,15 @@ test('capsule stays finite while tab measurements arrive out of order', () => {
       for (const value of Object.values(geometry)) assert.ok(Number.isFinite(value));
     }
   }
+});
+
+test('creator toast wraps onto two lines and Continue Reading preserves brown/green card colors in dark mode', () => {
+  const projectInfo = readFileSync(new URL('../mobile/components/ProjectInfo.tsx', import.meta.url), 'utf8');
+  assert.match(projectInfo, /style=\{\[s\.toastName,\s*\{\s*color:\s*palette\.text\s*\}\]\}\s*numberOfLines=\{2\}/);
+  assert.match(projectInfo, /Made by Ansh Vishwakarma\\nand Aditya Chaubey/);
+
+  const library = readFileSync(new URL('../mobile/screens/LibraryScreen.tsx', import.meta.url), 'utf8');
+  assert.match(library, /const cardBg = idx % 2 === 0 \? '#2E2410' : '#0F2E21';/);
+  assert.doesNotMatch(library, /#18181B|#141A17/);
+  assert.doesNotMatch(library, /prefs\.theme === 'dark' && \{\s*borderWidth:\s*1/);
 });
