@@ -694,6 +694,11 @@ export default function App() {
                   <strong className="font-bold text-[#0f1115]">Install note:</strong> All notes, PYQs, and syllabus PDFs are 100% free. Zero device permissions (no storage, photos, location, or contacts access) and 100% open-source.
                   Because this free student app isn’t on the Play Store yet, Play Protect may show an unrecognized-app warning — tap <strong className="font-bold text-[#0f1115]">More details → Install anyway</strong>.
                 </p>
+                {RELEASE_INFO.sha256 && (
+                  <p className="mt-2.5 mb-0 break-all font-mono text-[11.5px] leading-[1.5] text-[#574e42] sm:text-[12px]">
+                    <strong className="font-sans font-bold text-[#0f1115]">SHA-256:</strong> {RELEASE_INFO.sha256}
+                  </p>
+                )}
               </div>
 
               <span aria-hidden="true" className="hidden h-[168px] w-[168px] shrink-0 -rotate-10 overflow-hidden rounded-[38px] shadow-[16px_22px_36px_rgba(15,17,21,0.14)] transition-transform duration-300 group-hover:-rotate-5 group-hover:-translate-y-1 md:block">

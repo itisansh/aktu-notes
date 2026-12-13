@@ -3,10 +3,15 @@ export const APK_URL = 'https://github.com/itisansh/aktu-notes/releases/download
 
 export const RELEASE_INFO = {
   version: 'v1.0.0',
-  size: '52.6 MB',
+  versionCode: 1,
+  packageName: 'xyz.itsansh.aktunotes',
+  size: '24.5 MB',
+  sizeBytes: 25662055,
   minAndroid: 'Android 7.0+',
+  targetSdk: 36,
+  sha256: 'a8af5113828612a8f31eacdfea3a95484d894da12a2b808e58cf601cf38a8473',
   releaseUrl: 'https://github.com/itisansh/aktu-notes/releases/tag/v1.0.0',
-  virusTotalUrl: 'https://www.virustotal.com/gui/file/d5f77da869a30ad2fad55513626c22537824d5293b77bedbde8ed1f70f39cd2',
+  virusTotalUrl: 'https://www.virustotal.com/gui/file/a8af5113828612a8f31eacdfea3a95484d894da12a2b808e58cf601cf38a8473',
 };
 
 // Add reviewed contributions only after the contributor agrees to public credit.
