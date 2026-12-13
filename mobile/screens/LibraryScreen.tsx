@@ -174,6 +174,9 @@ type LibraryScreenProps = {
   onSignOut: () => Promise<void>;
 };
 
+const libraryKeyExtractor = (item: Subject | Material | LocalDocument) =>
+  'material' in item ? `${item.material._id}:${item.material.contentHash}` : item._id;
+
 export default function LibraryScreen(props: LibraryScreenProps) {
   return (
     <TabBarProvider>
@@ -629,8 +632,12 @@ function LibraryContent({
           setRelevantItems(merged);
           return;
         }
-        const preferred = merged.filter((item) => matchesSelectedElectives(item.title, electives, item.semester));
-        const fallback = merged.filter((item) => !matchesSelectedElectives(item.title, electives, item.semester));
+        const preferred: Material[] = [];
+        const fallback: Material[] = [];
+        for (const item of merged) {
+          if (matchesSelectedElectives(item.title, electives, item.semester)) preferred.push(item);
+          else fallback.push(item);
+        }
         setRelevantItems([...preferred, ...fallback]);
       })
       .catch(() => {
@@ -1108,6 +1115,10 @@ function LibraryContent({
   const savedKeys = useMemo(
     () => new Set(savedDocs.map(({ material }) => `${material._id}:${material.contentHash}`)),
     [savedDocs]
+  );
+  const offlineRecent = useMemo(
+    () => (online ? recent : recent.filter((item) => storedKeys.has(`${item.material._id}:${item.material.contentHash}`))),
+    [online, recent, storedKeys]
   );
   const handleSelectSubject = useCallback((value: Subject) => {
     collapse();
@@ -1678,9 +1689,6 @@ function LibraryContent({
 
   const renderDashboardHeader = () => {
     if (!online) {
-      const offlineRecent = recent.filter((item) =>
-        storedKeys.has(`${item.material._id}:${item.material.contentHash}`)
-      );
       return (
         <View style={s.dashboard}>
           <OfflineStateCard
@@ -2620,14 +2628,12 @@ function LibraryContent({
             maxToRenderPerBatch={8}
             windowSize={5}
             updateCellsBatchingPeriod={50}
-            keyExtractor={(item) =>
-              'material' in item ? `${item.material._id}:${item.material.contentHash}` : item._id
-            }
+            keyExtractor={libraryKeyExtractor}
             contentContainerStyle={[s.list, s.fillList, { paddingBottom: dockClearance }]}
             ListFooterComponentStyle={s.listFooter}
             style={{ flex: 1 }}
             keyboardShouldPersistTaps="handled"
-            ListHeaderComponent={<>
+            ListHeaderComponent={isDashboard ? null : <>
               {isBrowseTab && !isDashboard && !online ? (
                 <OfflineStateCard
                   palette={palette}
