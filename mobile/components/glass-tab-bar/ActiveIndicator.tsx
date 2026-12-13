@@ -8,6 +8,7 @@ import {
   COLLAPSED_HEIGHT,
   COLLAPSE_WIDTH_RATIO,
   computeCapsuleGeometry,
+  computeCapsuleSize,
   EXPANDED_HEIGHT
 } from './tab-layout';
 
@@ -40,8 +41,24 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
 }: ActiveIndicatorProps) {
   const isDark = theme === 'dark';
 
-  const containerStyle = useAnimatedStyle(() => {
-    const { capsuleW, capsuleH, translateX } = computeCapsuleGeometry({
+  const boxStyle = useAnimatedStyle(() => {
+    const { capsuleW, capsuleH } = computeCapsuleSize({
+      tabCount,
+      fullBarWidth: fullBarWidth.value,
+      collapseProgress: collapseProgress.value,
+      expandedSlotWidth: expandedSlotWidth.value,
+      collapsedSlotWidth: collapsedSlotWidth.value
+    });
+
+    return {
+      width: capsuleW,
+      height: capsuleH,
+      borderRadius: capsuleH / 2
+    };
+  });
+
+  const transformStyle = useAnimatedStyle(() => {
+    const { translateX } = computeCapsuleGeometry({
       pos: indicatorPos.value,
       tabCount,
       fullBarWidth: fullBarWidth.value,
@@ -52,12 +69,9 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
       collapsedSlotWidth: collapsedSlotWidth.value
     });
 
-    const pressScale = interpolate(pressProgress.value, [0, 1], [1, 1.12], Extrapolation.CLAMP);
+    const pressScale = interpolate(pressProgress.value, [0, 1], [1, 1.09], Extrapolation.CLAMP);
 
     return {
-      width: capsuleW,
-      height: capsuleH,
-      borderRadius: capsuleH / 2,
       transform: [
         { translateX },
         { scaleX: pressScale },
@@ -80,7 +94,7 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
   }));
 
   return (
-    <Animated.View pointerEvents="none" style={[styles.capsule, containerStyle]}>
+    <Animated.View pointerEvents="none" style={[styles.capsule, boxStyle, transformStyle]}>
       <View
         style={[
           styles.clip,

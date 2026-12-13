@@ -55,6 +55,38 @@ function interpolateTabCenter(
   return lerp(centers[lo], centers[hi], frac);
 }
 
+export function computeCapsuleSize(params: {
+  tabCount: number;
+  fullBarWidth: number;
+  collapseProgress: number;
+  expandedSlotWidth: number;
+  collapsedSlotWidth: number;
+}): { capsuleW: number; capsuleH: number } {
+  'worklet';
+  const {
+    tabCount,
+    fullBarWidth,
+    collapseProgress,
+    expandedSlotWidth,
+    collapsedSlotWidth
+  } = params;
+
+  const count = Math.max(1, tabCount);
+  const collapsedBarWidth = fullBarWidth * COLLAPSE_WIDTH_RATIO;
+  const fallbackExpandedSlotW = Math.max(40, (fullBarWidth - BAR_HORIZONTAL_PADDING * 2) / count);
+  const fallbackCollapsedSlotW = Math.max(36, (collapsedBarWidth - BAR_HORIZONTAL_PADDING * 2) / count);
+
+  const expSlotW = expandedSlotWidth > 0 ? expandedSlotWidth : fallbackExpandedSlotW;
+  const colSlotW = collapsedSlotWidth > 0 ? collapsedSlotWidth : fallbackCollapsedSlotW;
+
+  const expandedCapsuleW = Math.max(40, expSlotW - 4);
+  const collapsedCapsuleW = Math.min(Math.max(36, colSlotW - 4), 48);
+  const capsuleW = lerp(expandedCapsuleW, collapsedCapsuleW, collapseProgress);
+  const capsuleH = lerp(EXPANDED_HEIGHT - 12, COLLAPSED_HEIGHT - 12, collapseProgress);
+
+  return { capsuleW, capsuleH };
+}
+
 export function computeCapsuleGeometry(params: {
   pos: number;
   tabCount: number;
@@ -79,20 +111,16 @@ export function computeCapsuleGeometry(params: {
 
   const count = Math.max(1, tabCount);
   const collapsedBarWidth = fullBarWidth * COLLAPSE_WIDTH_RATIO;
-  const fallbackExpandedSlotW = Math.max(40, (fullBarWidth - BAR_HORIZONTAL_PADDING * 2) / count);
-  const fallbackCollapsedSlotW = Math.max(36, (collapsedBarWidth - BAR_HORIZONTAL_PADDING * 2) / count);
-
-  const expSlotW = expandedSlotWidth > 0 ? expandedSlotWidth : fallbackExpandedSlotW;
-  const colSlotW = collapsedSlotWidth > 0 ? collapsedSlotWidth : fallbackCollapsedSlotW;
-
   const expCenter = interpolateTabCenter(expandedCenters, pos, count, fullBarWidth);
   const colCenter = interpolateTabCenter(collapsedCenters, pos, count, collapsedBarWidth);
   const centerX = lerp(expCenter, colCenter, collapseProgress);
-
-  const expandedCapsuleW = Math.max(40, expSlotW - 4);
-  const collapsedCapsuleW = Math.min(Math.max(36, colSlotW - 4), 48);
-  const capsuleW = lerp(expandedCapsuleW, collapsedCapsuleW, collapseProgress);
-  const capsuleH = lerp(EXPANDED_HEIGHT - 12, COLLAPSED_HEIGHT - 12, collapseProgress);
+  const { capsuleW, capsuleH } = computeCapsuleSize({
+    tabCount: count,
+    fullBarWidth,
+    collapseProgress,
+    expandedSlotWidth,
+    collapsedSlotWidth
+  });
 
   return {
     centerX,

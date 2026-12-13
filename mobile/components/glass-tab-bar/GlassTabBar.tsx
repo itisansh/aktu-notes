@@ -30,8 +30,8 @@ import type { GlassTabConfig } from './TabItem';
 import { useTabBarContext } from './TabBarContext';
 import type { ThemeMode } from '../../services/theme';
 
-const INDICATOR_SPRING = { damping: 16, stiffness: 180, mass: 0.9 } as const;
-const PRESS_SPRING = { damping: 18, stiffness: 260, mass: 0.7 } as const;
+const INDICATOR_SPRING = { damping: 24, stiffness: 360, mass: 0.7 } as const;
+const PRESS_SPRING = { damping: 20, stiffness: 320, mass: 0.6 } as const;
 
 export interface GlassTabBarProps {
   tabs: GlassTabConfig[];
@@ -110,9 +110,11 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
   );
 
   useEffect(() => {
-    targetPos.value = activeIndex;
-    indicatorPos.value = withSpring(activeIndex, INDICATOR_SPRING);
     selectedIndex.value = activeIndex;
+    if (Math.abs(targetPos.value - activeIndex) > 0.001) {
+      targetPos.value = activeIndex;
+      indicatorPos.value = withSpring(activeIndex, INDICATOR_SPRING);
+    }
   }, [activeIndex, indicatorPos, targetPos, selectedIndex]);
 
   const selectIndexRef = useRef((_idx: number) => {});
@@ -235,8 +237,10 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
         profileHeld.value = false;
         pressProgress.value = withSpring(0, PRESS_SPRING);
         const target = success && index >= 0 && !held ? index : selectedIndex.value;
-        targetPos.value = target;
-        indicatorPos.value = withSpring(target, INDICATOR_SPRING);
+        if (targetPos.value !== target) {
+          targetPos.value = target;
+          indicatorPos.value = withSpring(target, INDICATOR_SPRING);
+        }
         if (success && index >= 0 && !held) {
           runOnJS(triggerHaptic)();
           runOnJS(triggerSelection)(index);
@@ -311,7 +315,7 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
                 key={item.key}
                 item={item}
                 tabRef={item.key === 'profile' ? settingsTabRef : undefined}
-                onActivate={() => triggerSelection(idx)}
+                onActivate={triggerSelection}
                 onAccountOptions={item.key === 'profile' ? triggerProfileMenu : undefined}
                 onMeasure={handleMeasureTab}
                 index={idx}

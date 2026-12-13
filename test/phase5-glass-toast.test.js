@@ -112,3 +112,13 @@ test('creator toast wraps onto two lines and Continue Reading preserves brown/gr
   assert.doesNotMatch(library, /#18181B|#141A17/);
   assert.doesNotMatch(library, /prefs\.theme === 'dark' && \{\s*borderWidth:\s*1/);
 });
+
+test('ActiveIndicator separates pure transform animations from layout box sizing and GlassTabBar avoids spring restarts', () => {
+  const indicator = readFileSync(new URL('../mobile/components/glass-tab-bar/ActiveIndicator.tsx', import.meta.url), 'utf8');
+  assert.match(indicator, /computeCapsuleSize\(/);
+  assert.match(indicator, /const transformStyle = useAnimatedStyle/);
+
+  const bar = readFileSync(new URL('../mobile/components/glass-tab-bar/GlassTabBar.tsx', import.meta.url), 'utf8');
+  assert.match(bar, /if \(Math\.abs\(targetPos\.value - activeIndex\) > 0\.001\)/);
+  assert.match(bar, /if \(targetPos\.value !== target\)/);
+});

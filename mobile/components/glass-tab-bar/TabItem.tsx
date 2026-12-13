@@ -21,7 +21,7 @@ export interface GlassTabConfig {
 
 interface TabItemProps {
   tabRef?: React.Ref<View>;
-  onActivate: () => void;
+  onActivate: (index: number) => void;
   onAccountOptions?: () => void;
   onMeasure?: (index: number, x: number, width: number) => void;
   item: GlassTabConfig;
@@ -85,13 +85,13 @@ export const TabItem = React.memo(function TabItem({
     const travelling = Math.min(1, Math.abs(indicatorPos.value - targetPos.value) * 1.4);
 
     const collapseIconScale = interpolate(collapseProgress.value, [0, 1], [1, 0.88], Extrapolation.CLAMP);
-    const activeLift = active ? 1.06 : 1;
-    const travelLens = 1 + proximity * 0.1 * travelling;
-    const holdLens = 1 + proximity * 0.25 * pressProgress.value;
+    const activeLens = 1 + proximity * 0.06;
+    const travelLens = 1 + proximity * 0.08 * travelling;
+    const holdLens = 1 + proximity * 0.2 * pressProgress.value;
 
     return {
-      opacity: interpolate(proximity + (active ? 0.55 : 0) + pressProgress.value * proximity, [0, 1], [0.68, 1], Extrapolation.CLAMP),
-      transform: [{ scale: collapseIconScale * activeLift * travelLens * holdLens }]
+      opacity: interpolate(proximity + pressProgress.value * proximity, [0, 1], [0.68, 1], Extrapolation.CLAMP),
+      transform: [{ scale: collapseIconScale * activeLens * travelLens * holdLens }]
     };
   });
 
@@ -124,10 +124,10 @@ export const TabItem = React.memo(function TabItem({
             }
           : undefined
       }
-      onAccessibilityTap={onActivate}
+      onAccessibilityTap={() => onActivate(index)}
       accessibilityActions={[{ name: 'activate', label: item.label }, ...(onAccountOptions ? [{ name: 'account-options', label: 'Account options' }] : [])]}
       onAccessibilityAction={event => {
-        if (event.nativeEvent.actionName === 'activate') onActivate();
+        if (event.nativeEvent.actionName === 'activate') onActivate(index);
         if (event.nativeEvent.actionName === 'account-options') onAccountOptions?.();
       }}
       accessibilityRole="tab"
