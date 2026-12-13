@@ -85,4 +85,11 @@ test('tutorial overlay updates spotlight path in place without MaskedView or key
   assert.doesNotMatch(source, /MaskedView|dimezisBlurViewSdk31Plus|key=\{key\}/);
   assert.match(source, /<Path d=\{tutorialMaskPath\(frame, spot, radius\)\}/);
   assert.match(source, /sameTutorialRect\(prev\.rect, next\)/);
+
+  const library = readFileSync(new URL('../mobile/screens/LibraryScreen.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(library, /headerStacked|headerUtilityRow/);
+  assert.match(library, /ctxRow:\s*\{\s*flexDirection:\s*'row',\s*alignItems:\s*'center',\s*justifyContent:\s*'space-between'/);
+  assert.match(TUTORIAL_STEPS.notifications.body, /top-right corner/);
+  assert.match(TUTORIAL_STEPS.appearance.body, /next to the bell/);
+  assert.match(TUTORIAL_STEPS.tools.body, /About AKTU Notes/);
 });

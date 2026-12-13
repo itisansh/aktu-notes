@@ -1760,43 +1760,38 @@ function LibraryContent({
       <View style={s.ctxRow}>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Edit academic preferences"
           onPress={() => setTab('profile')}
-          style={[s.ctxChip, { backgroundColor: palette.ink }]}
+          style={({ pressed }) => [
+            s.ctxChip,
+            { flexShrink: 1, backgroundColor: palette.card, borderColor: palette.lineSoft },
+            pressed && { opacity: 0.78 }
+          ]}
         >
-          <Text style={[s.ctxChipText, { color: palette.inkText }]}>
-            {prefs.year ? YEAR_LABELS[prefs.year] : 'All Years'}
+          <Text numberOfLines={1} style={[s.ctxChipText, { color: palette.text, flexShrink: 1 }]}>
+            {[
+              prefs.year ? YEAR_LABELS[prefs.year] : 'All Years',
+              prefs.semester
+                ? `Sem ${prefs.semester}`
+                : prefs.year
+                  ? YEAR_SEMESTER_RANGE[prefs.year]
+                  : 'All sems',
+              prefs.branch && prefs.branch !== 'ALL' ? prefs.branch : '',
+              prefs.preferredSource || ''
+            ].filter(Boolean).join(' · ')}
           </Text>
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setTab('profile')}
-          style={[s.ctxChip, { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.line }]}
-        >
-          <Text style={[s.ctxChipText, { color: palette.text }]}>
-            {prefs.semester
-              ? `Sem ${prefs.semester}`
-              : prefs.year
-                ? YEAR_SEMESTER_RANGE[prefs.year]
-                : 'All sems'}
-            {prefs.branch && prefs.branch !== 'ALL' ? ` · ${prefs.branch}` : ''}
-          </Text>
-        </Pressable>
-        {!!prefs.preferredSource && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setTab('profile')}
-            style={[s.ctxChip, { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.line }]}
-          >
-            <Text style={[s.ctxChipText, { color: palette.text }]}>{prefs.preferredSource}</Text>
-          </Pressable>
-        )}
         {!owner && (
           <Pressable
             accessibilityRole="button"
             onPress={onSignIn}
-            style={[s.ctxChip, { backgroundColor: palette.bannerBg, borderWidth: 1, borderColor: palette.bannerBorder }]}
+            style={({ pressed }) => [
+              s.ctxChip,
+              { flexShrink: 0, backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder },
+              pressed && { opacity: 0.78 }
+            ]}
           >
-            <Text style={[s.ctxChipText, { color: palette.bannerText }]}>Guest · Log in</Text>
+            <Text style={[s.ctxChipText, { color: palette.bannerText }]}>Log in</Text>
           </Pressable>
         )}
       </View>
@@ -2076,11 +2071,11 @@ function LibraryContent({
   }
 
   const topHeader = (<>
-      <View onLayout={notifyTutorialLayout} style={[s.header, isDashboard && s.headerStacked]}>
-        <View style={isDashboard ? s.headerBrandFull : s.headerBrandInline}>
-          <BrandMark size={isDashboard ? 42 : 38} theme={prefs.theme} />
+      <View onLayout={notifyTutorialLayout} style={s.header}>
+        <View style={s.headerBrandInline}>
+          <BrandMark size={36} theme={prefs.theme} />
           <View style={s.grow}>
-            <Text style={[s.title, { color: palette.text }]} numberOfLines={1}>
+            <Text style={[s.title, isDashboard && s.titleDashboard, { color: palette.text }]} numberOfLines={1}>
               {tab === 'home'
                 ? isDashboard
                   ? `Namaste, ${firstName}`
@@ -2095,23 +2090,7 @@ function LibraryContent({
             </Text>
           </View>
         </View>
-        <View style={isDashboard ? s.headerUtilityRow : s.headerUtilityInline}>
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy}
-            onPress={() => openInfo('about')}
-            style={({ pressed }) => [
-              s.headerUtilityBtn,
-              {
-                backgroundColor: palette.card,
-                borderColor: palette.lineSoft,
-                opacity: busy ? 0.45 : 1
-              },
-              pressed && !busy && { opacity: 0.78 }
-            ]}
-          >
-            <Text style={[s.headerUtilityBtnText, { color: palette.text }]}>About</Text>
-          </Pressable>
+        <View style={s.headerUtilityInline}>
           {isDashboard && (
             <View ref={themeSwitchRef} collapsable={false}>
               <ThemeModeSwitch
@@ -2122,7 +2101,7 @@ function LibraryContent({
               />
             </View>
           )}
-          <View ref={notificationsRef} collapsable={false} style={{ marginLeft: 'auto' }}>
+          <View ref={notificationsRef} collapsable={false}>
             <NotificationCenter
               theme={prefs.theme}
               online={online}
@@ -3765,23 +3744,12 @@ const Chip = React.memo(function Chip({
 const s = StyleSheet.create({
   root: { flex: 1 },
   readerOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 20, elevation: 20 },
-  header: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
-  headerStacked: { flexDirection: 'column', alignItems: 'stretch', gap: 10, paddingBottom: 10 },
+  header: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6 },
   headerBrandInline: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
-  headerBrandFull: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  headerUtilityInline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerUtilityRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  headerUtilityBtn: {
-    height: 38,
-    borderRadius: 11,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  headerUtilityBtnText: { fontSize: 12.5, fontWeight: '700' },
+  headerUtilityInline: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
   grow: { flex: 1, minWidth: 0 },
-  title: { fontSize: 26, fontWeight: '800', letterSpacing: -0.4 },
+  title: { fontSize: 25, fontWeight: '800', letterSpacing: -0.4 },
+  titleDashboard: { fontSize: 22 },
   offlineBannerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3819,8 +3787,13 @@ const s = StyleSheet.create({
   updateTitle: { fontSize: 14, fontWeight: '800' },
   updateBody: { fontSize: 12.5, fontWeight: '600', marginTop: 2, lineHeight: 18 },
   updateActions: { flexDirection: 'row', gap: 8 },
-  ctxRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  ctxChip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  ctxRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  ctxChip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6
+  },
   ctxChipText: { fontSize: 12, fontWeight: '700' },
   homeSearchBox: {
     flexDirection: 'row',
@@ -3937,11 +3910,11 @@ const s = StyleSheet.create({
   pillTab: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
   pillTabText: { fontSize: 13, fontWeight: '700' },
   scrollSurface: { flex: 1 },
-  list: { paddingHorizontal: 20, paddingTop: 10, gap: 12 },
+  list: { paddingHorizontal: 20, paddingTop: 6, gap: 12 },
   fillList: { flexGrow: 1 },
   listFooter: { marginTop: 'auto' },
   profileBody: { padding: 20, paddingBottom: 116, gap: 16 },
-  dashboard: { gap: 15 },
+  dashboard: { gap: 12 },
   entries: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   entry: {
     flexGrow: 1,

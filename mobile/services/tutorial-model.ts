@@ -13,11 +13,11 @@ type Step = { title: string; body: string };
 export const TUTORIAL_STEPS: Record<TutorialTarget, Step> = {
   notifications: {
     title: 'Notifications',
-    body: 'The bell opens both feeds. Official has AKTU circulars, and Developer has app and catalogue updates.'
+    body: 'Tap the bell in the top-right corner for Official AKTU circulars and Developer app & catalogue updates.'
   },
   appearance: {
     title: 'Appearance',
-    body: 'Switch between light and AMOLED dark mode here or in Settings.'
+    body: 'Use the light/dark switch next to the bell (or in Settings) to toggle between light and AMOLED dark mode.'
   },
   search: {
     title: 'Search',
@@ -29,7 +29,7 @@ export const TUTORIAL_STEPS: Record<TutorialTarget, Step> = {
   },
   tools: {
     title: 'AKTU Tools & Circulars',
-    body: 'Open official circulars and results, find university resources, or calculate SGPA and CGPA.'
+    body: 'Open official circulars and results, find university resources, calculate SGPA and CGPA, or view About AKTU Notes.'
   },
   settings: {
     title: 'Settings',
