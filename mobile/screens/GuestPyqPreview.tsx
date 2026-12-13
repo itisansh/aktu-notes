@@ -2,6 +2,8 @@ import LoadingIndicator from '../components/LoadingIndicator';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, FlatList, Image, Platform, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ViewToken } from 'react-native';
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Action from '../components/Action';
 import IconButton from '../components/IconButton';
@@ -11,6 +13,7 @@ import { useChatGptSharing, useReaderFullscreen } from '../services/reader-nativ
 import { Text } from '../components/Typography';
 import { pyqPreviewUrl } from '../services/api';
 import { libraryStore } from '../services/library-store';
+import { clampReaderZoom, DEFAULT_READER_ZOOM, MAX_READER_ZOOM, MIN_READER_ZOOM } from '../services/reader-controls';
 import { setReaderRotation } from '../services/reader-orientation';
 import { getTheme } from '../services/theme';
 import type { ThemeMode, ThemePalette } from '../services/theme';
@@ -31,7 +34,9 @@ export default function GuestPyqPreview({
   const { width } = useWindowDimensions();
   const [initialPage, setInitialPage] = useState<number | null>(null);
   const [page, setPage] = useState(1);
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(DEFAULT_READER_ZOOM);
+  const baseZoom = useSharedValue(DEFAULT_READER_ZOOM);
+  const pinchScale = useSharedValue(1);
   const [fullscreen, setFullscreen] = useState(false);
   useReaderFullscreen(fullscreen);
   const chatGptAvailable = useChatGptSharing();
@@ -74,8 +79,57 @@ export default function GuestPyqPreview({
   }, [canRotate]);
 
   useEffect(() => {
+    baseZoom.value = zoom;
+    pinchScale.value = 1;
+  }, [zoom, baseZoom, pinchScale]);
+
+  useEffect(() => {
     if (initialPage !== null) list.current?.scrollToIndex({ index: currentPage.current - 1, animated: false });
   }, [width, zoom, initialPage]);
+
+  const commitZoom = useCallback((next: number) => {
+    setZoom(clampReaderZoom(next));
+  }, []);
+
+  const zoomGesture = useMemo(() => {
+    const pinch = Gesture.Pinch()
+      .onUpdate((event) => {
+        'worklet';
+        const next = Math.max(MIN_READER_ZOOM, Math.min(MAX_READER_ZOOM, baseZoom.value * event.scale));
+        pinchScale.value = next / Math.max(0.01, baseZoom.value);
+      })
+      .onFinalize((_, success) => {
+        'worklet';
+        if (!success) {
+          pinchScale.value = withTiming(1, { duration: 120 });
+          return;
+        }
+        const committed = Math.max(
+          MIN_READER_ZOOM,
+          Math.min(MAX_READER_ZOOM, Math.round(baseZoom.value * pinchScale.value * 100) / 100)
+        );
+        if (Math.abs(committed - baseZoom.value) < 0.01) {
+          pinchScale.value = withTiming(1, { duration: 120 });
+        } else {
+          runOnJS(commitZoom)(committed);
+        }
+      });
+
+    const doubleTap = Gesture.Tap()
+      .numberOfTaps(2)
+      .onEnd((_, success) => {
+        'worklet';
+        if (!success) return;
+        const next = baseZoom.value > 1.05 ? DEFAULT_READER_ZOOM : 1.65;
+        runOnJS(commitZoom)(next);
+      });
+
+    return Gesture.Simultaneous(pinch, doubleTap);
+  }, [baseZoom, pinchScale, commitZoom]);
+
+  const zoomStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pinchScale.value }]
+  }));
 
   const persistPage = useCallback((number: number) => {
     if (leaving.current || !loaded.current.has(number)) return;
@@ -126,33 +180,37 @@ export default function GuestPyqPreview({
       {initialPage === null ? (
         <View style={s.center}><LoadingIndicator accessibilityLabel="Loading question paper" color={palette.accent} /></View>
       ) : (
-        <FlatList
-          ref={list}
-          data={pages}
-          keyExtractor={number => String(number)}
-          initialScrollIndex={initialPage - 1}
-          getItemLayout={(_, index) => layouts[index]}
-          onViewableItemsChanged={visibleChanged}
-          viewabilityConfig={viewability.current}
-          initialNumToRender={2}
-          maxToRenderPerBatch={2}
-          windowSize={5}
-          contentContainerStyle={s.preview}
-          ItemSeparatorComponent={PageGap}
-          renderItem={({ item: number }) => (
-            <PreviewPage
-              material={material} number={number} width={pageWidth}
-              ratio={ratios[number] || 1.414} palette={palette} theme={theme}
-              onLoaded={ratio => {
-                if (leaving.current) return;
-                loaded.current.add(number);
-                setCanRotate(true);
-                setRatios(previous => previous[number] === ratio ? previous : { ...previous, [number]: ratio });
-                if (currentPage.current === number) persistPage(number);
-              }}
+        <GestureDetector gesture={zoomGesture}>
+          <Animated.View style={[s.stage, zoomStyle]}>
+            <FlatList
+              ref={list}
+              data={pages}
+              keyExtractor={number => String(number)}
+              initialScrollIndex={initialPage - 1}
+              getItemLayout={(_, index) => layouts[index]}
+              onViewableItemsChanged={visibleChanged}
+              viewabilityConfig={viewability.current}
+              initialNumToRender={2}
+              maxToRenderPerBatch={2}
+              windowSize={5}
+              contentContainerStyle={s.preview}
+              ItemSeparatorComponent={PageGap}
+              renderItem={({ item: number }) => (
+                <PreviewPage
+                  material={material} number={number} width={pageWidth}
+                  ratio={ratios[number] || 1.414} palette={palette} theme={theme}
+                  onLoaded={ratio => {
+                    if (leaving.current) return;
+                    loaded.current.add(number);
+                    setCanRotate(true);
+                    setRatios(previous => previous[number] === ratio ? previous : { ...previous, [number]: ratio });
+                    if (currentPage.current === number) persistPage(number);
+                  }}
+                />
+              )}
             />
-          )}
-        />
+          </Animated.View>
+        </GestureDetector>
       )}
       {!fullscreen && <ReaderToolbar palette={palette}>
         <IconButton label="Enter fullscreen" palette={palette} onPress={() => setFullscreen(true)}
@@ -164,8 +222,8 @@ export default function GuestPyqPreview({
         </Text>
         <IconButton label="Next page" palette={palette} disabled={initialPage === null || page >= material.pageCount}
           onPress={() => changePage(page + 1)} icon={color => <ChevronIcon direction="right" color={color} />} />
-        <IconButton label="Toggle page zoom" palette={palette} onPress={() => setZoom(value => value === 1 ? 1.65 : 1)}
-          icon={color => <ZoomIcon increase={zoom === 1} color={color} />} />
+        <IconButton label="Toggle page zoom" palette={palette} onPress={() => setZoom(value => value > 1.05 ? DEFAULT_READER_ZOOM : 1.65)}
+          icon={color => <ZoomIcon increase={zoom <= 1.05} color={color} />} />
         {chatGptAvailable && material.guestAccessible && <IconButton label="Share PDF with ChatGPT" palette={palette}
           onPress={onChatGpt} icon={color => <ChatIcon color={color} />} />}
       </ReaderToolbar>}
@@ -210,6 +268,7 @@ function PreviewPage({ material, number, width, ratio, palette, theme, onLoaded 
 
 const s = StyleSheet.create({
   root: { flex: 1 },
+  stage: { flex: 1, overflow: 'hidden' },
   preview: { padding: 12 },
   imageRow: { flexGrow: 1, justifyContent: 'center' },
   loading: { position: 'absolute', alignSelf: 'center', top: 36 },
