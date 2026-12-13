@@ -6,6 +6,7 @@ export const RELEASE_INFO = {
   size: '52.6 MB',
   minAndroid: 'Android 7.0+',
   releaseUrl: 'https://github.com/itisansh/aktu-notes/releases/tag/v1.0.0',
+  virusTotalUrl: 'https://www.virustotal.com/gui/file/d5f77da869a30ad2fad55513626c22537824d5293b77bedbde8ed1f70f39cd2',
 };
 
 // Add reviewed contributions only after the contributor agrees to public credit.

@@ -18,7 +18,7 @@ export default function PrivacyPage() {
   return (
     <main id="main" className="mx-auto w-full max-w-[780px] px-4 sm:px-7 pt-10 pb-20">
       <span className="inline-flex items-center gap-2 text-[13px] font-extrabold tracking-[0.1em] uppercase text-[#b45309]">
-        UPDATED 11 DECEMBER 2026
+        UPDATED 13 DECEMBER 2026
       </span>
       <h1 className="mt-3.5 mb-4 font-serif text-[clamp(2.6rem,8vw,3.4rem)] font-bold leading-[1.08] tracking-[-0.02em] text-[#0f1115]">
         Privacy &amp; materials
@@ -52,7 +52,8 @@ export default function PrivacyPage() {
 
       <Section title="Downloads and reading history">
         Downloaded PDFs, reading positions and bookmarks are stored in app-private storage on your
-        device, scoped to your account. Signing out removes that account’s local PDFs and saved
+        device, scoped to your account. Guest reading data is isolated per session and cleared before
+        the next guest session starts. Signing out removes that account’s local PDFs and saved
         reading data. Signing out does not delete your server account. Removing a download deletes
         its offline PDF; reading positions and bookmarks remain until you sign out. Offline access
         requires an unexpired session; after expiry, sign in online again.

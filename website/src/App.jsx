@@ -36,8 +36,8 @@ const TRUST_ITEMS = [
     ),
   },
   {
-    title: 'Google or email sign-in',
-    desc: 'Sign in with Google OAuth or email only when unlocking Unit 2+. Passwords are hashed and your Google password is never shared.',
+    title: 'Free account with Google or email',
+    desc: 'All notes, PYQs (including paid ones), and syllabus PDFs are 100% free. Preview Syllabus, Unit 1 notes, and 2 older PYQs as a guest, or sign in at ₹0 for full access.',
     icon: (
       <>
         <circle cx="12" cy="8" r="4" />
@@ -192,7 +192,7 @@ export default function App() {
     {
       num: '02 / READ',
       title: 'Pick up where you left off.',
-      desc: 'Continuous PDF scrolling, zoom controls, light or dark reading pages, bookmarks, and saved reading positions.',
+      desc: 'Continuous PDF scrolling, AMOLED dark mode, bookmarks, saved positions, and one-tap PYQ sharing directly to ChatGPT.',
       icon: (
         <>
           <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z" />
@@ -214,8 +214,8 @@ export default function App() {
     },
     {
       num: '03 / KEEP',
-      title: 'Good notes, even offline.',
-      desc: 'Download verified PDFs inside the app and read anywhere — stored privately in your account.',
+      title: 'Offline-first Library, always ready.',
+      desc: 'Download verified PDFs with live progress inside the app. When offline, the app opens straight to your Library and SGPA Calculator.',
       icon: (
         <>
           <path d="M12 3v12" />
@@ -273,22 +273,26 @@ export default function App() {
 
   const faqs = [
     {
-      q: 'Is AKTU Notes free?',
-      a: 'Yes. It’s a free student side project — browse study material, use the SGPA/CGPA calculator, read AKTU circulars, and download available PDFs after signing in at zero cost.',
+      q: 'Is AKTU Notes really 100% free?',
+      a: 'Yes — completely free. Every note (including paid/premium notes), every PYQ, and every syllabus PDF costs ₹0 with zero ads or paywalls. Syllabus, Unit 1 notes, and two older PYQs per subject are open without signing in; creating a free account with Google or email unlocks all files and offline downloads.',
     },
     {
-      q: 'Can I download the Android APK yet?',
+      q: 'Is the APK safe? How can I verify it?',
       a: APK_URL ? (
         <>
           Yes —{' '}
           <a className={inlineLinkClass} href={APK_URL}>
             download {RELEASE_INFO.version} ({RELEASE_INFO.size})
           </a>{' '}
-          directly or inspect the build details on{' '}
+          directly, inspect the{' '}
+          <a className={inlineLinkClass} href={RELEASE_INFO.virusTotalUrl} target="_blank" rel="noreferrer">
+            VirusTotal scan report
+          </a>
+          , or verify the SHA-256 checksum on{' '}
           <a className={inlineLinkClass} href={RELEASE_INFO.releaseUrl} target="_blank" rel="noreferrer">
             GitHub Releases
           </a>
-          .
+          . The app requests zero storage, camera, mic, location, or contacts permissions.
         </>
       ) : (
         <>
@@ -400,7 +404,7 @@ export default function App() {
               </div>
 
               <ul aria-label="Highlights" className="mt-7 mb-1 flex list-none flex-wrap gap-x-4 gap-y-2.5 p-0 sm:gap-x-5">
-                {['Free PDFs', 'Offline reader', 'AKTU circulars', 'Open source'].map((item) => (
+                {['100% free PDFs', 'Offline library', 'AMOLED dark mode', 'Open source'].map((item) => (
                   <li key={item} className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-[#525965] sm:text-[15px]">
                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-4 w-4 shrink-0 text-[#15803d]">
                       <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
@@ -491,7 +495,7 @@ export default function App() {
                 <span className={eyebrowClass}>PRIVACY &amp; OPEN CODE</span>
                 <h2 id="trust-title" className={sectionTitleClass}>Education should be free.</h2>
                 <p className="mt-4.5 mb-6 max-w-[38ch] text-[16.5px] leading-[1.68] text-[#525965] sm:text-[17px]">
-                  No ads, no trackers, and no black box. Inspect how everything works right on GitHub.
+                  All notes, PYQs, and syllabi are free — no ads, no trackers, no paid locks. Verify the APK on VirusTotal or inspect every line on GitHub.
                 </p>
                 <div className="flex flex-wrap items-center gap-5">
                   <a href="https://github.com/itisansh/aktu-notes" target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[15.5px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309]">
@@ -502,6 +506,12 @@ export default function App() {
                     Release {RELEASE_INFO.version}
                     <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
                   </a>
+                  {RELEASE_INFO.virusTotalUrl && (
+                    <a href={RELEASE_INFO.virusTotalUrl} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[15.5px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309]">
+                      VirusTotal scan
+                      <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
+                    </a>
+                  )}
                 </div>
                 <div className="mt-7 flex items-center gap-2.5 text-[13px] font-extrabold tracking-[0.08em] text-[#525965]">
                   <span aria-hidden="true" className="rounded-lg border border-black/10 bg-white px-2.5 py-1 text-sm font-extrabold text-[#0f1115]">&lt;/&gt;</span>
@@ -669,9 +679,19 @@ export default function App() {
                   >
                     Release notes ↗
                   </a>
+                  {RELEASE_INFO.virusTotalUrl && (
+                    <a
+                      href={RELEASE_INFO.virusTotalUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-[50px] items-center gap-1.5 rounded-[14px] border border-black/15 bg-white/75 px-4.5 py-2.5 text-[14.5px] font-bold text-[#0f1115] transition-colors hover:border-black/35 hover:bg-white"
+                    >
+                      VirusTotal scan ↗
+                    </a>
+                  )}
                 </div>
                 <p className="mt-5 mb-0 border-l-2 border-[#d97706]/55 pl-3.5 text-[13.5px] leading-[1.6] text-[#574e42] sm:text-[14px]">
-                  <strong className="font-bold text-[#0f1115]">Install note:</strong> Zero device permissions (no storage, photos, location, or contacts access) and 100% open-source.
+                  <strong className="font-bold text-[#0f1115]">Install note:</strong> All notes, PYQs, and syllabus PDFs are 100% free. Zero device permissions (no storage, photos, location, or contacts access) and 100% open-source.
                   Because this free student app isn’t on the Play Store yet, Play Protect may show an unrecognized-app warning — tap <strong className="font-bold text-[#0f1115]">More details → Install anyway</strong>.
                 </p>
               </div>

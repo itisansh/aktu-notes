@@ -833,7 +833,7 @@ export default function PhonePreview() {
                   })}
                 </div>
                 <p className={`mt-2.5 text-[11px] leading-[1.45] ${theme.muted}`}>
-                  Unit 1 is free as a guest · Unit 2+ opens the mock sign-in prompt.
+                  All notes &amp; PYQs are free · Unit 1 free as a guest, sign in for Unit 2+.
                 </p>
               </div>
             )}
@@ -1129,8 +1129,8 @@ export default function PhonePreview() {
               <div role="dialog" aria-label="Sign in prompt" className={`absolute inset-x-3 bottom-[84px] z-50 rounded-[22px] border p-4 shadow-2xl ${theme.surface}`}>
                 <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-black/15" />
                 <div className="mb-2 grid place-items-center text-[#B45309]"><LockIcon className="h-6 w-6" /></div>
-                <h3 className="m-0 mb-1.5 text-center text-base font-extrabold">Unit 2+ needs an account</h3>
-                <p className={`m-0 mb-3 text-center text-[13px] leading-snug ${theme.muted}`}>Demo preview: sign in with one tap to unlock Unit 2+ notes.</p>
+                <h3 className="m-0 mb-1.5 text-center text-base font-extrabold">Sign in (free) for full access</h3>
+                <p className={`m-0 mb-3 text-center text-[13px] leading-snug ${theme.muted}`}>Demo preview: all notes &amp; PYQs are free — tap to simulate signing in for Unit 2+.</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -1155,7 +1155,7 @@ export default function PhonePreview() {
                 <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-black/15" />
                 <h3 className="m-0 mb-1.5 text-center text-base font-extrabold">AKTU OneView Result</h3>
                 <p className={`m-0 mb-3 text-center text-[12.5px] leading-snug ${theme.muted}`}>
-                  In the Android app, Check AKTU Result opens erp.aktu.ac.in directly in an in-app browser so you can enter your Roll No. &amp; CAPTCHA safely.
+                  In the Android app, Check AKTU Result opens the official AKTU OneView portal directly in an in-app browser so you can enter your Roll No. &amp; CAPTCHA safely.
                 </p>
                 <button type="button" onClick={() => setResultModalOpen(false)} className={`w-full cursor-pointer rounded-xl border py-2 text-xs font-extrabold ${theme.chipOn}`}>
                   Got it
