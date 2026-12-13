@@ -844,6 +844,12 @@ function LibraryContent({
   }, [tab, browseStep, section, subject?._id]);
 
   useEffect(() => {
+    if (tutorialActive && isDashboard && online) {
+      dashboardScrollRef.current?.scrollTo({ y: 0, animated: false });
+    }
+  }, [tutorialActive, isDashboard, online]);
+
+  useEffect(() => {
     if (!tutorialBridge) return;
     const targets: Record<TutorialTarget, React.RefObject<View | null>> = {
       notifications: notificationsRef,

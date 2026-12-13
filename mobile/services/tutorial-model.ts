@@ -60,7 +60,7 @@ export function tutorialScrollY(target: TutorialRect, viewport: TutorialRect, co
 
 export function tutorialRadius(target: TutorialTarget, rect: TutorialRect) {
   return Math.min(rect.width / 2, rect.height / 2,
-    target === 'notifications' || target === 'appearance' || target === 'settings' ? 28 : 18);
+    target === 'notifications' || target === 'appearance' || target === 'settings' ? 28 : 20);
 }
 
 export function tutorialMaskPath(frame: Pick<TutorialRect, 'width' | 'height'>, spot: TutorialRect, radius: number) {
@@ -71,7 +71,7 @@ export function tutorialMaskPath(frame: Pick<TutorialRect, 'width' | 'height'>, 
 
 export function tutorialLayout(frame: Pick<TutorialRect, 'width' | 'height'>, insets: Insets, target: TutorialRect | null) {
   const { width, height } = frame;
-  const pad = 6;
+  const pad = 10;
   const safeLeft = insets.left + 12;
   const safeRight = width - insets.right - 12;
   const safeTop = insets.top + 8;

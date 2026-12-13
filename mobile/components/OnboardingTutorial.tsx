@@ -2,7 +2,7 @@ import LoadingIndicator from './LoadingIndicator';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 import Action from './Action';
 import { Text } from './Typography';
 import { getTheme } from '../services/theme';
@@ -137,11 +137,30 @@ export default function OnboardingTutorial({
   const current = shownTarget ? TUTORIAL_STEPS[shownTarget] : null;
   const layout = tutorialLayout(frame, insets, rect);
   const { spot } = layout;
-  const scrim = theme === 'dark' ? 'rgba(0,0,0,0.72)' : 'rgba(15,17,21,0.52)';
+  const scrim = theme === 'dark' ? 'rgba(0,0,0,0.74)' : 'rgba(15,17,21,0.54)';
   const radius = spot && shownTarget ? tutorialRadius(shownTarget, spot) : 0;
   const finalStep = targets !== null && shownIndex === targets.length - 1;
   const title = failed ? 'Could not find this control' : current?.title ?? 'App walkthrough';
   const showCard = frame.width > 0 && frame.height > 0 && (Boolean(spot) || failed || showInitialPending);
+  const spotBorderStyle = theme === 'dark'
+    ? {
+        borderTopColor: 'rgba(255, 255, 255, 0.34)',
+        borderLeftColor: 'rgba(255, 255, 255, 0.20)',
+        borderRightColor: 'rgba(255, 255, 255, 0.20)',
+        borderBottomColor: 'rgba(255, 255, 255, 0.08)'
+      }
+    : {
+        borderTopColor: 'rgba(255, 255, 255, 0.92)',
+        borderLeftColor: 'rgba(255, 255, 255, 0.72)',
+        borderRightColor: 'rgba(255, 255, 255, 0.72)',
+        borderBottomColor: 'rgba(15, 17, 21, 0.22)'
+      };
+  const cardSurfaceStyle = {
+    backgroundColor: palette.card,
+    borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 17, 21, 0.09)',
+    borderTopColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.26)' : 'rgba(255, 255, 255, 0.95)',
+    shadowOpacity: theme === 'dark' ? 0.45 : 0.18
+  };
 
   return (
     <View
@@ -156,16 +175,38 @@ export default function OnboardingTutorial({
       {spot && frame.width > 0 && frame.height > 0 ? (
         <Svg pointerEvents="none" width={frame.width} height={frame.height} style={StyleSheet.absoluteFill}>
           <Path d={tutorialMaskPath(frame, spot, radius)} fill={scrim} fillRule="evenodd" />
+          <Rect
+            x={spot.x - 4}
+            y={spot.y - 2}
+            width={spot.width + 8}
+            height={spot.height + 8}
+            rx={radius + 4}
+            ry={radius + 4}
+            fill="none"
+            stroke={theme === 'dark' ? 'rgba(0, 0, 0, 0.36)' : 'rgba(15, 17, 21, 0.10)'}
+            strokeWidth={8}
+          />
+          <Rect
+            x={spot.x - 1.5}
+            y={spot.y - 0.5}
+            width={spot.width + 3}
+            height={spot.height + 3}
+            rx={radius + 1.5}
+            ry={radius + 1.5}
+            fill="none"
+            stroke={theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 17, 21, 0.18)'}
+            strokeWidth={3}
+          />
         </Svg>
       ) : (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: scrim }]} />
       )}
-      {spot && <View pointerEvents="none" style={[s.ring, {
-        left: spot.x, top: spot.y, width: spot.width, height: spot.height, borderRadius: radius, borderColor: palette.accentStrong
-      }]} />}
+      {spot && <View pointerEvents="none" style={[s.spotFrame, {
+        left: spot.x, top: spot.y, width: spot.width, height: spot.height, borderRadius: radius
+      }, spotBorderStyle]} />}
       <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={() => navigate('next')} />
       {showCard && (
-        <View style={[s.card, layout.card, { backgroundColor: palette.card, borderColor: palette.line }]}>
+        <View style={[s.card, layout.card, cardSurfaceStyle]}>
           <ScrollView style={s.copy} bounces={false} showsVerticalScrollIndicator>
             <Pressable accessible={false} onPress={() => navigate('next')}>
               {targets && <Text style={[s.step, { color: palette.accentStrong }]}>{shownIndex + 1} / {targets.length}</Text>}
@@ -201,8 +242,19 @@ export default function OnboardingTutorial({
 
 const s = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFillObject, zIndex: 100, elevation: 100 },
-  ring: { position: 'absolute', borderWidth: 2 },
-  card: { position: 'absolute', borderWidth: 1, borderRadius: 20, padding: 12, gap: 6 },
+  spotFrame: { position: 'absolute', borderWidth: 1.25 },
+  card: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 8,
+    shadowColor: '#0F1115',
+    shadowOffset: { width: 0, height: 10 },
+    shadowRadius: 20,
+    elevation: 14
+  },
   copy: { flexGrow: 0, flexShrink: 1 },
   step: { fontSize: 11, fontWeight: '800' },
   title: { fontSize: 17, fontWeight: '800', marginTop: 4 },

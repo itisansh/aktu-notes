@@ -92,4 +92,9 @@ test('tutorial overlay updates spotlight path in place without MaskedView or key
   assert.match(TUTORIAL_STEPS.notifications.body, /top-right corner/);
   assert.match(TUTORIAL_STEPS.appearance.body, /next to the bell/);
   assert.match(TUTORIAL_STEPS.tools.body, /About AKTU Notes/);
+
+  assert.doesNotMatch(source, /borderColor:\s*palette\.accentStrong/);
+  assert.match(source, /spotFrame/);
+  assert.match(source, /paddingHorizontal:\s*16/);
+  assert.match(source, /elevation:\s*14/);
 });
