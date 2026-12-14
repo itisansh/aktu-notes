@@ -59,6 +59,13 @@ export function validApkDownloadUrl(value: unknown): string | null {
   }
 }
 
+export function formatUpdateDownloadSize(receivedBytes: number, totalBytes: number): string {
+  if (totalBytes <= 0) return '';
+  const recMb = (receivedBytes / (1024 * 1024)).toFixed(1);
+  const totMb = (totalBytes / (1024 * 1024)).toFixed(1);
+  return `${recMb} / ${totMb} MB`;
+}
+
 /**
  * Returns true when an HTTPS URL points directly to an Android APK binary rather than a web page.
  */

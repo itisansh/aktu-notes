@@ -34,7 +34,7 @@ import {
   validateAuthForm
 } from './services/account-recovery';
 import type { AuthMode } from './services/account-recovery';
-import { fetchAppUpdate, isDirectApkUrl, validApkDownloadUrl } from './services/app-update';
+import { fetchAppUpdate, formatUpdateDownloadSize, isDirectApkUrl, validApkDownloadUrl } from './services/app-update';
 import type { AppUpdateState, UpdateInstallState } from './services/app-update';
 import { downloadUpdateApk } from './services/apk-updater';
 import { canInstallApk, installDownloadedApk } from './services/reader-native';
@@ -1045,7 +1045,7 @@ function AccountApp({
                 <Text style={[s.text, { color: palette.text, fontWeight: '700', marginTop: 0 }]}>
                   Downloading update… {Math.round(updateInstall.fraction * 100)}%
                   {updateInstall.totalBytes > 0
-                    ? ` (${(updateInstall.receivedBytes / (1024 * 1024)).toFixed(1)} / ${(updateInstall.totalBytes / (1024 * 1024)).toFixed(1)} MB)`
+                    ? ` (${formatUpdateDownloadSize(updateInstall.receivedBytes, updateInstall.totalBytes)})`
                     : ''}
                 </Text>
                 <View style={[s.updateProgressTrack, { backgroundColor: palette.cardAlt }]}>

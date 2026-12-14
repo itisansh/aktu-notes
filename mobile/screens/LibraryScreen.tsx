@@ -131,6 +131,7 @@ import { AVATARS } from '../services/avatars';
 import type { AvatarId } from '../services/avatars';
 import { findSyllabusSubject, getElectiveSubjects, matchesSelectedElectives } from '../services/syllabus-catalog';
 import type { PreferredMaterialType, UserPreferences } from '../services/preferences';
+import { formatUpdateDownloadSize } from '../services/app-update';
 import type { AppUpdateState, UpdateInstallState } from '../services/app-update';
 import { getTheme, YEAR_LABELS, YEAR_SEMESTER_RANGE, yearSemesters } from '../services/theme';
 import type { AcademicYear, ThemePalette } from '../services/theme';
@@ -371,36 +372,32 @@ function LibraryContent({
     []
   );
 
-  const loadHighlightNotesOnce = useCallback(
-    async (year: AcademicYear | '', sem: number | null, rev: number, signal?: AbortSignal): Promise<Material[]> => {
-      const cached = highlightCache.current;
+  const loadProfileFeedOnce = useCallback(
+    async (
+      cacheRef: React.MutableRefObject<{ year: AcademicYear | ''; semester: number | null; revision: number; items: Material[] } | null>,
+      inFlightRef: React.MutableRefObject<{ year: AcademicYear | ''; semester: number | null; revision: number; promise: Promise<Material[]> } | null>,
+      year: AcademicYear | '',
+      sem: number | null,
+      rev: number,
+      fetcher: () => Promise<Material[]>,
+      signal?: AbortSignal
+    ): Promise<Material[]> => {
+      const cached = cacheRef.current;
       if (cached && cached.year === year && cached.semester === sem && cached.revision === rev) {
         return cached.items;
       }
-      const pending = highlightInFlight.current;
+      const pending = inFlightRef.current;
       if (pending && pending.year === year && pending.semester === sem && pending.revision === rev && !signal) {
         return pending.promise;
       }
-      const yearParam = year ? Number(year) : undefined;
-      const semParam = sem ?? undefined;
-      const req = Promise.all([
-        fetchMaterials({ type: 'notes', q: 'one shot', year: yearParam, semester: semParam, limit: 50 }, signal),
-        fetchMaterials({ type: 'handwritten', year: yearParam, semester: semParam, limit: 50 }, signal)
-      ]).then(([oneShotRes, handwrittenRes]) => {
-        const merged = filterMaterialsForProfile(
-          mergeHighlightNotes(oneShotRes.items, handwrittenRes.items, year),
-          year,
-          sem
-        );
-        highlightCache.current = { year, semester: sem, revision: rev, items: merged };
-        return merged;
+      const req = fetcher().then((items) => {
+        cacheRef.current = { year, semester: sem, revision: rev, items };
+        return items;
       });
       if (!signal) {
-        highlightInFlight.current = { year, semester: sem, revision: rev, promise: req };
+        inFlightRef.current = { year, semester: sem, revision: rev, promise: req };
         void req.finally(() => {
-          if (highlightInFlight.current?.promise === req) {
-            highlightInFlight.current = null;
-          }
+          if (inFlightRef.current?.promise === req) inFlightRef.current = null;
         });
       }
       return req;
@@ -408,35 +405,44 @@ function LibraryContent({
     []
   );
 
-  const loadLabNotesOnce = useCallback(
-    async (year: AcademicYear | '', sem: number | null, rev: number, signal?: AbortSignal): Promise<Material[]> => {
-      const cached = labCache.current;
-      if (cached && cached.year === year && cached.semester === sem && cached.revision === rev) {
-        return cached.items;
-      }
-      const pending = labInFlight.current;
-      if (pending && pending.year === year && pending.semester === sem && pending.revision === rev && !signal) {
-        return pending.promise;
-      }
-      const req = fetchLabs(
-        { year: year ? Number(year) : undefined, semester: sem ?? undefined, limit: 30 },
+  const loadHighlightNotesOnce = useCallback(
+    (year: AcademicYear | '', sem: number | null, rev: number, signal?: AbortSignal): Promise<Material[]> => {
+      const yearParam = year ? Number(year) : undefined;
+      const semParam = sem ?? undefined;
+      return loadProfileFeedOnce(
+        highlightCache,
+        highlightInFlight,
+        year,
+        sem,
+        rev,
+        () =>
+          Promise.all([
+            fetchMaterials({ type: 'notes', q: 'one shot', year: yearParam, semester: semParam, limit: 50 }, signal),
+            fetchMaterials({ type: 'handwritten', year: yearParam, semester: semParam, limit: 50 }, signal)
+          ]).then(([oneShotRes, handwrittenRes]) =>
+            filterMaterialsForProfile(mergeHighlightNotes(oneShotRes.items, handwrittenRes.items, year), year, sem)
+          ),
         signal
-      ).then((res) => {
-        const items = filterMaterialsForProfile(res.items, year, sem);
-        labCache.current = { year, semester: sem, revision: rev, items };
-        return items;
-      });
-      if (!signal) {
-        labInFlight.current = { year, semester: sem, revision: rev, promise: req };
-        void req.finally(() => {
-          if (labInFlight.current?.promise === req) {
-            labInFlight.current = null;
-          }
-        });
-      }
-      return req;
+      );
     },
-    []
+    [loadProfileFeedOnce]
+  );
+
+  const loadLabNotesOnce = useCallback(
+    (year: AcademicYear | '', sem: number | null, rev: number, signal?: AbortSignal): Promise<Material[]> =>
+      loadProfileFeedOnce(
+        labCache,
+        labInFlight,
+        year,
+        sem,
+        rev,
+        () =>
+          fetchLabs({ year: year ? Number(year) : undefined, semester: sem ?? undefined, limit: 30 }, signal).then((res) =>
+            filterMaterialsForProfile(res.items, year, sem)
+          ),
+        signal
+      ),
+    [loadProfileFeedOnce]
   );
 
   const loadSourcesOnce = useCallback(async (sourceType: MaterialSection, force = false): Promise<SourceSummary[]> => {
@@ -2551,7 +2557,7 @@ function LibraryContent({
             <Text style={[s.updateBody, { color: palette.muted }]} numberOfLines={3}>
               {updateInstall?.phase === 'downloading'
                 ? updateInstall.totalBytes > 0
-                  ? `${(updateInstall.receivedBytes / (1024 * 1024)).toFixed(1)} MB of ${(updateInstall.totalBytes / (1024 * 1024)).toFixed(1)} MB downloaded`
+                  ? `${formatUpdateDownloadSize(updateInstall.receivedBytes, updateInstall.totalBytes)} downloaded`
                   : 'Downloading APK installer package inside the app…'
                 : updateInstall?.phase === 'error'
                   ? updateInstall.message
@@ -3032,7 +3038,7 @@ function LibraryContent({
                 subtitle={
                   updateInstall?.phase === 'downloading'
                     ? updateInstall.totalBytes > 0
-                      ? `${(updateInstall.receivedBytes / (1024 * 1024)).toFixed(1)} / ${(updateInstall.totalBytes / (1024 * 1024)).toFixed(1)} MB downloaded`
+                      ? `${formatUpdateDownloadSize(updateInstall.receivedBytes, updateInstall.totalBytes)} downloaded`
                       : 'Downloading latest APK package…'
                     : settingsAppUpdate
                       ? settingsAppUpdate.releaseNotes || `Installed: v${appVersion || '1.0.1'} · Tap to download & install`

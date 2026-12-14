@@ -206,7 +206,7 @@ export function createCatalogueService(connection) {
         }
       }
 
-      const matchingSubjects = await Subject.find(filter).select(subjectPublicProjection).lean();
+      const matchingSubjects = await Subject.find(filter).select({ _id: 1, name: 1, code: 1 }).lean();
       const allowedSubjects = matchingSubjects.filter(subject => !isNonTheorySubjectDoc(subject));
       if (allowedSubjects.length === 0) {
         return { items: [], total: 0, page, limit };
