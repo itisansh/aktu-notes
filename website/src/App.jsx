@@ -386,7 +386,7 @@ export default function App() {
               <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-5">
                 <a
                   href={APK_URL || '/download'}
-                  download={APK_URL ? 'aktu-notes-v1.0.0.apk' : undefined}
+                  download={APK_URL ? `aktu-notes-${RELEASE_INFO.version}.apk` : undefined}
                   onClick={APK_URL ? undefined : (e) => navigate('/download', e)}
                   className={`${primaryBtnClass} min-h-[44px] sm:min-h-[48px]`}
                 >
@@ -678,7 +678,7 @@ export default function App() {
                   <a
                     id="apk-link"
                     href={APK_URL || 'https://github.com/itisansh/aktu-notes/releases'}
-                    download={APK_URL ? 'aktu-notes-v1.0.0.apk' : undefined}
+                    download={APK_URL ? `aktu-notes-${RELEASE_INFO.version}.apk` : undefined}
                     className={`${primaryBtnClass} min-h-[44px] sm:min-h-[48px]`}
                   >
                     {APK_URL ? 'Download Android APK ↓' : 'Check GitHub Releases'}

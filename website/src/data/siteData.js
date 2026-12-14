@@ -1,17 +1,17 @@
 // Official GitHub Release asset URL for AKTU Notes Android APK.
-export const APK_URL = 'https://github.com/itisansh/aktu-notes/releases/download/v1.0.0/aktu-notes-v1.0.0.apk';
+export const APK_URL = 'https://github.com/itisansh/aktu-notes/releases/download/v1.0.1/aktu-notes-v1.0.1.apk';
 
 export const RELEASE_INFO = {
-  version: 'v1.0.0',
-  versionCode: 1,
+  version: 'v1.0.1',
+  versionCode: 2,
   packageName: 'xyz.itsansh.aktunotes',
   size: '24.5 MB',
-  sizeBytes: 25664363,
+  sizeBytes: 25683899,
   minAndroid: 'Android 7.0+',
   targetSdk: 36,
-  sha256: 'f4949403702a0a8b7d82e826a5f675e2d7199afd931641a22db60577633eea77',
-  releaseUrl: 'https://github.com/itisansh/aktu-notes/releases/tag/v1.0.0',
-  virusTotalUrl: 'https://www.virustotal.com/gui/file/f4949403702a0a8b7d82e826a5f675e2d7199afd931641a22db60577633eea77',
+  sha256: '08d47bbb7b0fc1871a3938e46ad4275dfc37771a6eec5373f0519598a6211bcf',
+  releaseUrl: 'https://github.com/itisansh/aktu-notes/releases/tag/v1.0.1',
+  virusTotalUrl: 'https://www.virustotal.com/gui/file/08d47bbb7b0fc1871a3938e46ad4275dfc37771a6eec5373f0519598a6211bcf',
 };
 
 export const CREATORS = [
