@@ -96,8 +96,11 @@ test('appendZeroCountSubjects keeps populated subjects on top and appends missin
   assert.ok(combined.slice(1).every(item => item.materialCount === 0));
   assert.equal(combined.some(item => isNonTheorySubjectEntry(item)), false);
   assert.equal(staticSubjects({ year: 3 }).some(item => item.code === 'BCS551' || item.code === 'BCS554'), false);
-  assert.equal(formatSubjectCountLabel(5, true), '5 PYQs present');
-  assert.equal(formatSubjectCountLabel(1, true), '1 PYQ present');
-  assert.equal(formatSubjectCountLabel(0, true), '0 PYQs present');
+  for (const code of ['BCS051', 'BCS052', 'BCS053', 'BCS054', 'BCS055', 'BCS056', 'BCS057', 'BCS058']) {
+    assert.ok(combined.some(item => item.code === code), `Expected Sem 5 elective ${code} to be present`);
+  }
+  assert.equal(formatSubjectCountLabel(5, true), '5 PYQs');
+  assert.equal(formatSubjectCountLabel(1, true), '1 PYQ');
+  assert.equal(formatSubjectCountLabel(0, true), '0 PYQs');
   assert.equal(formatSubjectCountLabel(3, false), '3 files');
 });

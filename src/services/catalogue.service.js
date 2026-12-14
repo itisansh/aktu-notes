@@ -5,7 +5,7 @@ import { selectGuestPyqIds } from './guest-pyq-policy.js';
 
 const YEAR_KEYS = ['1', '2', '3', '4'];
 const LAB_NAME_RE = /\b(?:Lab|Workshop)\b/i;
-const NON_THEORY_CODE_RE = /^[A-Z]{2,4}\d5\d[A-Z]?$/i;
+const NON_THEORY_CODE_RE = /^[A-Z]{2,4}[1-8]5\d[A-Z]?$/i;
 const NON_THEORY_NAME_RE =
   /\b(?:Lab|Workshop|Mini Project|Internship Assessment|Project-I+|General Proficiency|Sports and Yoga|NSS|Startup and Entrepreneurial)\b/i;
 

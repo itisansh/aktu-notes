@@ -1301,7 +1301,7 @@ function LibraryContent({
     !syllabusView &&
     !search.trim() &&
     remote.scope === scope &&
-    remote.items.length > 0 &&
+    !loading &&
     page === 1 &&
     !pageBounds.canGoForward;
   const displaySubjects = useMemo(
@@ -3278,6 +3278,13 @@ function LibraryContent({
 
                   {section === 'notes' && (
                     <>
+                      <View style={s.educatorHeading}>
+                        <Text style={[s.profileSectionLabel, { color: palette.faint, marginTop: 0 }]}>
+                          {prefs.year
+                            ? `OR BROWSE PYQS OF ${YEAR_LABELS[prefs.year].toUpperCase()}`
+                            : 'OR BROWSE AKTU PYQS'}
+                        </Text>
+                      </View>
                       <Pressable
                         accessibilityRole="button"
                         onPress={() => openSection('pyq')}

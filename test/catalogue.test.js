@@ -193,3 +193,51 @@ test('scoped listSubjects filters branch and excludes labs before pagination sli
   assert.equal(csePage.total, 2);
   assert.deepEqual(csePage.items.map(item => item.code), ['BCS071', 'BAD071']);
 });
+
+test('Sem 5 elective codes (BCS05x) remain visible in Notes and PYQs while Sem 5 labs (BCS55x) stay excluded', async () => {
+  const connection = testConnection();
+  const Subject = getSubjectModel(connection);
+  const Material = getMaterialModel(connection);
+
+  const da = await Subject.create({ name: 'Data Analytics', code: 'BCS052', branches: ['CSE'], semester: 5, syllabusVersion: '2024-25' });
+  const mlt = await Subject.create({ name: 'Machine Learning Techniques', code: 'BCS055', branches: ['CSE'], semester: 5, syllabusVersion: '2024-25' });
+  const lab = await Subject.create({ name: 'Database Management Systems Lab', code: 'BCS551', branches: ['CSE'], semester: 5, syllabusVersion: '2024-25' });
+
+  for (const subj of [da, mlt, lab]) {
+    await Material.create({
+      title: `${subj.name} Unit 1`,
+      subjectId: subj._id,
+      type: 'notes',
+      status: 'published',
+      source: subj === lab ? 'AKTU Lab' : 'Multi Atoms',
+      branches: ['CSE'],
+      semester: 5,
+      syllabusVersion: '2024-25'
+    });
+    if (subj !== lab) {
+      await Material.create({
+        title: `${subj.name} PYQ 2024-25`,
+        subjectId: subj._id,
+        type: 'pyq',
+        status: 'published',
+        source: 'AKTU',
+        branches: ['CSE'],
+        semester: 5,
+        syllabusVersion: '2024-25'
+      });
+    }
+  }
+
+  const service = createCatalogueService(connection);
+  const notesSubjects = await service.listSubjects({ type: 'notes', source: 'Multi Atoms', year: '3' });
+  assert.deepEqual(
+    notesSubjects.items.map(item => item.code).sort(),
+    ['BCS052', 'BCS055']
+  );
+
+  const pyqSubjects = await service.listSubjects({ type: 'pyq', year: '3', semester: '5' });
+  assert.deepEqual(
+    pyqSubjects.items.map(item => item.code).sort(),
+    ['BCS052', 'BCS055']
+  );
+});

@@ -2,7 +2,7 @@ import { SYLLABUS_SUBJECTS } from './syllabus-catalog.ts';
 import type { SyllabusSubjectEntry } from './syllabus-catalog.ts';
 import type { Subject } from './types';
 
-const NON_THEORY_CODE_RE = /^[A-Z]{2,4}\d5\d[A-Z]?$/i;
+const NON_THEORY_CODE_RE = /^[A-Z]{2,4}[1-8]5\d[A-Z]?$/i;
 const NON_THEORY_NAME_RE =
   /\b(?:Lab|Workshop|Mini Project|Internship Assessment|Project-I+|General Proficiency|Sports and Yoga|NSS|Startup and Entrepreneurial)\b/i;
 
@@ -59,6 +59,6 @@ export function appendZeroCountSubjects(
  * Formats the availability count label shown on subject cards and subject search hits.
  */
 export function formatSubjectCountLabel(count: number, isPyq = false): string {
-  if (isPyq) return `${count} ${count === 1 ? 'PYQ' : 'PYQs'} present`;
+  if (isPyq) return `${count} ${count === 1 ? 'PYQ' : 'PYQs'}`;
   return `${count} ${count === 1 ? 'file' : 'files'}`;
 }
