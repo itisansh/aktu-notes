@@ -49,6 +49,7 @@ export function createCatalogueController(connection, options = {}) {
 
   return {
     listSources: sendList(service.listSources),
+    listLabs: sendList(service.listLabs),
     listSubjects: sendList(service.listSubjects),
     getSubjectById: sendItem(service.getSubjectById),
     listMaterials: sendList(service.listMaterials),

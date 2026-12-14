@@ -1,7 +1,11 @@
 import * as SQLite from 'expo-sqlite';
 import {
   BRANCH_OPTIONS,
+  cycleAcademicYear,
+  cycleYearSemester,
   DEFAULT_PREFERENCES,
+  formatBranchLabel,
+  FOURTH_YEAR_BRANCH_FILTERS,
   parsePreferencesMap,
   relevantMaterialQuery
 } from './preferences-model';
@@ -10,7 +14,16 @@ import { parseAvatarId } from './avatars';
 import type { AvatarChoice } from './avatars';
 import { accountId } from './types';
 
-export { BRANCH_OPTIONS, DEFAULT_PREFERENCES, parsePreferencesMap, relevantMaterialQuery };
+export {
+  BRANCH_OPTIONS,
+  cycleAcademicYear,
+  cycleYearSemester,
+  DEFAULT_PREFERENCES,
+  formatBranchLabel,
+  FOURTH_YEAR_BRANCH_FILTERS,
+  parsePreferencesMap,
+  relevantMaterialQuery
+};
 export type { PreferredMaterialType, UserPreferences };
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | undefined;

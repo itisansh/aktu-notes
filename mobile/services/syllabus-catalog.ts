@@ -6,6 +6,7 @@ export type SyllabusSubjectEntry = {
   syllabusVersion: string;
   aliases?: readonly string[];
   units?: Readonly<Record<string, string>>;
+  sharedSemesters?: readonly number[];
 };
 
 // Shared metadata for alternating Year 1 (Sem 1 & Sem 2) course pairs.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.js';
 import { appUpdateInfo } from '../src/services/app-update.service.js';
-import { compareSemver, fetchAppUpdate, validApkDownloadUrl } from '../mobile/services/app-update.ts';
+import { compareSemver, fetchAppUpdate, isDirectApkUrl, validApkDownloadUrl } from '../mobile/services/app-update.ts';
 import { testConnection } from './helpers/models.js';
 
 test('appUpdateInfo validates HTTPS URLs and semver strings safely', () => {
@@ -77,6 +77,19 @@ test('compareSemver and validApkDownloadUrl handle ordering and unsafe URLs', ()
   assert.equal(validApkDownloadUrl('javascript:alert(1)'), null);
   assert.equal(validApkDownloadUrl('https://user:pass@example.com/a.apk'), null);
   assert.equal(validApkDownloadUrl('https://github.com/itisansh/aktu-notes/releases/latest'), 'https://github.com/itisansh/aktu-notes/releases/latest');
+  assert.equal(isDirectApkUrl('https://github.com/itisansh/aktu-notes/releases/download/v1.0.2/AKTU-Notes.apk?download=1'), true);
+  assert.equal(isDirectApkUrl('https://github.com/itisansh/aktu-notes/releases/latest'), false);
+  assert.equal(isDirectApkUrl('http://example.com/app.apk'), false);
+
+  const longNotes = 'A'.repeat(420);
+  assert.equal(
+    appUpdateInfo({
+      APP_LATEST_VERSION: '1.0.2',
+      APP_APK_URL: 'https://github.com/itisansh/aktu-notes/releases/download/v1.0.2/AKTU-Notes.apk',
+      APP_RELEASE_NOTES: longNotes
+    }).releaseNotes?.length,
+    420
+  );
 });
 
 test('fetchAppUpdate classifies optional, required, up-to-date, and times out safely', async () => {

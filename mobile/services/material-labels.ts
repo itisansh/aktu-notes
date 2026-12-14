@@ -242,6 +242,100 @@ export function formatNoteStyleTag(material: Pick<Material, 'title' | 'type'>): 
   return '';
 }
 
+const GENERIC_LABEL_TOKENS_RE =
+  /\b(?:one[\s_-]*shot|oneshot|handwritten|notes?|pyqs?|syllabus|pdf)\b/gi;
+const LEADING_STYLE_PREFIX_RE = /^(?:one[\s_-]*shot|oneshot|handwritten)\s*[:\-—–]\s*/i;
+const LEADING_UNIT_PREFIX_RE = /^(?:unit|u)[\s_-]*\d+(?:\s*[:\-—–]\s*|\s+|$)/i;
+const TRAILING_STYLE_TAG_RE =
+  /(?:\s*[(\[](?:one[\s_-]*shot|oneshot|handwritten|notes?|pyqs?)[)\]]|\s*[-—–:]\s*(?:one[\s_-]*shot|oneshot|handwritten))$/i;
+const SPECIAL_UNIT_DETAIL_RE =
+  /\b(?:pyqs?|solutions?|solved|question[\s_-]*bank|important[\s_-]*questions?|model[\s_-]*papers?|sample[\s_-]*papers?|cheat[\s_-]*sheets?|all[\s_-]*(?:\d+[\s_-]*)?notes?)\b/i;
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function stripLeadingSubjectAndUnit(value: string, fullSubject: string, shortSubject: string | null): string {
+  let candidate = value.trim();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    if (LEADING_UNIT_PREFIX_RE.test(candidate)) {
+      candidate = candidate.replace(LEADING_UNIT_PREFIX_RE, '').trim();
+      changed = true;
+    }
+    for (const prefix of [fullSubject, shortSubject].filter((v): v is string => Boolean(v))) {
+      const prefixRe = new RegExp(`^${escapeRegex(prefix)}(?:\\s*[:\\-—–]\\s*|\\s+|$)`, 'i');
+      if (prefixRe.test(candidate)) {
+        candidate = candidate.replace(prefixRe, '').trim();
+        changed = true;
+      }
+    }
+    const romanOrShortSubject = fullSubject
+      .replace(/\s*[-–—]\s*(I|II|III|IV|V|1|2|3|4|5)$/i, '')
+      .replace(/^Mathematics$/i, 'MATH');
+    if (romanOrShortSubject && romanOrShortSubject !== fullSubject) {
+      const altRe = new RegExp(
+        `^${escapeRegex(romanOrShortSubject)}(?:[\\s_-]*(?:I|II|III|IV|V|\\d+))?(?:\\s*[:\\-—–]\\s*|\\s+|$)`,
+        'i'
+      );
+      if (altRe.test(candidate)) {
+        candidate = candidate.replace(altRe, '').trim();
+        changed = true;
+      }
+    }
+    const codePrefixRe = /^[A-Z]{2,4}[\s_-]*\d{3}[A-Z]?(?:\s*[:\-—–]\s*|\s+|$)/i;
+    if (codePrefixRe.test(candidate)) {
+      candidate = candidate.replace(codePrefixRe, '').trim();
+      changed = true;
+    }
+  }
+  return candidate;
+}
+
+function extractCustomTitleDetail(
+  material: Pick<Material, 'title' | 'type'> & Partial<Pick<Material, 'semester'>>,
+  fullSubject: string,
+  shortSubject: string | null
+): string {
+  const raw = cleanSegment(
+    String(material.title || '')
+      .trim()
+      .replace(/\.pdf$/i, '')
+      .trim()
+  );
+  if (!raw) return '';
+
+  let candidate = raw;
+  const emDashParts = raw.split(/\s+[—–]\s+/);
+  if (emDashParts.length > 1 && emDashParts[0].trim()) {
+    candidate = emDashParts.slice(1).join(' — ').trim();
+  } else {
+    const colonParts = raw.split(/\s*:\s*/);
+    if (colonParts.length > 1 && colonParts[0].trim() && !UNIT_PREFIX_RE.test(cleanSegment(colonParts[0]))) {
+      candidate = colonParts.slice(1).join(': ').trim();
+    }
+  }
+
+  candidate = stripLeadingSubjectAndUnit(candidate, fullSubject, shortSubject);
+
+  candidate = candidate
+    .replace(LEADING_STYLE_PREFIX_RE, '')
+    .replace(TRAILING_STYLE_TAG_RE, '')
+    .replace(/^[\s\-—–:]+|[\s\-—–:]+$/g, '')
+    .trim();
+
+  candidate = stripLeadingSubjectAndUnit(candidate, fullSubject, shortSubject);
+
+  const meaningful = candidate
+    .replace(/[()\[\]{}.,:;_\-—–]+/g, ' ')
+    .replace(GENERIC_LABEL_TOKENS_RE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return meaningful ? candidate : '';
+}
+
 /**
  * Formats a concise note display label:
  * "Subject abbreviation - Unit Number - Educator Name - One Shot / Handwritten".
@@ -255,17 +349,28 @@ export function formatSimpleMaterialTitle(
   const fullSubject = explicitSubject
     ? resolveCanonicalSubjectName(explicitSubject, material.semester)
     : extractSubjectName(material);
+  const rawSource = String(material.source || '').trim();
+  const isLabSource = rawSource === 'AKTU Lab';
   const useShortName =
-    material.type === 'notes' || material.type === 'handwritten' || material.type === 'pyq';
+    !isLabSource && (material.type === 'notes' || material.type === 'handwritten' || material.type === 'pyq');
   const shortSubject = useShortName ? formatSubjectShortName(fullSubject, material.semester) : null;
   const subject = shortSubject || fullSubject;
-  const unitLabel = formatUnitLabel(material);
-  const educator = String(material.source || '').trim();
+  const rawUnitLabel = formatUnitLabel(material);
+  const customDetail = extractCustomTitleDetail(material, fullSubject, shortSubject);
+  const showUnitPlusDetail = Boolean(rawUnitLabel && customDetail && SPECIAL_UNIT_DETAIL_RE.test(customDetail));
+  const unitLabel =
+    !rawUnitLabel || (material.type === 'pyq' && rawUnitLabel === 'PYQ')
+      ? customDetail || rawUnitLabel
+      : rawUnitLabel;
+  const educator = rawSource && !isLabSource ? rawSource : '';
   const styleTag = formatNoteStyleTag(material);
 
   const parts: string[] = [subject];
   if (unitLabel && !subject.toLowerCase().includes(unitLabel.toLowerCase())) {
     parts.push(unitLabel);
+  }
+  if (showUnitPlusDetail && !parts.some((p) => p.toLowerCase() === customDetail.toLowerCase())) {
+    parts.push(customDetail);
   }
   if (educator && educator.toLowerCase() !== subject.toLowerCase()) {
     parts.push(educator);

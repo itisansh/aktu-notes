@@ -306,6 +306,90 @@ test('educator sources, subject folders, and materials never mix educators', asy
     assert.equal(oneShotSubjects.total, 1);
     assert.equal(oneShotSubjects.items[0].code, 'BCS501');
     assert.equal(oneShotSubjects.items[0].materialCount, 1);
+
+    // Subjects with more available materials are sorted on top.
+    const sortedMulti = await (
+      await fetch(`${origin}/api/subjects?type=notes,handwritten&source=${encodeURIComponent('Multi Atoms')}&year=3`)
+    ).json();
+    assert.deepEqual(
+      sortedMulti.items.map(item => ({ code: item.code, count: item.materialCount })),
+      [
+        { code: 'BCS501', count: 2 },
+        { code: 'MLT', count: 1 }
+      ]
+    );
+
+    // Odd and even semesters remain strictly isolated (Sem 5 notes never appear under Sem 6).
+    await writeFile(join(directory, 'coi-sem5-notes.pdf'), bytes);
+    await writeFile(join(directory, 'coi-sem6-pyq.pdf'), bytes);
+    await importMaterials(
+      connection,
+      [
+        {
+          file: 'coi-sem5-notes.pdf',
+          title: 'Constitution of India — Unit 1 COI Notes',
+          type: 'notes',
+          source: 'Core Concepts',
+          status: 'published',
+          unit: '1',
+          subject: { name: 'Constitution of India', code: 'BNC501', branches: ['CSE'], semester: 5, syllabusVersion: '2024-25' }
+        },
+        {
+          file: 'coi-sem6-pyq.pdf',
+          title: 'Constitution of India — BNC601 2024-25 PYQ',
+          type: 'pyq',
+          source: 'AKTU',
+          status: 'published',
+          examSession: '2024-25',
+          subject: { name: 'Constitution of India', code: 'BNC601', branches: ['CSE'], semester: 6, syllabusVersion: '2024-25' }
+        }
+      ],
+      { env }
+    );
+
+    const sem6CoiList = await (await fetch(`${origin}/api/subjects?q=BNC601&semester=6`)).json();
+    const sem6CoiId = sem6CoiList.items[0]._id;
+    const sem6Notes = await (
+      await fetch(`${origin}/api/materials?subjectId=${sem6CoiId}&type=notes,handwritten&semester=6`)
+    ).json();
+    assert.equal(sem6Notes.total, 0);
+
+    // Common subjects across odd/even semesters share PYQs in both semesters without affecting Notes.
+    const sem5CoiPyqSubjects = await (
+      await fetch(`${origin}/api/subjects?type=pyq&semester=5`)
+    ).json();
+    assert.ok(sem5CoiPyqSubjects.items.some(item => item.code === 'BNC501' && item.materialCount === 1));
+    const sem5CoiId = sem5CoiPyqSubjects.items.find(item => item.code === 'BNC501')._id;
+    const sem5CoiPyqs = await (
+      await fetch(`${origin}/api/materials?subjectId=${sem5CoiId}&type=pyq&semester=5`)
+    ).json();
+    assert.equal(sem5CoiPyqs.total, 1);
+
+    // Labs are served directly via /api/labs, excluded from /api/subjects, and never pollute /api/sources.
+    assert.equal((await (await fetch(`${origin}/api/labs?year=3`)).json()).items.length, 0);
+    await writeFile(join(directory, 'dbms-lab.pdf'), bytes);
+    await importMaterials(
+      connection,
+      [
+        {
+          file: 'dbms-lab.pdf',
+          title: 'Database Management Systems Lab',
+          type: 'notes',
+          source: 'AKTU Lab',
+          status: 'published',
+          subject: { name: 'Database Management Systems Lab', code: 'BCS551', branches: ['CSE'], semester: 5, syllabusVersion: '2024-25' }
+        }
+      ],
+      { env }
+    );
+    const labsRes = await (await fetch(`${origin}/api/labs?year=3`)).json();
+    assert.equal(labsRes.items.length, 1);
+    assert.equal(labsRes.items[0].subjectCode, 'BCS551');
+    assert.equal(labsRes.items[0].subjectName, 'Database Management Systems Lab');
+    const year3Subjects = await (await fetch(`${origin}/api/subjects?type=notes,handwritten&year=3`)).json();
+    assert.equal(year3Subjects.items.some(item => item.code === 'BCS551'), false);
+    const notesSources = await (await fetch(`${origin}/api/sources?type=notes,handwritten`)).json();
+    assert.equal(notesSources.items.some(item => item.source === 'AKTU Lab'), false);
   } finally {
     await new Promise(resolveClose => server.close(resolveClose));
     if (dirname(directory) !== resolve(tmpdir()) || !basename(directory).startsWith('aktu-educator-test-')) {

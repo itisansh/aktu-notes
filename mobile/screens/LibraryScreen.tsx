@@ -8,6 +8,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -69,9 +70,9 @@ import ResourcesScreen from './ResourcesScreen';
 import ResourceWebViewScreen from './ResourceWebViewScreen';
 import ResultsScreen from './ResultsScreen';
 import CalculatorScreen from './CalculatorScreen';
-import { staticSubjects } from '../services/static-subjects';
-import { ApiError, fetchMaterials, fetchSources, fetchSubjects } from '../services/api';
-import { BROWSE_PAGE_SIZE, browsePageBounds, loadBrowseCatalogue, sortSyllabusMaterials, syllabusYearForSemester } from '../services/browse-catalogue';
+import { appendZeroCountSubjects, formatSubjectCountLabel } from '../services/static-subjects';
+import { ApiError, fetchLabs, fetchMaterials, fetchSources, fetchSubjects } from '../services/api';
+import { browsePageBounds, loadBrowseCatalogue, sortSyllabusMaterials, syllabusYearForSemester } from '../services/browse-catalogue';
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
 import { exportPyq } from '../services/pyq-export';
@@ -83,6 +84,7 @@ import {
   createInitialBrowseState,
   enterBrowseSection,
   enterDirectSubjectBrowse,
+  filterMaterialsForProfile,
   filterNotesByStyle,
   filterSearchMaterials,
   isExplicitHandwrittenQuery,
@@ -113,12 +115,23 @@ import { displaySize, isGuestFreeMaterial, LibraryError, readableMaterial } from
 import type { Announcement } from '../services/announcements-model';
 import type { DeveloperNotice } from '../services/developer-notices-model';
 import type { LocalDocument, Material, ReadableMaterial, SourceSummary, Subject } from '../services/types';
-import { BRANCH_OPTIONS, loadAccountAvatar, loadElectives, relevantMaterialQuery, saveAccountAvatar, saveElectives } from '../services/preferences';
+import {
+  BRANCH_OPTIONS,
+  cycleAcademicYear,
+  cycleYearSemester,
+  formatBranchLabel,
+  FOURTH_YEAR_BRANCH_FILTERS,
+  loadAccountAvatar,
+  loadElectives,
+  relevantMaterialQuery,
+  saveAccountAvatar,
+  saveElectives
+} from '../services/preferences';
 import { AVATARS } from '../services/avatars';
 import type { AvatarId } from '../services/avatars';
 import { findSyllabusSubject, getElectiveSubjects, matchesSelectedElectives } from '../services/syllabus-catalog';
 import type { PreferredMaterialType, UserPreferences } from '../services/preferences';
-import type { AppUpdateState } from '../services/app-update';
+import type { AppUpdateState, UpdateInstallState } from '../services/app-update';
 import { getTheme, YEAR_LABELS, YEAR_SEMESTER_RANGE, yearSemesters } from '../services/theme';
 import type { AcademicYear, ThemePalette } from '../services/theme';
 
@@ -163,8 +176,15 @@ type LibraryScreenProps = {
   externalNotice: string;
   onClearExternalNotice: () => void;
   appUpdate?: Extract<AppUpdateState, { status: 'optional' }> | null;
+  settingsAppUpdate?: Exclude<AppUpdateState, { status: 'up-to-date' }> | null;
+  appVersion?: string;
+  updateInstall?: UpdateInstallState;
+  checkingUpdate?: boolean;
   onOpenUpdate?: () => void;
+  onOpenUpdateInBrowser?: () => void;
+  onCancelUpdateDownload?: () => void;
   onDismissUpdate?: () => void;
+  onCheckForUpdates?: (manual?: boolean) => Promise<void>;
   onSignIn: () => void;
   onCreateAccount?: () => void;
   onChangePassword?: () => void;
@@ -221,8 +241,15 @@ function LibraryContent({
   externalNotice,
   onClearExternalNotice,
   appUpdate,
+  settingsAppUpdate,
+  appVersion,
+  updateInstall,
+  checkingUpdate,
   onOpenUpdate,
+  onOpenUpdateInBrowser,
+  onCancelUpdateDownload,
   onDismissUpdate,
+  onCheckForUpdates,
   onSignIn,
   onCreateAccount,
   onChangePassword,
@@ -252,6 +279,7 @@ function LibraryContent({
   const [highlightNotes, setHighlightNotes] = useState<Material[]>([]);
   const [highlightLoading, setHighlightLoading] = useState(false);
   const [highlightFilter, setHighlightFilter] = useState<'all' | 'one-shot' | 'handwritten'>('all');
+  const [labNotes, setLabNotes] = useState<Material[]>([]);
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [remote, setRemote] = useState<CatalogueCacheEntry & { scope: string }>({
@@ -266,6 +294,7 @@ function LibraryContent({
   const [savedDocs, setSavedDocs] = useState<LocalDocument[]>([]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [fraction, setFraction] = useState(0);
   const [openingPdf, setOpeningPdf] = useState(false);
@@ -306,15 +335,19 @@ function LibraryContent({
   const [electives, setElectives] = useState<string[]>([]);
   const alive = useRef(true);
   const pyqTransfer = useRef<AbortController | null>(null);
+  const batchDownloadSignal = useRef<AbortController | null>(null);
   const catalogueCache = useRef(new Map<string, CatalogueCacheEntry>());
   const loadMoreRequest = useRef<AbortController | null>(null);
   const sourceCache = useRef(new Map<string, SourceSummary[]>());
   const sourceInFlight = useRef(new Map<string, Promise<SourceSummary[]>>());
-  const highlightCache = useRef<{ year: AcademicYear | ''; revision: number; items: Material[] } | null>(null);
-  const highlightInFlight = useRef<{ year: AcademicYear | ''; revision: number; promise: Promise<Material[]> } | null>(null);
+  const highlightCache = useRef<{ year: AcademicYear | ''; semester: number | null; revision: number; items: Material[] } | null>(null);
+  const highlightInFlight = useRef<{ year: AcademicYear | ''; semester: number | null; revision: number; promise: Promise<Material[]> } | null>(null);
+  const labCache = useRef<{ year: AcademicYear | ''; semester: number | null; revision: number; items: Material[] } | null>(null);
+  const labInFlight = useRef<{ year: AcademicYear | ''; semester: number | null; revision: number; promise: Promise<Material[]> } | null>(null);
   const openAnnouncementsRef = useRef<(() => void) | null>(null);
   const openDevNoticesRef = useRef<(() => void) | null>(null);
   const lastHandledRevision = useRef(0);
+  const lastDashboardRevision = useRef(0);
   const lastBrowseTapRef = useRef(0);
   const browseSearchInputRef = useRef<RNTextInput | null>(null);
   const dashboardScrollRef = useRef<ScrollView | null>(null);
@@ -339,28 +372,65 @@ function LibraryContent({
   );
 
   const loadHighlightNotesOnce = useCallback(
-    async (year: AcademicYear | '', rev: number, signal?: AbortSignal): Promise<Material[]> => {
+    async (year: AcademicYear | '', sem: number | null, rev: number, signal?: AbortSignal): Promise<Material[]> => {
       const cached = highlightCache.current;
-      if (cached && cached.year === year && cached.revision === rev) {
+      if (cached && cached.year === year && cached.semester === sem && cached.revision === rev) {
         return cached.items;
       }
       const pending = highlightInFlight.current;
-      if (pending && pending.year === year && pending.revision === rev && !signal) {
+      if (pending && pending.year === year && pending.semester === sem && pending.revision === rev && !signal) {
         return pending.promise;
       }
+      const yearParam = year ? Number(year) : undefined;
+      const semParam = sem ?? undefined;
       const req = Promise.all([
-        fetchMaterials({ type: 'notes', q: 'one shot', limit: 50 }, signal),
-        fetchMaterials({ type: 'handwritten', limit: 50 }, signal)
+        fetchMaterials({ type: 'notes', q: 'one shot', year: yearParam, semester: semParam, limit: 50 }, signal),
+        fetchMaterials({ type: 'handwritten', year: yearParam, semester: semParam, limit: 50 }, signal)
       ]).then(([oneShotRes, handwrittenRes]) => {
-        const merged = mergeHighlightNotes(oneShotRes.items, handwrittenRes.items, year);
-        highlightCache.current = { year, revision: rev, items: merged };
+        const merged = filterMaterialsForProfile(
+          mergeHighlightNotes(oneShotRes.items, handwrittenRes.items, year),
+          year,
+          sem
+        );
+        highlightCache.current = { year, semester: sem, revision: rev, items: merged };
         return merged;
       });
       if (!signal) {
-        highlightInFlight.current = { year, revision: rev, promise: req };
+        highlightInFlight.current = { year, semester: sem, revision: rev, promise: req };
         void req.finally(() => {
           if (highlightInFlight.current?.promise === req) {
             highlightInFlight.current = null;
+          }
+        });
+      }
+      return req;
+    },
+    []
+  );
+
+  const loadLabNotesOnce = useCallback(
+    async (year: AcademicYear | '', sem: number | null, rev: number, signal?: AbortSignal): Promise<Material[]> => {
+      const cached = labCache.current;
+      if (cached && cached.year === year && cached.semester === sem && cached.revision === rev) {
+        return cached.items;
+      }
+      const pending = labInFlight.current;
+      if (pending && pending.year === year && pending.semester === sem && pending.revision === rev && !signal) {
+        return pending.promise;
+      }
+      const req = fetchLabs(
+        { year: year ? Number(year) : undefined, semester: sem ?? undefined, limit: 30 },
+        signal
+      ).then((res) => {
+        const items = filterMaterialsForProfile(res.items, year, sem);
+        labCache.current = { year, semester: sem, revision: rev, items };
+        return items;
+      });
+      if (!signal) {
+        labInFlight.current = { year, semester: sem, revision: rev, promise: req };
+        void req.finally(() => {
+          if (labInFlight.current?.promise === req) {
+            labInFlight.current = null;
           }
         });
       }
@@ -409,8 +479,6 @@ function LibraryContent({
   const { section, step: browseStep, selectedSource, browseYear, semester, subject } = browse;
   const isBrowseTab = tab === 'home' || tab === 'search';
   const syllabusView = isBrowseTab && section === 'syllabus';
-  const staticSubjectView = browseStep === 'subjects' && !syllabusView && (!browse.branch || browse.branch === 'CSE');
-  const localSubjects = useMemo(() => staticSubjects({ q: search, year: browseYear && browseYear !== 'all' ? Number(browseYear) : undefined, semester: semester ?? undefined, branch: browse.branch }), [search, browseYear, semester, browse.branch]);
   const materialsView = syllabusView || (browseStep === 'materials' && !!subject);
   const showEducatorFilter = !section || sectionHasEducator(section);
   const isDashboard = tab === 'home' && !section && !subject && !search;
@@ -533,23 +601,45 @@ function LibraryContent({
       setUniversalSearching(false);
       return;
     }
-    if (staticSubjectView) {
-      setUniversalHits(staticSubjects({ q: trimmed, year: browseYear && browseYear !== 'all' ? Number(browseYear) : undefined, semester: semester ?? undefined, branch: browse.branch }).slice(0, 20).map(item => ({ kind: 'subject' as const, item })));
-      setUniversalSearching(false);
-      return;
-    }
     const controller = new AbortController();
     let active = true;
     setUniversalSearching(true);
     const timer = setTimeout(() => {
       const parsed = parseSectionSearchQuery(trimmed, isDashboard ? null : section);
       const searchType = parsed.targetSection === 'notes' ? 'notes,handwritten' : parsed.targetSection ?? undefined;
+      const searchSource =
+        !isDashboard && sectionHasEducator(parsed.targetSection) ? selectedSource ?? undefined : undefined;
+      const searchYear =
+        !isDashboard && browseYear && browseYear !== 'all' ? Number(browseYear) : undefined;
+      const searchSemester = !isDashboard && semester !== null ? semester : undefined;
       const apiQ = parsed.query || undefined;
       Promise.all([
         searchType === 'syllabus'
           ? Promise.resolve({ items: [] as Subject[] })
-          : fetchSubjects({ q: apiQ, type: searchType, limit: 10 }, controller.signal),
-        fetchMaterials({ q: apiQ, type: searchType, limit: 30 }, controller.signal)
+          : fetchSubjects(
+              {
+                q: apiQ,
+                type: searchType,
+                source: searchSource,
+                year: searchYear,
+                semester: searchSemester,
+                branch: !isDashboard ? browse.branch : undefined,
+                limit: 10
+              },
+              controller.signal
+            ),
+        fetchMaterials(
+          {
+            q: apiQ,
+            type: searchType,
+            source: searchSource,
+            year: searchYear,
+            semester: searchSemester,
+            branch: !isDashboard ? browse.branch : undefined,
+            limit: 30
+          },
+          controller.signal
+        )
       ])
         .then(([subjRes, matRes]) => {
           if (!active) return;
@@ -572,28 +662,43 @@ function LibraryContent({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [universalQuery, universalDropdownOpen, isDashboard, isBrowseTab, online, section, staticSubjectView, browseYear, semester, browse.branch]);
+  }, [universalQuery, universalDropdownOpen, isDashboard, isBrowseTab, online, section, selectedSource, browseYear, semester, browse.branch]);
 
-  // Load One Shot & Handwritten notes together for the Browse Notes dashboard (cached per year & refresh)
+  // Load One Shot, Handwritten & Lab notes together for the Browse Notes dashboard (cached per year/semester & refresh)
   useEffect(() => {
     if (!isBrowseTab || isDashboard || section !== 'notes' || browseStep !== 'sources' || !online) {
       return;
     }
     const cached = highlightCache.current;
-    if (cached && cached.year === prefs.year && cached.revision === revision) {
+    const cachedLabs = labCache.current;
+    const hasHighlightCache =
+      cached && cached.year === prefs.year && cached.semester === prefs.semester && cached.revision === revision;
+    const hasLabCache =
+      cachedLabs && cachedLabs.year === prefs.year && cachedLabs.semester === prefs.semester && cachedLabs.revision === revision;
+    if (hasHighlightCache && hasLabCache) {
       setHighlightNotes((prev) => (prev === cached.items ? prev : cached.items));
+      setLabNotes((prev) => (prev === cachedLabs.items ? prev : cachedLabs.items));
       setHighlightLoading((prev) => (prev ? false : prev));
       return;
     }
     const controller = new AbortController();
     let active = true;
     setHighlightLoading(true);
-    loadHighlightNotesOnce(prefs.year, revision, controller.signal)
-      .then((merged) => {
-        if (active) setHighlightNotes(merged);
+    Promise.all([
+      loadHighlightNotesOnce(prefs.year, prefs.semester, revision, controller.signal),
+      loadLabNotesOnce(prefs.year, prefs.semester, revision, controller.signal).catch(() => [] as Material[])
+    ])
+      .then(([merged, labs]) => {
+        if (active) {
+          setHighlightNotes(merged);
+          setLabNotes(labs);
+        }
       })
       .catch(() => {
-        if (active) setHighlightNotes([]);
+        if (active) {
+          setHighlightNotes([]);
+          setLabNotes([]);
+        }
       })
       .finally(() => {
         if (active) setHighlightLoading(false);
@@ -602,11 +707,12 @@ function LibraryContent({
       active = false;
       controller.abort();
     };
-  }, [isBrowseTab, isDashboard, section, browseStep, online, prefs.year, revision, loadHighlightNotesOnce]);
+  }, [isBrowseTab, isDashboard, section, browseStep, online, prefs.year, prefs.semester, revision, loadHighlightNotesOnce, loadLabNotesOnce]);
 
   // Load relevant materials tailored to the user's saved academic profile & electives
   useEffect(() => {
     if (!isDashboard || !online) return;
+    lastDashboardRevision.current = revision;
     const controller = new AbortController();
     let active = true;
     setRelevantLoading(true);
@@ -650,23 +756,28 @@ function LibraryContent({
       active = false;
       controller.abort();
     };
-  }, [isDashboard, online, prefs.year, prefs.semester, prefs.branch, prefs.preferredSource, prefs.preferredType, electives]);
+  }, [isDashboard, online, prefs.year, prefs.semester, prefs.branch, prefs.preferredSource, prefs.preferredType, electives, revision]);
 
   // Background prefetch Notes educator counts & highlight notes so switching Home -> Browse is instant
   useEffect(() => {
     if (!online) return;
     const task = InteractionManager.runAfterInteractions(() => {
       if (!sourceCache.current.has('notes')) void loadSourcesOnce('notes').catch(() => {});
-      void loadHighlightNotesOnce(prefs.year, revision)
+      void loadHighlightNotesOnce(prefs.year, prefs.semester, revision)
         .then((items) => {
           if (alive.current) setHighlightNotes((prev) => (prev === items ? prev : items));
+        })
+        .catch(() => {});
+      void loadLabNotesOnce(prefs.year, prefs.semester, revision)
+        .then((items) => {
+          if (alive.current) setLabNotes((prev) => (prev === items ? prev : items));
         })
         .catch(() => {});
     });
     return () => {
       task.cancel();
     };
-  }, [online, prefs.year, revision, loadSourcesOnce, loadHighlightNotesOnce]);
+  }, [online, prefs.year, prefs.semester, revision, loadSourcesOnce, loadHighlightNotesOnce, loadLabNotesOnce]);
 
   // Ensure educator options stay available when searching/filtering subjects or materials
   useEffect(() => {
@@ -678,7 +789,7 @@ function LibraryContent({
 
   // Browse / Section catalogue fetch (sources, subjects, or materials + in-memory cache)
   useEffect(() => {
-    if (!isBrowseTab || isDashboard || !online || staticSubjectView) return;
+    if (!isBrowseTab || isDashboard || !online) return;
     const forceRefresh = revision !== lastHandledRevision.current;
 
     if (browseStep === 'sources' || browseStep === 'years') {
@@ -766,7 +877,6 @@ function LibraryContent({
     page,
     scope,
     materialsView,
-    staticSubjectView,
     notesStyle,
     buildBrowseParams,
     cacheResult,
@@ -807,7 +917,15 @@ function LibraryContent({
         clearBrowseSearch();
         return true;
       }
-      if (tab !== 'search' || browse.section !== 'syllabus') setTab('home');
+      if (tab === 'search' && browse.section === 'syllabus') {
+        setBrowse(enterBrowseSection('notes', prefs.year));
+        setNotesStyle('all');
+        setHighlightFilter('all');
+        clearBrowseSearch();
+        expand();
+        return true;
+      }
+      setTab('home');
       setBrowse(createInitialBrowseState(prefs.year));
       clearBrowseSearch();
       expand();
@@ -1054,6 +1172,7 @@ function LibraryContent({
 
   const cancelActiveTransfer = useCallback(() => {
     pyqTransfer.current?.abort();
+    batchDownloadSignal.current?.abort();
     void downloads().then((manager) => manager.cancel(readerOwner));
   }, [readerOwner]);
 
@@ -1132,6 +1251,12 @@ function LibraryContent({
     [online, recent, storedKeys]
   );
   const handleSelectSubject = useCallback((value: Subject) => {
+    if (value.materialCount === 0) {
+      setNotice(
+        `No ${section === 'pyq' ? 'PYQs' : section === 'handwritten' ? 'handwritten notes' : 'notes'} uploaded for ${value.name} yet.`
+      );
+      return;
+    }
     collapse();
     setBrowse((prev) => ({
       ...prev,
@@ -1140,20 +1265,20 @@ function LibraryContent({
     }));
     setNotesStyle('all');
     clearBrowseSearch();
-  }, [clearBrowseSearch, collapse]);
+  }, [clearBrowseSearch, collapse, section]);
   const totalSavedBytes = useMemo(
     () => local.reduce((sum, item) => sum + item.material.size, 0),
     [local]
   );
   const educatorCards = useMemo(
     () =>
-      sectionHasEducator(section)
+      sectionHasEducator(section) || (browseStep === 'sources' && !section)
         ? mergeEducatorSources(
-            section,
-            sourcesBySection[section!] || []
+            section || 'notes',
+            sourcesBySection[section || 'notes'] || []
           )
         : [],
-    [section, sourcesBySection]
+    [section, browseStep, sourcesBySection]
   );
   const selectedEducatorInfo = useMemo(
     () => educatorCards.find((item) => item.source === selectedSource) || null,
@@ -1163,21 +1288,156 @@ function LibraryContent({
   const libraryRecords = libTab === 'saved' ? savedDocs : local;
   const isFlowSelectionView = isBrowseTab && (browseStep === 'sources' || browseStep === 'years');
   const hideFlatListItems = isDashboard || isFlowSelectionView || (isBrowseTab && !online);
+  const pageBounds = browsePageBounds(page, remote.total);
+  const shouldAppendZeroSubjects =
+    isBrowseTab &&
+    browseStep === 'subjects' &&
+    !syllabusView &&
+    !search.trim() &&
+    remote.scope === scope &&
+    remote.items.length > 0 &&
+    page === 1 &&
+    !pageBounds.canGoForward;
+  const displaySubjects = useMemo(
+    () =>
+      shouldAppendZeroSubjects
+        ? appendZeroCountSubjects(remote.items as Subject[], {
+            year: browseYear && browseYear !== 'all' ? Number(browseYear) : undefined,
+            semester: semester ?? undefined,
+            branch: browse.branch,
+            includeSharedSemesters: section === 'pyq'
+          })
+        : (remote.items as Subject[]),
+    [shouldAppendZeroSubjects, remote.items, browseYear, semester, browse.branch, section]
+  );
   const records: (Subject | Material | LocalDocument)[] =
     tab === 'downloads'
       ? libraryRecords
-      : staticSubjectView
-        ? localSubjects.slice((page - 1) * BROWSE_PAGE_SIZE, page * BROWSE_PAGE_SIZE)
-      : browseStep === 'subjects' || browseStep === 'materials'
+      : browseStep === 'subjects' && !syllabusView
         ? remote.scope === scope
-          ? remote.items
+          ? displaySubjects
           : []
-        : [];
+        : browseStep === 'materials' || syllabusView
+          ? remote.scope === scope
+            ? remote.items
+            : []
+          : [];
   const missingSyllabusYears = syllabusView && !search && !loading && remote.scope === scope &&
     remote.items.length > 0 && remote.items.length >= remote.total
     ? [1, 2, 3, 4].filter(year => !remote.items.some(item => syllabusYearForSemester(item.semester) === year))
     : [];
-  const pageBounds = browsePageBounds(page, staticSubjectView ? localSubjects.length : remote.total);
+  const subjectMaterials = useMemo(
+    () =>
+      materialsView && !syllabusView && !!subject && remote.scope === scope
+        ? (remote.items as Material[])
+        : [],
+    [materialsView, syllabusView, subject, remote.scope, scope, remote.items]
+  );
+  const pendingSubjectDownloads = useMemo(
+    () =>
+      subjectMaterials.filter(
+        (item) => item.type === 'pyq' || !storedKeys.has(`${item._id}:${item.contentHash}`)
+      ),
+    [subjectMaterials, storedKeys]
+  );
+  const downloadAllSubjectNotes = useCallback(() => {
+    if (busy || !subject || subjectMaterials.length === 0) return;
+    if (!online) {
+      setNotice('You are offline. Connect to download files.');
+      return;
+    }
+    const needsAccount = pendingSubjectDownloads.some(
+      (item) => item.type !== 'pyq' || !isGuestFreeMaterial(item)
+    );
+    if (!owner && needsAccount) {
+      onSignIn();
+      return;
+    }
+    if (pendingSubjectDownloads.length === 0) {
+      setNotice('All files in this subject are already downloaded.');
+      return;
+    }
+    void run(async () => {
+      const controller = new AbortController();
+      batchDownloadSignal.current = controller;
+      try {
+        let allItems = subjectMaterials;
+        if (browsePageBounds(remote.loadedThrough, remote.total).canGoForward) {
+          let nextPage = remote.loadedThrough + 1;
+          const totalPages = browsePageBounds(1, remote.total).lastPage;
+          const fetched: Material[] = [];
+          while (nextPage <= totalPages) {
+            if (controller.signal.aborted) throw new LibraryError('Download cancelled.');
+            const more = await loadBrowseCatalogue(buildBrowseParams(nextPage, true), {
+              materials: (query) => fetchMaterials(query, controller.signal),
+              subjects: (query) => fetchSubjects(query, controller.signal)
+            });
+            fetched.push(...(more.items as Material[]));
+            nextPage += 1;
+          }
+          allItems = mergeUniqueMaterials(allItems, fetched);
+        }
+
+        const queue = allItems.filter(
+          (item) => item.type === 'pyq' || !storedKeys.has(`${item._id}:${item.contentHash}`)
+        );
+        if (queue.length === 0) {
+          if (alive.current) setNotice('All files in this subject are already downloaded.');
+          return;
+        }
+        if (!owner && queue.some((item) => item.type !== 'pyq' || !isGuestFreeMaterial(item))) {
+          onSignIn();
+          return;
+        }
+
+        const manager = await downloads();
+        let savedNotes = 0;
+        let savedPyqs = 0;
+        for (let i = 0; i < queue.length; i += 1) {
+          if (controller.signal.aborted) throw new LibraryError('Download cancelled.');
+          const item = queue[i];
+          const updateBatchFraction = (itemFraction: number) => {
+            if (alive.current) {
+              setFraction((i + Math.max(0, Math.min(1, itemFraction))) / queue.length);
+            }
+          };
+          if (item.type === 'pyq') {
+            await exportPyq(item, 'download', controller.signal, updateBatchFraction);
+            savedPyqs += 1;
+          } else {
+            await manager.save(owner, readableMaterial(item), updateBatchFraction);
+            savedNotes += 1;
+          }
+          updateBatchFraction(1);
+        }
+        if (savedNotes > 0) await refresh();
+        if (alive.current) {
+          const totalDone = savedNotes + savedPyqs;
+          setNotice(
+            savedPyqs > 0 && savedNotes === 0
+              ? `Saved ${totalDone} ${totalDone === 1 ? 'PYQ' : 'PYQs'} in Downloads → AKTU Notes.`
+              : `Downloaded ${totalDone} ${totalDone === 1 ? 'file' : 'files'} for offline reading.`
+          );
+        }
+      } finally {
+        if (batchDownloadSignal.current === controller) batchDownloadSignal.current = null;
+      }
+    });
+  }, [
+    busy,
+    subject,
+    subjectMaterials,
+    pendingSubjectDownloads,
+    online,
+    owner,
+    onSignIn,
+    run,
+    remote.loadedThrough,
+    remote.total,
+    buildBrowseParams,
+    storedKeys,
+    refresh
+  ]);
   const showMaterialStyleFilter = materialsView && (!section || section === 'notes');
   const highlightCounts = useMemo(
     () => ({
@@ -1194,8 +1454,61 @@ function LibraryContent({
     isBrowseTab &&
     !isDashboard &&
     online &&
-    !staticSubjectView &&
     (isFlowSelectionView ? sourcesLoading : loading || remote.scope !== scope);
+
+  const handlePullRefresh = useCallback(() => {
+    if (tab === 'downloads') {
+      setPullRefreshing(true);
+      void refresh()
+        .catch(() => {
+          if (alive.current) setNotice('Could not refresh Library. Please try again.');
+        })
+        .finally(() => {
+          if (alive.current) setPullRefreshing(false);
+        });
+      return;
+    }
+    if (!online) {
+      setNotice('You are offline. Connect to refresh.');
+      return;
+    }
+    setPullRefreshing(true);
+    catalogueCache.current.clear();
+    sourceCache.current.clear();
+    highlightCache.current = null;
+    labCache.current = null;
+    setRevision((value) => value + 1);
+    void onCheckForUpdates?.(false);
+    void refresh().catch(() => {});
+  }, [tab, online, refresh, onCheckForUpdates]);
+
+  useEffect(() => {
+    if (!pullRefreshing || tab === 'downloads') return;
+    if (!online || tab === 'profile') {
+      setPullRefreshing(false);
+      return;
+    }
+    if (isDashboard) {
+      if (lastDashboardRevision.current === revision && !relevantLoading) {
+        setPullRefreshing(false);
+      }
+      return;
+    }
+    const stillLoading = isFlowSelectionView ? sourcesLoading : loading;
+    if (lastHandledRevision.current === revision && !stillLoading) {
+      setPullRefreshing(false);
+    }
+  }, [
+    pullRefreshing,
+    tab,
+    online,
+    isDashboard,
+    relevantLoading,
+    isFlowSelectionView,
+    sourcesLoading,
+    loading,
+    revision
+  ]);
   const firstName = owner
     ? prefs.displayName.trim().split(' ')[0] || accountName.trim().split(' ')[0] || 'Student'
     : prefs.displayName.trim().split(' ')[0] || 'Guest';
@@ -1367,6 +1680,7 @@ function LibraryContent({
   const hasActiveFilters = Boolean(
     universalQuery.trim() ||
       search ||
+      browse.branch ||
       semester !== null ||
       (browseYear && browseYear !== defaultBrowseYear) ||
       (!section && selectedSource) ||
@@ -1379,6 +1693,7 @@ function LibraryContent({
     setBrowse((prev) => ({
       ...prev,
       browseYear: defaultBrowseYear,
+      branch: undefined,
       semester: null,
       selectedSource: sectionHasEducator(section) ? prev.selectedSource : null
     }));
@@ -1423,6 +1738,13 @@ function LibraryContent({
       clearBrowseSearch();
       return;
     }
+    if (tab === 'search' && browse.section === 'syllabus') {
+      setBrowse(enterBrowseSection('notes', prefs.year));
+      setNotesStyle('all');
+      setHighlightFilter('all');
+      clearBrowseSearch();
+      return;
+    }
     if (tab === 'home' || browse.section === 'syllabus') {
       setBrowse(createInitialBrowseState(prefs.year));
       setNotesStyle('all');
@@ -1450,7 +1772,7 @@ function LibraryContent({
       key={`${keyPrefix}-${item._id}`}
       compact={compact}
       material={item}
-      subjectName={subject?.name}
+      subjectName={item.subjectName || subject?.name}
       localDoc={null}
       stored={storedKeys.has(`${item._id}:${item.contentHash}`)}
       saved={savedKeys.has(`${item._id}:${item.contentHash}`)}
@@ -1556,7 +1878,10 @@ function LibraryContent({
             <View style={s.grow}>
               <Text style={[s.hitTitle, { color: palette.text }]}>{hit.item.name}</Text>
               <Text style={[s.hitMeta, { color: palette.muted }]}>
-                {hit.item.code} · Sem {hit.item.semester} · {hit.item.syllabusVersion}
+                {hit.item.code} · Sem {hit.item.semester}
+                {typeof hit.item.materialCount === 'number'
+                  ? ` · ${formatSubjectCountLabel(hit.item.materialCount, targetSection === 'pyq')}`
+                  : ''}
               </Text>
             </View>
             {shortName && (
@@ -1777,29 +2102,78 @@ function LibraryContent({
     return (
     <View style={s.dashboard}>
       <View style={s.ctxRow}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Edit academic preferences"
-          onPress={() => setTab('profile')}
-          style={({ pressed }) => [
-            s.ctxChip,
-            { flexShrink: 1, backgroundColor: palette.card, borderColor: palette.lineSoft },
-            pressed && { opacity: 0.78 }
-          ]}
-        >
-          <Text numberOfLines={1} style={[s.ctxChipText, { color: palette.text, flexShrink: 1 }]}>
-            {[
-              prefs.year ? YEAR_LABELS[prefs.year] : 'All Years',
-              prefs.semester
-                ? `Sem ${prefs.semester}`
-                : prefs.year
-                  ? YEAR_SEMESTER_RANGE[prefs.year]
-                  : 'All sems',
-              prefs.branch && prefs.branch !== 'ALL' ? prefs.branch : '',
-              prefs.preferredSource || ''
-            ].filter(Boolean).join(' · ')}
-          </Text>
-        </Pressable>
+        <View style={s.ctxChipsGroup}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change academic year"
+            onPress={() => {
+              const nextYear = cycleAcademicYear(prefs.year);
+              onUpdatePref('year', nextYear);
+              if (prefs.semester !== null && !yearSemesters(nextYear).includes(prefs.semester)) {
+                onUpdatePref('semester', null);
+              }
+            }}
+            style={({ pressed }) => [
+              s.ctxChip,
+              { backgroundColor: palette.card, borderColor: palette.lineSoft },
+              pressed && { opacity: 0.78 }
+            ]}
+          >
+            <View style={s.ctxChipInner}>
+              <Text numberOfLines={1} style={[s.ctxChipText, { color: palette.text }]}>
+                {prefs.year ? YEAR_LABELS[prefs.year] : 'All Years'}
+              </Text>
+              <ChevronIcon direction="down" color={palette.muted} size={11} />
+            </View>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change semester"
+            onPress={() => {
+              if (!prefs.year) {
+                setTab('profile');
+                setEditingProfile(true);
+                return;
+              }
+              onUpdatePref('semester', cycleYearSemester(prefs.year, prefs.semester));
+            }}
+            style={({ pressed }) => [
+              s.ctxChip,
+              { backgroundColor: palette.card, borderColor: palette.lineSoft },
+              pressed && { opacity: 0.78 }
+            ]}
+          >
+            <View style={s.ctxChipInner}>
+              <Text numberOfLines={1} style={[s.ctxChipText, { color: palette.text }]}>
+                {prefs.semester
+                  ? `Sem ${prefs.semester}`
+                  : prefs.year
+                    ? YEAR_SEMESTER_RANGE[prefs.year]
+                    : 'All sems'}
+              </Text>
+              <ChevronIcon direction="down" color={palette.muted} size={11} />
+            </View>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change branch"
+            onPress={() => {
+              setTab('profile');
+              setEditingProfile(true);
+            }}
+            style={({ pressed }) => [
+              s.ctxChip,
+              { backgroundColor: palette.card, borderColor: palette.lineSoft },
+              pressed && { opacity: 0.78 }
+            ]}
+          >
+            <Text numberOfLines={1} style={[s.ctxChipText, { color: palette.text }]}>
+              {formatBranchLabel(prefs.branch)}
+            </Text>
+          </Pressable>
+        </View>
         {!owner && (
           <Pressable
             accessibilityRole="button"
@@ -1960,32 +2334,6 @@ function LibraryContent({
 
         <Pressable
           accessibilityRole="button"
-          onPress={() => { collapse(); openDevNoticesRef.current?.(); }}
-          style={({ pressed }) => [
-            s.compactToolCard,
-            { backgroundColor: palette.card, borderColor: palette.lineSoft },
-            pressed && { opacity: 0.86 }
-          ]}
-        >
-          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
-            <BellIcon color={palette.text} size={18} />
-            {devNoticeState.unreadCount > 0 && <View style={[s.badgeDot, { borderColor: palette.cardAlt }]} />}
-          </View>
-          <View style={s.grow}>
-            <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
-              Developer Notifications
-            </Text>
-            <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
-              {devNoticeState.latest
-                ? `${devNoticeState.latest.tag} · ${devNoticeState.latest.title}`
-                : 'Direct updates & new notes alerts from the developer'}
-            </Text>
-          </View>
-          <ChevronRightIcon color={palette.faint} size={16} />
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
           onPress={() => { collapse(); setShowResults(true); }}
           style={({ pressed }) => [
             s.compactToolCard,
@@ -2017,14 +2365,63 @@ function LibraryContent({
           ]}
         >
           <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+            <BookOpenIcon color={palette.text} size={18} />
+          </View>
+          <View style={s.grow}>
+            <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
+              AKTU Tools
+            </Text>
+            <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
+              ERP, Admit Card, Datesheet, Syllabus &amp; Fees
+            </Text>
+          </View>
+          <ChevronRightIcon color={palette.faint} size={16} />
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => { collapse(); setShowCalculator(true); }}
+          style={({ pressed }) => [
+            s.compactToolCard,
+            { backgroundColor: palette.card, borderColor: palette.lineSoft },
+            pressed && { opacity: 0.86 }
+          ]}
+        >
+          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
             <CalculatorIcon color={palette.text} size={18} />
           </View>
           <View style={s.grow}>
             <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
-              Resources &amp; SGPA Calculator
+              SGPA Calculator
             </Text>
             <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
-              SGPA/CGPA, ERP, Admit Card, Syllabus &amp; Fees
+              Calculate AKTU SGPA &amp; CGPA offline
+            </Text>
+          </View>
+          <ChevronRightIcon color={palette.faint} size={16} />
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => { collapse(); openDevNoticesRef.current?.(); }}
+          style={({ pressed }) => [
+            s.compactToolCard,
+            { backgroundColor: palette.card, borderColor: palette.lineSoft },
+            pressed && { opacity: 0.86 }
+          ]}
+        >
+          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+            <BellIcon color={palette.text} size={18} />
+            {devNoticeState.unreadCount > 0 && <View style={[s.badgeDot, { borderColor: palette.cardAlt }]} />}
+          </View>
+          <View style={s.grow}>
+            <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
+              Developer Notifications
+            </Text>
+            <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
+              {devNoticeState.latest
+                ? `${devNoticeState.latest.tag} · ${devNoticeState.latest.title}`
+                : 'Direct updates & new notes alerts from the developer'}
             </Text>
           </View>
           <ChevronRightIcon color={palette.faint} size={16} />
@@ -2145,15 +2542,54 @@ function LibraryContent({
         <View style={[s.updateBanner, { backgroundColor: palette.card, borderColor: palette.bannerBorder }]}>
           <View style={s.grow}>
             <Text style={[s.updateTitle, { color: palette.text }]}>
-              Update available · v{appUpdate.latestVersion}
+              {updateInstall?.phase === 'downloading'
+                ? `Downloading v${appUpdate.latestVersion} · ${Math.round(updateInstall.fraction * 100)}%`
+                : updateInstall?.phase === 'ready'
+                  ? `Ready to install · v${appUpdate.latestVersion}`
+                  : `Update available · v${appUpdate.latestVersion}`}
             </Text>
-            <Text style={[s.updateBody, { color: palette.muted }]} numberOfLines={2}>
-              {appUpdate.releaseNotes || 'A newer version of AKTU Notes is ready to download.'}
+            <Text style={[s.updateBody, { color: palette.muted }]} numberOfLines={3}>
+              {updateInstall?.phase === 'downloading'
+                ? updateInstall.totalBytes > 0
+                  ? `${(updateInstall.receivedBytes / (1024 * 1024)).toFixed(1)} MB of ${(updateInstall.totalBytes / (1024 * 1024)).toFixed(1)} MB downloaded`
+                  : 'Downloading APK installer package inside the app…'
+                : updateInstall?.phase === 'error'
+                  ? updateInstall.message
+                  : updateInstall?.phase === 'ready' && updateInstall.needsPermission
+                    ? 'Allow "Install unknown apps" in Android Settings, then tap Install update.'
+                    : appUpdate.releaseNotes || 'A newer version of AKTU Notes is ready to download and install.'}
             </Text>
+            {updateInstall?.phase === 'downloading' && (
+              <View style={[s.updateProgressTrack, { backgroundColor: palette.cardAlt }]}>
+                <View
+                  style={[
+                    s.updateProgressFill,
+                    { backgroundColor: palette.accent, width: `${Math.round(Math.max(4, updateInstall.fraction * 100))}%` }
+                  ]}
+                />
+              </View>
+            )}
           </View>
           <View style={s.updateActions}>
-            <Action label="Update" theme={prefs.theme} onPress={onOpenUpdate} />
-            <Action label="Later" secondary theme={prefs.theme} onPress={onDismissUpdate} />
+            {updateInstall?.phase === 'downloading' ? (
+              <Action label="Cancel" secondary theme={prefs.theme} onPress={() => onCancelUpdateDownload?.()} />
+            ) : updateInstall?.phase === 'error' ? (
+              <>
+                <Action label="Retry" theme={prefs.theme} onPress={onOpenUpdate} />
+                {onOpenUpdateInBrowser && (
+                  <Action label="Browser" secondary theme={prefs.theme} onPress={onOpenUpdateInBrowser} />
+                )}
+              </>
+            ) : (
+              <>
+                <Action
+                  label={updateInstall?.phase === 'ready' ? 'Install update' : 'Update'}
+                  theme={prefs.theme}
+                  onPress={onOpenUpdate}
+                />
+                <Action label="Later" secondary theme={prefs.theme} onPress={onDismissUpdate} />
+              </>
+            )}
           </View>
         </View>
       )}
@@ -2229,6 +2665,60 @@ function LibraryContent({
                   onPress={() => openSection('syllabus')}
                 />
               </View>
+              {browseStep === 'subjects' && browseYear && browseYear !== 'all' && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View style={s.chipRow}>
+                    <Chip
+                      label="All"
+                      active={semester === null}
+                      palette={palette}
+                      onPress={() => {
+                        setBrowse((prev) => ({ ...prev, semester: null }));
+                        setPage(1);
+                      }}
+                    />
+                    {yearSemesters(browseYear).map((semValue) => (
+                      <Chip
+                        key={semValue}
+                        label={`Sem ${semValue}`}
+                        active={semester === semValue}
+                        palette={palette}
+                        onPress={() => {
+                          setBrowse((prev) => ({
+                            ...prev,
+                            semester: prev.semester === semValue ? null : semValue
+                          }));
+                          setPage(1);
+                        }}
+                      />
+                    ))}
+                  </View>
+                </ScrollView>
+              )}
+              {browseStep === 'subjects' && browseYear === '4' && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View style={s.chipRow}>
+                    {FOURTH_YEAR_BRANCH_FILTERS.map((branchItem) => {
+                      const active = (browse.branch || undefined) === branchItem.value;
+                      return (
+                        <Chip
+                          key={branchItem.label}
+                          label={branchItem.label}
+                          active={active}
+                          palette={palette}
+                          onPress={() => {
+                            setBrowse((prev) => ({
+                              ...prev,
+                              branch: branchItem.value && prev.branch === branchItem.value ? undefined : branchItem.value
+                            }));
+                            setPage(1);
+                          }}
+                        />
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+              )}
               {filtersExpanded && <>
               {(!subject || showEducatorFilter) && (
                 <View style={s.filterGrid}>
@@ -2263,6 +2753,7 @@ function LibraryContent({
                           setBrowse((prev) => ({
                             ...prev,
                             browseYear: nextYear === 'all' ? 'all' : (nextYear as AcademicYear),
+                            branch: nextYear === '4' ? prev.branch : undefined,
                             semester: null
                           }));
                           setPage(1);
@@ -2525,7 +3016,39 @@ function LibraryContent({
 
           <Text style={[s.profileSectionLabel, { color: palette.faint }]}>HELP &amp; ABOUT</Text>
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            {(onOpenUpdate || onCheckForUpdates) && (
+              <ProfileSettingRow
+                disabled={busy || checkingUpdate || updateInstall?.phase === 'downloading'}
+                icon={<RefreshIcon color={palette.text} size={18} />}
+                title={
+                  updateInstall?.phase === 'downloading'
+                    ? `Downloading update… ${Math.round(updateInstall.fraction * 100)}%`
+                    : settingsAppUpdate
+                      ? updateInstall?.phase === 'ready'
+                        ? `Install update · v${settingsAppUpdate.latestVersion}`
+                        : `Update available · v${settingsAppUpdate.latestVersion}`
+                      : 'Check for updates'
+                }
+                subtitle={
+                  updateInstall?.phase === 'downloading'
+                    ? updateInstall.totalBytes > 0
+                      ? `${(updateInstall.receivedBytes / (1024 * 1024)).toFixed(1)} / ${(updateInstall.totalBytes / (1024 * 1024)).toFixed(1)} MB downloaded`
+                      : 'Downloading latest APK package…'
+                    : settingsAppUpdate
+                      ? settingsAppUpdate.releaseNotes || `Installed: v${appVersion || '1.0.1'} · Tap to download & install`
+                      : checkingUpdate
+                        ? 'Checking server for a newer release…'
+                        : `Installed: v${appVersion || '1.0.1'} · Tap to check for new APK releases`
+                }
+                palette={palette}
+                onPress={() => {
+                  if (settingsAppUpdate && onOpenUpdate) onOpenUpdate();
+                  else void onCheckForUpdates?.(true);
+                }}
+              />
+            )}
             <ProfileSettingRow
+              divided={Boolean(onOpenUpdate || onCheckForUpdates)}
               icon={<ShieldCheckIcon color={palette.text} size={18} />}
               title="Installation and verification"
               subtitle="Play Protect, checksums and release verification"
@@ -2607,9 +3130,21 @@ function LibraryContent({
         showsVerticalScrollIndicator={false}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
-        {...dashboardViewport}
-        bounces={dashboardViewport.scrollEnabled}
-        overScrollMode={dashboardViewport.scrollEnabled ? 'auto' : 'never'}
+        onLayout={dashboardViewport.onLayout}
+        onContentSizeChange={dashboardViewport.onContentSizeChange}
+        scrollEnabled
+        alwaysBounceVertical
+        bounces
+        overScrollMode="always"
+        refreshControl={
+          <RefreshControl
+            refreshing={pullRefreshing}
+            onRefresh={handlePullRefresh}
+            tintColor={palette.accent}
+            colors={[palette.accent]}
+            progressBackgroundColor={palette.card}
+          />
+        }
         contentContainerStyle={[s.list, { paddingBottom: dockClearance }]}
       >
         <View ref={dashboardContentRef} collapsable={false} onLayout={notifyTutorialLayout}>
@@ -2627,9 +3162,21 @@ function LibraryContent({
           <Animated.FlatList<Subject | Material | LocalDocument>
             data={hideFlatListItems ? [] : records}
             showsVerticalScrollIndicator={false}
-            {...browseViewport}
-            bounces={browseViewport.scrollEnabled}
-            overScrollMode={browseViewport.scrollEnabled ? 'auto' : 'never'}
+            onLayout={browseViewport.onLayout}
+            onContentSizeChange={browseViewport.onContentSizeChange}
+            scrollEnabled
+            alwaysBounceVertical
+            bounces
+            overScrollMode="always"
+            refreshControl={
+              <RefreshControl
+                refreshing={pullRefreshing}
+                onRefresh={handlePullRefresh}
+                tintColor={palette.accent}
+                colors={[palette.accent]}
+                progressBackgroundColor={palette.card}
+              />
+            }
             onScroll={scrollHandler}
             scrollEventThrottle={16}
             onEndReached={loadMoreMaterials}
@@ -2724,12 +3271,70 @@ function LibraryContent({
                   ))}
 
                   {section === 'notes' && (
+                    <>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => openSection('pyq')}
+                        style={({ pressed }) => [
+                          s.card,
+                          {
+                            backgroundColor: palette.card,
+                            borderColor: palette.lineSoft
+                          },
+                          pressed && { opacity: 0.86 }
+                        ]}
+                      >
+                        <View style={s.itemRow}>
+                          <View
+                            style={[
+                              s.sourceDot,
+                              palette.mode === 'dark'
+                                ? { backgroundColor: palette.cardAlt, borderWidth: 1, borderColor: palette.lineSoft }
+                                : { backgroundColor: 'rgba(22, 163, 74, 0.12)', borderWidth: 1, borderColor: 'rgba(22, 163, 74, 0.28)' }
+                            ]}
+                          >
+                            <PyqPapersIcon color={palette.greenInk} size={19} />
+                          </View>
+                          <View style={s.grow}>
+                            <Text style={[s.cardTitle, { color: palette.text }]}>
+                              {prefs.year ? `Browse ${YEAR_LABELS[prefs.year]} PYQs` : 'Browse AKTU PYQs'}
+                            </Text>
+                            <Text style={[s.muted, { color: palette.muted }]}>
+                              {prefs.year
+                                ? `Open ${YEAR_LABELS[prefs.year]} previous-year question papers`
+                                : 'Open previous-year question papers by year'}
+                            </Text>
+                          </View>
+                          <ChevronRightIcon color={palette.faint} size={16} />
+                        </View>
+                      </Pressable>
+
+                      {labNotes.length > 0 && (
+                        <View style={s.highlightSection}>
+                          <View style={s.sectionHeaderRow}>
+                            <View style={s.grow}>
+                              <Text style={[s.heading, { color: palette.text }]}>
+                                {prefs.year ? `${YEAR_LABELS[prefs.year]} Lab Notes` : 'Lab Notes'}
+                              </Text>
+                              <Text style={[s.muted, { color: palette.muted }]}>
+                                Tap any lab to open its PDF directly
+                              </Text>
+                            </View>
+                          </View>
+                          <View style={s.compactList}>
+                            {labNotes.map((item) => renderMaterialRow(item, 'lab', true))}
+                          </View>
+                        </View>
+                      )}
+
                     <View style={s.highlightSection}>
                       <View style={s.sectionHeaderRow}>
                         <View style={s.grow}>
                           <Text style={[s.heading, { color: palette.text }]}>One Shot & Handwritten Notes</Text>
                           <Text style={[s.muted, { color: palette.muted }]}>
-                            Preview · choose an educator and subject for the complete list
+                            {prefs.year
+                              ? `${YEAR_LABELS[prefs.year]}${prefs.semester ? ` · Sem ${prefs.semester}` : ''} · choose an educator and subject for the complete list`
+                              : 'Preview · choose an educator and subject for the complete list'}
                           </Text>
                         </View>
                       </View>
@@ -2765,6 +3370,7 @@ function LibraryContent({
                         </View>
                       )}
                     </View>
+                    </>
                   )}
                 </View>
               ) : !isDashboard && isBrowseTab && browseStep === 'years' ? (
@@ -2806,11 +3412,31 @@ function LibraryContent({
                 </View>
               ) : !isDashboard && isBrowseTab && materialsView ? (
                 <View style={s.flowList}>
-                  {showMaterialStyleFilter && (
-                    <Text style={[s.muted, { color: palette.muted }]}>
-                      {notesStyle === 'all' ? 'Showing all available files.' : 'Tap the selected filter again to show all files.'}
-                    </Text>
-                  )}
+                  {(!syllabusView && !!subject && subjectMaterials.length > 0) || showMaterialStyleFilter ? (
+                    <View style={s.filtersHeaderRow}>
+                      <Text style={[s.muted, { color: palette.muted, flexShrink: 1 }]}>
+                        {showMaterialStyleFilter
+                          ? notesStyle === 'all'
+                            ? 'Showing all available files.'
+                            : 'Tap the selected filter again to show all files.'
+                          : `${subjectMaterials.length} ${subjectMaterials.length === 1 ? 'file' : 'files'} available`}
+                      </Text>
+                      {!syllabusView && !!subject && subjectMaterials.length > 0 && (
+                        <Action
+                          label={
+                            pendingSubjectDownloads.length === 0
+                              ? 'All downloaded'
+                              : `Download all (${pendingSubjectDownloads.length}${remote.total > subjectMaterials.length ? '+' : ''})`
+                          }
+                          shape="pill"
+                          secondary={pendingSubjectDownloads.length === 0}
+                          disabled={busy || !online || pendingSubjectDownloads.length === 0}
+                          theme={prefs.theme}
+                          onPress={downloadAllSubjectNotes}
+                        />
+                      )}
+                    </View>
+                  ) : null}
                   {showMaterialStyleFilter && (
                     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                       <View style={s.chipRow}>
@@ -2902,7 +3528,7 @@ function LibraryContent({
                 <Text style={[s.privateNote, { color: palette.muted }]}>
                   {displaySize(totalSavedBytes)} stored offline · Only inside this app
                 </Text>
-              ) : !staticSubjectView && remote.scope !== scope ? null : materialsView ? (
+              ) : remote.scope !== scope ? null : materialsView ? (
                 loadingMore ? (
                   <View style={s.pagination}>
                     <LoadingIndicator accessibilityLabel="Loading more files" color={palette.accent} />
@@ -2915,12 +3541,12 @@ function LibraryContent({
                 ) : null
               ) : page > 1 || pageBounds.canGoForward ? (
                 <View style={s.pagination}>
-                  <IconButton label="Previous page" palette={palette} disabled={busy || (!staticSubjectView && loading) || !pageBounds.canGoBack}
+                  <IconButton label="Previous page" palette={palette} disabled={busy || loading || !pageBounds.canGoBack}
                     onPress={() => setPage(page - 1)} icon={color => <ChevronIcon direction="left" color={color} />} />
                   <Text accessibilityLabel={`Page ${page} of ${pageBounds.lastPage}`} style={[s.muted, { color: palette.muted }]}>
                     {page} / {pageBounds.lastPage}
                   </Text>
-                  <IconButton label="Next page" palette={palette} disabled={busy || (!staticSubjectView && loading) || !pageBounds.canGoForward}
+                  <IconButton label="Next page" palette={palette} disabled={busy || loading || !pageBounds.canGoForward}
                     onPress={() => setPage(page + 1)} icon={color => <ChevronIcon direction="right" color={color} />} />
                 </View>
               ) : null
@@ -2930,6 +3556,7 @@ function LibraryContent({
                 return (
                   <SubjectCard
                     value={item as Subject}
+                    isPyq={section === 'pyq'}
                     palette={palette}
                     onSelect={handleSelectSubject}
                   />
@@ -3508,14 +4135,18 @@ const YearCard = React.memo(function YearCard({
 
 const SubjectCard = React.memo(function SubjectCard({
   value,
+  isPyq = false,
   palette,
   onSelect
 }: {
   value: Subject;
+  isPyq?: boolean;
   palette: ThemePalette;
   onSelect: (value: Subject) => void;
 }) {
   const shortName = formatSubjectShortName(value.name, value.semester);
+  const count = typeof value.materialCount === 'number' ? value.materialCount : null;
+  const countLabel = count !== null ? formatSubjectCountLabel(count, isPyq) : null;
   return (
     <Pressable
       accessibilityRole="button"
@@ -3543,10 +4174,7 @@ const SubjectCard = React.memo(function SubjectCard({
           <Text style={[s.subjectTitle, { color: palette.text }]}>{value.name}</Text>
           <View style={s.subjectMetaRow}>
             <Text style={[s.subjectMeta, { color: palette.muted }]}>
-              {value.code} · {value.syllabusVersion}
-              {typeof value.materialCount === 'number'
-                ? ` · ${value.materialCount} ${value.materialCount === 1 ? 'file' : 'files'}`
-                : ''}
+              {value.code}
             </Text>
             {shortName && (
               <View
@@ -3564,6 +4192,32 @@ const SubjectCard = React.memo(function SubjectCard({
             )}
           </View>
         </View>
+        {countLabel && (
+          <View
+            style={[
+              s.subjectCountBadge,
+              count && count > 0
+                ? palette.mode === 'dark'
+                  ? { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }
+                  : { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }
+                : { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }
+            ]}
+          >
+            <Text
+              style={[
+                s.subjectCountText,
+                {
+                  color:
+                    count && count > 0
+                      ? palette.mode === 'dark' ? palette.text : palette.accentStrong
+                      : palette.faint
+                }
+              ]}
+            >
+              {countLabel}
+            </Text>
+          </View>
+        )}
         <ChevronRightIcon color={palette.faint} size={15} />
       </View>
     </Pressable>
@@ -3807,14 +4461,18 @@ const s = StyleSheet.create({
   },
   updateTitle: { fontSize: 14, fontWeight: '800' },
   updateBody: { fontSize: 12.5, fontWeight: '600', marginTop: 2, lineHeight: 18 },
+  updateProgressTrack: { height: 6, borderRadius: 999, overflow: 'hidden', marginTop: 8 },
+  updateProgressFill: { height: '100%', borderRadius: 999 },
   updateActions: { flexDirection: 'row', gap: 8 },
-  ctxRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  ctxRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
+  ctxChipsGroup: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, flexShrink: 1 },
   ctxChip: {
     borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     paddingVertical: 6
   },
+  ctxChipInner: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   ctxChipText: { fontSize: 12, fontWeight: '700' },
   homeSearchBox: {
     flexDirection: 'row',
@@ -3916,6 +4574,13 @@ const s = StyleSheet.create({
   subjectTitle: { fontSize: 13.5, fontWeight: '700', lineHeight: 18.5 },
   subjectMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 3 },
   subjectMeta: { fontSize: 11.5, fontWeight: '500', flexShrink: 1 },
+  subjectCountBadge: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4
+  },
+  subjectCountText: { fontSize: 11, fontWeight: '700' },
   searchBox: { paddingHorizontal: 20, gap: 12, paddingBottom: 10 },
   navRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   crumb: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },

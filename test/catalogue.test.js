@@ -149,4 +149,47 @@ test('listSources and scoped listSubjects use Material.aggregate with bounded $i
   assert.equal(searched.items[0].materialCount, 1);
   assert.equal(aggregateCalls, 3);
   assert.equal(materialFindCalls, 0);
+
+  // Unscoped subject list also attaches materialCount and puts subjects with files above 0-file subjects.
+  const emptySubj = await Subject.create({ name: 'Empty Subject', code: 'BCS509', branches: ['CSE'], semester: 5, syllabusVersion: '2024-25' });
+  assert.ok(emptySubj._id);
+  const unscoped = await service.listSubjects({ semester: '5' });
+  assert.equal(unscoped.items.at(-1).code, 'BCS509');
+  assert.equal(unscoped.items.at(-1).materialCount, 0);
+  assert.ok(unscoped.items[0].materialCount >= 1);
+});
+
+test('scoped listSubjects filters branch and excludes labs before pagination slicing', async () => {
+  const connection = testConnection();
+  const Subject = getSubjectModel(connection);
+  const Material = getMaterialModel(connection);
+
+  const lab = await Subject.create({ name: 'Cloud Computing Lab', code: 'BCS751', branches: ['CSE'], semester: 7, syllabusVersion: '2025-26' });
+  const cse = await Subject.create({ name: 'Cloud Computing', code: 'BCS071', branches: ['CSE'], semester: 7, syllabusVersion: '2025-26' });
+  const aiml = await Subject.create({ name: 'Deep Learning', code: 'BAD071', branches: ['CSE-AIML'], semester: 7, syllabusVersion: '2025-26' });
+
+  for (const [subj, count] of [[lab, 5], [cse, 3], [aiml, 2]]) {
+    for (let i = 0; i < count; i += 1) {
+      await Material.create({
+        title: `${subj.name} Note ${i + 1}`,
+        subjectId: subj._id,
+        type: 'notes',
+        status: 'published',
+        source: subj === lab ? 'AKTU Lab' : 'Multi Atoms',
+        branches: subj.branches,
+        semester: 7,
+        syllabusVersion: '2025-26'
+      });
+    }
+  }
+
+  const service = createCatalogueService(connection);
+  const aimlPage = await service.listSubjects({ type: 'notes', branch: 'CSE-AIML', limit: '1', page: '1' });
+  assert.equal(aimlPage.total, 1);
+  assert.equal(aimlPage.items.length, 1);
+  assert.equal(aimlPage.items[0].code, 'BAD071');
+
+  const csePage = await service.listSubjects({ type: 'notes', year: '4', limit: '2', page: '1' });
+  assert.equal(csePage.total, 2);
+  assert.deepEqual(csePage.items.map(item => item.code), ['BCS071', 'BAD071']);
 });

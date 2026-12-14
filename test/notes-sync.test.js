@@ -37,15 +37,26 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   assert.equal(sanitizeFolderSegment('Internship Assessment / Mini Project'), 'Internship Assessment - Mini Project');
 
   const starterFolders = buildStarterFolders(subjects, { educators: ['Multi Atoms', 'Core Concepts', 'Bitwise Learning'] });
-  assert.ok(starterFolders.some((f) => f.includes('1st Year/Sem 1/Quantum Physics and Applications (AAS101E)/Unit 1')));
-  assert.ok(starterFolders.some((f) => f.includes('2nd Year/Sem 3/Data Structure (BCS301)/Unit 1')));
-  assert.ok(starterFolders.some((f) => f.includes('3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 1')));
-  assert.ok(starterFolders.some((f) => f.includes('4th Year/Sem 7/Artificial Intelligence (BCS701)/Unit 1')));
-  assert.ok(starterFolders.includes('Handwritten/Multi Atoms/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 1'));
-  assert.ok(starterFolders.includes('Handwritten/Multi Atoms/3rd Year/Sem 5/Database Management Systems (BCS501)/One Shot'));
-  assert.ok(starterFolders.includes('Notes/Bitwise Learning/3rd Year/Sem 5/Database Management Systems (BCS501)/One Shot'));
-  assert.ok(starterFolders.includes('Handwritten/Core Concepts/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 1'));
-  assert.ok(starterFolders.includes('Handwritten/Bitwise Learning/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 1'));
+  assert.ok(starterFolders.includes('Notes/Multi Atoms/1st Year/Sem 1/Quantum Physics and Applications (AAS101E)'));
+  assert.ok(starterFolders.includes('Notes/Multi Atoms/1st Year/Sem 2/Quantum Physics and Applications (AAS201E)'));
+  assert.ok(starterFolders.includes('Notes/Multi Atoms/2nd Year/Sem 3/Mathematics-IV (BAS303)'));
+  assert.ok(starterFolders.includes('Notes/Multi Atoms/2nd Year/Sem 4/Mathematics-IV (BAS403)'));
+  assert.ok(starterFolders.includes('Notes/Multi Atoms/3rd Year/Sem 5/Constitution of India (BNC501)'));
+  assert.ok(starterFolders.includes('Notes/Multi Atoms/3rd Year/Sem 6/Constitution of India (BNC601)'));
+  assert.ok(starterFolders.includes('PYQs/1st Year/Sem 2/Quantum Physics and Applications (AAS201E)'));
+  assert.ok(starterFolders.includes('PYQs/3rd Year/Sem 6/Constitution of India (BNC601)'));
+  assert.ok(starterFolders.includes('Notes/Multi Atoms/2nd Year/Sem 3/Data Structure (BCS301)'));
+  assert.ok(starterFolders.includes('Notes/Multi Atoms/3rd Year/Sem 5/Machine Learning Techniques (BCS055)'));
+  assert.ok(starterFolders.includes('Notes/Multi Atoms/4th Year/Sem 7/Artificial Intelligence (BCS701)'));
+  assert.ok(starterFolders.includes('Handwritten/Multi Atoms/3rd Year/Sem 5/Database Management Systems (BCS501)'));
+  assert.ok(starterFolders.includes('Handwritten/Core Concepts/3rd Year/Sem 5/Database Management Systems (BCS501)'));
+  assert.ok(starterFolders.includes('Handwritten/Bitwise Learning/3rd Year/Sem 5/Database Management Systems (BCS501)'));
+  assert.ok(starterFolders.includes('Labs/3rd Year/Sem 5/Database Management Systems Lab (BCS551)'));
+  assert.equal(starterFolders.includes('Notes/Multi Atoms/3rd Year/Sem 5/Database Management Systems Lab (BCS551)'), false);
+  assert.equal(starterFolders.some((f) => f.includes('/Unit 1')), false);
+  assert.equal(starterFolders.some((f) => f.includes('/All Units')), false);
+  assert.equal(starterFolders.some((f) => f.startsWith('One Shot/')), false);
+  assert.equal(starterFolders.some((f) => f.endsWith('/One Shot')), false);
   assert.equal(starterFolders.some((f) => f.startsWith('Handwritten/3rd Year/')), false);
   assert.equal(starterFolders.some((f) => f.includes('Anshika Bajpai')), false);
   assert.ok(starterFolders.includes('Syllabus/1st Year'));
@@ -75,6 +86,12 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   assert.equal(sylEntry.subject.code, 'SYLLABUS-Y1');
   assert.equal(sylEntry.subject.syllabusVersion, '2026-27');
 
+  const labEntry = buildEntry('Labs/3rd Year/Sem 5/Database Management Systems Lab (BCS551)/DBMS_Lab_Manual.pdf', {}, subjects, config, yearMeta);
+  assert.equal(labEntry.type, 'notes');
+  assert.equal(labEntry.source, 'AKTU Lab');
+  assert.equal(labEntry.subject.code, 'BCS551');
+  assert.doesNotMatch(labEntry.title, /One Shot/i);
+
   // Verify generated entries validate cleanly against backend importMaterials dry-run
   const dir = await mkdtemp(join(tmpdir(), 'aktu-sync-test-'));
   t.after(async () => rm(dir, { recursive: true, force: true }));
@@ -89,9 +106,41 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   const noteEntry = buildEntry(relPdf, {}, subjects, config, yearMeta);
   assert.equal(noteEntry.subject.code, 'BCS055');
   assert.equal(noteEntry.unit, '1');
+  assert.match(noteEntry.title, /One Shot/i);
+
+  const customAllNotesEntry = buildEntry(
+    'Notes/Bitwise Learning/3rd Year/Sem 5/Database Management Systems (BCS501)/All Notes.pdf',
+    {},
+    subjects,
+    config,
+    yearMeta
+  );
+  assert.equal(customAllNotesEntry.unit, undefined);
+  assert.equal(customAllNotesEntry.title, 'Database Management Systems — All Notes');
+
+  const customPyqSolvedEntry = buildEntry(
+    'Notes/Bitwise Learning/3rd Year/Sem 5/Database Management Systems (BCS501)/4 year pyqs solved.pdf',
+    {},
+    subjects,
+    config,
+    yearMeta
+  );
+  assert.equal(customPyqSolvedEntry.unit, undefined);
+  assert.equal(customPyqSolvedEntry.title, 'Database Management Systems — 4 Year PYQs Solved');
+
+  const unitPyqSolutionsEntry = buildEntry(
+    'Notes/Bitwise Learning/2nd Year/Sem 4/Mathematics-IV (BAS403)/MATH IV UNIT 3 LAST 4 YEARS PYQs SOLUTIONS (pyqs).pdf',
+    {},
+    subjects,
+    config,
+    yearMeta
+  );
+  assert.equal(unitPyqSolutionsEntry.unit, '3');
+  assert.doesNotMatch(unitPyqSolutionsEntry.title, /One Shot/i);
+  assert.match(unitPyqSolutionsEntry.title, /LAST 4 YEARS PYQs SOLUTIONS/i);
 
   const handwrittenEntry = buildEntry(
-    'Handwritten/Core Concepts/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 1/notes.pdf',
+    'Handwritten/Core Concepts/3rd Year/Sem 5/Database Management Systems (BCS501)/DBMS Unit-1 notes.pdf',
     {},
     subjects,
     config,
@@ -101,29 +150,18 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   assert.equal(handwrittenEntry.source, 'Core Concepts');
   assert.equal(handwrittenEntry.subject.code, 'BCS501');
   assert.equal(handwrittenEntry.unit, '1');
+  assert.doesNotMatch(handwrittenEntry.title, /One Shot/i);
 
-  const oneShotSubfolderEntry = buildEntry(
-    'Notes/Bitwise Learning/3rd Year/Sem 5/Design and Analysis of Algorithms (BCS503)/One Shot/notes.pdf',
+  const pdfTitleFallbackEntry = buildEntry(
+    'Notes/Core Concepts/3rd Year/Sem 5/Database Management Systems (BCS501)/notes.pdf',
     {},
     subjects,
     config,
-    yearMeta
+    yearMeta,
+    { pdfTitle: 'DBMS Unit-2 Complete Notes' }
   );
-  assert.equal(oneShotSubfolderEntry.type, 'notes');
-  assert.equal(oneShotSubfolderEntry.unit, 'ALL');
-  assert.match(oneShotSubfolderEntry.title, /One Shot/i);
-
-  const oneShotTopFolderEntry = buildEntry(
-    'One Shot/Multi Atoms/3rd Year/Sem 5/Database Management Systems (BCS501)/DBMS.pdf',
-    {},
-    subjects,
-    config,
-    yearMeta
-  );
-  assert.equal(oneShotTopFolderEntry.type, 'notes');
-  assert.equal(oneShotTopFolderEntry.source, 'Multi Atoms');
-  assert.equal(oneShotTopFolderEntry.unit, 'ALL');
-  assert.match(oneShotTopFolderEntry.title, /One Shot/i);
+  assert.equal(pdfTitleFallbackEntry.type, 'notes');
+  assert.equal(pdfTitleFallbackEntry.unit, '2');
 
   const oneShotFilenameEntry = buildEntry(
     'Notes/Bitwise Learning/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/MLT_One_Shot.pdf',
@@ -135,13 +173,18 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   assert.equal(oneShotFilenameEntry.unit, 'ALL');
   assert.match(oneShotFilenameEntry.title, /One Shot/i);
 
+  assert.throws(
+    () => buildEntry('One Shot/Multi Atoms/3rd Year/Sem 5/Database Management Systems (BCS501)/DBMS.pdf', {}, subjects, config, yearMeta),
+    /Invalid folder layout/
+  );
+
   // Missing or unknown educator folder in Notes/Handwritten must fail instead of defaulting to Multi Atoms
   assert.throws(
-    () => buildEntry('Notes/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/Unit 1/notes.pdf', {}, subjects, config, yearMeta),
+    () => buildEntry('Notes/3rd Year/Sem 5/Machine Learning Techniques (BCS055)/notes.pdf', {}, subjects, config, yearMeta),
     /Expected educator folder/
   );
   assert.throws(
-    () => buildEntry('Handwritten/Unknown Educator/3rd Year/Sem 5/Database Management Systems (BCS501)/Unit 1/notes.pdf', {}, subjects, config, yearMeta),
+    () => buildEntry('Handwritten/Unknown Educator/3rd Year/Sem 5/Database Management Systems (BCS501)/notes.pdf', {}, subjects, config, yearMeta),
     /Expected educator folder/
   );
 

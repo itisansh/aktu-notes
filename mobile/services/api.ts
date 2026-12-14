@@ -95,6 +95,13 @@ export function fetchSources(query?: SourceQuery, signal?: AbortSignal): Promise
   return apiRequest<{ items: SourceSummary[] }>(`/api/sources${buildQuery(query)}`, { signal });
 }
 
+export function fetchLabs(
+  query?: { year?: number; semester?: number; branch?: string; limit?: number },
+  signal?: AbortSignal
+): Promise<{ items: Material[] }> {
+  return apiRequest<{ items: Material[] }>(`/api/labs${buildQuery(query)}`, { signal });
+}
+
 export function fetchSubjects(query?: SubjectQuery, signal?: AbortSignal): Promise<CataloguePage<Subject>> {
   return apiRequest<CataloguePage<Subject>>(`/api/subjects${buildQuery(query)}`, { signal });
 }

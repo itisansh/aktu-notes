@@ -28,6 +28,7 @@ export interface BrowseCataloguePort {
   materials(query: Query): Promise<CataloguePage<Material>>;
   subjects(query: Query): Promise<CataloguePage<Subject>>;
 }
+
 export async function loadBrowseCatalogue(options: BrowseCatalogueOptions, port: BrowseCataloguePort): Promise<CataloguePage<Subject | Material> & { matchedMaterials?: Material[] }> {
   const { section, page, subjectId, style, ...filters } = options;
   if (section === 'syllabus') {

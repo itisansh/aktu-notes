@@ -10,6 +10,7 @@ export function createCatalogueRouter(connection, auth, options = {}) {
   const controller = createCatalogueController(connection, options);
 
   router.get('/sources', controller.listSources);
+  router.get('/labs', controller.listLabs);
   router.get('/subjects', controller.listSubjects);
   router.get('/subjects/:id', controller.getSubjectById);
   router.get('/materials', controller.listMaterials);

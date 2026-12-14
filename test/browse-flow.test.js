@@ -6,6 +6,7 @@ import {
   createInitialBrowseState,
   enterBrowseSection,
   enterDirectSubjectBrowse,
+  filterMaterialsForProfile,
   filterNotesByStyle,
   filterSearchMaterials,
   isExplicitHandwrittenQuery,
@@ -219,6 +220,12 @@ test('style filters and highlight previews unify One Shot and Handwritten notes'
   // mergeHighlightNotes filters false positives (like unitNote), dedups, and puts preferred year (3 -> Sem 5,6) first
   const highlights = mergeHighlightNotes([unitNote, oneShotNote], [handwrittenNote, bothStyleNote], '3');
   assert.deepEqual(highlights.map((m) => m._id), ['m2', 'm4', 'm3']);
+
+  // filterMaterialsForProfile restricts highlight notes strictly to the chosen year and semester
+  assert.deepEqual(filterMaterialsForProfile(highlights, '3', null).map((m) => m._id), ['m2', 'm4']);
+  assert.deepEqual(filterMaterialsForProfile(highlights, '3', 5).map((m) => m._id), ['m2']);
+  assert.deepEqual(filterMaterialsForProfile(highlights, '2', null).map((m) => m._id), ['m3']);
+  assert.deepEqual(filterMaterialsForProfile(highlights, '', null).map((m) => m._id), ['m2', 'm4', 'm3']);
 
   // Default combined results remain visible; note-style filters exclude unrelated paper types.
   const pyqItem = {

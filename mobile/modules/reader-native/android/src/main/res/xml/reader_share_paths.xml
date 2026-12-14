@@ -1,3 +1,4 @@
 <paths>
   <cache-path name="pyq-exports" path="aktu-pyq-exports/" />
+  <cache-path name="apk-updates" path="aktu-updates/" />
 </paths>

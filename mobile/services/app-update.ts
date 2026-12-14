@@ -40,6 +40,12 @@ export function compareSemver(a: string, b: string): -1 | 0 | 1 {
   return 0;
 }
 
+export type UpdateInstallState =
+  | { phase: 'idle' }
+  | { phase: 'downloading'; fraction: number; receivedBytes: number; totalBytes: number }
+  | { phase: 'ready'; path: string; version: string; needsPermission: boolean }
+  | { phase: 'error'; message: string };
+
 export function validApkDownloadUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
@@ -50,6 +56,19 @@ export function validApkDownloadUrl(value: unknown): string | null {
     return parsed.toString();
   } catch {
     return null;
+  }
+}
+
+/**
+ * Returns true when an HTTPS URL points directly to an Android APK binary rather than a web page.
+ */
+export function isDirectApkUrl(value: unknown): boolean {
+  const safe = validApkDownloadUrl(value);
+  if (!safe) return false;
+  try {
+    return new URL(safe).pathname.toLowerCase().endsWith('.apk');
+  } catch {
+    return false;
   }
 }
 
@@ -80,7 +99,7 @@ export async function fetchAppUpdate(
       : null;
   const releaseNotes =
     typeof data?.releaseNotes === 'string' && data.releaseNotes.trim()
-      ? data.releaseNotes.trim().slice(0, 240)
+      ? data.releaseNotes.trim().slice(0, 500)
       : null;
 
   const required = Boolean(minSupported && compareSemver(currentVersion, minSupported) < 0);

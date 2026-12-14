@@ -1,6 +1,7 @@
 import LoadingIndicator from './components/LoadingIndicator';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -33,8 +34,11 @@ import {
   validateAuthForm
 } from './services/account-recovery';
 import type { AuthMode } from './services/account-recovery';
-import { fetchAppUpdate, validApkDownloadUrl } from './services/app-update';
-import type { AppUpdateState } from './services/app-update';
+import { fetchAppUpdate, isDirectApkUrl, validApkDownloadUrl } from './services/app-update';
+import type { AppUpdateState, UpdateInstallState } from './services/app-update';
+import { downloadUpdateApk } from './services/apk-updater';
+import { canInstallApk, installDownloadedApk } from './services/reader-native';
+import { LibraryError } from './services/types';
 import { downloads } from './services/downloads';
 import { DEFAULT_PREFERENCES, loadOnboardingSeen, loadPreferences, saveOnboardingSeen, savePreference } from './services/preferences';
 import type { UserPreferences } from './services/preferences';
@@ -199,6 +203,16 @@ function AccountApp({
   const [locallySignedOut, setLocallySignedOut] = useState(false);
   const [appUpdate, setAppUpdate] = useState<AppUpdateState>({ status: 'up-to-date' });
   const [updateDismissed, setUpdateDismissed] = useState(false);
+  const [updateInstall, setUpdateInstall] = useState<UpdateInstallState>({ phase: 'idle' });
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const updateTransferRef = useRef<AbortController | null>(null);
+  const lastUpdateCheckAtRef = useRef(0);
+  const lastVersionSeenRef = useRef<string | null>(null);
+  const currentAppVersion = Constants.expoConfig?.version ?? '1.0.1';
+  const appUpdateRef = useRef(appUpdate);
+  appUpdateRef.current = appUpdate;
+  const updateInstallRef = useRef(updateInstall);
+  updateInstallRef.current = updateInstall;
   const { data: session } = authClient.useSession();
   const network = useNetworkState();
   const [sessionExpired, setSessionExpired] = useState(false);
@@ -258,19 +272,7 @@ function AccountApp({
     return () => controller.abort();
   }, [providerRevision, network.isConnected, network.isInternetReachable]);
 
-  useEffect(() => {
-    if (network.isConnected === false || network.isInternetReachable === false) return;
-    const currentVersion = Constants.expoConfig?.version ?? '1.0.0';
-    const controller = new AbortController();
-    fetchAppUpdate(apiURL!, currentVersion, controller.signal)
-      .then((next) => {
-        if (!controller.signal.aborted) setAppUpdate(next);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [network.isConnected, network.isInternetReachable]);
-
-  const openAppUpdate = useCallback((url: string) => {
+  const openUpdateInBrowser = useCallback((url: string) => {
     const safeUrl = validApkDownloadUrl(url);
     if (!safeUrl) return;
     void Linking.openURL(safeUrl).catch(() =>
@@ -279,6 +281,155 @@ function AccountApp({
       })
     );
   }, []);
+
+  const checkForUpdates = useCallback(
+    async (manual = false) => {
+      if (network.isConnected === false || network.isInternetReachable === false) {
+        if (manual) setScreenNotice('You are offline. Connect to check for updates.');
+        return;
+      }
+      const now = Date.now();
+      if (!manual && now - lastUpdateCheckAtRef.current < 15 * 60 * 1000) return;
+      lastUpdateCheckAtRef.current = now;
+      if (manual) setCheckingUpdate(true);
+      const controller = new AbortController();
+      try {
+        const next = await fetchAppUpdate(apiURL!, currentAppVersion, controller.signal);
+        if (controller.signal.aborted) return;
+        setAppUpdate(next);
+        if (next.status !== 'up-to-date') {
+          if (manual || next.latestVersion !== lastVersionSeenRef.current) {
+            setUpdateDismissed(false);
+          }
+          lastVersionSeenRef.current = next.latestVersion;
+          if (manual && updateInstallRef.current.phase !== 'ready') {
+            setScreenNotice(`Update available: v${next.latestVersion}`);
+          }
+        } else {
+          lastVersionSeenRef.current = null;
+          setUpdateInstall({ phase: 'idle' });
+          if (manual) {
+            setScreenNotice(`You’re on the latest version (v${currentAppVersion}).`);
+          }
+        }
+      } catch {
+        if (manual) {
+          setScreenNotice('Could not check for updates right now. Please try again.');
+        }
+      } finally {
+        if (manual) setCheckingUpdate(false);
+      }
+    },
+    [currentAppVersion, network.isConnected, network.isInternetReachable]
+  );
+
+  useEffect(() => {
+    if (network.isConnected === false || network.isInternetReachable === false) return;
+    lastUpdateCheckAtRef.current = Date.now();
+    const controller = new AbortController();
+    fetchAppUpdate(apiURL!, currentAppVersion, controller.signal)
+      .then((next) => {
+        if (controller.signal.aborted) return;
+        setAppUpdate(next);
+        if (next.status !== 'up-to-date') {
+          lastVersionSeenRef.current = next.latestVersion;
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [currentAppVersion, network.isConnected, network.isInternetReachable]);
+
+  const cancelUpdateDownload = useCallback(() => {
+    updateTransferRef.current?.abort();
+    updateTransferRef.current = null;
+    setUpdateInstall({ phase: 'idle' });
+  }, []);
+
+  const triggerApkInstall = useCallback(async (path: string, version: string) => {
+    const result = await installDownloadedApk(path);
+    if (result === 'permission-required') {
+      setUpdateInstall({ phase: 'ready', path, version, needsPermission: true });
+      setScreenNotice('Allow "Install unknown apps" for AKTU Notes in Settings, then return to finish installing.');
+    } else {
+      setUpdateInstall({ phase: 'ready', path, version, needsPermission: false });
+    }
+  }, []);
+
+  const startAppUpdate = useCallback(() => {
+    const current = appUpdateRef.current;
+    if (current.status === 'up-to-date') return;
+    if (Platform.OS !== 'android' || !isDirectApkUrl(current.apkUrl)) {
+      openUpdateInBrowser(current.apkUrl);
+      return;
+    }
+
+    const currentInstall = updateInstallRef.current;
+    if (currentInstall.phase === 'downloading') return;
+    if (currentInstall.phase === 'ready' && currentInstall.version === current.latestVersion) {
+      void triggerApkInstall(currentInstall.path, current.latestVersion).catch((err) => {
+        setUpdateInstall({
+          phase: 'error',
+          message: err instanceof LibraryError ? err.message : 'Could not open the Android installer.'
+        });
+      });
+      return;
+    }
+
+    const controller = new AbortController();
+    updateTransferRef.current?.abort();
+    updateTransferRef.current = controller;
+    setUpdateInstall({ phase: 'downloading', fraction: 0, receivedBytes: 0, totalBytes: 0 });
+
+    void downloadUpdateApk(current.apkUrl, current.latestVersion, controller.signal, (prog) => {
+      if (!controller.signal.aborted) {
+        setUpdateInstall({
+          phase: 'downloading',
+          fraction: prog.fraction,
+          receivedBytes: prog.receivedBytes,
+          totalBytes: prog.totalBytes
+        });
+      }
+    })
+      .then((path) => {
+        if (controller.signal.aborted) return;
+        return triggerApkInstall(path, current.latestVersion);
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) {
+          setUpdateInstall({ phase: 'idle' });
+          return;
+        }
+        setUpdateInstall({
+          phase: 'error',
+          message: error instanceof LibraryError ? error.message : 'Update download failed.'
+        });
+      })
+      .finally(() => {
+        if (updateTransferRef.current === controller) {
+          updateTransferRef.current = null;
+        }
+      });
+  }, [openUpdateInBrowser, triggerApkInstall]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      const installState = updateInstallRef.current;
+      if (installState.phase === 'ready' && installState.needsPermission) {
+        void canInstallApk().then((allowed) => {
+          if (allowed) {
+            void triggerApkInstall(installState.path, installState.version).catch(() => {});
+          }
+        });
+      }
+      void checkForUpdates(false);
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [checkForUpdates, triggerApkInstall]);
+
+  useEffect(() => () => updateTransferRef.current?.abort(), []);
 
   useEffect(() => {
     if (!link || !link.startsWith('aktunotes://')) return;
@@ -520,10 +671,17 @@ function AccountApp({
         externalNotice={screenNotice}
         onClearExternalNotice={() => setScreenNotice('')}
         appUpdate={appUpdate.status === 'optional' && !updateDismissed ? appUpdate : null}
-        onOpenUpdate={() => {
-          if (appUpdate.status !== 'up-to-date') openAppUpdate(appUpdate.apkUrl);
+        settingsAppUpdate={appUpdate.status !== 'up-to-date' ? appUpdate : null}
+        appVersion={currentAppVersion}
+        updateInstall={updateInstall}
+        checkingUpdate={checkingUpdate}
+        onOpenUpdate={startAppUpdate}
+        onOpenUpdateInBrowser={() => {
+          if (appUpdate.status !== 'up-to-date') openUpdateInBrowser(appUpdate.apkUrl);
         }}
+        onCancelUpdateDownload={cancelUpdateDownload}
         onDismissUpdate={() => setUpdateDismissed(true)}
+        onCheckForUpdates={checkForUpdates}
         onSignIn={() => {
           change('login');
           setAuthOpen(true);
@@ -882,9 +1040,39 @@ function AccountApp({
                 ? appUpdate.releaseNotes
                 : 'A newer version of AKTU Notes is required to keep using the app safely.'}
             </Text>
-            {button('Download update', () => {
-              if (appUpdate.status === 'required') openAppUpdate(appUpdate.apkUrl);
-            })}
+            {updateInstall.phase === 'downloading' ? (
+              <View style={{ gap: 10 }}>
+                <Text style={[s.text, { color: palette.text, fontWeight: '700', marginTop: 0 }]}>
+                  Downloading update… {Math.round(updateInstall.fraction * 100)}%
+                  {updateInstall.totalBytes > 0
+                    ? ` (${(updateInstall.receivedBytes / (1024 * 1024)).toFixed(1)} / ${(updateInstall.totalBytes / (1024 * 1024)).toFixed(1)} MB)`
+                    : ''}
+                </Text>
+                <View style={[s.updateProgressTrack, { backgroundColor: palette.cardAlt }]}>
+                  <View
+                    style={[
+                      s.updateProgressFill,
+                      { backgroundColor: palette.accent, width: `${Math.round(Math.max(4, updateInstall.fraction * 100))}%` }
+                    ]}
+                  />
+                </View>
+                {button('Cancel download', cancelUpdateDownload, true)}
+              </View>
+            ) : (
+              <View style={{ gap: 8 }}>
+                {updateInstall.phase === 'error' && (
+                  <Text style={[s.message, { color: palette.danger, marginBottom: 4 }]}>
+                    {updateInstall.message}
+                  </Text>
+                )}
+                {button(
+                  updateInstall.phase === 'ready' ? 'Install update' : 'Download & install update',
+                  startAppUpdate
+                )}
+                {appUpdate.status === 'required' &&
+                  button('Open download link in browser', () => openUpdateInBrowser(appUpdate.apkUrl), true)}
+              </View>
+            )}
           </View>
         </View>
       </Modal>
@@ -1018,5 +1206,14 @@ const s = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 1,
     padding: 22
+  },
+  updateProgressTrack: {
+    height: 7,
+    borderRadius: 999,
+    overflow: 'hidden'
+  },
+  updateProgressFill: {
+    height: '100%',
+    borderRadius: 999
   }
 });

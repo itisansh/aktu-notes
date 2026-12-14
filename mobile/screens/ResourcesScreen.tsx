@@ -152,7 +152,7 @@ export default function ResourcesScreen({
         </Pressable>
         <View style={s.grow}>
           <Text style={[s.brand, { color: palette.accentStrong }]}>AKTU NOTES</Text>
-          <Text style={[s.title, { color: palette.text }]}>Resources</Text>
+          <Text style={[s.title, { color: palette.text }]}>AKTU Tools</Text>
         </View>
       </View>
 

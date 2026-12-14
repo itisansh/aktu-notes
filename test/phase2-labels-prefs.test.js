@@ -8,6 +8,11 @@ import {
   formatSubjectShortName
 } from '../mobile/services/material-labels.ts';
 import {
+  BRANCH_OPTIONS,
+  cycleAcademicYear,
+  cycleYearSemester,
+  formatBranchLabel,
+  FOURTH_YEAR_BRANCH_FILTERS,
   parsePreferencesMap,
   relevantMaterialQuery
 } from '../mobile/services/preferences-model.ts';
@@ -254,5 +259,112 @@ test('Phase 3 label edge cases resolve alias+style, unit-first, bracketed tags, 
       semester: 5
     }),
     'DBMS - PYQ 2023-24 - AKTU'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle({
+      title: 'Database Management Systems — All Notes',
+      source: 'Bitwise Learning',
+      type: 'notes',
+      semester: 5
+    }),
+    'DBMS - All Notes - Bitwise Learning'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle({
+      title: 'Database Management Systems — 4 Year PYQs Solved',
+      source: 'Bitwise Learning',
+      type: 'notes',
+      semester: 5
+    }),
+    'DBMS - 4 Year PYQs Solved - Bitwise Learning'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle(
+      {
+        title: '4 Year PYQs Solved.pdf',
+        source: 'AKTU',
+        type: 'pyq',
+        semester: 5
+      },
+      'Database Management Systems'
+    ),
+    'DBMS - 4 Year PYQs Solved - AKTU'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle(
+      {
+        title: 'Mathematics-IV — Unit 3: MATH IV UNIT 3 LAST 4 YEARS PYQs SOLUTIONS (pyqs)',
+        source: 'Bitwise Learning',
+        type: 'notes',
+        unit: '3',
+        semester: 4
+      },
+      'Mathematics-IV'
+    ),
+    'Mathematics-IV - Unit 3 - LAST 4 YEARS PYQs SOLUTIONS - Bitwise Learning'
+  );
+});
+
+test('cycleAcademicYear and cycleYearSemester step through years and odd/even semesters cleanly', () => {
+  assert.equal(cycleAcademicYear('3'), '4');
+  assert.equal(cycleAcademicYear('4'), '1');
+  assert.equal(cycleAcademicYear('1'), '2');
+  assert.equal(cycleAcademicYear('2'), '3');
+  assert.equal(cycleAcademicYear(''), '1');
+
+  assert.equal(cycleYearSemester('3', null), 5);
+  assert.equal(cycleYearSemester('3', 5), 6);
+  assert.equal(cycleYearSemester('3', 6), null);
+  assert.equal(cycleYearSemester('1', null), 1);
+  assert.equal(cycleYearSemester('1', 1), 2);
+  assert.equal(cycleYearSemester('1', 2), null);
+  assert.equal(cycleYearSemester('', 5), null);
+});
+
+test('BRANCH_OPTIONS prioritizes Computer Science branches and formats branch labels cleanly', () => {
+  const values = BRANCH_OPTIONS.map((item) => item.value);
+  assert.deepEqual(values.slice(0, 4), ['CSE', 'CSE-AIML', 'CSE-DS', 'ALL']);
+  assert.deepEqual(values.slice(4), ['CS', 'IT', 'ECE', 'EE', 'ME', 'CE']);
+  for (const val of values) {
+    assert.match(val, /^[A-Z0-9 &-]{1,40}$/);
+  }
+  assert.deepEqual(
+    FOURTH_YEAR_BRANCH_FILTERS.map((item) => item.label),
+    ['All', 'CSE', 'Data Science', 'AI & ML']
+  );
+  assert.equal(formatBranchLabel('CSE'), 'CSE');
+  assert.equal(formatBranchLabel('CSE-AIML'), 'AI & ML');
+  assert.equal(formatBranchLabel('CSE-DS'), 'Data Science');
+  assert.equal(formatBranchLabel('ALL'), 'All branches');
+});
+
+test('formatSimpleMaterialTitle keeps Lab titles descriptive without AKTU Lab noise', () => {
+  assert.equal(
+    formatSimpleMaterialTitle(
+      {
+        title: 'Database Management Systems Lab',
+        source: 'AKTU Lab',
+        type: 'notes',
+        semester: 5
+      },
+      'Database Management Systems Lab'
+    ),
+    'Database Management Systems Lab'
+  );
+  assert.equal(
+    formatSimpleMaterialTitle(
+      {
+        title: 'Database Management Systems Lab — Lab Manual',
+        source: 'AKTU Lab',
+        type: 'notes',
+        semester: 5
+      },
+      'Database Management Systems Lab'
+    ),
+    'Database Management Systems Lab - Lab Manual'
   );
 });

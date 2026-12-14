@@ -280,6 +280,26 @@ export function mergeHighlightNotes(
   });
 }
 
+/**
+ * Restricts materials to the user's selected academic year and/or semester when set.
+ */
+export function filterMaterialsForProfile(
+  items: Material[],
+  year: AcademicYear | '' = '',
+  semester: number | null = null
+): Material[] {
+  if (semester && Number.isInteger(semester)) {
+    return items.filter((item) => item.semester === semester);
+  }
+  if (year) {
+    const yearNum = Number(year);
+    const semA = yearNum * 2 - 1;
+    const semB = yearNum * 2;
+    return items.filter((item) => item.semester === semA || item.semester === semB);
+  }
+  return items;
+}
+
 export type BrowseFlowState = {
   section: MaterialSection | null;
   step: BrowseStep;
@@ -419,6 +439,7 @@ export function stepBackBrowseFlow(state: BrowseFlowState): BrowseFlowState | nu
       return {
         ...state,
         browseYear: null,
+        branch: undefined,
         semester: null,
         subject: null,
         step: 'years'

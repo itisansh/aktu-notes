@@ -7,6 +7,8 @@ type ReaderNative = {
   setFullscreen(enabled: boolean): Promise<void>;
   canSharePdfWithChatGpt(): Promise<boolean>;
   sharePdfWithChatGpt(path: string): Promise<void>;
+  canInstallPackages?: () => Promise<boolean>;
+  installApk?: (path: string) => Promise<'launched' | 'permission-required'>;
 };
 
 const native = Platform.OS === 'android' ? requireOptionalNativeModule<ReaderNative>('ReaderNative') : null;
@@ -40,4 +42,16 @@ export function useChatGptSharing() {
 export async function sharePdfWithChatGpt(path: string) {
   if (!native || !await native.canSharePdfWithChatGpt()) throw new LibraryError('ChatGPT cannot receive PDFs on this device. Use Share PDF to choose another app.');
   await native.sharePdfWithChatGpt(path);
+}
+
+export async function canInstallApk(): Promise<boolean> {
+  if (!native?.canInstallPackages) return false;
+  return native.canInstallPackages().catch(() => false);
+}
+
+export async function installDownloadedApk(path: string): Promise<'launched' | 'permission-required'> {
+  if (!native?.installApk) {
+    throw new LibraryError('Direct APK installer is unavailable on this build.');
+  }
+  return native.installApk(path);
 }

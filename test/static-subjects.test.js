@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { staticSubjects } from '../mobile/services/static-subjects.ts';
+import {
+  appendZeroCountSubjects,
+  formatSubjectCountLabel,
+  isNonTheorySubjectEntry,
+  staticSubjects
+} from '../mobile/services/static-subjects.ts';
 import { loadBrowseCatalogue } from '../mobile/services/browse-catalogue.ts';
 
 test('bundled subjects filter by year, semester, aliases and branch without requests', () => {
@@ -78,4 +83,21 @@ test('a legacy fallback does not hide the requested syllabus when it is publishe
   items.push({ _id: 'current', code: 'PENDING501', semester: 5, syllabusVersion: '2026-27' });
   await loadBrowseCatalogue(options, port);
   assert.deepEqual(calls, ['old', 'current']);
+});
+
+test('appendZeroCountSubjects keeps populated subjects on top and appends missing zero-count subjects at bottom', () => {
+  const dbms = staticSubjects({ year: 3, semester: 5, q: 'BCS501' })[0];
+  const populated = [{ ...dbms, _id: 'dbms-id', materialCount: 5 }];
+  const combined = appendZeroCountSubjects(populated, { year: 3, semester: 5, branch: 'CSE' });
+  assert.equal(combined[0]._id, 'dbms-id');
+  assert.equal(combined[0].materialCount, 5);
+  assert.equal(combined.filter(item => item.code === 'BCS501').length, 1);
+  assert.ok(combined.length > 1);
+  assert.ok(combined.slice(1).every(item => item.materialCount === 0));
+  assert.equal(combined.some(item => isNonTheorySubjectEntry(item)), false);
+  assert.equal(staticSubjects({ year: 3 }).some(item => item.code === 'BCS551' || item.code === 'BCS554'), false);
+  assert.equal(formatSubjectCountLabel(5, true), '5 PYQs present');
+  assert.equal(formatSubjectCountLabel(1, true), '1 PYQ present');
+  assert.equal(formatSubjectCountLabel(0, true), '0 PYQs present');
+  assert.equal(formatSubjectCountLabel(3, false), '3 files');
 });

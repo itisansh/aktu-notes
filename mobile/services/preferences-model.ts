@@ -4,16 +4,32 @@ import type { AcademicYear, ThemeMode } from './theme.ts';
 export type PreferredMaterialType = 'all' | 'notes' | 'handwritten' | 'pyq' | 'syllabus';
 
 export const BRANCH_OPTIONS = [
-  { value: 'ALL', label: 'All B.Tech branches' },
   { value: 'CSE', label: 'CSE (Computer Science)' },
-  { value: 'IT', label: 'IT (Information Technology)' },
+  { value: 'CSE-AIML', label: 'CSE (AI & ML)' },
+  { value: 'CSE-DS', label: 'CSE (Data Science)' },
+  { value: 'ALL', label: 'All Computer Science branches' },
   { value: 'CS', label: 'CS (Computer Science & Engg)' },
-  { value: 'AI/ML', label: 'CSE (AI & ML)' },
+  { value: 'IT', label: 'IT (Information Technology)' },
   { value: 'ECE', label: 'ECE (Electronics & Comm.)' },
   { value: 'EE', label: 'EE (Electrical)' },
   { value: 'ME', label: 'ME (Mechanical)' },
   { value: 'CE', label: 'CE (Civil)' }
 ] as const;
+
+export const FOURTH_YEAR_BRANCH_FILTERS = [
+  { value: undefined, label: 'All' },
+  { value: 'CSE', label: 'CSE' },
+  { value: 'CSE-DS', label: 'Data Science' },
+  { value: 'CSE-AIML', label: 'AI & ML' }
+] as const;
+
+export function formatBranchLabel(branch?: string): string {
+  const normalized = (branch || '').trim().toUpperCase();
+  if (!normalized || normalized === 'ALL') return 'All branches';
+  if (normalized === 'CSE-AIML' || normalized === 'AI/ML') return 'AI & ML';
+  if (normalized === 'CSE-DS') return 'Data Science';
+  return normalized;
+}
 
 export interface UserPreferences {
   displayName: string;
@@ -82,6 +98,27 @@ export function parsePreferencesMap(map: Map<string, string>): UserPreferences {
     theme,
     creatorToastCount
   };
+}
+
+const ACADEMIC_YEARS: readonly AcademicYear[] = ['1', '2', '3', '4'];
+
+/**
+ * Cycles the academic year preference (1st -> 2nd -> 3rd -> 4th -> 1st).
+ */
+export function cycleAcademicYear(current: AcademicYear | ''): AcademicYear {
+  const index = ACADEMIC_YEARS.indexOf(current as AcademicYear);
+  return ACADEMIC_YEARS[(index + 1) % ACADEMIC_YEARS.length];
+}
+
+/**
+ * Cycles the semester within the selected year (All -> Odd -> Even -> All).
+ */
+export function cycleYearSemester(year: AcademicYear | '', current: number | null): number | null {
+  if (!year) return null;
+  const [oddSem, evenSem] = yearSemesters(year);
+  if (current === oddSem) return evenSem;
+  if (current === evenSem) return null;
+  return oddSem;
 }
 
 /**

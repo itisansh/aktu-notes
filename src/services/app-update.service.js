@@ -25,7 +25,7 @@ export function appUpdateInfo(env = process.env) {
   const latest = cleanString(env.APP_LATEST_VERSION, 32);
   const minimum = cleanString(env.APP_MIN_VERSION, 32);
   const apkUrl = validHttpsUrl(cleanString(env.APP_APK_URL, 512));
-  const releaseNotes = cleanString(env.APP_RELEASE_NOTES, 240);
+  const releaseNotes = cleanString(env.APP_RELEASE_NOTES, 500);
 
   const latestVersion = latest && SEMVER_RE.test(latest) ? latest : null;
   const minSupportedVersion = minimum && SEMVER_RE.test(minimum) ? minimum : null;
