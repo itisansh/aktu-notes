@@ -62,11 +62,11 @@ test('developer notices service returns welcome notice when unseeded, publishes 
     tag: 'Update'
   });
   const afterTwo = await service.read();
-  assert.deepEqual(afterTwo.items.map((i) => i.id), [second.id, first.id]);
+  assert.deepEqual(afterTwo.items.map((i) => i.id), [second.id, first.id, DEFAULT_WELCOME_NOTICE.id]);
 
   assert.equal(await service.remove('non-existent'), false);
   assert.equal(await service.remove(first.id), true);
-  assert.deepEqual((await service.read()).items.map((i) => i.id), [second.id]);
+  assert.deepEqual((await service.read()).items.map((i) => i.id), [second.id, DEFAULT_WELCOME_NOTICE.id]);
 
   for (let i = 0; i < MAX_DEVELOPER_NOTICES + 5; i++) {
     await service.publish({ title: `Notice ${i}`, body: `Message ${i}` });
@@ -119,14 +119,23 @@ test('HTTP developer-notices endpoints enforce Bearer secret on publish/delete a
     assert.equal(createdJson.item.title, 'Exam Schedule Tip');
 
     const readAfter = await (await fetch(`${base}/api/developer-notices`)).json();
-    assert.equal(readAfter.items.length, 1);
+    assert.equal(readAfter.items.length, 2);
     assert.equal(readAfter.items[0].id, createdJson.item.id);
+    assert.equal(readAfter.items[1].id, DEFAULT_WELCOME_NOTICE.id);
 
     const delRes = await fetch(`${base}/api/developer-notices/${createdJson.item.id}`, {
       method: 'DELETE',
       headers: { Authorization: 'Bearer top-secret-token' }
     });
     assert.equal(delRes.status, 200);
+    const afterDelete = await (await fetch(`${base}/api/developer-notices`)).json();
+    assert.deepEqual(afterDelete.items.map((i) => i.id), [DEFAULT_WELCOME_NOTICE.id]);
+
+    const delWelcomeRes = await fetch(`${base}/api/developer-notices/${DEFAULT_WELCOME_NOTICE.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer top-secret-token' }
+    });
+    assert.equal(delWelcomeRes.status, 200);
     const emptyAfter = await (await fetch(`${base}/api/developer-notices`)).json();
     assert.equal(emptyAfter.items.length, 0);
   } finally {

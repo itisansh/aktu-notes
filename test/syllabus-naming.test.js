@@ -12,7 +12,7 @@ import {
 import { formatSimpleMaterialTitle } from '../mobile/services/material-labels.ts';
 
 test('syllabus catalog resolves subject codes and aliases across all 4 years', () => {
-  assert.equal(SYLLABUS_SUBJECTS.length, 104);
+  assert.equal(SYLLABUS_SUBJECTS.length, 106);
 
   // 1st Year (Sem 1 & 2)
   assert.equal(findSyllabusSubject('AAS101E', 1)?.name, 'Quantum Physics and Applications');
@@ -33,6 +33,10 @@ test('syllabus catalog resolves subject codes and aliases across all 4 years', (
   assert.equal(findSyllabusSubject('BCS_055', 5)?.code, 'BCS055');
   assert.equal(findSyllabusSubject('Constitution of India', 5)?.code, 'BNC501');
   assert.equal(findSyllabusSubject('Constitution of India', 6)?.code, 'BNC601');
+  assert.equal(findSyllabusSubject('BCAM051', 5)?.name, 'Cloud Computing');
+  assert.equal(findSyllabusSubject('BCAI501', 5)?.name, 'Artificial Intelligence');
+  assert.equal(findSyllabusSubject('CC', 5)?.code, 'BCAM051');
+  assert.equal(findSyllabusSubject('AI', 5)?.code, 'BCAI501');
 
   // 4th Year (Sem 7 & 8)
   assert.equal(findSyllabusSubject('BCS701', 7)?.name, 'Artificial Intelligence');
@@ -113,6 +117,28 @@ test('formatSimpleMaterialTitle resolves canonical names, parenthesized codes, u
       semester: 5
     }),
     'DBMS - PYQ 2023-24 - AKTU'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle({
+      title: 'BCAM051 End Sem Paper',
+      source: 'AKTU',
+      type: 'pyq',
+      examSession: '2024-25',
+      semester: 5
+    }),
+    'CC - PYQ 2024-25 - AKTU'
+  );
+
+  assert.equal(
+    formatSimpleMaterialTitle({
+      title: 'BCAI501 End Sem Paper',
+      source: 'AKTU',
+      type: 'pyq',
+      examSession: '2024-25',
+      semester: 5
+    }),
+    'AI - PYQ 2024-25 - AKTU'
   );
 
   assert.equal(

@@ -1,0 +1,24 @@
+{
+  "BCAM051": {
+    "code": "BCAM051",
+    "name": "Cloud Computing",
+    "category": "Departmental Elective-I",
+    "ltp": "3-0-0",
+    "credits": 3,
+    "branches": ["CSE", "CSE-AIML"],
+    "semester": 5,
+    "syllabusVersion": "2024-25",
+    "aliases": ["CC"]
+  },
+  "BCAI501": {
+    "code": "BCAI501",
+    "name": "Artificial Intelligence",
+    "category": "Core",
+    "ltp": "3-1-0",
+    "credits": 4,
+    "branches": ["CSE", "CSE-AIML"],
+    "semester": 5,
+    "syllabusVersion": "2024-25",
+    "aliases": ["AI"]
+  }
+}

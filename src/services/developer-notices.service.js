@@ -91,7 +91,7 @@ export function createDeveloperNoticeService(connection, { now = () => new Date(
       createdAt
     };
     const existing = await collection().findOne({ _id: 'feed' });
-    const current = Array.isArray(existing?.items) ? existing.items : [];
+    const current = Array.isArray(existing?.items) ? existing.items : [DEFAULT_WELCOME_NOTICE];
     const items = [item, ...current].slice(0, MAX_DEVELOPER_NOTICES);
     await collection().updateOne(
       { _id: 'feed' },

@@ -1,4 +1,4 @@
-// Canonical AKTU B.Tech CSE 1st-4th year syllabus catalog (Semesters 1-8, 104 subjects).
+// Canonical AKTU B.Tech CSE 1st-4th year syllabus catalog (Semesters 1-8, 106 subjects).
 export type SyllabusSubjectEntry = {
   code: string;
   name: string;
@@ -859,6 +859,20 @@ export const SYLLABUS_SUBJECTS: readonly SyllabusSubjectEntry[] = [
     syllabusVersion: '2024-25',
     aliases: Y3_EITK_ALIASES
   },
+  {
+    code: 'BCAM051',
+    name: 'Cloud Computing',
+    semester: 5,
+    syllabusVersion: '2024-25',
+    aliases: ['CC']
+  },
+  {
+    code: 'BCAI501',
+    name: 'Artificial Intelligence',
+    semester: 5,
+    syllabusVersion: '2024-25',
+    aliases: ['AI']
+  },
 
   // Semester 6 (2024-25)
   {
@@ -1215,7 +1229,7 @@ export function resolveCanonicalSubjectName(rawLabel: string, semester?: number)
   return trimmed;
 }
 
-const ELECTIVE_CODE_RE = /^(?:BCS|KCS|BOE|KOE)0\d+$/i;
+const ELECTIVE_CODE_RE = /^(?:BCS|BCAM|KCS|BOE|KOE)0\d+$/i;
 const ALL_ELECTIVE_SUBJECTS = SYLLABUS_SUBJECTS.filter((entry) => ELECTIVE_CODE_RE.test(entry.code));
 const ALIAS_REGEX_CACHE = new Map<string, RegExp>();
 

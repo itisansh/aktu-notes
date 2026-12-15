@@ -27,7 +27,7 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   } = await import('../notes-sync/sync.mjs');
 
   const { subjects, yearMeta } = await loadSubjectsAndSyllabus(syncDir);
-  assert.equal(Object.keys(subjects).length, 104);
+  assert.equal(Object.keys(subjects).length, 106);
   assert.equal(yearMeta[1]?.syllabusVersion, '2026-27');
   assert.equal(yearMeta[2]?.syllabusVersion, '2023-24');
   assert.equal(yearMeta[3]?.syllabusVersion, '2024-25');
@@ -45,6 +45,8 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   assert.ok(starterFolders.includes('Notes/Multi Atoms/3rd Year/Sem 6/Constitution of India (BNC601)'));
   assert.ok(starterFolders.includes('PYQs/1st Year/Sem 2/Quantum Physics and Applications (AAS201E)'));
   assert.ok(starterFolders.includes('PYQs/3rd Year/Sem 6/Constitution of India (BNC601)'));
+  assert.ok(starterFolders.includes('PYQs/3rd Year/Sem 5/Cloud Computing (BCAM051)'));
+  assert.ok(starterFolders.includes('PYQs/3rd Year/Sem 5/Artificial Intelligence (BCAI501)'));
   assert.ok(starterFolders.includes('Notes/Multi Atoms/2nd Year/Sem 3/Data Structure (BCS301)'));
   assert.ok(starterFolders.includes('Notes/Multi Atoms/3rd Year/Sem 5/Machine Learning Techniques (BCS055)'));
   assert.ok(starterFolders.includes('Notes/Multi Atoms/4th Year/Sem 7/Artificial Intelligence (BCS701)'));
@@ -173,6 +175,27 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   assert.equal(oneShotFilenameEntry.unit, 'ALL');
   assert.match(oneShotFilenameEntry.title, /One Shot/i);
 
+  const cloudPyqRel = 'PYQs/3rd Year/Sem 5/Cloud Computing (BCAM051)/BCAM051 2024-25.pdf';
+  const aiPyqRel = 'PYQs/3rd Year/Sem 5/Artificial Intelligence (BCAI501)/BCAI501 2024-25.pdf';
+  await mkdir(join(dir, 'PYQs/3rd Year/Sem 5/Cloud Computing (BCAM051)'), { recursive: true });
+  await mkdir(join(dir, 'PYQs/3rd Year/Sem 5/Artificial Intelligence (BCAI501)'), { recursive: true });
+  await writeFile(join(dir, cloudPyqRel), await doc.save());
+  await writeFile(join(dir, aiPyqRel), await doc.save());
+
+  const cloudPyqEntry = buildEntry(cloudPyqRel, {}, subjects, config, yearMeta);
+  assert.equal(cloudPyqEntry.type, 'pyq');
+  assert.equal(cloudPyqEntry.subject.code, 'BCAM051');
+  assert.equal(cloudPyqEntry.subject.semester, 5);
+  assert.deepEqual(cloudPyqEntry.subject.branches, ['CSE', 'CSE-AIML']);
+  assert.equal(cloudPyqEntry.examSession, '2024-25');
+
+  const aiPyqEntry = buildEntry(aiPyqRel, {}, subjects, config, yearMeta);
+  assert.equal(aiPyqEntry.type, 'pyq');
+  assert.equal(aiPyqEntry.subject.code, 'BCAI501');
+  assert.equal(aiPyqEntry.subject.semester, 5);
+  assert.deepEqual(aiPyqEntry.subject.branches, ['CSE', 'CSE-AIML']);
+  assert.equal(aiPyqEntry.examSession, '2024-25');
+
   assert.throws(
     () => buildEntry('One Shot/Multi Atoms/3rd Year/Sem 5/Database Management Systems (BCS501)/DBMS.pdf', {}, subjects, config, yearMeta),
     /Invalid folder layout/
@@ -189,9 +212,9 @@ test('notes-sync resolves syllabus JSON catalogs, Windows-safe folders, and dry-
   );
 
   const conn = mongoose.createConnection();
-  const validated = await importMaterials(conn, [noteEntry], { env: { UPLOAD_DIR: dir }, dryRun: true });
+  const validated = await importMaterials(conn, [noteEntry, cloudPyqEntry, aiPyqEntry], { env: { UPLOAD_DIR: dir }, dryRun: true });
   await conn.close();
-  assert.equal(validated.length, 1);
+  assert.equal(validated.length, 3);
   assert.equal(validated[0].pageCount, 1);
 
   // Batch chunking protects 1 MB manifest limit and 40 MB tar upload cap

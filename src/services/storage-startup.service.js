@@ -16,8 +16,21 @@ export function assertDiskMount(mount, directory, mountInfo) {
   if (!mounted) throw new Error('Persistent disk is not mounted. Attach the Render disk before starting.');
 }
 
+/**
+ * Returns whether Google Drive is configured as the primary PDF storage backend.
+ */
+export function isDriveStorageEnabled(env = process.env) {
+  const mode = typeof env.STORAGE_MODE === 'string' ? env.STORAGE_MODE.trim().toLowerCase() : '';
+  if (mode === 'gdrive') return true;
+  if (mode === 'local') return false;
+  return Boolean(typeof env.GDRIVE_ROOT_FOLDER_ID === 'string' && env.GDRIVE_ROOT_FOLDER_ID.trim() && !env.UPLOAD_DIR);
+}
+
 // Called at runtime only: Render disks are unavailable to build/pre-deploy jobs.
 export async function prepareMaterialStorage(env = process.env) {
+  if (isDriveStorageEnabled(env) && !env.UPLOAD_DIR) {
+    return null;
+  }
   const directory = materialDirectory(env);
   const render = env.RENDER === 'true';
   const mount = env.PERSISTENT_DISK_PATH?.trim() || '/var/data';

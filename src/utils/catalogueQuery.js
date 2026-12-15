@@ -1,8 +1,8 @@
 import { Types } from 'mongoose';
 import { InputError } from './errors.js';
 
-const SOURCE_QUERY_KEYS = new Set(['type', 'branch', 'year', 'semester', 'syllabusVersion']);
-const SUBJECT_QUERY_KEYS = new Set(['q', 'branch', 'year', 'semester', 'syllabusVersion', 'type', 'source', 'page', 'limit']);
+const SOURCE_QUERY_KEYS = new Set(['type', 'branch', 'year', 'semester', 'syllabusVersion', 'subjectId']);
+const SUBJECT_QUERY_KEYS = new Set(['q', 'branch', 'year', 'semester', 'syllabusVersion', 'programme', 'type', 'source', 'page', 'limit']);
 const MATERIAL_QUERY_KEYS = new Set([...SUBJECT_QUERY_KEYS, 'subjectId', 'noteStyle']);
 const MATERIAL_TYPES = new Set(['notes', 'handwritten', 'pyq', 'syllabus']);
 
@@ -66,6 +66,12 @@ function applyStyleOrTextSearch(searchSpec, filter, { includeText = true } = {})
     filter.$or = [{ type: 'handwritten' }, { title: searchSpec.titleRegex }];
     return;
   }
+  if (searchSpec.kind === 'one-shot') {
+    const oneShotClause = { $or: [{ isOneShot: true }, { title: searchSpec.titleRegex }] };
+    filter.$and = [...(filter.$and || []), oneShotClause];
+    if (includeText && searchSpec.textSearch) filter.$text = { $search: searchSpec.textSearch };
+    return;
+  }
   if (searchSpec.titleRegex) filter.title = searchSpec.titleRegex;
   if (includeText && searchSpec.textSearch) filter.$text = { $search: searchSpec.textSearch };
 }
@@ -108,6 +114,9 @@ function applyCurriculumFilters(query, filter) {
     if (!filter.semester) filter.semester = { $in: semesters };
   }
   if (query.syllabusVersion !== undefined) filter.syllabusVersion = text(query.syllabusVersion);
+  if (query.programme !== undefined && filter.status === undefined) {
+    filter.programme = text(query.programme, 100);
+  }
 }
 
 /**
@@ -149,9 +158,13 @@ export function catalogueQuery(query = {}, materials = false) {
   if (materials && query.noteStyle !== undefined) {
     if (query.noteStyle !== 'one-shot' && query.noteStyle !== 'handwritten') throw new InputError('Invalid note style');
     const title = query.noteStyle === 'one-shot' ? ONE_SHOT_TITLE_RE : HANDWRITTEN_TITLE_RE;
+    const styleClause = query.noteStyle === 'handwritten'
+      ? { $or: [{ type: 'handwritten' }, { title }] }
+      : { $or: [{ isOneShot: true }, { title }] };
     filter.$and = [
+      ...(filter.$and || []),
       { type: { $in: ['notes', 'handwritten'] } },
-      query.noteStyle === 'handwritten' ? { $or: [{ type: 'handwritten' }, { title }] } : { title }
+      styleClause
     ];
   }
 
@@ -188,5 +201,6 @@ export function sourcesQuery(query = {}) {
   const filter = { status: 'published' };
   applyCurriculumFilters(query, filter);
   if (query.type !== undefined) filter.type = materialTypeFilter(query.type);
+  if (query.subjectId !== undefined) filter.subjectId = objectId(query.subjectId);
   return filter;
 }

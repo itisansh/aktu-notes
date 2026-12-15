@@ -4,7 +4,26 @@ import { authSettings } from '../services/auth.service.js';
 import { resolveProviderConfig } from '../services/aktu-nodob-provider.service.js';
 import { databaseConfig, connectDatabase } from '../database/db.js';
 import { materialDirectory } from '../services/material-files.service.js';
-import { prepareMaterialStorage } from '../services/storage-startup.service.js';
+import { isDriveStorageEnabled, prepareMaterialStorage } from '../services/storage-startup.service.js';
+
+function hasDriveCredentials(env = process.env) {
+  const hasSa = Boolean(
+    (typeof env.GDRIVE_SERVICE_ACCOUNT_JSON === 'string' && env.GDRIVE_SERVICE_ACCOUNT_JSON.trim()) ||
+    (typeof env.GDRIVE_SERVICE_ACCOUNT_EMAIL === 'string' &&
+      env.GDRIVE_SERVICE_ACCOUNT_EMAIL.trim() &&
+      typeof env.GDRIVE_SERVICE_ACCOUNT_PRIVATE_KEY === 'string' &&
+      env.GDRIVE_SERVICE_ACCOUNT_PRIVATE_KEY.trim())
+  );
+  const hasOAuth = Boolean(
+    typeof env.GDRIVE_OAUTH_CLIENT_ID === 'string' &&
+    env.GDRIVE_OAUTH_CLIENT_ID.trim() &&
+    typeof env.GDRIVE_OAUTH_CLIENT_SECRET === 'string' &&
+    env.GDRIVE_OAUTH_CLIENT_SECRET.trim() &&
+    typeof env.GDRIVE_OAUTH_REFRESH_TOKEN === 'string' &&
+    env.GDRIVE_OAUTH_REFRESH_TOKEN.trim()
+  );
+  return hasSa || hasOAuth;
+}
 
 /**
  * Validates production Render environment variables structurally without opening DB or disk mounts.
@@ -15,7 +34,16 @@ export function verifyRenderConfig(env = process.env) {
   }
   databaseConfig(env);
   authSettings(env);
-  materialDirectory(env);
+  if (isDriveStorageEnabled(env)) {
+    if (!env.GDRIVE_ROOT_FOLDER_ID || !String(env.GDRIVE_ROOT_FOLDER_ID).trim()) {
+      throw new Error('Set GDRIVE_ROOT_FOLDER_ID when STORAGE_MODE=gdrive.');
+    }
+    if (!hasDriveCredentials(env)) {
+      throw new Error('Set Google Drive credentials (GDRIVE_SERVICE_ACCOUNT_JSON or GDRIVE_OAUTH_*).');
+    }
+  } else {
+    materialDirectory(env);
+  }
   if (typeof env.RESULT_NODOB_PROVIDER_URL === 'string' && env.RESULT_NODOB_PROVIDER_URL.trim()) {
     if (!resolveProviderConfig(env).configured) {
       throw new Error('RESULT_NODOB_PROVIDER_URL must be a valid HTTPS URL in production.');

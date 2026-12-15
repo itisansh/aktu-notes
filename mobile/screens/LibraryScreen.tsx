@@ -94,8 +94,10 @@ import {
   mergeUniqueMaterials,
   parseSectionSearchQuery,
   sectionHasEducator,
+  selectBrowseSubject,
   selectBrowseYear,
   selectEducatorSource,
+  selectSubjectEducator,
   sortMaterialsForDisplay,
   stepBackBrowseFlow
 } from '../services/browse-flow';
@@ -271,6 +273,8 @@ function LibraryContent({
   const [browse, setBrowse] = useState<BrowseFlowState>(() => createInitialBrowseState(prefs.year));
   const [sourcesBySection, setSourcesBySection] = useState<Record<string, SourceSummary[]>>({});
   const [sourcesLoading, setSourcesLoading] = useState(false);
+  const [subjectSourcesByKey, setSubjectSourcesByKey] = useState<Record<string, SourceSummary[]>>({});
+  const [subjectSourcesLoading, setSubjectSourcesLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [universalQuery, setUniversalQuery] = useState('');
   const [universalDropdownOpen, setUniversalDropdownOpen] = useState(false);
@@ -809,6 +813,53 @@ function LibraryContent({
     if (!isBrowseTab || isDashboard || !online) return;
     const forceRefresh = revision !== lastHandledRevision.current;
 
+    if (browseStep === 'subject-sources' && subject) {
+      const targetType = section === 'handwritten' ? 'handwritten' : 'notes,handwritten';
+      const subjectKey = `${subject._id}:${targetType}`;
+      if (!forceRefresh && subjectSourcesByKey[subjectKey]) {
+        lastHandledRevision.current = revision;
+        setSubjectSourcesLoading(false);
+        setNotice('');
+        return;
+      }
+      const controller = new AbortController();
+      let active = true;
+      setSubjectSourcesLoading(true);
+      setNotice('');
+      const resolveAndFetch = async () => {
+        let resolvedId = subject._id;
+        if (resolvedId.startsWith('curriculum:')) {
+          const [, semStr, code, ver] = resolvedId.split(':');
+          const candidates = await fetchSubjects({ q: code, semester: Number(semStr), page: 1, limit: 50 }, controller.signal);
+          const exact = candidates.items.find(
+            item => item.code.toUpperCase() === code && item.semester === Number(semStr) && (!ver || item.syllabusVersion === decodeURIComponent(ver))
+          ) || candidates.items.find(item => item.code.toUpperCase() === code && item.semester === Number(semStr));
+          if (!exact) return [];
+          resolvedId = exact._id;
+        }
+        const res = await fetchSources({ subjectId: resolvedId, type: targetType }, controller.signal);
+        return res.items;
+      };
+      resolveAndFetch()
+        .then((items) => {
+          if (!active) return;
+          setSubjectSourcesByKey((prev) => ({ ...prev, [subjectKey]: items }));
+        })
+        .catch(() => {
+          if (active) setNotice('Could not load educators for this subject. Please try again.');
+        })
+        .finally(() => {
+          if (active) {
+            lastHandledRevision.current = revision;
+            setSubjectSourcesLoading(false);
+          }
+        });
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
+
     if (browseStep === 'sources' || browseStep === 'years') {
       const sourceSection = section || 'notes';
       if (!sectionHasEducator(sourceSection) && browseStep === 'sources') {
@@ -1287,11 +1338,7 @@ function LibraryContent({
       return;
     }
     collapse();
-    setBrowse((prev) => ({
-      ...prev,
-      subject: value,
-      step: 'materials'
-    }));
+    setBrowse((prev) => selectBrowseSubject(prev, value));
     setNotesStyle('all');
     clearBrowseSearch();
   }, [clearBrowseSearch, collapse, section]);
@@ -1304,18 +1351,29 @@ function LibraryContent({
       sectionHasEducator(section) || (browseStep === 'sources' && !section)
         ? mergeEducatorSources(
             section || 'notes',
-            sourcesBySection[section || 'notes'] || []
+            sourcesBySection[section || 'notes'] || [],
+            prefs.year
           )
         : [],
-    [section, browseStep, sourcesBySection]
+    [section, browseStep, sourcesBySection, prefs.year]
   );
+  const subjectEducatorCards = useMemo(() => {
+    if (browseStep !== 'subject-sources' || !subject) return [];
+    const targetType = section === 'handwritten' ? 'handwritten' : 'notes,handwritten';
+    const raw = subjectSourcesByKey[`${subject._id}:${targetType}`] || [];
+    return mergeEducatorSources(section || 'notes', raw);
+  }, [browseStep, subject, section, subjectSourcesByKey]);
   const selectedEducatorInfo = useMemo(
-    () => educatorCards.find((item) => item.source === selectedSource) || null,
-    [educatorCards, selectedSource]
+    () =>
+      mergeEducatorSources(section || 'notes', sourcesBySection[section || 'notes'] || []).find(
+        (item) => item.source === selectedSource
+      ) || null,
+    [section, sourcesBySection, selectedSource]
   );
 
   const libraryRecords = libTab === 'saved' ? savedDocs : local;
-  const isFlowSelectionView = isBrowseTab && (browseStep === 'sources' || browseStep === 'years');
+  const isFlowSelectionView =
+    isBrowseTab && (browseStep === 'sources' || browseStep === 'years' || browseStep === 'subject-sources');
   const hideFlatListItems = isDashboard || isFlowSelectionView || (isBrowseTab && !online);
   const pageBounds = browsePageBounds(page, remote.total);
   const shouldAppendZeroSubjects =
@@ -1547,16 +1605,16 @@ function LibraryContent({
   const educatorOptions: DropdownOption[] = useMemo(() => {
     const baseSection = section || 'notes';
     const rawSources = sourcesBySection[baseSection] || [];
-    const merged = mergeEducatorSources(baseSection, rawSources);
+    const merged = mergeEducatorSources(baseSection, rawSources, browseYear || prefs.year);
     const allKnown = new Map<string, string>();
     for (const item of merged) {
-      allKnown.set(item.source, item.materialCount > 0 ? `${item.materialCount} ${item.materialCount === 1 ? 'file' : 'files'}` : 'No uploads yet');
+      allKnown.set(item.source, `${item.materialCount} ${item.materialCount === 1 ? 'file' : 'files'}`);
     }
     return [
       { value: '', label: 'All educators', subtitle: 'Search across all uploaded sources' },
       ...Array.from(allKnown.entries()).map(([src, sub]) => ({ value: src, label: src, subtitle: sub }))
     ];
-  }, [section, sourcesBySection]);
+  }, [section, sourcesBySection, browseYear, prefs.year]);
 
   const yearOptions: DropdownOption[] = useMemo(
     () => [
@@ -3365,12 +3423,14 @@ function LibraryContent({
                   </Pressable>
 
                   <View style={s.educatorHeading}>
-                    <Text style={[s.profileSectionLabel, { color: palette.faint, marginTop: 0 }]}>OR CHOOSE BY EDUCATOR</Text>
+                    <Text style={[s.profileSectionLabel, { color: palette.faint, marginTop: 0 }]}>
+                      {prefs.year ? `OR CHOOSE BY EDUCATOR (${YEAR_LABELS[prefs.year].toUpperCase()})` : 'OR CHOOSE BY EDUCATOR'}
+                    </Text>
                     {sourcesLoading && !(sourcesBySection[section || 'notes']?.length) && (
                       <LoadingIndicator size="small" accessibilityLabel="Updating educator counts" color={palette.accent} />
                     )}
                   </View>
-                  {educatorCards.map((item) => (
+                  {educatorCards.length > 0 ? educatorCards.map((item) => (
                     <EducatorCard
                       key={item.source}
                       item={item}
@@ -3382,7 +3442,15 @@ function LibraryContent({
                         clearBrowseSearch();
                       }}
                     />
-                  ))}
+                  )) : !sourcesLoading ? (
+                    <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line }]}>
+                      <Text style={[s.muted, { color: palette.muted, textAlign: 'center' }]}>
+                        {prefs.year
+                          ? `No educators have uploaded notes for ${YEAR_LABELS[prefs.year]} yet.`
+                          : 'No educators have uploaded notes yet.'}
+                      </Text>
+                    </View>
+                  ) : null}
 
                   {section === 'notes' && (
                     <>
@@ -3494,6 +3562,35 @@ function LibraryContent({
                     </>
                   )}
                 </View>
+              ) : !isDashboard && isBrowseTab && browseStep === 'subject-sources' && subject ? (
+                <View style={s.flowList}>
+                  <Text style={[s.muted, { color: palette.muted }]}>
+                    Choose an educator for {subject.name} to view Handwritten and One Shot notes.
+                  </Text>
+                  {subjectSourcesLoading && subjectEducatorCards.length === 0 ? (
+                    <SkeletonList count={3} palette={palette} />
+                  ) : subjectEducatorCards.length > 0 ? (
+                    subjectEducatorCards.map((item) => (
+                      <EducatorCard
+                        key={item.source}
+                        item={item}
+                        palette={palette}
+                        onSelect={(chosen) => {
+                          collapse();
+                          setBrowse((prev) => selectSubjectEducator(prev, chosen.source));
+                          setNotesStyle('all');
+                          clearBrowseSearch();
+                        }}
+                      />
+                    ))
+                  ) : (
+                    <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line }]}>
+                      <Text style={[s.muted, { color: palette.muted, textAlign: 'center' }]}>
+                        No educators have notes for {subject.name} yet.
+                      </Text>
+                    </View>
+                  )}
+                </View>
               ) : !isDashboard && isBrowseTab && browseStep === 'years' ? (
                 <View style={s.flowList}>
                   <Text style={[s.muted, { color: palette.muted }]}>
@@ -3501,21 +3598,23 @@ function LibraryContent({
                       ? `Select academic year for ${selectedSource}.`
                       : `Select academic year for ${section ? SECTION_META[section].title : 'subjects'}.`}
                   </Text>
-                  {(['1', '2', '3', '4'] as const).map((yr) => {
-                    const yearStats = selectedEducatorInfo?.years[yr];
-                    return (
-                      <YearCard
-                        key={yr}
-                        year={yr}
-                        stats={yearStats}
-                        palette={palette}
-                        onSelect={(chosenYear) => {
-                          setBrowse((prev) => selectBrowseYear(prev, chosenYear));
-                          clearBrowseSearch();
-                        }}
-                      />
-                    );
-                  })}
+                  {(['1', '2', '3', '4'] as const)
+                    .filter((yr) => !selectedEducatorInfo || (selectedEducatorInfo.years[yr]?.materials ?? 0) > 0)
+                    .map((yr) => {
+                      const yearStats = selectedEducatorInfo?.years[yr];
+                      return (
+                        <YearCard
+                          key={yr}
+                          year={yr}
+                          stats={yearStats}
+                          palette={palette}
+                          onSelect={(chosenYear) => {
+                            setBrowse((prev) => selectBrowseYear(prev, chosenYear));
+                            clearBrowseSearch();
+                          }}
+                        />
+                      );
+                    })}
                 </View>
               ) : !isDashboard && isBrowseTab && browseStep === 'subjects' && search.trim() && remote.scope === scope && (remote.matchedMaterials?.length ?? 0) > 0 ? (
                 <View style={s.flowList}>

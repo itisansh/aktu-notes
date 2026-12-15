@@ -17,6 +17,7 @@ type SourceQuery = {
   year?: number;
   semester?: number;
   syllabusVersion?: string;
+  subjectId?: string;
 };
 
 type SubjectQuery = {

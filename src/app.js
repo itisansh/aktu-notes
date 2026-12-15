@@ -8,6 +8,7 @@ import { createAuthRouter } from './routes/auth.routes.js';
 import { createHealthRouter } from './routes/health.routes.js';
 import { createCatalogueRouter } from './routes/catalogue.routes.js';
 import { createResultRouter } from './routes/result.routes.js';
+import { createAdminRouter } from './routes/admin.routes.js';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware.js';
 
 function parseTrustProxy(value) {
@@ -76,6 +77,7 @@ export function createApp(connection, auth, providers = {}, options = {}) {
     }
   });
   app.use('/api/result', createResultRouter(options));
+  app.use('/api/admin', createAdminRouter(connection, options));
   app.use('/api', createCatalogueRouter(connection, auth, options));
 
   app.use(notFoundHandler);

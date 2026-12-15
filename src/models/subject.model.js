@@ -16,14 +16,17 @@ export const subjectPublicProjection = {
 export const subjectSchema = new Schema({
   name: labelField,
   code: { ...labelField, uppercase: true },
-  university: { type: String, enum: ['AKTU'], default: 'AKTU', required: true },
-  programme: { type: String, enum: ['B.Tech'], default: 'B.Tech', required: true },
+  university: { ...labelField, default: 'AKTU' },
+  programme: { ...labelField, default: 'B.Tech' },
+  category: { type: String, required: false, trim: true, maxlength: 120 },
+  aliases: { type: [String], required: false, default: undefined },
   ...curriculumProperties
 }, { ...modelOptions, collection: SUBJECT_COLLECTION });
 
 subjectSchema.index({ university: 1, programme: 1, code: 1, syllabusVersion: 1, semester: 1 }, { unique: true });
+subjectSchema.index({ programme: 1, branches: 1, semester: 1 });
 subjectSchema.index({ branches: 1, semester: 1, syllabusVersion: 1 });
-subjectSchema.index({ name: 'text', code: 'text' });
+subjectSchema.index({ name: 'text', code: 'text', aliases: 'text' });
 
 export const Subject = mongoose.models.Subject || mongoose.model('Subject', subjectSchema, SUBJECT_COLLECTION);
 

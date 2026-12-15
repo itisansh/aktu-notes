@@ -63,14 +63,88 @@ export async function checkCatalogueValidators(db, warn = console.warn) {
   return warnings;
 }
 
+/**
+ * Patches any existing MongoDB Atlas $jsonSchema validators on subjects and materials
+ * so Google Drive metadata fields and widened programme/university names pass validation.
+ */
+export async function syncCatalogueValidators(db, log = console.log) {
+  if (typeof db?.listCollections !== 'function' || typeof db?.command !== 'function') return [];
+  const collections = await db.listCollections().toArray();
+  const byName = new Map((collections || []).map(info => [info.name, info]));
+  const updated = [];
+
+  const patchCollection = async (name, patchProps) => {
+    const info = byName.get(name);
+    const jsonSchema = info?.options?.validator?.$jsonSchema;
+    if (!jsonSchema || typeof jsonSchema !== 'object') return;
+    const nextSchema = structuredClone(jsonSchema);
+    nextSchema.properties = { ...(nextSchema.properties || {}), ...patchProps };
+    await db.command({ collMod: name, validator: { $jsonSchema: nextSchema } });
+    updated.push(name);
+    log(`Updated $jsonSchema validator on "${name}" for Google Drive & multi-programme fields.`);
+  };
+
+  await patchCollection(SUBJECT_COLLECTION, {
+    university: { bsonType: 'string', minLength: 1, maxLength: 200 },
+    programme: { bsonType: 'string', minLength: 1, maxLength: 200 },
+    category: { bsonType: 'string', maxLength: 120 },
+    aliases: { bsonType: 'array', items: { bsonType: 'string' } }
+  });
+
+  await patchCollection(MATERIAL_COLLECTION, {
+    type: { bsonType: 'string', enum: ['notes', 'handwritten', 'pyq', 'syllabus'] },
+    status: { bsonType: 'string', enum: ['draft', 'published', 'archived'] },
+    storageProvider: { bsonType: 'string', enum: ['local', 'gdrive'] },
+    driveFileId: { bsonType: 'string', minLength: 1, maxLength: 200 },
+    drivePath: { bsonType: 'string', minLength: 1, maxLength: 200 },
+    driveMd5Checksum: { bsonType: 'string', pattern: '^[a-fA-F0-9]{32}$' },
+    driveModifiedTime: { bsonType: 'date' },
+    isOneShot: { bsonType: 'bool' }
+  });
+
+  return updated;
+}
+
+/**
+ * Drops superseded sparse/text indexes whose options or key specs changed so createIndexes() can recreate them cleanly.
+ */
+export async function reconcileCollectionIndexes(model, log = console.log) {
+  if (typeof model?.collection?.indexes !== 'function') return [];
+  const existing = await model.collection.indexes();
+  const dropped = [];
+  for (const idx of existing) {
+    if (idx.name === '_id_') continue;
+    const keys = Object.keys(idx.key || {});
+    const singlePartialCandidate = keys.length === 1 && (keys[0] === 'filePath' || keys[0] === 'driveFileId');
+    const isStaleSparse = singlePartialCandidate && idx.sparse && !idx.partialFilterExpression;
+    const isLegacySubjectText = model.collection.collectionName === SUBJECT_COLLECTION &&
+      idx.textIndexVersion && idx.weights && !idx.weights.aliases;
+    const isLegacyMaterialCompound = model.collection.collectionName === MATERIAL_COLLECTION &&
+      ((keys.length === 4 && keys[3] === '_id' && keys[1] === 'subjectId') ||
+       (keys.length === 3 && keys[0] === 'status' && keys[1] === 'subjectId' && keys[2] === 'type') ||
+       (keys.length === 4 && keys[0] === 'status' && keys[1] === 'branches' && keys[2] === 'semester' && keys[3] === 'syllabusVersion') ||
+       (keys.length === 4 && keys[0] === 'status' && keys[1] === 'type' && keys[2] === 'source' && keys[3] === 'semester') ||
+       (keys.length === 2 && keys[0] === 'status' && keys[1] === 'contentHash'));
+    if (isStaleSparse || isLegacySubjectText || isLegacyMaterialCompound) {
+      await model.collection.dropIndex(idx.name);
+      dropped.push(idx.name);
+      log(`Dropped stale index "${idx.name}" on "${model.collection.collectionName}".`);
+    }
+  }
+  return dropped;
+}
+
 async function main() {
   const { connection } = await connectDatabase();
   try {
     // Add missing collections/indexes only. Existing records and database validators stay intact.
     await Subject.createCollection();
     await Material.createCollection();
+    await reconcileCollectionIndexes(Subject);
+    await reconcileCollectionIndexes(Material);
     await Subject.createIndexes();
     await Material.createIndexes();
+    await syncCatalogueValidators(connection.db);
     await checkCatalogueValidators(connection.db);
     console.log('Mongoose collections and indexes ready. Existing records were not changed.');
   } finally {

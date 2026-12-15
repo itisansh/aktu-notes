@@ -240,4 +240,27 @@ test('Sem 5 elective codes (BCS05x) remain visible in Notes and PYQs while Sem 5
     pyqSubjects.items.map(item => item.code).sort(),
     ['BCS052', 'BCS055']
   );
+
+  // Adding BCAM051 and BCAI501 PYQs exposes them dynamically in universal 3rd-year PYQ browsing.
+  const bcam = await Subject.create({ name: 'Cloud Computing', code: 'BCAM051', branches: ['CSE', 'CSE-AIML'], semester: 5, syllabusVersion: '2024-25' });
+  const bcai = await Subject.create({ name: 'Artificial Intelligence', code: 'BCAI501', branches: ['CSE', 'CSE-AIML'], semester: 5, syllabusVersion: '2024-25' });
+  for (const subj of [bcam, bcai]) {
+    await Material.create({
+      title: `${subj.name} — ${subj.code} 2024-25 PYQ`,
+      subjectId: subj._id,
+      type: 'pyq',
+      status: 'published',
+      source: 'AKTU',
+      examSession: '2024-25',
+      branches: subj.branches,
+      semester: 5,
+      syllabusVersion: '2024-25'
+    });
+  }
+
+  const universalPyqSubjects = await service.listSubjects({ type: 'pyq', year: '3' });
+  assert.deepEqual(
+    universalPyqSubjects.items.map(item => item.code).sort(),
+    ['BCAI501', 'BCAM051', 'BCS052', 'BCS055']
+  );
 });

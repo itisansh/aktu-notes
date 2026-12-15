@@ -3,7 +3,7 @@ import type { AcademicYear } from './theme';
 import type { Material, SourceSummary, Subject } from './types';
 
 export type MaterialSection = 'notes' | 'handwritten' | 'pyq' | 'syllabus';
-export type BrowseStep = 'sources' | 'years' | 'subjects' | 'materials';
+export type BrowseStep = 'sources' | 'years' | 'subjects' | 'subject-sources' | 'materials';
 export type NotesStyleFilter = 'all' | 'one-shot' | 'handwritten';
 
 export type EducatorPreset = {
@@ -47,44 +47,41 @@ export function sectionHasEducator(section: MaterialSection | null): boolean {
 }
 
 /**
- * Merges curated educator presets with live API source summaries without dropping zero-count presets or newly uploaded educators.
+ * Merges educator presets (color/subtitle) with live API source summaries,
+ * keeping only educators that actually have >= 1 material (optionally scoped to an academic year).
  */
 export function mergeEducatorSources(
   section: MaterialSection | null,
-  apiSources: SourceSummary[]
+  apiSources: SourceSummary[],
+  year?: AcademicYear | 'all' | '' | null
 ): EducatorCardItem[] {
   const presets = (section && EDUCATOR_PRESETS[section]) || [];
-  const byName = new Map<string, SourceSummary>();
-  for (const item of apiSources) {
-    byName.set(item.source.toLowerCase(), item);
+  const presetByName = new Map<string, EducatorPreset>();
+  for (const preset of presets) {
+    presetByName.set(preset.source.toLowerCase(), preset);
   }
 
+  const scopedYear = year === '1' || year === '2' || year === '3' || year === '4' ? year : null;
   const seen = new Set<string>();
   const result: EducatorCardItem[] = [];
-
-  for (const preset of presets) {
-    const key = preset.source.toLowerCase();
-    seen.add(key);
-    const matched = byName.get(key);
-    result.push({
-      source: matched?.source || preset.source,
-      materialCount: matched?.materialCount ?? 0,
-      subjectCount: matched?.subjectCount ?? 0,
-      years: matched?.years ?? EMPTY_YEARS(),
-      subtitle: preset.subtitle,
-      color: preset.color
-    });
-  }
-
   let extraIdx = 0;
+
   for (const item of apiSources) {
-    const key = item.source.toLowerCase();
-    if (seen.has(key)) continue;
+    const key = item.source.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    const yearBucket = scopedYear ? item.years?.[scopedYear] : null;
+    const activeMaterials = yearBucket ? yearBucket.materials : item.materialCount;
+    const activeSubjects = yearBucket ? yearBucket.subjects : item.subjectCount;
+    if (activeMaterials <= 0) continue;
+
     seen.add(key);
+    const preset = presetByName.get(key);
     result.push({
       ...item,
-      subtitle: 'Uploaded study materials',
-      color: EXTRA_COLORS[extraIdx++ % EXTRA_COLORS.length]
+      materialCount: activeMaterials,
+      subjectCount: activeSubjects,
+      subtitle: preset?.subtitle || 'Uploaded study materials',
+      color: preset?.color || EXTRA_COLORS[extraIdx++ % EXTRA_COLORS.length]
     });
   }
 
@@ -306,6 +303,7 @@ export type BrowseFlowState = {
   selectedSource: string | null;
   browseYear: AcademicYear | 'all' | null;
   enteredViaYearList: boolean;
+  enteredViaSubjectBrowse?: boolean;
   fromDashboardHit?: boolean;
   branch?: string;
   semester: number | null;
@@ -322,6 +320,7 @@ export function createInitialBrowseState(preferredYear: AcademicYear | ''): Brow
     selectedSource: null,
     browseYear: preferredYear || null,
     enteredViaYearList: false,
+    enteredViaSubjectBrowse: false,
     fromDashboardHit: false,
     semester: null,
     subject: null
@@ -363,7 +362,7 @@ export function enterBrowseSection(
 
 /**
  * Transitions Browse state directly to subjects (or years if no preferred year is set)
- * across all educators combined.
+ * so the user picks Subject -> Educators -> Notes.
  */
 export function enterDirectSubjectBrowse(
   state: BrowseFlowState,
@@ -375,6 +374,7 @@ export function enterDirectSubjectBrowse(
     selectedSource: null,
     browseYear: hasYear ? preferredYear : null,
     enteredViaYearList: !hasYear,
+    enteredViaSubjectBrowse: true,
     semester: null,
     subject: null,
     step: hasYear ? 'subjects' : 'years'
@@ -396,9 +396,43 @@ export function selectEducatorSource(
     selectedSource: source,
     browseYear: hasYear ? preferredYear : null,
     enteredViaYearList: !hasYear,
+    enteredViaSubjectBrowse: false,
     semester: null,
     subject: null,
     step: hasYear ? 'subjects' : 'years'
+  };
+}
+
+/**
+ * Transitions Browse state after choosing a subject from the Subject list.
+ * In Browse-by-Subject notes flow, opens dynamic Educators for that subject before Materials.
+ */
+export function selectBrowseSubject(
+  state: BrowseFlowState,
+  subject: Subject
+): BrowseFlowState {
+  const showSubjectEducators =
+    Boolean(state.enteredViaSubjectBrowse) &&
+    !state.selectedSource &&
+    (!state.section || sectionHasEducator(state.section));
+  return {
+    ...state,
+    subject,
+    step: showSubjectEducators ? 'subject-sources' : 'materials'
+  };
+}
+
+/**
+ * Transitions Browse state from Subject-Educators to Materials for that Subject + Educator.
+ */
+export function selectSubjectEducator(
+  state: BrowseFlowState,
+  source: string | null
+): BrowseFlowState {
+  return {
+    ...state,
+    selectedSource: source,
+    step: 'materials'
   };
 }
 
@@ -427,8 +461,24 @@ export function stepBackBrowseFlow(state: BrowseFlowState): BrowseFlowState | nu
     if (state.fromDashboardHit) {
       return null;
     }
+    if (state.enteredViaSubjectBrowse && (!state.section || sectionHasEducator(state.section))) {
+      return {
+        ...state,
+        selectedSource: null,
+        step: 'subject-sources'
+      };
+    }
     return {
       ...state,
+      subject: null,
+      step: 'subjects'
+    };
+  }
+
+  if (state.step === 'subject-sources') {
+    return {
+      ...state,
+      selectedSource: null,
       subject: null,
       step: 'subjects'
     };

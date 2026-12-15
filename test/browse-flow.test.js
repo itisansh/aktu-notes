@@ -15,8 +15,10 @@ import {
   mergeHighlightNotes,
   mergeUniqueMaterials,
   parseSectionSearchQuery,
+  selectBrowseSubject,
   selectBrowseYear,
   selectEducatorSource,
+  selectSubjectEducator,
   stepBackBrowseFlow
 } from '../mobile/services/browse-flow.ts';
 import { isHandwrittenMaterial, isOneShotMaterial } from '../mobile/services/material-labels.ts';
@@ -92,8 +94,8 @@ test('PYQs preserve year selection and Syllabus goes straight to materials', () 
   }
 });
 
-test('mergeEducatorSources keeps core presets and appends newly uploaded educators without duplicates', () => {
-  const merged = mergeEducatorSources('notes', [
+test('mergeEducatorSources filters out zero-count educators and scopes counts dynamically by year', () => {
+  const sources = [
     {
       source: 'Bitwise Learning',
       materialCount: 4,
@@ -110,23 +112,33 @@ test('mergeEducatorSources keeps core presets and appends newly uploaded educato
       materialCount: 2,
       subjectCount: 1,
       years: {
-        1: { materials: 0, subjects: 0 },
+        1: { materials: 2, subjects: 1 },
         2: { materials: 0, subjects: 0 },
-        3: { materials: 2, subjects: 1 },
+        3: { materials: 0, subjects: 0 },
         4: { materials: 0, subjects: 0 }
       }
     }
-  ]);
+  ];
 
   assert.deepEqual(
-    merged.map(item => [item.source, item.materialCount]),
+    mergeEducatorSources('notes', sources).map(item => [item.source, item.materialCount]),
     [
-      ['Multi Atoms', 0],
-      ['Core Concepts', 0],
       ['Bitwise Learning', 4],
       ['New Educator', 2]
     ]
   );
+
+  assert.deepEqual(
+    mergeEducatorSources('notes', sources, '3').map(item => [item.source, item.materialCount]),
+    [['Bitwise Learning', 4]]
+  );
+
+  assert.deepEqual(
+    mergeEducatorSources('notes', sources, '1').map(item => [item.source, item.materialCount]),
+    [['New Educator', 2]]
+  );
+
+  assert.deepEqual(mergeEducatorSources('notes', sources, '4'), []);
 });
 
 test('dashboard hit stepBack returns to dashboard while global search subject stepBack returns to subjects', () => {
@@ -147,12 +159,17 @@ test('dashboard hit stepBack returns to dashboard while global search subject st
   assert.equal(createGlobalSearchBrowseState().browseYear, 'all');
 });
 
-test('handwritten section lists Multi Atoms, Core Concepts, and Bitwise Learning educators before year and subjects', () => {
-  const presets = mergeEducatorSources('handwritten', []);
-  assert.deepEqual(
-    presets.map((item) => item.source),
-    ['Multi Atoms', 'Core Concepts', 'Bitwise Learning']
-  );
+test('handwritten section dynamically merges educators with uploads and steps to year and subjects', () => {
+  assert.deepEqual(mergeEducatorSources('handwritten', []), []);
+  const active = mergeEducatorSources('handwritten', [
+    {
+      source: 'Core Concepts',
+      materialCount: 5,
+      subjectCount: 1,
+      years: { 1: { materials: 0, subjects: 0 }, 2: { materials: 0, subjects: 0 }, 3: { materials: 5, subjects: 1 }, 4: { materials: 0, subjects: 0 } }
+    }
+  ]);
+  assert.deepEqual(active.map((item) => item.source), ['Core Concepts']);
 
   const start = enterBrowseSection('handwritten', '');
   assert.equal(start.step, 'sources');
@@ -256,17 +273,29 @@ test('style filters and highlight previews unify One Shot and Handwritten notes'
   assert.deepEqual(parseSectionSearchQuery('DBMS syllabus', null), { query: 'DBMS', targetSection: 'syllabus' });
 });
 
-test('enterDirectSubjectBrowse jumps straight to subjects (or years) across all educators and steps back cleanly', () => {
+test('enterDirectSubjectBrowse routes Subject -> Educators -> Materials for notes and steps back cleanly', () => {
   const withYear = enterDirectSubjectBrowse(enterBrowseSection('notes', '3'), '3');
   assert.equal(withYear.step, 'subjects');
   assert.equal(withYear.selectedSource, null);
   assert.equal(withYear.browseYear, '3');
   assert.equal(withYear.enteredViaYearList, false);
+  assert.equal(withYear.enteredViaSubjectBrowse, true);
 
-  const inMaterials = { ...withYear, subject: sampleSubject, step: 'materials' };
-  const backToSubjects = stepBackBrowseFlow(inMaterials);
+  const afterSubject = selectBrowseSubject(withYear, sampleSubject);
+  assert.equal(afterSubject.step, 'subject-sources');
+  assert.equal(afterSubject.subject?._id, sampleSubject._id);
+
+  const inMaterials = selectSubjectEducator(afterSubject, 'Bitwise Learning');
+  assert.equal(inMaterials.step, 'materials');
+  assert.equal(inMaterials.selectedSource, 'Bitwise Learning');
+
+  const backToSubjectEducators = stepBackBrowseFlow(inMaterials);
+  assert.equal(backToSubjectEducators?.step, 'subject-sources');
+  assert.equal(backToSubjectEducators?.selectedSource, null);
+
+  const backToSubjects = stepBackBrowseFlow(backToSubjectEducators);
   assert.equal(backToSubjects?.step, 'subjects');
-  assert.equal(backToSubjects?.selectedSource, null);
+  assert.equal(backToSubjects?.subject, null);
 
   const backToSources = stepBackBrowseFlow(backToSubjects);
   assert.equal(backToSources?.step, 'sources');

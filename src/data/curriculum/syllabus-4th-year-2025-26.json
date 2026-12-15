@@ -1,0 +1,296 @@
+{
+  "university": "AKTU",
+  "programme": "B.Tech",
+  "year": 4,
+  "syllabusVersion": "2025-26",
+  "scheme": "NEP2020",
+  "stream": "CS, CE & CSE",
+  "branches": [
+    "CSE"
+  ],
+  "sourceFile": "Syllabus/4th Year/B.Tech. CS_CE and CSE Syllabus  4th Year 2025-26.pdf",
+  "semesters": {
+    "7": {
+      "totalCredits": 19,
+      "totalMarks": 750,
+      "subjects": [
+        {
+          "code": "BCS701",
+          "name": "Artificial Intelligence",
+          "category": "Core",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "learningMode": "Offline",
+          "aliases": [
+            "AI"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction to Artificial Intelligence & Intelligent Agents",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Problem Solving & Search Strategies",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Knowledge Representation & Reasoning",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Uncertainty & Learning Techniques",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Applications of AI, Multi-Agent Systems & Explainable AI (XAI)",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS070",
+          "name": "Internet of Things",
+          "category": "Departmental Elective-IV",
+          "ltp": "3-1-0",
+          "credits": 3,
+          "learningMode": "Offline",
+          "aliases": [
+            "IoT"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Internet of Things (IoT) & Design Principles for Connected Devices",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Hardware for IoT & Embedded Platforms",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Network & Communication Aspects in IoT",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Programming the Arduino",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Challenges in IoT Design & Applications",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS071",
+          "name": "Cloud Computing",
+          "category": "Departmental Elective-IV",
+          "ltp": "3-1-0",
+          "credits": 3,
+          "learningMode": "Offline",
+          "aliases": [
+            "CC"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction to Cloud Computing",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Cloud Enabling Technologies, SOA & Virtualization",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Cloud Architecture, Services (IaaS/PaaS/SaaS) and Storage",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Resource Management and Security in Cloud",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Cloud Technologies and Advancements (Hadoop, GAE, OpenStack, Federation)",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS072",
+          "name": "Cryptography and Network Security",
+          "category": "Departmental Elective-IV",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "learningMode": "Offline",
+          "aliases": [
+            "Cryptography & Network Security",
+            "CNS"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Security Attacks, Classical Ciphers & Modern Block Ciphers (DES, Triple DES)",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Number Theory, AES & Public Key Cryptosystems (RSA)",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Message Authentication Codes, Hash Functions (SHA) & Digital Signatures",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Key Management, Distribution (Diffie-Hellman, PKI) & Authentication (Kerberos, PGP, S/MIME)",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "IP Security, SSL/SET & System Security (Intrusion, Firewalls)",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS073",
+          "name": "Design & Development of Applications",
+          "category": "Departmental Elective-IV",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "learningMode": "Offline",
+          "aliases": [
+            "Design and Development of Applications",
+            "DDA"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction to Mobile Applications",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Basic Design & Mobile UI / Quality Constraints",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Advanced Design & Design Patterns for Mobile Applications",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Technology I – Android",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Technology II – iOS & Swift",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS751",
+          "name": "Artificial Intelligence Lab",
+          "category": "Lab",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "learningMode": "Offline",
+          "aliases": [
+            "AI Lab"
+          ]
+        },
+        {
+          "code": "BCS752",
+          "name": "Mini Project or Internship Assessment",
+          "category": "Project",
+          "ltp": "0-0-4",
+          "credits": 2,
+          "aliases": [
+            "Mini Project",
+            "Internship Assessment"
+          ]
+        },
+        {
+          "code": "BCS753",
+          "name": "Project-I",
+          "category": "Project",
+          "ltp": "0-0-10",
+          "credits": 5,
+          "aliases": [
+            "Project 1"
+          ]
+        },
+        {
+          "code": "BCS754",
+          "name": "Startup and Entrepreneurial Activity Assessment",
+          "category": "Activity",
+          "ltp": "0-0-4",
+          "credits": 2,
+          "aliases": [
+            "Startup Activity",
+            "Entrepreneurial Activity"
+          ]
+        }
+      ],
+      "placeholders": [
+        {
+          "code": "BOEM**",
+          "name": "Open Elective-II",
+          "learningMode": "Offline/MOOCs",
+          "ltp": "3-0-0",
+          "credits": 3
+        }
+      ]
+    },
+    "8": {
+      "totalCredits": 16,
+      "totalMarks": 650,
+      "subjects": [
+        {
+          "code": "BCS851",
+          "name": "Project-II",
+          "category": "Project",
+          "ltp": "0-0-18",
+          "credits": 10,
+          "aliases": [
+            "Project 2"
+          ]
+        }
+      ],
+      "placeholders": [
+        {
+          "code": "BOEM**",
+          "name": "Open Elective-III",
+          "learningMode": "MOOCs",
+          "ltp": "3-0-0",
+          "credits": 3
+        },
+        {
+          "code": "BOEM**",
+          "name": "Open Elective-IV",
+          "learningMode": "MOOCs",
+          "ltp": "3-0-0",
+          "credits": 3
+        }
+      ]
+    }
+  }
+}

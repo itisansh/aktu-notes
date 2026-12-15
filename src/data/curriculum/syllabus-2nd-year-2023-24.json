@@ -1,0 +1,473 @@
+{
+  "university": "AKTU",
+  "programme": "B.Tech",
+  "year": 2,
+  "syllabusVersion": "2023-24",
+  "scheme": "NEP2020",
+  "stream": "CSE",
+  "branches": [
+    "CSE"
+  ],
+  "sourceFile": "Syllabus/2nd Year/B.Tech_2nd_Yr_CSE_v3.pdf",
+  "semesters": {
+    "3": {
+      "totalCredits": 25,
+      "subjects": [
+        {
+          "code": "BAS303",
+          "name": "Mathematics-IV",
+          "category": "BS",
+          "ltp": "3-1-0",
+          "credits": 4,
+          "aliases": [
+            "Math IV",
+            "Maths 4",
+            "Maths-IV",
+            "Engineering Mathematics 4"
+          ],
+          "note": "Computer/Electronics/Electrical & allied branches take Mathematics-IV (or alternate Science Based Open Elective BOE3** in Sem 3 and BAS403 in Sem 4)"
+        },
+        {
+          "code": "BVE301",
+          "name": "Universal Human Value and Professional Ethics",
+          "category": "VA",
+          "ltp": "2-1-0",
+          "credits": 3,
+          "alternateWith": "BAS301",
+          "aliases": [
+            "Universal Human Values",
+            "UHV",
+            "UHVPE"
+          ]
+        },
+        {
+          "code": "BAS301",
+          "name": "Technical Communication",
+          "category": "HS",
+          "ltp": "2-1-0",
+          "credits": 3,
+          "alternateWith": "BVE301",
+          "aliases": [
+            "TC"
+          ]
+        },
+        {
+          "code": "BCS301",
+          "name": "Data Structure",
+          "category": "PC",
+          "ltp": "3-1-0",
+          "credits": 4,
+          "aliases": [
+            "Data Structures",
+            "DS",
+            "DSA"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction, Arrays & Linked Lists",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Stacks & Queues",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Searching, Hashing & Sorting",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Trees (Binary Trees, BST, Threaded, AVL, B-Tree, Heaps)",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Graphs (Representations, Traversal, MST, Shortest Path)",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS302",
+          "name": "Computer Organization and Architecture",
+          "category": "PC",
+          "ltp": "3-1-0",
+          "credits": 4,
+          "aliases": [
+            "COA"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction, Bus Architecture & Processor Organization",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Arithmetic and Logic Unit",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Control Unit & Pipelining",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Memory (RAM, ROM, Cache & Virtual Memory)",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Input / Output & Serial Communication",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS303",
+          "name": "Discrete Structures & Theory of Logic",
+          "category": "PC",
+          "ltp": "2-1-0",
+          "credits": 3,
+          "aliases": [
+            "Discrete Structures and Theory of Logic",
+            "DSTL",
+            "Discrete Mathematics"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Set Theory, Relations, POSET & Lattices",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Functions & Boolean Algebra",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Theory of Logics & Predicate Logic",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Algebraic Structures (Groups, Rings, Fields)",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Graphs & Combinatorics",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS351",
+          "name": "Data Structure Lab",
+          "category": "PC",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "aliases": [
+            "Data Structures Lab",
+            "DS Lab",
+            "DSA Lab"
+          ]
+        },
+        {
+          "code": "BCS352",
+          "name": "Computer Organization and Architecture Lab",
+          "category": "PC",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "aliases": [
+            "Computer Organization Lab",
+            "COA Lab"
+          ]
+        },
+        {
+          "code": "BCS353",
+          "name": "Web Designing Workshop",
+          "category": "PC",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "aliases": [
+            "WDW",
+            "Web Designing"
+          ]
+        },
+        {
+          "code": "BCC301",
+          "name": "Cyber Security",
+          "category": "VA",
+          "ltp": "2-0-0",
+          "credits": 2,
+          "alternateWith": "BCC302",
+          "aliases": [
+            "CS"
+          ]
+        },
+        {
+          "code": "BCC302",
+          "name": "Python Programming",
+          "category": "VA",
+          "ltp": "2-0-0",
+          "credits": 2,
+          "alternateWith": "BCC301",
+          "aliases": [
+            "Python"
+          ]
+        },
+        {
+          "code": "BCC351",
+          "name": "Internship Assessment / Mini Project",
+          "category": "Project",
+          "ltp": "0-0-0",
+          "credits": 2,
+          "aliases": [
+            "Mini Project",
+            "Internship Assessment"
+          ]
+        }
+      ]
+    },
+    "4": {
+      "totalCredits": 23,
+      "subjects": [
+        {
+          "code": "BAS403",
+          "name": "Mathematics-IV",
+          "category": "BS",
+          "ltp": "3-1-0",
+          "credits": 4,
+          "aliases": [
+            "Math IV",
+            "Maths 4",
+            "Maths-IV",
+            "Engineering Mathematics 4"
+          ],
+          "note": "Taken in Sem 4 when Science Based Open Elective BOE3** was taken in Sem 3 (alternate slot BOE4**)"
+        },
+        {
+          "code": "BAS401",
+          "name": "Technical Communication",
+          "category": "HS",
+          "ltp": "2-1-0",
+          "credits": 3,
+          "alternateWith": "BVE401",
+          "aliases": [
+            "TC"
+          ]
+        },
+        {
+          "code": "BVE401",
+          "name": "Universal Human Value and Professional Ethics",
+          "category": "VA",
+          "ltp": "2-1-0",
+          "credits": 3,
+          "alternateWith": "BAS401",
+          "aliases": [
+            "Universal Human Values",
+            "UHV",
+            "UHVPE"
+          ]
+        },
+        {
+          "code": "BCS401",
+          "name": "Operating System",
+          "category": "PC",
+          "ltp": "3-1-0",
+          "credits": 4,
+          "aliases": [
+            "Operating Systems",
+            "OS"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction & OS Structure",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Concurrent Processes & Synchronization",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "CPU Scheduling & Deadlock",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Memory Management",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "I/O Management, Disk Scheduling & File System",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS402",
+          "name": "Theory of Automata and Formal Languages",
+          "category": "PC",
+          "ltp": "3-1-0",
+          "credits": 4,
+          "aliases": [
+            "TAFL",
+            "Automata",
+            "TOC"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Basic Concepts and Automata Theory (DFA, NFA, Moore, Mealy)",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Regular Expressions and Languages",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Regular and Non-Regular Grammars (CFG, CNF, GNF)",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Push Down Automata and Properties of CFLs",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Turing Machines and Recursive Function Theory",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS403",
+          "name": "Object Oriented Programming with Java",
+          "category": "PC",
+          "ltp": "2-1-0",
+          "credits": 3,
+          "aliases": [
+            "OOP with Java",
+            "OOPJ",
+            "Java"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction, OOP Concepts & Packages",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Exception Handling, I/O Basics & Multithreading",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Java New Features (Lambdas, Streams, Records, Sealed Classes)",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Java Collections Framework",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Spring Framework & Spring Boot RESTful Web Services",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS451",
+          "name": "Operating System Lab",
+          "category": "PC",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "aliases": [
+            "OS Lab"
+          ]
+        },
+        {
+          "code": "BCS452",
+          "name": "Object Oriented Programming with Java Lab",
+          "category": "PC",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "aliases": [
+            "Java Lab",
+            "OOPJ Lab"
+          ]
+        },
+        {
+          "code": "BCS453",
+          "name": "Cyber Security Workshop",
+          "category": "PC",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "aliases": [
+            "CSW"
+          ]
+        },
+        {
+          "code": "BCC402",
+          "name": "Python Programming",
+          "category": "VA",
+          "ltp": "2-0-0",
+          "credits": 2,
+          "alternateWith": "BCC401",
+          "aliases": [
+            "Python"
+          ]
+        },
+        {
+          "code": "BCC401",
+          "name": "Cyber Security",
+          "category": "VA",
+          "ltp": "2-0-0",
+          "credits": 2,
+          "alternateWith": "BCC402",
+          "aliases": [
+            "CS"
+          ]
+        },
+        {
+          "code": "BVE451",
+          "name": "Sports and Yoga - II",
+          "category": "VA",
+          "ltp": "0-0-3",
+          "credits": 0,
+          "alternateWith": "BVE452",
+          "aliases": [
+            "Sports and Yoga"
+          ]
+        },
+        {
+          "code": "BVE452",
+          "name": "NSS-II",
+          "category": "VA",
+          "ltp": "0-0-3",
+          "credits": 0,
+          "alternateWith": "BVE451",
+          "aliases": [
+            "NSS"
+          ]
+        }
+      ]
+    }
+  }
+}

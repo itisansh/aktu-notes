@@ -1,0 +1,891 @@
+{
+  "university": "AKTU",
+  "programme": "B.Tech",
+  "year": 3,
+  "syllabusVersion": "2024-25",
+  "scheme": "NEP2020",
+  "stream": "CS, CE & CSE",
+  "branches": [
+    "CSE"
+  ],
+  "sourceFile": "Syllabus/3rd Year/B.Tech. CS_CE and CSE Syllabus  3rd Year 2024-25.pdf",
+  "semesters": {
+    "5": {
+      "totalCredits": 23,
+      "totalMarks": 900,
+      "subjects": [
+        {
+          "code": "BCS501",
+          "name": "Database Management Systems",
+          "category": "Core",
+          "ltp": "3-1-0",
+          "credits": 4,
+          "aliases": [
+            "Database Management System",
+            "DBMS"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction & ER Modeling",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Relational Data Model, Language & SQL",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Database Design & Normalization",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Transaction Processing Concept & Distributed Database",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Concurrency Control Techniques",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS502",
+          "name": "Web Technology",
+          "category": "Core",
+          "ltp": "3-1-0",
+          "credits": 4,
+          "aliases": [
+            "WT",
+            "Web Tech"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction & Web Page Designing (HTML, XML)",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "CSS & CSS Advanced",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Scripting (JavaScript, AJAX) & Networking",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Enterprise Java Bean, Node.js & Node.js with MongoDB",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Servlets & Java Server Pages (JSP)",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS503",
+          "name": "Design and Analysis of Algorithms",
+          "category": "Core",
+          "ltp": "3-1-0",
+          "credits": 4,
+          "aliases": [
+            "Design and Analysis of Algorithm",
+            "DAA"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction, Asymptotic Analysis & Sorting",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Advanced Data Structures (Red-Black Trees, B-Trees, Heaps, Tries, Skip List)",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Divide and Conquer & Greedy Methods",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Dynamic Programming, Backtracking & Branch and Bound",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Selected Topics (FFT, String Matching, NP-Completeness, Approximation & Randomized Algorithms)",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS051",
+          "name": "Statistical Computing",
+          "category": "Departmental Elective-I",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "aliases": [
+            "SC"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Descriptive Statistics & Probability",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Inferential Statistics & Linear Methods for Regression Analysis",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Pseudo-Random Numbers, Monte Carlo Integration & McMC",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Resampling Methods, Density Estimation & Numerical Methods",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Introduction to R Programming & Statistical Analysis in R",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS052",
+          "name": "Data Analytics",
+          "category": "Departmental Elective-I",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "aliases": [
+            "DA"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction to Data Analytics & Lifecycle",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Data Analysis",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Mining Data Streams",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Frequent Itemsets and Clustering",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Frameworks, Visualization & Introduction to R",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS053",
+          "name": "Computer Graphics",
+          "category": "Departmental Elective-I",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "aliases": [
+            "CG"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction and Line/Circle Generation",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "2D Transformations, Windowing and Clipping",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Three Dimensional Graphics & 3D Clipping",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Curves and Surfaces (Spline, B-Spline, Bezier)",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Hidden Lines, Hidden Surfaces & Illumination Models",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS054",
+          "name": "Object Oriented System Design with C++",
+          "category": "Departmental Elective-I",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "aliases": [
+            "OOSD",
+            "Object Oriented System Design"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction to Object Orientation & UML",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Structural, Behavioural & Architectural Modeling",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Object Oriented Analysis, SA/SD, JSD & OOP Style",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "C++ Basics & C++ Functions",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Objects, Classes, Inheritance & Polymorphism",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS055",
+          "name": "Machine Learning Techniques",
+          "category": "Departmental Elective-II",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "aliases": [
+            "MLT"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction & Types of Learning",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Regression, Bayesian Learning & Support Vector Machine",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Decision Tree Learning & Instance-Based Learning",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Artificial Neural Networks & Deep Learning",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Reinforcement Learning & Genetic Algorithms",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS056",
+          "name": "Application of Soft Computing",
+          "category": "Departmental Elective-II",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "aliases": [
+            "ASC",
+            "Soft Computing"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Neural Networks-I (Introduction & Architecture)",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Neural Networks-II (Back Propagation Networks)",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Fuzzy Logic-I (Introduction)",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Fuzzy Logic-II (Fuzzy Membership, Rules)",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Genetic Algorithm (GA)",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS057",
+          "name": "Image Processing",
+          "category": "Departmental Elective-II",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "aliases": [
+            "IP"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Digital Image Fundamentals",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Image Enhancement (Spatial & Frequency Domain)",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Image Restoration",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Image Segmentation",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Image Compression and Recognition",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS058",
+          "name": "Data Warehousing and Data Mining",
+          "category": "Departmental Elective-II",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "aliases": [
+            "Data Warehousing & Data Mining",
+            "DWDM"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Data Warehousing",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Data Warehouse Process and Technology",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Data Mining & Pre-processing",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Classification, Clustering & Association Rules",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Data Visualization and Overall Perspective",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS551",
+          "name": "Database Management Systems Lab",
+          "category": "Lab",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "aliases": [
+            "Database Management System Lab",
+            "DBMS Lab"
+          ]
+        },
+        {
+          "code": "BCS552",
+          "name": "Web Technology Lab",
+          "category": "Lab",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "aliases": [
+            "WT Lab"
+          ]
+        },
+        {
+          "code": "BCS553",
+          "name": "Design and Analysis of Algorithm Lab",
+          "category": "Lab",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "aliases": [
+            "Design and Analysis of Algorithms Lab",
+            "DAA Lab"
+          ]
+        },
+        {
+          "code": "BCS554",
+          "name": "Mini Project or Internship Assessment",
+          "category": "Project",
+          "ltp": "0-0-2",
+          "credits": 2,
+          "aliases": [
+            "Mini Project",
+            "Internship Assessment"
+          ]
+        },
+        {
+          "code": "BNC501",
+          "name": "Constitution of India",
+          "category": "Mandatory Non-Credit",
+          "ltp": "2-0-0",
+          "credits": 0,
+          "aliases": [
+            "COI"
+          ]
+        },
+        {
+          "code": "BNC502",
+          "name": "Essence of Indian Traditional Knowledge",
+          "category": "Mandatory Non-Credit",
+          "ltp": "2-0-0",
+          "credits": 0,
+          "aliases": [
+            "EITK",
+            "Indian Traditional Knowledge"
+          ]
+        }
+      ]
+    },
+    "6": {
+      "totalCredits": 21,
+      "totalMarks": 800,
+      "subjects": [
+        {
+          "code": "BCS601",
+          "name": "Software Engineering",
+          "category": "Core",
+          "ltp": "3-1-0",
+          "credits": 4,
+          "aliases": [
+            "SE"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction & SDLC Models",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Software Requirement Specifications (SRS) & SQA",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Software Design, Measurement and Metrics",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Software Testing",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Software Maintenance and Software Project Management",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS602",
+          "name": "Compiler Design",
+          "category": "Core",
+          "ltp": "3-1-0",
+          "credits": 4,
+          "aliases": [
+            "CD"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction to Compiler & Lexical/Syntax Specification",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Basic Parsing Techniques & LR Parsers",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Syntax-directed Translation",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Symbol Tables, Run-Time Administration & Error Recovery",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Code Generation & Code Optimization",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS603",
+          "name": "Computer Networks",
+          "category": "Core",
+          "ltp": "3-1-0",
+          "credits": 4,
+          "aliases": [
+            "CN"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introductory Concepts & Physical Layer",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Link Layer & Medium Access Control / LANs",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Network Layer",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Transport Layer",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Application Layer",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS061",
+          "name": "Big Data",
+          "category": "Departmental Elective-III",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "aliases": [
+            "BD"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction to Big Data",
+              "lectures": 6
+            },
+            {
+              "unit": 2,
+              "title": "Hadoop & Map Reduce",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "HDFS & Hadoop Environment",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Hadoop Ecosystem, YARN, NoSQL, MongoDB, Spark & Scala",
+              "lectures": 9
+            },
+            {
+              "unit": 5,
+              "title": "Hadoop Ecosystem Frameworks (Pig, Hive, HBase, Zookeeper)",
+              "lectures": 9
+            }
+          ]
+        },
+        {
+          "code": "BCS062",
+          "name": "Augmented & Virtual Reality",
+          "category": "Departmental Elective-III",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "aliases": [
+            "Augmented and Virtual Reality",
+            "ARVR",
+            "AR & VR"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Virtual Reality, Virtual Environments & 3D Output Hardware",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "3D User Interface Input Hardware",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Software Technologies & VR Toolkits",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "3D Interaction Techniques, UI Design & VR Applications",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Augmented and Mixed Reality",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS063",
+          "name": "Blockchain Architecture Design",
+          "category": "Departmental Elective-III",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "aliases": [
+            "Blockchain",
+            "BAD"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction to Blockchain & Architecture/Design",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Consensus & Permissioned Blockchains",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Hyperledger Fabric",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Use Cases: Financial Software & Trade/Supply Chain",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Use Case: Government & Blockchain Cryptography/Security",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS064",
+          "name": "Data Compression",
+          "category": "Departmental Elective-III",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "aliases": [
+            "DC"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Compression Techniques & Mathematical Preliminaries",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "The Huffman Coding Algorithm",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Dictionary Techniques & Predictive Coding",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Distortion Criteria, Models & Scalar Quantization",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Vector Quantization & LBG Algorithm",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BOE067",
+          "name": "Basics of Data Base Management System",
+          "category": "Open Elective-I",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "aliases": [
+            "Basics of Database Management System",
+            "Basics of DBMS"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Introduction & Data Modeling using ER Model",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Relational Database Concepts & Normalization",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Structured Query Language (SQL) & PL/SQL",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Transaction Processing & Concurrency Control",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Database Security & Recent Trends in DBMS",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BOE068",
+          "name": "Software Project Management",
+          "category": "Open Elective-I",
+          "ltp": "3-0-0",
+          "credits": 3,
+          "aliases": [
+            "SPM"
+          ],
+          "units": [
+            {
+              "unit": 1,
+              "title": "Project Evaluation and Project Planning",
+              "lectures": 8
+            },
+            {
+              "unit": 2,
+              "title": "Project Life Cycle and Effort Estimation",
+              "lectures": 8
+            },
+            {
+              "unit": 3,
+              "title": "Activity Planning and Risk Management",
+              "lectures": 8
+            },
+            {
+              "unit": 4,
+              "title": "Project Management and Control",
+              "lectures": 8
+            },
+            {
+              "unit": 5,
+              "title": "Staffing in Software Projects",
+              "lectures": 8
+            }
+          ]
+        },
+        {
+          "code": "BCS651",
+          "name": "Software Engineering Lab",
+          "category": "Lab",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "aliases": [
+            "SE Lab"
+          ]
+        },
+        {
+          "code": "BCS652",
+          "name": "Compiler Design Lab",
+          "category": "Lab",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "aliases": [
+            "CD Lab"
+          ]
+        },
+        {
+          "code": "BCS653",
+          "name": "Computer Networks Lab",
+          "category": "Lab",
+          "ltp": "0-0-2",
+          "credits": 1,
+          "aliases": [
+            "CN Lab"
+          ]
+        },
+        {
+          "code": "BNC601",
+          "name": "Constitution of India",
+          "category": "Mandatory Non-Credit",
+          "ltp": "2-0-0",
+          "credits": 0,
+          "aliases": [
+            "COI"
+          ]
+        },
+        {
+          "code": "BNC602",
+          "name": "Essence of Indian Traditional Knowledge",
+          "category": "Mandatory Non-Credit",
+          "ltp": "2-0-0",
+          "credits": 0,
+          "aliases": [
+            "EITK",
+            "Indian Traditional Knowledge"
+          ]
+        }
+      ]
+    }
+  }
+}
