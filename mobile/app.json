@@ -79,6 +79,7 @@
           }
         }
       ],
+      "./plugins/with-patched-gradle.cjs",
       [
         "expo-audio",
         {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { createApp } from '../src/app.js';
 import { appUpdateInfo } from '../src/services/app-update.service.js';
 import { compareSemver, fetchAppUpdate, isDirectApkUrl, validApkDownloadUrl } from '../mobile/services/app-update.ts';
@@ -212,4 +213,36 @@ test('mobile v1.0.2 Play Protect cleanup removes APK dropper permissions/code an
   const appTsx = readFileSync(new URL('../mobile/App.tsx', import.meta.url), 'utf8');
   assert.match(appTsx, /openUpdateInBrowser\(current\.apkUrl\)/);
   assert.doesNotMatch(appTsx, /downloadUpdateApk|installDownloadedApk|canInstallApk|apk-updater/);
+});
+
+test('with-patched-gradle upgrades Gradle 8.x/9.x to patched releases and strips stale distributionSha256Sum', () => {
+  const require = createRequire(import.meta.url);
+  const plugin = require('../mobile/plugins/with-patched-gradle.cjs');
+  const { patchGradleWrapperProperties } = plugin;
+
+  const sample813 = [
+    'distributionBase=GRADLE_USER_HOME',
+    'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.13-all.zip',
+    'distributionSha256Sum=deadbeef1234',
+    'zipStorePath=wrapper/dists'
+  ].join('\n');
+  const patched8 = patchGradleWrapperProperties(sample813);
+  assert.equal(patched8.changed, true);
+  assert.match(patched8.contents, /gradle-8\.14\.9-all\.zip/);
+  assert.equal(patched8.contents.includes('distributionSha256Sum'), false);
+
+  const sample91 = [
+    'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.1-bin.zip',
+    'distributionSha256Sum=cafebabe5678'
+  ].join('\n');
+  const patched9 = patchGradleWrapperProperties(sample91);
+  assert.equal(patched9.changed, true);
+  assert.match(patched9.contents, /gradle-9\.9\.4-bin\.zip/);
+  assert.equal(patched9.contents.includes('distributionSha256Sum'), false);
+
+  const alreadyPatched8 = 'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14.9-bin.zip\ndistributionSha256Sum=valid8149\n';
+  assert.deepEqual(patchGradleWrapperProperties(alreadyPatched8), { contents: alreadyPatched8, changed: false });
+
+  const newer9 = 'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.10-all.zip\ndistributionSha256Sum=valid910\n';
+  assert.deepEqual(patchGradleWrapperProperties(newer9), { contents: newer9, changed: false });
 });
