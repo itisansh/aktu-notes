@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { createApp } from '../src/app.js';
 import { appUpdateInfo } from '../src/services/app-update.service.js';
 import { compareSemver, fetchAppUpdate, isDirectApkUrl, validApkDownloadUrl } from '../mobile/services/app-update.ts';
@@ -177,4 +178,38 @@ test('fetchAppUpdate classifies optional, required, up-to-date, and times out sa
     /timed out/
   );
   assert.equal(signal.aborted, true);
+});
+
+test('mobile v1.0.2 Play Protect cleanup removes APK dropper permissions/code and opens updates in browser', () => {
+  const appJson = JSON.parse(readFileSync(new URL('../mobile/app.json', import.meta.url), 'utf8'));
+  assert.equal(appJson.expo.version, '1.0.2');
+  assert.equal(appJson.expo.android.versionCode, 3);
+  assert.ok(appJson.expo.android.blockedPermissions.includes('android.permission.REQUEST_INSTALL_PACKAGES'));
+  assert.ok(appJson.expo.android.blockedPermissions.includes('android.permission.MODIFY_AUDIO_SETTINGS'));
+  assert.equal((appJson.expo.android.permissions || []).includes('android.permission.MODIFY_AUDIO_SETTINGS'), false);
+
+  assert.equal(existsSync(new URL('../mobile/services/apk-updater.ts', import.meta.url)), false);
+
+  const manifest = readFileSync(
+    new URL('../mobile/modules/reader-native/android/src/main/AndroidManifest.xml', import.meta.url),
+    'utf8'
+  );
+  assert.equal(manifest.includes('REQUEST_INSTALL_PACKAGES'), false);
+
+  const sharePaths = readFileSync(
+    new URL('../mobile/modules/reader-native/android/src/main/res/xml/reader_share_paths.xml', import.meta.url),
+    'utf8'
+  );
+  assert.equal(sharePaths.includes('aktu-updates'), false);
+  assert.match(sharePaths, /path="aktu-pyq-exports\/"/);
+
+  const kt = readFileSync(
+    new URL('../mobile/modules/reader-native/android/src/main/java/xyz/itsansh/reader/ReaderNativeModule.kt', import.meta.url),
+    'utf8'
+  );
+  assert.doesNotMatch(kt, /canRequestPackageInstalls|MANAGE_UNKNOWN_APP_SOURCES|package-archive|installApk|canInstallPackages/);
+
+  const appTsx = readFileSync(new URL('../mobile/App.tsx', import.meta.url), 'utf8');
+  assert.match(appTsx, /openUpdateInBrowser\(current\.apkUrl\)/);
+  assert.doesNotMatch(appTsx, /downloadUpdateApk|installDownloadedApk|canInstallApk|apk-updater/);
 });

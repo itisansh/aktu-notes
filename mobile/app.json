@@ -3,7 +3,7 @@
     "name": "AKTU Notes",
     "slug": "aktu-notes",
     "scheme": "aktunotes",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
@@ -25,13 +25,15 @@
     },
     "android": {
       "package": "xyz.itsansh.aktunotes",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#000000"
       },
       "allowBackup": false,
       "blockedPermissions": [
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.MANAGE_EXTERNAL_STORAGE",
@@ -43,8 +45,7 @@
         "android.permission.RECORD_AUDIO"
       ],
       "permissions": [
-        "android.permission.ACCESS_NETWORK_STATE",
-        "android.permission.MODIFY_AUDIO_SETTINGS"
+        "android.permission.ACCESS_NETWORK_STATE"
       ]
     },
     "plugins": [

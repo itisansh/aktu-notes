@@ -133,8 +133,7 @@ import { AVATARS } from '../services/avatars';
 import type { AvatarId } from '../services/avatars';
 import { findSyllabusSubject, getElectiveSubjects, matchesSelectedElectives } from '../services/syllabus-catalog';
 import type { PreferredMaterialType, UserPreferences } from '../services/preferences';
-import { formatUpdateDownloadSize } from '../services/app-update';
-import type { AppUpdateState, UpdateInstallState } from '../services/app-update';
+import type { AppUpdateState } from '../services/app-update';
 import { getTheme, YEAR_LABELS, YEAR_SEMESTER_RANGE, yearSemesters } from '../services/theme';
 import type { AcademicYear, ThemePalette } from '../services/theme';
 
@@ -181,11 +180,8 @@ type LibraryScreenProps = {
   appUpdate?: Extract<AppUpdateState, { status: 'optional' }> | null;
   settingsAppUpdate?: Exclude<AppUpdateState, { status: 'up-to-date' }> | null;
   appVersion?: string;
-  updateInstall?: UpdateInstallState;
   checkingUpdate?: boolean;
   onOpenUpdate?: () => void;
-  onOpenUpdateInBrowser?: () => void;
-  onCancelUpdateDownload?: () => void;
   onDismissUpdate?: () => void;
   onCheckForUpdates?: (manual?: boolean) => Promise<void>;
   onSignIn: () => void;
@@ -246,11 +242,8 @@ function LibraryContent({
   appUpdate,
   settingsAppUpdate,
   appVersion,
-  updateInstall,
   checkingUpdate,
   onOpenUpdate,
-  onOpenUpdateInBrowser,
-  onCancelUpdateDownload,
   onDismissUpdate,
   onCheckForUpdates,
   onSignIn,
@@ -2713,54 +2706,15 @@ function LibraryContent({
         <View style={[s.updateBanner, { backgroundColor: palette.card, borderColor: palette.bannerBorder }]}>
           <View style={s.grow}>
             <Text style={[s.updateTitle, { color: palette.text }]}>
-              {updateInstall?.phase === 'downloading'
-                ? `Downloading v${appUpdate.latestVersion} · ${Math.round(updateInstall.fraction * 100)}%`
-                : updateInstall?.phase === 'ready'
-                  ? `Ready to install · v${appUpdate.latestVersion}`
-                  : `Update available · v${appUpdate.latestVersion}`}
+              {`Update available · v${appUpdate.latestVersion}`}
             </Text>
             <Text style={[s.updateBody, { color: palette.muted }]} numberOfLines={3}>
-              {updateInstall?.phase === 'downloading'
-                ? updateInstall.totalBytes > 0
-                  ? `${formatUpdateDownloadSize(updateInstall.receivedBytes, updateInstall.totalBytes)} downloaded`
-                  : 'Downloading APK installer package inside the app…'
-                : updateInstall?.phase === 'error'
-                  ? updateInstall.message
-                  : updateInstall?.phase === 'ready' && updateInstall.needsPermission
-                    ? 'Allow "Install unknown apps" in Android Settings, then tap Install update.'
-                    : appUpdate.releaseNotes || 'A newer version of AKTU Notes is ready to download and install.'}
+              {appUpdate.releaseNotes || 'A newer version of AKTU Notes is ready to download in your browser.'}
             </Text>
-            {updateInstall?.phase === 'downloading' && (
-              <View style={[s.updateProgressTrack, { backgroundColor: palette.cardAlt }]}>
-                <View
-                  style={[
-                    s.updateProgressFill,
-                    { backgroundColor: palette.accent, width: `${Math.round(Math.max(4, updateInstall.fraction * 100))}%` }
-                  ]}
-                />
-              </View>
-            )}
           </View>
           <View style={s.updateActions}>
-            {updateInstall?.phase === 'downloading' ? (
-              <Action label="Cancel" secondary theme={prefs.theme} onPress={() => onCancelUpdateDownload?.()} />
-            ) : updateInstall?.phase === 'error' ? (
-              <>
-                <Action label="Retry" theme={prefs.theme} onPress={onOpenUpdate} />
-                {onOpenUpdateInBrowser && (
-                  <Action label="Browser" secondary theme={prefs.theme} onPress={onOpenUpdateInBrowser} />
-                )}
-              </>
-            ) : (
-              <>
-                <Action
-                  label={updateInstall?.phase === 'ready' ? 'Install update' : 'Update'}
-                  theme={prefs.theme}
-                  onPress={onOpenUpdate}
-                />
-                <Action label="Later" secondary theme={prefs.theme} onPress={onDismissUpdate} />
-              </>
-            )}
+            <Action label="Update" theme={prefs.theme} onPress={onOpenUpdate} />
+            <Action label="Later" secondary theme={prefs.theme} onPress={onDismissUpdate} />
           </View>
         </View>
       )}
@@ -3279,27 +3233,19 @@ function LibraryContent({
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             {(onOpenUpdate || onCheckForUpdates) && (
               <ProfileSettingRow
-                disabled={busy || checkingUpdate || updateInstall?.phase === 'downloading'}
+                disabled={busy || checkingUpdate}
                 icon={<RefreshIcon color={palette.text} size={18} />}
                 title={
-                  updateInstall?.phase === 'downloading'
-                    ? `Downloading update… ${Math.round(updateInstall.fraction * 100)}%`
-                    : settingsAppUpdate
-                      ? updateInstall?.phase === 'ready'
-                        ? `Install update · v${settingsAppUpdate.latestVersion}`
-                        : `Update available · v${settingsAppUpdate.latestVersion}`
-                      : 'Check for updates'
+                  settingsAppUpdate
+                    ? `Update available · v${settingsAppUpdate.latestVersion}`
+                    : 'Check for updates'
                 }
                 subtitle={
-                  updateInstall?.phase === 'downloading'
-                    ? updateInstall.totalBytes > 0
-                      ? `${formatUpdateDownloadSize(updateInstall.receivedBytes, updateInstall.totalBytes)} downloaded`
-                      : 'Downloading latest APK package…'
-                    : settingsAppUpdate
-                      ? settingsAppUpdate.releaseNotes || `Installed: v${appVersion || '1.0.1'} · Tap to download & install`
-                      : checkingUpdate
-                        ? 'Checking server for a newer release…'
-                        : `Installed: v${appVersion || '1.0.1'} · Tap to check for new APK releases`
+                  settingsAppUpdate
+                    ? settingsAppUpdate.releaseNotes || `Installed: v${appVersion || '1.0.2'} · Tap to download in browser`
+                    : checkingUpdate
+                      ? 'Checking server for a newer release…'
+                      : `Installed: v${appVersion || '1.0.2'} · Tap to check for new APK releases`
                 }
                 palette={palette}
                 onPress={() => {
@@ -4854,8 +4800,6 @@ const s = StyleSheet.create({
   },
   updateTitle: { fontSize: 14, fontWeight: '800' },
   updateBody: { fontSize: 12.5, fontWeight: '600', marginTop: 2, lineHeight: 18 },
-  updateProgressTrack: { height: 6, borderRadius: 999, overflow: 'hidden', marginTop: 8 },
-  updateProgressFill: { height: '100%', borderRadius: 999 },
   updateActions: { flexDirection: 'row', gap: 8 },
   ctxRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   ctxChipsGroup: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, flexShrink: 1 },

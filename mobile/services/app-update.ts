@@ -40,12 +40,6 @@ export function compareSemver(a: string, b: string): -1 | 0 | 1 {
   return 0;
 }
 
-export type UpdateInstallState =
-  | { phase: 'idle' }
-  | { phase: 'downloading'; fraction: number; receivedBytes: number; totalBytes: number }
-  | { phase: 'ready'; path: string; version: string; needsPermission: boolean }
-  | { phase: 'error'; message: string };
-
 export function validApkDownloadUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
@@ -57,13 +51,6 @@ export function validApkDownloadUrl(value: unknown): string | null {
   } catch {
     return null;
   }
-}
-
-export function formatUpdateDownloadSize(receivedBytes: number, totalBytes: number): string {
-  if (totalBytes <= 0) return '';
-  const recMb = (receivedBytes / (1024 * 1024)).toFixed(1);
-  const totMb = (totalBytes / (1024 * 1024)).toFixed(1);
-  return `${recMb} / ${totMb} MB`;
 }
 
 /**
