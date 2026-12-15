@@ -98,7 +98,9 @@ test('parseDrivePath supports hybrid B.Tech/CSE + future programmes, both subjec
   assert.equal(pyqEntry.type, 'pyq');
   assert.equal(pyqEntry.source, 'AKTU');
   assert.equal(pyqEntry.examSession, '2022-23');
-  assert.match(pyqEntry.title, /KIT601 2022-23 \(Even\) PYQ/);
+  assert.equal(pyqEntry.paperCode, 'KIT601');
+  assert.equal(pyqEntry.examParity, 'Even');
+  assert.match(pyqEntry.title, /KIT601 2022-23 \(Even\) \[PYQ\]/);
 
   const syllabusEntry = parseDrivePath('Syllabus/1st Year/BTech CSE Syllabus 2026-27.pdf');
   assert.equal(syllabusEntry.type, 'syllabus');
@@ -945,4 +947,125 @@ test('streamDrivePdf keeps streaming if req finishes before body and aborts upst
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+test('parseDrivePath distinguishes same-session multi-scheme PYQs by paperCode and title', () => {
+  const kcs052 = parseDrivePath(
+    'B.Tech/CSE/PYQs/3rd Year/Sem 5/Web Technology (BCS502)/KCS052-2022-23.pdf'
+  );
+  const kit501 = parseDrivePath(
+    'B.Tech/CSE/PYQs/3rd Year/Sem 5/Web Technology (BCS502)/KIT501-2022-23.pdf'
+  );
+
+  assert.equal(kcs052.type, 'pyq');
+  assert.equal(kit501.type, 'pyq');
+  assert.equal(kcs052.subject.code, 'BCS502');
+  assert.equal(kit501.subject.code, 'BCS502');
+  assert.equal(kcs052.subject.shortName, 'WT');
+  assert.equal(kit501.subject.shortName, 'WT');
+  assert.equal(kcs052.examSession, '2022-23');
+  assert.equal(kit501.examSession, '2022-23');
+  assert.equal(kcs052.paperCode, 'KCS052');
+  assert.equal(kit501.paperCode, 'KIT501');
+  assert.notEqual(kcs052.paperCode, kit501.paperCode);
+  assert.equal(kcs052.examParity, 'Odd');
+  assert.equal(kit501.examParity, 'Odd');
+  assert.equal(kcs052.title, 'WT — KCS052 2022-23 (Odd) [PYQ]');
+  assert.equal(kit501.title, 'WT — KIT501 2022-23 (Odd) [PYQ]');
+  assert.notEqual(kcs052.title, kit501.title);
+
+  const wtOdd = parseDrivePath(
+    'B.Tech/CSE/PYQs/3rd Year/Sem 5/Web Technology (BCS502)/o25-26-BCS502.pdf'
+  );
+  assert.equal(wtOdd.title, 'WT — BCS502 2025-26 (Odd) [PYQ]');
+  assert.equal(wtOdd.paperCode, 'BCS502');
+  assert.equal(wtOdd.examParity, 'Odd');
+
+  const uhbEven = parseDrivePath(
+    'B.Tech/CSE/PYQs/3rd Year/Sem 6/Understanding the Human Being Comprehensively (BOE069)/e23-24-KOE069.pdf'
+  );
+  assert.equal(uhbEven.subject.code, 'BOE069');
+  assert.equal(uhbEven.subject.shortName, 'UHB');
+  assert.equal(uhbEven.title, 'UHB — KOE069 2023-24 (Even) [PYQ]');
+  assert.equal(uhbEven.paperCode, 'KOE069');
+  assert.equal(uhbEven.examParity, 'Even');
+});
+
+test('drive-sync metadata-only sameDriveBytes updates shortName, paperCode, examParity, and title in-place with 0 fetches and 0 _id churn', async () => {
+  const connection = testConnection();
+  const Subject = getSubjectModel(connection);
+  const Material = getMaterialModel(connection);
+
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  const pdf = Buffer.from(await doc.save());
+  const contentHash = createHash('sha256').update(pdf).digest('hex');
+  const md5 = createHash('md5').update(pdf).digest('hex');
+
+  const subj = await Subject.create({
+    name: 'Web Technology',
+    code: 'BCS502',
+    university: 'AKTU',
+    programme: 'B.Tech',
+    branches: ['CSE'],
+    semester: 5,
+    syllabusVersion: '2024-25'
+  });
+
+  const drivePath = 'B.Tech/CSE/PYQs/3rd Year/Sem 5/Web Technology (BCS502)/o25-26-BCS502.pdf';
+  const mat = await Material.create({
+    title: 'Web Technology — 2025-26 PYQ',
+    subjectId: subj._id,
+    type: 'pyq',
+    status: 'published',
+    source: 'AKTU',
+    branches: ['CSE'],
+    semester: 5,
+    syllabusVersion: '2024-25',
+    storageProvider: 'gdrive',
+    driveFileId: 'drive-wt-meta-1',
+    drivePath,
+    driveMd5Checksum: md5,
+    examSession: '2025-26',
+    size: pdf.length,
+    pageCount: 1,
+    contentHash
+  });
+
+  const driveClient = createFakeDriveClient([
+    {
+      driveFileId: 'drive-wt-meta-1',
+      name: 'o25-26-BCS502.pdf',
+      drivePath,
+      size: pdf.length,
+      md5Checksum: md5,
+      modifiedTime: new Date('2026-12-15T12:00:00Z'),
+      bytes: pdf
+    }
+  ]);
+
+  const metaRun = await syncDriveLibrary(connection, { driveClient, rootFolderId: 'root-1' });
+  assert.equal(metaRun.updated, 1);
+  assert.equal(metaRun.added, 0);
+  assert.equal(metaRun.skipped, 0);
+  assert.deepEqual(metaRun.errors, []);
+  assert.equal(driveClient.fetchCount, 0);
+
+  assert.equal(connection.records.subjects.length, 1);
+  assert.equal(String(connection.records.subjects[0]._id), String(subj._id));
+  assert.equal(connection.records.subjects[0].shortName, 'WT');
+
+  assert.equal(connection.records.materials.length, 1);
+  assert.equal(String(connection.records.materials[0]._id), String(mat._id));
+  assert.equal(connection.records.materials[0].title, 'WT — BCS502 2025-26 (Odd) [PYQ]');
+  assert.equal(connection.records.materials[0].paperCode, 'BCS502');
+  assert.equal(connection.records.materials[0].examParity, 'Odd');
+
+  // Subsequent run with no changes must skip cleanly with 0 fetches and 0 errors.
+  const steadyRun = await syncDriveLibrary(connection, { driveClient, rootFolderId: 'root-1' });
+  assert.equal(steadyRun.skipped, 1);
+  assert.equal(steadyRun.updated, 0);
+  assert.equal(steadyRun.added, 0);
+  assert.deepEqual(steadyRun.errors, []);
+  assert.equal(driveClient.fetchCount, 0);
 });

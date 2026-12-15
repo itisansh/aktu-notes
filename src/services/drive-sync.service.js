@@ -8,7 +8,7 @@ import { loadCurriculumCatalog, parseDrivePath } from './drive-path-parser.js';
 import { InputError } from '../utils/errors.js';
 
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
-const OPTIONAL_FIELDS = ['unit', 'examSession'];
+const OPTIONAL_FIELDS = ['unit', 'examSession', 'paperCode', 'examParity'];
 
 async function inspectPdfBytes(bytes) {
   if (!Buffer.isBuffer(bytes) || bytes.length < 1 || bytes.length > MAX_PDF_BYTES) {
@@ -42,6 +42,7 @@ function sameStringArray(a, b) {
 
 function subjectNeedsRefresh(existingSubject, nextSubject) {
   if (!existingSubject?._id) return true;
+  if ((existingSubject.shortName || undefined) !== (nextSubject.shortName || undefined)) return true;
   if (nextSubject.category && existingSubject.category !== nextSubject.category) return true;
   if (nextSubject.aliases?.length && !sameStringArray(existingSubject.aliases, nextSubject.aliases)) return true;
   if (!sameStringArray(existingSubject.branches, nextSubject.branches)) return true;
@@ -58,6 +59,8 @@ function metadataChanged(existing, next) {
   if (!sameStringArray(existing.branches, next.branches)) return true;
   if ((existing.unit || undefined) !== (next.unit || undefined)) return true;
   if ((existing.examSession || undefined) !== (next.examSession || undefined)) return true;
+  if ((existing.paperCode || undefined) !== (next.paperCode || undefined)) return true;
+  if ((existing.examParity || undefined) !== (next.examParity || undefined)) return true;
   if ((existing.drivePath || undefined) !== (next.drivePath || undefined)) return true;
   return false;
 }
@@ -138,6 +141,7 @@ export async function syncDriveLibrary(connection, options = {}) {
       .select({
         title: 1, subjectId: 1, type: 1, status: 1, source: 1, isOneShot: 1,
         branches: 1, semester: 1, syllabusVersion: 1, unit: 1, examSession: 1,
+        paperCode: 1, examParity: 1,
         size: 1, pageCount: 1, contentHash: 1, storageProvider: 1,
         driveFileId: 1, drivePath: 1, driveMd5Checksum: 1, driveModifiedTime: 1, filePath: 1
       })
@@ -259,6 +263,7 @@ export async function syncDriveLibrary(connection, options = {}) {
       programme: subj.programme || 'B.Tech',
       name: subj.name,
       code: subj.code,
+      ...(subj.shortName ? { shortName: subj.shortName } : {}),
       ...(subj.category ? { category: subj.category } : {}),
       ...(subj.aliases?.length ? { aliases: subj.aliases } : {}),
       branches: [...subj.branches].sort(),
@@ -401,7 +406,9 @@ export async function syncDriveLibrary(connection, options = {}) {
         pageCount: pdfInfo.pageCount,
         contentHash: pdfInfo.contentHash,
         ...(parsed.unit ? { unit: parsed.unit } : {}),
-        ...(parsed.examSession ? { examSession: parsed.examSession } : {})
+        ...(parsed.examSession ? { examSession: parsed.examSession } : {}),
+        ...(parsed.paperCode ? { paperCode: parsed.paperCode } : {}),
+        ...(parsed.examParity ? { examParity: parsed.examParity } : {})
       };
 
       const doc = new Material(materialSet);

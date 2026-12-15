@@ -9,7 +9,9 @@ import {
   findSyllabusSubject,
   resolveCanonicalSubjectName
 } from '../mobile/services/syllabus-catalog.ts';
-import { formatSimpleMaterialTitle } from '../mobile/services/material-labels.ts';
+import { formatSimpleMaterialTitle, formatSubjectShortName } from '../mobile/services/material-labels.ts';
+import { staticSubjects } from '../mobile/services/static-subjects.ts';
+import { parseDrivePath } from '../src/services/drive-path-parser.js';
 
 test('syllabus catalog resolves subject codes and aliases across all 4 years', () => {
   assert.equal(SYLLABUS_SUBJECTS.length, 106);
@@ -53,7 +55,7 @@ test('formatSimpleMaterialTitle resolves canonical names, parenthesized codes, u
       unit: '2',
       semester: 1
     }),
-    'Quantum Physics and Applications - Unit 2 - Multi Atoms'
+    'QPA - Unit 2 - Multi Atoms'
   );
 
   assert.equal(
@@ -230,4 +232,100 @@ test('mobile syllabus catalog has full parity with local notes-sync syllabus-*.j
     assert.deepEqual(match.aliases ? [...match.aliases] : [], exp.aliases);
     assert.deepEqual(match.units, exp.units);
   }
+});
+
+test('curriculum JSON and static subjects have non-empty shortName, zero same-semester collisions, and resolve BOE061-BOE069', async () => {
+  const curriculumDir = fileURLToPath(new URL('../src/data/curriculum/', import.meta.url));
+  const entries = await readdir(curriculumDir, { withFileTypes: true });
+  const syllabusFiles = entries
+    .filter((entry) => entry.isFile() && /^syllabus-.*\.json$/i.test(entry.name))
+    .map((entry) => join(curriculumDir, entry.name))
+    .sort();
+  assert.ok(syllabusFiles.length >= 4, 'Expected 4 curriculum syllabus JSON files');
+
+  const seenBySem = new Map();
+  for (const file of syllabusFiles) {
+    const data = JSON.parse(await readFile(file, 'utf8'));
+    for (const [semKey, semData] of Object.entries(data.semesters)) {
+      const sem = Number(semKey);
+      if (!seenBySem.has(sem)) seenBySem.set(sem, new Map());
+      const semShortMap = seenBySem.get(sem);
+      for (const item of semData.subjects) {
+        const shortName = String(item.shortName || '').trim().toUpperCase();
+        assert.ok(shortName.length > 0, `Missing shortName for ${item.code} (${item.name}) in ${file}`);
+        assert.equal(
+          semShortMap.has(shortName),
+          false,
+          `Duplicate same-semester shortName "${shortName}" in sem ${sem}: ${semShortMap.get(shortName)} vs ${item.code}`
+        );
+        semShortMap.set(shortName, item.code);
+      }
+    }
+  }
+
+  const overrides = JSON.parse(await readFile(join(curriculumDir, 'subjects.json'), 'utf8'));
+  for (const [code, item] of Object.entries(overrides)) {
+    assert.ok(String(item.shortName || '').trim().length > 0, `Missing shortName in subjects.json for ${code}`);
+  }
+
+  // Every staticSubjects() entry resolves a non-empty shortName with zero same-semester collisions.
+  const allStatic = staticSubjects();
+  const staticBySem = new Map();
+  for (const subj of allStatic) {
+    const resolved = formatSubjectShortName(subj);
+    assert.ok(resolved && resolved.trim().length > 0, `Missing shortName for static subject ${subj.code}`);
+    const key = `${subj.semester}:${resolved}`;
+    assert.equal(
+      staticBySem.has(key),
+      false,
+      `Same-semester shortName collision in staticSubjects(): ${key} (${staticBySem.get(key)} vs ${subj.code})`
+    );
+    staticBySem.set(key, subj.code);
+  }
+
+  // Verify BOE061-BOE069 resolve exact shortNames from Subject objects, string names, and parseDrivePath.
+  const expectedOeShorts = [
+    ['BOE061', 'Real Time Systems', 'RTS'],
+    ['BOE062', 'Embedded System', 'ES'],
+    ['BOE063', 'Introduction to MEMS', 'MEMS'],
+    ['BOE064', 'Object Oriented Programming', 'OOP'],
+    ['BOE065', 'Computer Based Numerical Techniques', 'CBNT'],
+    ['BOE066', 'GIS and Remote Sensing', 'GIS'],
+    ['BOE067', 'Basics of Database Management Systems', 'BDBMS'],
+    ['BOE068', 'Software Project Management', 'SPM'],
+    ['BOE069', 'Understanding the Human Being Comprehensively', 'UHB']
+  ];
+  const sem6Static = staticSubjects({ semester: 6 });
+  for (const [code, name, expectedShort] of expectedOeShorts) {
+    const subjObj = sem6Static.find((s) => s.code === code);
+    assert.ok(subjObj, `Expected ${code} in staticSubjects({ semester: 6 })`);
+    assert.equal(formatSubjectShortName(subjObj), expectedShort);
+    assert.equal(formatSubjectShortName(name, 6), expectedShort);
+
+    const parsed = parseDrivePath(`B.Tech/CSE/PYQs/3rd Year/Sem 6/${name} (${code})/${code}-2023-24.pdf`);
+    assert.equal(parsed.subject.code, code);
+    assert.equal(parsed.subject.shortName, expectedShort);
+  }
+});
+
+test('LibraryScreen uses section-aware bulk download copy (Download all PYQs) and gates Syllabus pill on hasSubjectSyllabus', async () => {
+  const ui = await readFile(fileURLToPath(new URL('../mobile/screens/LibraryScreen.tsx', import.meta.url)), 'utf8');
+
+  // Bulk download copy adapts to section === 'pyq' -> 'PYQs' -> "Download all PYQs (...)".
+  assert.match(ui, /const\s+bulkNoun\s*=\s*section\s*===\s*'pyq'\s*\?\s*'PYQs'/);
+  assert.match(ui, /Download all \$\{bulkNoun\}/);
+  assert.match(ui, /Download all \$\{pendingSubjectDownloads\.length\} \$\{bulkNoun\}/);
+
+  // Syllabus pill is hidden in subject view when !hasSubjectSyllabus (e.g. Open Electives without unit metadata).
+  assert.match(
+    ui,
+    /const\s+hasSubjectSyllabus\s*=\s*Boolean\(\s*subjectSyllabusUnits\s*&&\s*Object\.keys\(subjectSyllabusUnits\)\.length\s*>\s*0\s*\)/
+  );
+  assert.match(ui, /\{\(!subject \|\| hasSubjectSyllabus\)\s*&&\s*\(/);
+
+  // Confirm Open Electives (e.g. BOE069) lack unit syllabus data while Core subjects (e.g. BCS502) have it.
+  const oe = findSyllabusSubject('BOE069', 6);
+  assert.equal(Boolean(oe?.units && Object.keys(oe.units).length > 0), false);
+  const core = findSyllabusSubject('BCS502', 5);
+  assert.equal(Boolean(core?.units && Object.keys(core.units).length > 0), true);
 });

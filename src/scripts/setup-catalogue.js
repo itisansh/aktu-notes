@@ -88,6 +88,7 @@ export async function syncCatalogueValidators(db, log = console.log) {
   };
 
   await patchCollection(SUBJECT_COLLECTION, {
+    shortName: { bsonType: 'string', maxLength: 24 },
     university: { bsonType: 'string', minLength: 1, maxLength: 200 },
     programme: { bsonType: 'string', minLength: 1, maxLength: 200 },
     category: { bsonType: 'string', maxLength: 120 },
@@ -102,7 +103,9 @@ export async function syncCatalogueValidators(db, log = console.log) {
     drivePath: { bsonType: 'string', minLength: 1, maxLength: 1000 },
     driveMd5Checksum: { bsonType: 'string', pattern: '^[a-fA-F0-9]{32}$' },
     driveModifiedTime: { bsonType: 'date' },
-    isOneShot: { bsonType: 'bool' }
+    isOneShot: { bsonType: 'bool' },
+    paperCode: { bsonType: 'string', maxLength: 24 },
+    examParity: { bsonType: 'string', enum: ['Odd', 'Even'] }
   });
 
   return updated;

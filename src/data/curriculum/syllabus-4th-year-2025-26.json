@@ -17,6 +17,7 @@
         {
           "code": "BCS701",
           "name": "Artificial Intelligence",
+          "shortName": "AI",
           "category": "Core",
           "ltp": "3-0-0",
           "credits": 3,
@@ -55,11 +56,13 @@
         {
           "code": "BCS070",
           "name": "Internet of Things",
+          "shortName": "IOT",
           "category": "Departmental Elective-IV",
           "ltp": "3-1-0",
           "credits": 3,
           "learningMode": "Offline",
           "aliases": [
+            "IOT",
             "IoT"
           ],
           "units": [
@@ -93,6 +96,7 @@
         {
           "code": "BCS071",
           "name": "Cloud Computing",
+          "shortName": "CC",
           "category": "Departmental Elective-IV",
           "ltp": "3-1-0",
           "credits": 3,
@@ -131,6 +135,7 @@
         {
           "code": "BCS072",
           "name": "Cryptography and Network Security",
+          "shortName": "CNS",
           "category": "Departmental Elective-IV",
           "ltp": "3-0-0",
           "credits": 3,
@@ -170,6 +175,7 @@
         {
           "code": "BCS073",
           "name": "Design & Development of Applications",
+          "shortName": "DDA",
           "category": "Departmental Elective-IV",
           "ltp": "3-0-0",
           "credits": 3,
@@ -209,21 +215,25 @@
         {
           "code": "BCS751",
           "name": "Artificial Intelligence Lab",
+          "shortName": "AILAB",
           "category": "Lab",
           "ltp": "0-0-2",
           "credits": 1,
           "learningMode": "Offline",
           "aliases": [
+            "AILAB",
             "AI Lab"
           ]
         },
         {
           "code": "BCS752",
           "name": "Mini Project or Internship Assessment",
+          "shortName": "MINIPROJ",
           "category": "Project",
           "ltp": "0-0-4",
           "credits": 2,
           "aliases": [
+            "MINIPROJ",
             "Mini Project",
             "Internship Assessment"
           ]
@@ -231,20 +241,24 @@
         {
           "code": "BCS753",
           "name": "Project-I",
+          "shortName": "PROJ1",
           "category": "Project",
           "ltp": "0-0-10",
           "credits": 5,
           "aliases": [
+            "PROJ1",
             "Project 1"
           ]
         },
         {
           "code": "BCS754",
           "name": "Startup and Entrepreneurial Activity Assessment",
+          "shortName": "STARTUP",
           "category": "Activity",
           "ltp": "0-0-4",
           "credits": 2,
           "aliases": [
+            "STARTUP",
             "Startup Activity",
             "Entrepreneurial Activity"
           ]
@@ -267,10 +281,12 @@
         {
           "code": "BCS851",
           "name": "Project-II",
+          "shortName": "PROJ2",
           "category": "Project",
           "ltp": "0-0-18",
           "credits": 10,
           "aliases": [
+            "PROJ2",
             "Project 2"
           ]
         }

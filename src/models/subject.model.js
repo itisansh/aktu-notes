@@ -6,7 +6,9 @@ export const SUBJECT_COLLECTION = 'subjects';
 export const subjectPublicProjection = {
   name: 1,
   code: 1,
+  shortName: 1,
   category: 1,
+  aliases: 1,
   branches: 1,
   semester: 1,
   syllabusVersion: 1,
@@ -17,6 +19,7 @@ export const subjectPublicProjection = {
 export const subjectSchema = new Schema({
   name: labelField,
   code: { ...labelField, uppercase: true },
+  shortName: { type: String, required: false, trim: true, uppercase: true, maxlength: 24 },
   university: { ...labelField, default: 'AKTU' },
   programme: { ...labelField, default: 'B.Tech' },
   category: { type: String, required: false, trim: true, maxlength: 120 },

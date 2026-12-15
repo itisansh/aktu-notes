@@ -16,10 +16,12 @@
         {
           "code": "BAS303",
           "name": "Mathematics-IV",
+          "shortName": "MATH4",
           "category": "BS",
           "ltp": "3-1-0",
           "credits": 4,
           "aliases": [
+            "MATH4",
             "Math IV",
             "Maths 4",
             "Maths-IV",
@@ -30,6 +32,7 @@
         {
           "code": "BVE301",
           "name": "Universal Human Value and Professional Ethics",
+          "shortName": "UHV",
           "category": "VA",
           "ltp": "2-1-0",
           "credits": 3,
@@ -43,6 +46,7 @@
         {
           "code": "BAS301",
           "name": "Technical Communication",
+          "shortName": "TC",
           "category": "HS",
           "ltp": "2-1-0",
           "credits": 3,
@@ -54,6 +58,7 @@
         {
           "code": "BCS301",
           "name": "Data Structure",
+          "shortName": "DS",
           "category": "PC",
           "ltp": "3-1-0",
           "credits": 4,
@@ -93,6 +98,7 @@
         {
           "code": "BCS302",
           "name": "Computer Organization and Architecture",
+          "shortName": "COA",
           "category": "PC",
           "ltp": "3-1-0",
           "credits": 4,
@@ -130,6 +136,7 @@
         {
           "code": "BCS303",
           "name": "Discrete Structures & Theory of Logic",
+          "shortName": "DSTL",
           "category": "PC",
           "ltp": "2-1-0",
           "credits": 3,
@@ -169,10 +176,12 @@
         {
           "code": "BCS351",
           "name": "Data Structure Lab",
+          "shortName": "DSLAB",
           "category": "PC",
           "ltp": "0-0-2",
           "credits": 1,
           "aliases": [
+            "DSLAB",
             "Data Structures Lab",
             "DS Lab",
             "DSA Lab"
@@ -181,10 +190,12 @@
         {
           "code": "BCS352",
           "name": "Computer Organization and Architecture Lab",
+          "shortName": "COALAB",
           "category": "PC",
           "ltp": "0-0-2",
           "credits": 1,
           "aliases": [
+            "COALAB",
             "Computer Organization Lab",
             "COA Lab"
           ]
@@ -192,6 +203,7 @@
         {
           "code": "BCS353",
           "name": "Web Designing Workshop",
+          "shortName": "WDW",
           "category": "PC",
           "ltp": "0-0-2",
           "credits": 1,
@@ -203,6 +215,7 @@
         {
           "code": "BCC301",
           "name": "Cyber Security",
+          "shortName": "CS",
           "category": "VA",
           "ltp": "2-0-0",
           "credits": 2,
@@ -214,21 +227,25 @@
         {
           "code": "BCC302",
           "name": "Python Programming",
+          "shortName": "PYTHON",
           "category": "VA",
           "ltp": "2-0-0",
           "credits": 2,
           "alternateWith": "BCC301",
           "aliases": [
+            "PYTHON",
             "Python"
           ]
         },
         {
           "code": "BCC351",
           "name": "Internship Assessment / Mini Project",
+          "shortName": "MINIPROJ",
           "category": "Project",
           "ltp": "0-0-0",
           "credits": 2,
           "aliases": [
+            "MINIPROJ",
             "Mini Project",
             "Internship Assessment"
           ]
@@ -241,10 +258,12 @@
         {
           "code": "BAS403",
           "name": "Mathematics-IV",
+          "shortName": "MATH4",
           "category": "BS",
           "ltp": "3-1-0",
           "credits": 4,
           "aliases": [
+            "MATH4",
             "Math IV",
             "Maths 4",
             "Maths-IV",
@@ -255,6 +274,7 @@
         {
           "code": "BAS401",
           "name": "Technical Communication",
+          "shortName": "TC",
           "category": "HS",
           "ltp": "2-1-0",
           "credits": 3,
@@ -266,6 +286,7 @@
         {
           "code": "BVE401",
           "name": "Universal Human Value and Professional Ethics",
+          "shortName": "UHV",
           "category": "VA",
           "ltp": "2-1-0",
           "credits": 3,
@@ -279,6 +300,7 @@
         {
           "code": "BCS401",
           "name": "Operating System",
+          "shortName": "OS",
           "category": "PC",
           "ltp": "3-1-0",
           "credits": 4,
@@ -317,6 +339,7 @@
         {
           "code": "BCS402",
           "name": "Theory of Automata and Formal Languages",
+          "shortName": "TAFL",
           "category": "PC",
           "ltp": "3-1-0",
           "credits": 4,
@@ -356,6 +379,7 @@
         {
           "code": "BCS403",
           "name": "Object Oriented Programming with Java",
+          "shortName": "OOPJ",
           "category": "PC",
           "ltp": "2-1-0",
           "credits": 3,
@@ -395,20 +419,24 @@
         {
           "code": "BCS451",
           "name": "Operating System Lab",
+          "shortName": "OSLAB",
           "category": "PC",
           "ltp": "0-0-2",
           "credits": 1,
           "aliases": [
+            "OSLAB",
             "OS Lab"
           ]
         },
         {
           "code": "BCS452",
           "name": "Object Oriented Programming with Java Lab",
+          "shortName": "OOPJLAB",
           "category": "PC",
           "ltp": "0-0-2",
           "credits": 1,
           "aliases": [
+            "OOPJLAB",
             "Java Lab",
             "OOPJ Lab"
           ]
@@ -416,6 +444,7 @@
         {
           "code": "BCS453",
           "name": "Cyber Security Workshop",
+          "shortName": "CSW",
           "category": "PC",
           "ltp": "0-0-2",
           "credits": 1,
@@ -426,17 +455,20 @@
         {
           "code": "BCC402",
           "name": "Python Programming",
+          "shortName": "PYTHON",
           "category": "VA",
           "ltp": "2-0-0",
           "credits": 2,
           "alternateWith": "BCC401",
           "aliases": [
+            "PYTHON",
             "Python"
           ]
         },
         {
           "code": "BCC401",
           "name": "Cyber Security",
+          "shortName": "CS",
           "category": "VA",
           "ltp": "2-0-0",
           "credits": 2,
@@ -448,17 +480,20 @@
         {
           "code": "BVE451",
           "name": "Sports and Yoga - II",
+          "shortName": "YOGA",
           "category": "VA",
           "ltp": "0-0-3",
           "credits": 0,
           "alternateWith": "BVE452",
           "aliases": [
+            "YOGA",
             "Sports and Yoga"
           ]
         },
         {
           "code": "BVE452",
           "name": "NSS-II",
+          "shortName": "NSS",
           "category": "VA",
           "ltp": "0-0-3",
           "credits": 0,

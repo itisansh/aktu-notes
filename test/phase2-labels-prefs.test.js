@@ -294,6 +294,7 @@ test('Phase 3 label edge cases resolve alias+style, unit-first, bracketed tags, 
     'DBMS - 4 Year PYQs Solved - AKTU'
   );
 
+  assert.equal(formatSubjectShortName('Mathematics-IV', 4), 'MATH4');
   assert.equal(
     formatSimpleMaterialTitle(
       {
@@ -305,7 +306,7 @@ test('Phase 3 label edge cases resolve alias+style, unit-first, bracketed tags, 
       },
       'Mathematics-IV'
     ),
-    'Mathematics-IV - Unit 3 - LAST 4 YEARS PYQs SOLUTIONS - Bitwise Learning'
+    'MATH4 - Unit 3 - LAST 4 YEARS PYQs SOLUTIONS - Bitwise Learning'
   );
 });
 
@@ -367,4 +368,147 @@ test('formatSimpleMaterialTitle keeps Lab titles descriptive without AKTU Lab no
     ),
     'Database Management Systems Lab - Lab Manual'
   );
+});
+
+// Simulates v1.0.1 (commit b1b641c) formatSimpleMaterialTitle behavior for PYQs/Home/Search backward compatibility.
+function formatSimpleMaterialTitleV101(material, subjectName) {
+  const v101ShortNames = {
+    webtechnology: 'WT',
+    databasemanagementsystems: 'DBMS'
+  };
+  const rawTitle = String(material.title || '').trim().replace(/\.pdf$/i, '').trim();
+  const emDashSubject = rawTitle.split(/\s+[—–]\s+/)[0]?.trim() || rawTitle;
+  const fullSubject = (subjectName || '').trim() || emDashSubject;
+  const key = fullSubject.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const shortSubject = v101ShortNames[key] || null;
+  const subject = shortSubject || fullSubject;
+
+  const session =
+    String(material.examSession || '').trim() ||
+    /(20\d{2}[-–]\d{2,4})/.exec(rawTitle)?.[1]?.replace('–', '-') ||
+    '';
+  const parityMatch = /\((Odd|Even)\)|\b(Odd|Even)(?:\s+Sem(?:ester)?)?\b/i.exec(rawTitle);
+  const parityRaw = parityMatch ? parityMatch[1] || parityMatch[2] : '';
+  const parity = parityRaw ? ` (${parityRaw[0].toUpperCase()}${parityRaw.slice(1).toLowerCase()})` : '';
+  const unitLabel = material.type === 'pyq' ? (session ? `PYQ ${session}${parity}` : `PYQ${parity}`) : '';
+
+  const parts = [subject];
+  if (unitLabel && !subject.toLowerCase().includes(unitLabel.toLowerCase())) {
+    parts.push(unitLabel);
+  }
+  const educator = String(material.source || '').trim();
+  if (educator && educator.toLowerCase() !== subject.toLowerCase()) {
+    parts.push(educator);
+  }
+  return parts.join(' - ');
+}
+
+function assertNoDuplicatePyqOrSession(label, session) {
+  assert.equal((label.match(/\bPYQ\b/gi) || []).length <= 1, true, `Duplicate PYQ in "${label}"`);
+  assert.equal((label.match(new RegExp(session, 'g')) || []).length, 1, `Expected single "${session}" in "${label}"`);
+  assert.equal((label.match(/\((Odd|Even)\)/gi) || []).length <= 1, true, `Duplicate parity in "${label}"`);
+}
+
+test('PYQ labels avoid duplicate PYQ/session in v1.0.1 and v1.0.2, keep exam year within 35 chars, and disambiguate same-session schemes', () => {
+  const wtPyq = {
+    title: 'WT — BCS502 2025-26 (Odd) [PYQ]',
+    source: 'AKTU',
+    type: 'pyq',
+    examSession: '2025-26',
+    examParity: 'Odd',
+    paperCode: 'BCS502',
+    semester: 5
+  };
+
+  const wtV101Home = formatSimpleMaterialTitleV101(wtPyq);
+  const wtV101Subject = formatSimpleMaterialTitleV101(wtPyq, 'Web Technology');
+  const wtV102Home = formatSimpleMaterialTitle(wtPyq, {
+    subjectName: 'Web Technology',
+    subjectCode: 'BCS502',
+    subjectShortName: 'WT',
+    inSubjectView: false
+  });
+  const wtV102Subject = formatSimpleMaterialTitle(wtPyq, {
+    subjectName: 'Web Technology',
+    subjectCode: 'BCS502',
+    subjectShortName: 'WT',
+    inSubjectView: true
+  });
+
+  assert.equal(wtV101Home, 'WT - PYQ 2025-26 (Odd) - AKTU');
+  assert.equal(wtV101Subject, 'WT - PYQ 2025-26 (Odd) - AKTU');
+  assert.equal(wtV102Home, 'WT - PYQ 2025-26 (Odd) - AKTU');
+  assert.equal(wtV102Subject, '2025-26 (Odd) · BCS502');
+  for (const label of [wtV101Home, wtV101Subject, wtV102Home, wtV102Subject]) {
+    assertNoDuplicatePyqOrSession(label, '2025-26');
+  }
+
+  const uhbPyq = {
+    title: 'UHB — KOE069 2023-24 (Even) [PYQ]',
+    source: 'AKTU',
+    type: 'pyq',
+    examSession: '2023-24',
+    examParity: 'Even',
+    paperCode: 'KOE069',
+    semester: 6
+  };
+
+  const uhbV101Home = formatSimpleMaterialTitleV101(uhbPyq);
+  const uhbV102Outside = formatSimpleMaterialTitle(uhbPyq, {
+    subjectName: 'Understanding the Human Being Comprehensively',
+    subjectCode: 'BOE069',
+    inSubjectView: false
+  });
+  const uhbV102Subject = formatSimpleMaterialTitle(uhbPyq, {
+    subjectName: 'Understanding the Human Being Comprehensively',
+    subjectCode: 'BOE069',
+    subjectShortName: 'UHB',
+    inSubjectView: true
+  });
+
+  assert.equal(uhbV101Home, 'UHB - PYQ 2023-24 (Even) - AKTU');
+  assert.equal(uhbV102Outside, 'UHB - PYQ 2023-24 (Even) - AKTU');
+  assert.equal(uhbV102Subject, '2023-24 (Even) · KOE069');
+  for (const label of [uhbV101Home, uhbV102Outside, uhbV102Subject]) {
+    assertNoDuplicatePyqOrSession(label, '2023-24');
+    assert.ok(
+      label.slice(0, 35).includes('2023-24'),
+      `Expected "2023-24" within first 35 chars of "${label}"`
+    );
+  }
+
+  // Same-session multi-scheme PYQs under BCS502 must render visually distinct labels in subject view.
+  const kcs052 = {
+    title: 'WT — KCS052 2022-23 (Odd) [PYQ]',
+    source: 'AKTU',
+    type: 'pyq',
+    examSession: '2022-23',
+    examParity: 'Odd',
+    paperCode: 'KCS052',
+    semester: 5
+  };
+  const kit501 = {
+    title: 'WT — KIT501 2022-23 (Odd) [PYQ]',
+    source: 'AKTU',
+    type: 'pyq',
+    examSession: '2022-23',
+    examParity: 'Odd',
+    paperCode: 'KIT501',
+    semester: 5
+  };
+  const labelKcs = formatSimpleMaterialTitle(kcs052, {
+    subjectName: 'Web Technology',
+    subjectCode: 'BCS502',
+    subjectShortName: 'WT',
+    inSubjectView: true
+  });
+  const labelKit = formatSimpleMaterialTitle(kit501, {
+    subjectName: 'Web Technology',
+    subjectCode: 'BCS502',
+    subjectShortName: 'WT',
+    inSubjectView: true
+  });
+  assert.equal(labelKcs, '2022-23 (Odd) · KCS052');
+  assert.equal(labelKit, '2022-23 (Odd) · KIT501');
+  assert.notEqual(labelKcs, labelKit);
 });

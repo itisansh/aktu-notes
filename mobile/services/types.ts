@@ -1,6 +1,6 @@
 export type Subject = {
   _id: string; name: string; code: string; branches: string[]; semester: number; syllabusVersion: string;
-  materialCount?: number;
+  shortName?: string; aliases?: readonly string[]; materialCount?: number;
 };
 export type SourceYearStats = {
   materials: number;
@@ -15,7 +15,8 @@ export type SourceSummary = {
 export type Material = {
   _id: string; title: string; subjectId: string; source: string;
   type: 'notes' | 'handwritten' | 'pyq' | 'syllabus'; branches: string[]; semester: number; syllabusVersion: string;
-  contentHash?: string; size?: number; pageCount?: number; unit?: string; examSession?: string; createdAt?: string;
+  contentHash?: string; size?: number; pageCount?: number; unit?: string; examSession?: string;
+  paperCode?: string; examParity?: 'Odd' | 'Even'; createdAt?: string;
   guestAccessible?: boolean; subjectName?: string; subjectCode?: string;
 };
 export type ReadableMaterial = Material & { contentHash: string; size: number; pageCount: number };

@@ -2,6 +2,7 @@
   "BCAM051": {
     "code": "BCAM051",
     "name": "Cloud Computing",
+    "shortName": "CC",
     "category": "Departmental Elective-I",
     "ltp": "3-0-0",
     "credits": 3,
@@ -13,6 +14,7 @@
   "BCAI501": {
     "code": "BCAI501",
     "name": "Artificial Intelligence",
+    "shortName": "AI",
     "category": "Core",
     "ltp": "3-1-0",
     "credits": 4,

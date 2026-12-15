@@ -531,3 +531,54 @@ test('listSources applies handwritten threshold (3 subjects, 6 notes) and falls 
   const fallbackSources = await smallService.listSources({ type: 'notes' });
   assert.deepEqual(fallbackSources.items.map(item => item.source), ['Alpha Notes', 'Beta Notes']);
 });
+
+test('listSubjects projects shortName & aliases and listMaterials projects paperCode & examParity', async () => {
+  const connection = testConnection();
+  const Subject = getSubjectModel(connection);
+  const Material = getMaterialModel(connection);
+
+  const subj = await Subject.create({
+    name: 'Web Technology',
+    code: 'BCS502',
+    shortName: 'WT',
+    category: 'Core',
+    aliases: ['WT', 'Web Tech', 'KCS052', 'KCS602'],
+    branches: ['CSE'],
+    semester: 5,
+    syllabusVersion: '2024-25'
+  });
+
+  await Material.create({
+    title: 'WT — KCS052 2022-23 (Odd) [PYQ]',
+    subjectId: subj._id,
+    type: 'pyq',
+    status: 'published',
+    source: 'AKTU',
+    branches: ['CSE'],
+    semester: 5,
+    syllabusVersion: '2024-25',
+    examSession: '2022-23',
+    paperCode: 'KCS052',
+    examParity: 'Odd',
+    storageProvider: 'gdrive',
+    driveFileId: 'secret-drive-id',
+    drivePath: 'B.Tech/CSE/PYQs/3rd Year/Sem 5/Web Technology (BCS502)/KCS052-2022-23.pdf'
+  });
+
+  const service = createCatalogueService(connection, { minSourceThreshold: false });
+
+  for (const query of [{}, { semester: '5' }, { type: 'pyq', semester: '5' }, { type: 'pyq', year: '3' }]) {
+    const res = await service.listSubjects(query);
+    assert.equal(res.items.length, 1);
+    assert.equal(res.items[0].shortName, 'WT');
+    assert.deepEqual(res.items[0].aliases, ['WT', 'Web Tech', 'KCS052', 'KCS602']);
+  }
+
+  const mats = await service.listMaterials({ type: 'pyq', subjectId: String(subj._id) });
+  assert.equal(mats.items.length, 1);
+  assert.equal(mats.items[0].paperCode, 'KCS052');
+  assert.equal(mats.items[0].examParity, 'Odd');
+  assert.equal(mats.items[0].examSession, '2022-23');
+  assert.equal(mats.items[0].driveFileId, undefined);
+  assert.equal(mats.items[0].drivePath, undefined);
+});

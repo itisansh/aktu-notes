@@ -17,6 +17,7 @@
         {
           "code": "BCS501",
           "name": "Database Management Systems",
+          "shortName": "DBMS",
           "category": "Core",
           "ltp": "3-1-0",
           "credits": 4,
@@ -55,6 +56,7 @@
         {
           "code": "BCS502",
           "name": "Web Technology",
+          "shortName": "WT",
           "category": "Core",
           "ltp": "3-1-0",
           "credits": 4,
@@ -93,6 +95,7 @@
         {
           "code": "BCS503",
           "name": "Design and Analysis of Algorithms",
+          "shortName": "DAA",
           "category": "Core",
           "ltp": "3-1-0",
           "credits": 4,
@@ -131,6 +134,7 @@
         {
           "code": "BCS051",
           "name": "Statistical Computing",
+          "shortName": "SC",
           "category": "Departmental Elective-I",
           "ltp": "3-0-0",
           "credits": 3,
@@ -168,6 +172,7 @@
         {
           "code": "BCS052",
           "name": "Data Analytics",
+          "shortName": "DA",
           "category": "Departmental Elective-I",
           "ltp": "3-0-0",
           "credits": 3,
@@ -205,6 +210,7 @@
         {
           "code": "BCS053",
           "name": "Computer Graphics",
+          "shortName": "CG",
           "category": "Departmental Elective-I",
           "ltp": "3-0-0",
           "credits": 3,
@@ -242,6 +248,7 @@
         {
           "code": "BCS054",
           "name": "Object Oriented System Design with C++",
+          "shortName": "OOSD",
           "category": "Departmental Elective-I",
           "ltp": "3-0-0",
           "credits": 3,
@@ -280,6 +287,7 @@
         {
           "code": "BCS055",
           "name": "Machine Learning Techniques",
+          "shortName": "MLT",
           "category": "Departmental Elective-II",
           "ltp": "3-0-0",
           "credits": 3,
@@ -317,6 +325,7 @@
         {
           "code": "BCS056",
           "name": "Application of Soft Computing",
+          "shortName": "ASC",
           "category": "Departmental Elective-II",
           "ltp": "3-0-0",
           "credits": 3,
@@ -355,6 +364,7 @@
         {
           "code": "BCS057",
           "name": "Image Processing",
+          "shortName": "IP",
           "category": "Departmental Elective-II",
           "ltp": "3-0-0",
           "credits": 3,
@@ -392,6 +402,7 @@
         {
           "code": "BCS058",
           "name": "Data Warehousing and Data Mining",
+          "shortName": "DWDM",
           "category": "Departmental Elective-II",
           "ltp": "3-0-0",
           "credits": 3,
@@ -430,10 +441,12 @@
         {
           "code": "BCS551",
           "name": "Database Management Systems Lab",
+          "shortName": "DBMSLAB",
           "category": "Lab",
           "ltp": "0-0-2",
           "credits": 1,
           "aliases": [
+            "DBMSLAB",
             "Database Management System Lab",
             "DBMS Lab"
           ]
@@ -441,20 +454,24 @@
         {
           "code": "BCS552",
           "name": "Web Technology Lab",
+          "shortName": "WTLAB",
           "category": "Lab",
           "ltp": "0-0-2",
           "credits": 1,
           "aliases": [
+            "WTLAB",
             "WT Lab"
           ]
         },
         {
           "code": "BCS553",
           "name": "Design and Analysis of Algorithm Lab",
+          "shortName": "DAALAB",
           "category": "Lab",
           "ltp": "0-0-2",
           "credits": 1,
           "aliases": [
+            "DAALAB",
             "Design and Analysis of Algorithms Lab",
             "DAA Lab"
           ]
@@ -462,10 +479,12 @@
         {
           "code": "BCS554",
           "name": "Mini Project or Internship Assessment",
+          "shortName": "MINIPROJ",
           "category": "Project",
           "ltp": "0-0-2",
           "credits": 2,
           "aliases": [
+            "MINIPROJ",
             "Mini Project",
             "Internship Assessment"
           ]
@@ -473,6 +492,7 @@
         {
           "code": "BNC501",
           "name": "Constitution of India",
+          "shortName": "COI",
           "category": "Mandatory Non-Credit",
           "ltp": "2-0-0",
           "credits": 0,
@@ -483,6 +503,7 @@
         {
           "code": "BNC502",
           "name": "Essence of Indian Traditional Knowledge",
+          "shortName": "EITK",
           "category": "Mandatory Non-Credit",
           "ltp": "2-0-0",
           "credits": 0,
@@ -500,6 +521,7 @@
         {
           "code": "BCS601",
           "name": "Software Engineering",
+          "shortName": "SE",
           "category": "Core",
           "ltp": "3-1-0",
           "credits": 4,
@@ -537,6 +559,7 @@
         {
           "code": "BCS602",
           "name": "Compiler Design",
+          "shortName": "CD",
           "category": "Core",
           "ltp": "3-1-0",
           "credits": 4,
@@ -574,6 +597,7 @@
         {
           "code": "BCS603",
           "name": "Computer Networks",
+          "shortName": "CN",
           "category": "Core",
           "ltp": "3-1-0",
           "credits": 4,
@@ -611,6 +635,7 @@
         {
           "code": "BCS061",
           "name": "Big Data",
+          "shortName": "BD",
           "category": "Departmental Elective-III",
           "ltp": "3-0-0",
           "credits": 3,
@@ -648,6 +673,7 @@
         {
           "code": "BCS062",
           "name": "Augmented & Virtual Reality",
+          "shortName": "ARVR",
           "category": "Departmental Elective-III",
           "ltp": "3-0-0",
           "credits": 3,
@@ -687,6 +713,7 @@
         {
           "code": "BCS063",
           "name": "Blockchain Architecture Design",
+          "shortName": "BAD",
           "category": "Departmental Elective-III",
           "ltp": "3-0-0",
           "credits": 3,
@@ -725,6 +752,7 @@
         {
           "code": "BCS064",
           "name": "Data Compression",
+          "shortName": "DC",
           "category": "Departmental Elective-III",
           "ltp": "3-0-0",
           "credits": 3,
@@ -762,10 +790,12 @@
         {
           "code": "BOE067",
           "name": "Basics of Data Base Management System",
+          "shortName": "BDBMS",
           "category": "Open Elective-I",
           "ltp": "3-0-0",
           "credits": 3,
           "aliases": [
+            "BDBMS",
             "Basics of Database Management System",
             "Basics of DBMS"
           ],
@@ -800,6 +830,7 @@
         {
           "code": "BOE068",
           "name": "Software Project Management",
+          "shortName": "SPM",
           "category": "Open Elective-I",
           "ltp": "3-0-0",
           "credits": 3,
@@ -837,36 +868,43 @@
         {
           "code": "BCS651",
           "name": "Software Engineering Lab",
+          "shortName": "SELAB",
           "category": "Lab",
           "ltp": "0-0-2",
           "credits": 1,
           "aliases": [
+            "SELAB",
             "SE Lab"
           ]
         },
         {
           "code": "BCS652",
           "name": "Compiler Design Lab",
+          "shortName": "CDLAB",
           "category": "Lab",
           "ltp": "0-0-2",
           "credits": 1,
           "aliases": [
+            "CDLAB",
             "CD Lab"
           ]
         },
         {
           "code": "BCS653",
           "name": "Computer Networks Lab",
+          "shortName": "CNLAB",
           "category": "Lab",
           "ltp": "0-0-2",
           "credits": 1,
           "aliases": [
+            "CNLAB",
             "CN Lab"
           ]
         },
         {
           "code": "BNC601",
           "name": "Constitution of India",
+          "shortName": "COI",
           "category": "Mandatory Non-Credit",
           "ltp": "2-0-0",
           "credits": 0,
@@ -877,6 +915,7 @@
         {
           "code": "BNC602",
           "name": "Essence of Indian Traditional Knowledge",
+          "shortName": "EITK",
           "category": "Mandatory Non-Credit",
           "ltp": "2-0-0",
           "credits": 0,

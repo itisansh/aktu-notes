@@ -331,6 +331,7 @@ function LibraryContent({
   const [showResources, setShowResources] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
   const [showSubjectSyllabus, setShowSubjectSyllabus] = useState(false);
+  const [showSubjectSyllabusModal, setShowSubjectSyllabusModal] = useState(false);
   const [latestNotice, setLatestNotice] = useState<Announcement | null>(null);
   const [devNoticeState, setDevNoticeState] = useState<{ latest: DeveloperNotice | null; unreadCount: number }>({
     latest: null,
@@ -1420,6 +1421,17 @@ function LibraryContent({
         : [],
     [materialsView, syllabusView, subject, remote.scope, scope, remote.items]
   );
+  const subjectSyllabusEntry = useMemo(
+    () =>
+      subject
+        ? findSyllabusSubject(subject.code, subject.semester) || findSyllabusSubject(subject.code)
+        : undefined,
+    [subject]
+  );
+  const subjectSyllabusUnits = subjectSyllabusEntry?.units;
+  const hasSubjectSyllabus = Boolean(
+    subjectSyllabusUnits && Object.keys(subjectSyllabusUnits).length > 0
+  );
   const pendingSubjectDownloads = useMemo(
     () =>
       subjectMaterials.filter(
@@ -1850,7 +1862,10 @@ function LibraryContent({
       parts.push('All Educators');
     }
     if (browseYear && browseYear !== 'all') parts.push(YEAR_LABELS[browseYear]);
-    if (subject) parts.push(subject.name);
+    if (subject) {
+      const subjectShort = formatSubjectShortName(subject, subject.semester);
+      parts.push(`${subjectShort || subject.name} (${subject.code})`);
+    }
     return parts.join(' › ');
   })();
 
@@ -1860,6 +1875,9 @@ function LibraryContent({
       compact={compact}
       material={item}
       subjectName={item.subjectName || subject?.name}
+      subjectCode={item.subjectCode || subject?.code}
+      subjectShortName={subject?.shortName}
+      inSubjectView={false}
       localDoc={null}
       stored={storedKeys.has(`${item._id}:${item.contentHash}`)}
       saved={savedKeys.has(`${item._id}:${item.contentHash}`)}
@@ -1933,7 +1951,7 @@ function LibraryContent({
     ) : (
       universalHits.map((hit) => {
         if (hit.kind === 'subject') {
-          const shortName = formatSubjectShortName(hit.item.name, hit.item.semester);
+          const shortName = formatSubjectShortName(hit.item, hit.item.semester);
           const targetSection = parsedSearch.targetSection;
           return (
           <Pressable
@@ -2591,7 +2609,15 @@ function LibraryContent({
         <View style={s.headerBrandInline}>
           <BrandMark size={36} theme={prefs.theme} />
           <View style={s.grow}>
-            <Text style={[s.title, isDashboard && s.titleDashboard, { color: palette.text }]} numberOfLines={1}>
+            <Text
+              style={[
+                s.title,
+                isDashboard && s.titleDashboard,
+                isBrowseTab && !isDashboard && Boolean(subject) && s.titleSubject,
+                { color: palette.text }
+              ]}
+              numberOfLines={isDashboard ? 1 : 2}
+            >
               {tab === 'home'
                 ? isDashboard
                   ? `Namaste, ${firstName}`
@@ -2707,7 +2733,7 @@ function LibraryContent({
             />
             {!!breadcrumbText && (
               <View style={[s.crumb, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-                <Text numberOfLines={1} style={[s.crumbText, { color: palette.muted }]}>
+                <Text numberOfLines={2} style={[s.crumbText, { color: palette.muted }]}>
                   {breadcrumbText}
                 </Text>
               </View>
@@ -2797,49 +2823,68 @@ function LibraryContent({
                 </View>
 
                 <View style={s.filterActionGroup}>
-                  {!syllabusView && !!subject && subjectMaterials.length > 0 && (
+                  {!syllabusView && !!subject && subjectMaterials.length > 0 && (() => {
+                    const bulkNoun =
+                      section === 'pyq'
+                        ? 'PYQs'
+                        : section === 'handwritten'
+                          ? 'handwritten'
+                          : section === 'syllabus'
+                            ? 'syllabus'
+                            : 'notes';
+                    const pendingCountLabel = `${pendingSubjectDownloads.length}${remote.total > subjectMaterials.length ? '+' : ''}`;
+                    return (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          pendingSubjectDownloads.length === 0
+                            ? `All ${bulkNoun} downloaded`
+                            : `Download all ${pendingSubjectDownloads.length} ${bulkNoun}`
+                        }
+                        disabled={busy || !online || pendingSubjectDownloads.length === 0}
+                        onPress={downloadAllSubjectNotes}
+                        style={({ pressed }) => [
+                          s.filterActionPill,
+                          {
+                            backgroundColor: palette.card,
+                            borderColor: palette.lineSoft,
+                            opacity: busy || !online || pendingSubjectDownloads.length === 0 ? 0.55 : 1
+                          },
+                          pressed && { opacity: 0.78 }
+                        ]}
+                      >
+                        <DownloadIcon color={palette.text} size={14} />
+                        <Text style={[s.filterActionText, { color: palette.text }]}>
+                          {pendingSubjectDownloads.length === 0
+                            ? 'All downloaded'
+                            : `Download all ${bulkNoun} (${pendingCountLabel})`}
+                        </Text>
+                      </Pressable>
+                    );
+                  })()}
+
+                  {(!subject || hasSubjectSyllabus) && (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={
-                        pendingSubjectDownloads.length === 0
-                          ? 'All notes downloaded'
-                          : `Download all ${pendingSubjectDownloads.length} notes`
-                      }
-                      disabled={busy || !online || pendingSubjectDownloads.length === 0}
-                      onPress={downloadAllSubjectNotes}
+                      accessibilityLabel={subject ? `View ${subject.name} syllabus` : 'Open AKTU Syllabus'}
+                      disabled={busy}
+                      onPress={() => {
+                        if (subject && hasSubjectSyllabus) {
+                          setShowSubjectSyllabusModal(true);
+                        } else {
+                          openSection('syllabus');
+                        }
+                      }}
                       style={({ pressed }) => [
                         s.filterActionPill,
-                        {
-                          backgroundColor: palette.card,
-                          borderColor: palette.lineSoft,
-                          opacity: busy || !online || pendingSubjectDownloads.length === 0 ? 0.55 : 1
-                        },
+                        { backgroundColor: palette.card, borderColor: palette.lineSoft },
                         pressed && { opacity: 0.78 }
                       ]}
                     >
-                      <DownloadIcon color={palette.text} size={14} />
-                      <Text style={[s.filterActionText, { color: palette.text }]}>
-                        {pendingSubjectDownloads.length === 0
-                          ? 'All downloaded'
-                          : `Download all notes (${pendingSubjectDownloads.length}${remote.total > subjectMaterials.length ? '+' : ''})`}
-                      </Text>
+                      <SyllabusIcon color={palette.text} size={14} />
+                      <Text style={[s.filterActionText, { color: palette.text }]}>Syllabus</Text>
                     </Pressable>
                   )}
-
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Open AKTU Syllabus"
-                    disabled={busy}
-                    onPress={() => openSection('syllabus')}
-                    style={({ pressed }) => [
-                      s.filterActionPill,
-                      { backgroundColor: palette.card, borderColor: palette.lineSoft },
-                      pressed && { opacity: 0.78 }
-                    ]}
-                  >
-                    <SyllabusIcon color={palette.text} size={14} />
-                    <Text style={[s.filterActionText, { color: palette.text }]}>Syllabus</Text>
-                  </Pressable>
                 </View>
               </View>
               {browseStep === 'subjects' && browseYear && browseYear !== 'all' && (
@@ -3772,7 +3817,10 @@ function LibraryContent({
                 <MaterialCard
                   compact={isBrowseTab}
                   material={material}
-                  subjectName={subject?.name}
+                  subjectName={material.subjectName || (isBrowseTab ? subject?.name : undefined)}
+                  subjectCode={material.subjectCode || (isBrowseTab ? subject?.code : undefined)}
+                  subjectShortName={isBrowseTab ? subject?.shortName : undefined}
+                  inSubjectView={isBrowseTab && materialsView && Boolean(subject)}
                   localDoc={localDoc}
                   stored={stored}
                   saved={savedKeys.has(`${material._id}:${material.contentHash}`)}
@@ -3961,7 +4009,7 @@ function LibraryContent({
                   {availableElectives.map((subj) => {
                     const code = subj.code.toUpperCase();
                     const active = electives.includes(code);
-                    const shortLabel = formatSubjectShortName(subj.name, subj.semester) || subj.name;
+                    const shortLabel = formatSubjectShortName(subj, subj.semester) || subj.name;
                     return (
                       <Pressable
                         key={subj.code}
@@ -4076,6 +4124,65 @@ function LibraryContent({
                   secondary
                   theme={prefs.theme}
                   onPress={() => setInspectedMaterial(null)}
+                />
+              </View>
+            </View>
+          )}
+        </View>
+      </Modal>
+
+      <Modal
+        visible={showSubjectSyllabusModal && Boolean(subject && subjectSyllabusUnits)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowSubjectSyllabusModal(false)}
+      >
+        <View style={s.inspectWrap}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close subject syllabus"
+            onPress={() => setShowSubjectSyllabusModal(false)}
+            style={[s.inspectBackdrop, { backgroundColor: palette.overlay }]}
+          />
+          {subject && subjectSyllabusUnits && (
+            <View style={[s.inspectCard, { backgroundColor: palette.card, borderColor: palette.lineSoft, maxHeight: '82%' }]}>
+              <Text style={[s.fieldLabel, { color: palette.faint }]}>
+                SYLLABUS · {subject.code} · SEM {subject.semester}
+              </Text>
+              <Text style={[s.inspectTitle, { color: palette.text }]}>{subject.name}</Text>
+              <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 8 }}>
+                {Object.entries(subjectSyllabusUnits).map(([unitNum, unitTitle]) => (
+                  <View
+                    key={unitNum}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: palette.lineSoft,
+                      backgroundColor: palette.cardAlt,
+                      borderRadius: 12,
+                      paddingHorizontal: 12,
+                      paddingVertical: 9,
+                      gap: 2
+                    }}
+                  >
+                    <Text style={[s.fieldLabel, { color: palette.accentStrong }]}>UNIT {unitNum}</Text>
+                    <Text style={[s.muted, { color: palette.text, lineHeight: 19 }]}>{unitTitle}</Text>
+                  </View>
+                ))}
+              </ScrollView>
+              <View style={s.row}>
+                <Action
+                  label="Year Syllabus PDFs"
+                  theme={prefs.theme}
+                  onPress={() => {
+                    setShowSubjectSyllabusModal(false);
+                    openSection('syllabus');
+                  }}
+                />
+                <Action
+                  label="Close"
+                  secondary
+                  theme={prefs.theme}
+                  onPress={() => setShowSubjectSyllabusModal(false)}
                 />
               </View>
             </View>
@@ -4372,7 +4479,7 @@ const SubjectCard = React.memo(function SubjectCard({
   palette: ThemePalette;
   onSelect: (value: Subject) => void;
 }) {
-  const shortName = formatSubjectShortName(value.name, value.semester);
+  const shortName = formatSubjectShortName(value, value.semester);
   const count = typeof value.materialCount === 'number' ? value.materialCount : null;
   const countLabel = count !== null ? formatSubjectCountLabel(count, isPyq) : null;
   return (
@@ -4456,6 +4563,9 @@ const MaterialCard = React.memo(function MaterialCard({
   material,
   compact = false,
   subjectName,
+  subjectCode,
+  subjectShortName,
+  inSubjectView = false,
   localDoc,
   stored,
   saved,
@@ -4475,6 +4585,9 @@ const MaterialCard = React.memo(function MaterialCard({
   material: Material;
   compact?: boolean;
   subjectName?: string;
+  subjectCode?: string;
+  subjectShortName?: string;
+  inSubjectView?: boolean;
   localDoc: LocalDocument | null;
   stored: boolean;
   saved: boolean;
@@ -4500,7 +4613,12 @@ const MaterialCard = React.memo(function MaterialCard({
   const locked = !owner && !freeForGuest;
   const isPyq = material.type === 'pyq';
   const downloaded = stored && !isPyq;
-  const displayTitle = formatSimpleMaterialTitle(material, subjectName);
+  const displayTitle = formatSimpleMaterialTitle(material, {
+    subjectName,
+    subjectCode,
+    subjectShortName,
+    inSubjectView
+  });
   const pageLabel = formatPageCount(material.pageCount);
   const syllabusYear = material.type === 'syllabus' ? syllabusYearForSemester(material.semester) : null;
 
@@ -4536,7 +4654,8 @@ const MaterialCard = React.memo(function MaterialCard({
             <Text numberOfLines={1} style={[s.materialMetaText, compact && s.relevantMetaText, { color: palette.muted }]}>
               {material.type === 'syllabus'
                 ? `${syllabusYear ? `Year ${syllabusYear}` : 'Year unavailable'} · ${material.syllabusVersion} · `
-                : compact ? `Sem ${material.semester} · ` : ''}
+                : compact && !inSubjectView ? `Sem ${material.semester} · ` : ''}
+              {isPyq && material.paperCode ? `${material.paperCode} · ` : ''}
               {displaySize(material.size)}
               {pageLabel ? ` · ${pageLabel}` : ''}
               {localDoc && showBookmarkStats
@@ -4653,6 +4772,7 @@ const s = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   title: { fontSize: 25, fontWeight: '800', letterSpacing: -0.4 },
   titleDashboard: { fontSize: 22 },
+  titleSubject: { fontSize: 19, lineHeight: 24 },
   offlineBannerRow: {
     flexDirection: 'row',
     alignItems: 'center',
