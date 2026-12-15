@@ -299,6 +299,11 @@ test('educator sources, subject folders, and materials never mix educators', asy
     ).json();
     assert.equal(oneShotOnly.total, 1);
     assert.equal(oneShotOnly.items[0].title, 'DBMS One Shot Revision');
+    assert.deepEqual(catalogueQuery({ type: 'notes', q: 'one shot', limit: '50' }, true).filter, {
+      status: 'published',
+      type: 'notes',
+      isOneShot: true
+    });
 
     const oneShotSubjects = await (
       await fetch(`${origin}/api/subjects?q=one-shot`)

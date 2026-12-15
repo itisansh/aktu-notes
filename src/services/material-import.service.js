@@ -42,6 +42,7 @@ export async function importMaterials(connection, entries, { env = process.env, 
       const fileData = await inspectMaterialFile(directory, entry.file);
       const material = new Material({
         title: entry.title, type: entry.type, source: entry.source,
+        isOneShot: /(?:^|[\s_.:()\[\]-])one[\s_-]*shot(?=$|[\s_.:()\[\]-])/i.test(String(entry.title || '')),
         status: entry.status ?? 'draft', subjectId: subject._id,
         branches: subject.branches, semester: subject.semester, syllabusVersion: subject.syllabusVersion,
         filePath: entry.file, unit: entry.unit, examSession: entry.examSession, ...fileData

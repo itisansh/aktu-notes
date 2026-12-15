@@ -32,7 +32,6 @@ const materialTypeFilter = (value) => {
 };
 
 const ONE_SHOT_TOKEN_RE = /(?:^|[\s_.:()\[\]-])one[\s_-]*shot(?=$|[\s_.:()\[\]-])/gi;
-const ONE_SHOT_TITLE_RE = /(?:^|[\s_.:()\[\]-])one[\s_-]*shot(?=$|[\s_.:()\[\]-])/i;
 const HANDWRITTEN_TITLE_RE = /(?:^|[\s_.:()\[\]-])handwritten(?=$|[\s_.:()\[\]-])/i;
 const EXACT_ONE_SHOT_RE = /^one[\s_-]*shot$/i;
 const EXACT_HANDWRITTEN_RE = /^handwritten$/i;
@@ -44,7 +43,7 @@ const EXACT_HANDWRITTEN_RE = /^handwritten$/i;
 export function parseCatalogueSearch(raw) {
   const trimmed = text(raw, 120);
   if (EXACT_ONE_SHOT_RE.test(trimmed)) {
-    return { kind: 'one-shot', textSearch: null, titleRegex: ONE_SHOT_TITLE_RE };
+    return { kind: 'one-shot', textSearch: null, titleRegex: null };
   }
   if (EXACT_HANDWRITTEN_RE.test(trimmed)) {
     return { kind: 'handwritten', textSearch: null, titleRegex: HANDWRITTEN_TITLE_RE };
@@ -55,7 +54,7 @@ export function parseCatalogueSearch(raw) {
     return {
       kind: 'one-shot',
       textSearch: remainder || null,
-      titleRegex: ONE_SHOT_TITLE_RE
+      titleRegex: null
     };
   }
   return { kind: 'text', textSearch: trimmed, titleRegex: null };
@@ -67,8 +66,7 @@ function applyStyleOrTextSearch(searchSpec, filter, { includeText = true } = {})
     return;
   }
   if (searchSpec.kind === 'one-shot') {
-    const oneShotClause = { $or: [{ isOneShot: true }, { title: searchSpec.titleRegex }] };
-    filter.$and = [...(filter.$and || []), oneShotClause];
+    filter.isOneShot = true;
     if (includeText && searchSpec.textSearch) filter.$text = { $search: searchSpec.textSearch };
     return;
   }
@@ -157,10 +155,9 @@ export function catalogueQuery(query = {}, materials = false) {
 
   if (materials && query.noteStyle !== undefined) {
     if (query.noteStyle !== 'one-shot' && query.noteStyle !== 'handwritten') throw new InputError('Invalid note style');
-    const title = query.noteStyle === 'one-shot' ? ONE_SHOT_TITLE_RE : HANDWRITTEN_TITLE_RE;
     const styleClause = query.noteStyle === 'handwritten'
-      ? { $or: [{ type: 'handwritten' }, { title }] }
-      : { $or: [{ isOneShot: true }, { title }] };
+      ? { $or: [{ type: 'handwritten' }, { title: HANDWRITTEN_TITLE_RE }] }
+      : { isOneShot: true };
     filter.$and = [
       ...(filter.$and || []),
       { type: { $in: ['notes', 'handwritten'] } },

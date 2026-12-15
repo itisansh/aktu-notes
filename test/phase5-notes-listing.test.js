@@ -11,7 +11,7 @@ const params = q => Object.fromEntries(Object.entries(q).filter(([,v])=>v!==unde
 function fixture() {
  const connection=testConnection();
  connection.records.subjects=Array.from({length:230},(_,i)=>({_id:id(i+1),name:'Subject '+i,code:'S'+i,branches:['CSE'],semester:5,syllabusVersion:'test'}));
- connection.records.materials=Array.from({length:130},(_,i)=>({_id:id(1000+i),subjectId:id(1),title:'MLT Unit '+(i%5+1)+(i>=60?' One Shot':''),type:i%2?'handwritten':'notes',source:'Bitwise Learning',unit:String(i%5+1),branches:['CSE'],semester:5,syllabusVersion:'test',status:'published'}));
+ connection.records.materials=Array.from({length:130},(_,i)=>({_id:id(1000+i),subjectId:id(1),title:'MLT Unit '+(i%5+1)+(i>=60?' One Shot':''),isOneShot:i>=60,type:i%2?'handwritten':'notes',source:'Bitwise Learning',unit:String(i%5+1),branches:['CSE'],semester:5,syllabusVersion:'test',status:'published'}));
  for(let i=1;i<230;i++) connection.records.materials.push({_id:id(2000+i),subjectId:id(i+1),title:'Subject notes',type:i%2?'handwritten':'notes',source:'Bitwise Learning',branches:['CSE'],semester:5,status:'published'});
  connection.records.materials.push({...connection.records.materials[0],_id:id(9000),source:'Other educator'});
  connection.records.materials.push({...connection.records.materials[0],_id:id(9001),type:'pyq',title:'MLT One Shot PYQ'});
