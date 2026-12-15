@@ -1,6 +1,6 @@
 import { getSubjectModel, subjectPublicProjection } from '../models/subject.model.js';
 import { getMaterialModel, materialPublicProjection } from '../models/material.model.js';
-import { catalogueQuery, objectId, sourcesQuery, subjectMaterialScope } from '../utils/catalogueQuery.js';
+import { catalogueQuery, isIncludeAllSources, objectId, sourcesQuery, subjectMaterialScope } from '../utils/catalogueQuery.js';
 import { selectGuestPyqIds } from './guest-pyq-policy.js';
 
 const YEAR_KEYS = ['1', '2', '3', '4'];
@@ -98,12 +98,74 @@ export function isGuestFreeMaterial(material) {
   return /^(?:unit[\s_-]*)?1$|^u1$/i.test(String(material.unit || '').trim());
 }
 
-function semesterToYear(semester) {
-  if (!Number.isInteger(semester) || semester < 1 || semester > 8) return null;
-  return String(Math.ceil(semester / 2));
+/**
+ * Resolves minimum subject/material eligibility thresholds for /api/sources based on query scope.
+ */
+function resolveSourceThreshold(query, options) {
+  if (
+    options?.minSourceThreshold === false ||
+    query?.subjectId !== undefined ||
+    isIncludeAllSources(query) ||
+    query?.type === 'pyq' ||
+    query?.type === 'syllabus'
+  ) {
+    return null;
+  }
+  if (options?.minSourceThreshold && typeof options.minSourceThreshold === 'object') {
+    return {
+      minSubjects: Number(options.minSourceThreshold.minSubjects) || 1,
+      minMaterials: Number(options.minSourceThreshold.minMaterials) || 1
+    };
+  }
+  if (query?.year !== undefined || query?.semester !== undefined) {
+    return { minSubjects: 2, minMaterials: 3 };
+  }
+  if (query?.type === 'handwritten') {
+    return { minSubjects: 3, minMaterials: 6 };
+  }
+  return { minSubjects: 5, minMaterials: 10 };
 }
 
-export function createCatalogueService(connection) {
+function buildSourcesPipeline(matchFilter, threshold) {
+  const groupStage = {
+    _id: '$source',
+    materialCount: { $sum: 1 },
+    subjectIds: { $addToSet: '$subjectId' }
+  };
+  const projectStage = {
+    _id: 0,
+    source: '$_id',
+    materialCount: 1,
+    subjectCount: { $size: '$subjectIds' }
+  };
+
+  for (const yr of YEAR_KEYS) {
+    const yearNum = Number(yr);
+    const inYear = { $in: ['$semester', [yearNum * 2 - 1, yearNum * 2]] };
+    groupStage[`y${yr}Materials`] = { $sum: { $cond: [inYear, 1, 0] } };
+    groupStage[`y${yr}Subjects`] = { $addToSet: { $cond: [inYear, '$subjectId', '$$REMOVE'] } };
+    projectStage[`y${yr}Materials`] = 1;
+    projectStage[`y${yr}Subjects`] = { $size: `$y${yr}Subjects` };
+  }
+
+  const pipeline = [
+    { $match: matchFilter },
+    { $group: groupStage },
+    { $project: projectStage }
+  ];
+  if (threshold) {
+    pipeline.push({
+      $match: {
+        subjectCount: { $gte: threshold.minSubjects },
+        materialCount: { $gte: threshold.minMaterials }
+      }
+    });
+  }
+  pipeline.push({ $sort: { materialCount: -1, source: 1 } });
+  return pipeline;
+}
+
+export function createCatalogueService(connection, options = {}) {
   const Subject = getSubjectModel(connection);
   const Material = getMaterialModel(connection);
 
@@ -184,54 +246,33 @@ export function createCatalogueService(connection) {
   return {
     async listSources(query) {
       const filter = sourcesQuery(query);
+      const threshold = resolveSourceThreshold(query, options);
       return withCache('sources', query, async () => {
-        const rows = await Material.aggregate([
-          { $match: filter },
-          {
-            $group: {
-              _id: { source: '$source', semester: '$semester' },
-              materialCount: { $sum: 1 },
-              subjectIds: { $addToSet: '$subjectId' }
-            }
-          }
-        ]);
-
-        const bySource = new Map();
-        for (const row of rows) {
-          const source = typeof row._id?.source === 'string' ? row._id.source.trim() : '';
-          if (!source || source === 'AKTU Lab') continue;
-          let bucket = bySource.get(source);
-          if (!bucket) {
-            bucket = {
-              source,
-              materialCount: 0,
-              subjectIds: new Set(),
-              years: Object.fromEntries(YEAR_KEYS.map(yr => [yr, { materials: 0, subjectIds: new Set() }]))
-            };
-            bySource.set(source, bucket);
-          }
-          const count = row.materialCount || 0;
-          bucket.materialCount += count;
-
-          const year = semesterToYear(row._id?.semester);
-          if (year) bucket.years[year].materials += count;
-
-          for (const subjectId of row.subjectIds || []) {
-            if (!subjectId) continue;
-            const subjectKey = String(subjectId);
-            bucket.subjectIds.add(subjectKey);
-            if (year) bucket.years[year].subjectIds.add(subjectKey);
-          }
+        const matchFilter = { ...filter, source: { $ne: 'AKTU Lab' } };
+        let rows = await Material.aggregate(buildSourcesPipeline(matchFilter, threshold));
+        if (threshold && rows.length === 0 && options?.fallbackIfEmpty !== false) {
+          rows = await Material.aggregate(buildSourcesPipeline(matchFilter, null));
         }
 
-        const items = Array.from(bySource.values(), bucket => ({
-          source: bucket.source,
-          materialCount: bucket.materialCount,
-          subjectCount: bucket.subjectIds.size,
-          years: Object.fromEntries(
-            YEAR_KEYS.map(yr => [yr, { materials: bucket.years[yr].materials, subjects: bucket.years[yr].subjectIds.size }])
-          )
-        })).sort((a, b) => b.materialCount - a.materialCount || a.source.localeCompare(b.source));
+        const items = [];
+        for (const row of rows) {
+          const source = typeof row.source === 'string' ? row.source.trim() : '';
+          if (!source || source === 'AKTU Lab') continue;
+          items.push({
+            source,
+            materialCount: row.materialCount || 0,
+            subjectCount: row.subjectCount || 0,
+            years: Object.fromEntries(
+              YEAR_KEYS.map(yr => [
+                yr,
+                {
+                  materials: row[`y${yr}Materials`] || 0,
+                  subjects: row[`y${yr}Subjects`] || 0
+                }
+              ])
+            )
+          });
+        }
 
         return { items };
       });

@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { InputError } from './errors.js';
 
-const SOURCE_QUERY_KEYS = new Set(['type', 'branch', 'year', 'semester', 'syllabusVersion', 'subjectId']);
+const SOURCE_QUERY_KEYS = new Set(['type', 'branch', 'year', 'semester', 'syllabusVersion', 'subjectId', 'includeAll']);
 const SUBJECT_QUERY_KEYS = new Set(['q', 'branch', 'year', 'semester', 'syllabusVersion', 'programme', 'type', 'source', 'page', 'limit']);
 const MATERIAL_QUERY_KEYS = new Set([...SUBJECT_QUERY_KEYS, 'subjectId', 'noteStyle']);
 const MATERIAL_TYPES = new Set(['notes', 'handwritten', 'pyq', 'syllabus']);
@@ -191,10 +191,25 @@ export function subjectMaterialScope(query = {}) {
 }
 
 /**
+ * Parses and validates the optional includeAll flag for /api/sources queries.
+ */
+export function isIncludeAllSources(query = {}) {
+  if (query?.includeAll === undefined) return false;
+  if (typeof query.includeAll === 'boolean') return query.includeAll;
+  if (typeof query.includeAll === 'string') {
+    const normalized = query.includeAll.trim().toLowerCase();
+    if (normalized === 'true' || normalized === '1') return true;
+    if (normalized === 'false' || normalized === '0') return false;
+  }
+  throw new InputError('Invalid filter value');
+}
+
+/**
  * Parses and validates /api/sources query parameters into a published Material filter.
  */
 export function sourcesQuery(query = {}) {
   assertAllowedKeys(query, SOURCE_QUERY_KEYS);
+  isIncludeAllSources(query);
   const filter = { status: 'published' };
   applyCurriculumFilters(query, filter);
   if (query.type !== undefined) filter.type = materialTypeFilter(query.type);

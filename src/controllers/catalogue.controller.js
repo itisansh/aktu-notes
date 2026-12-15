@@ -9,7 +9,10 @@ import { HttpError } from '../utils/errors.js';
  * Creates Express route handlers for public subject and material endpoints.
  */
 export function createCatalogueController(connection, options = {}) {
-  const service = createCatalogueService(connection);
+  const service = createCatalogueService(connection, {
+    minSourceThreshold: options.minSourceThreshold,
+    fallbackIfEmpty: options.fallbackIfEmpty
+  });
   const env = options.env || process.env;
   const driveClient = options.driveClient ?? (isDriveConfigured(env) ? createDriveClient(env) : null);
   const directory = env.UPLOAD_DIR || !driveClient ? materialDirectory(env) : null;

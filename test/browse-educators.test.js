@@ -36,6 +36,10 @@ test('catalogueQuery and sourcesQuery validate educator source and type filters'
     semester: { $in: [5, 6] },
     type: 'notes'
   });
+  assert.deepEqual(sourcesQuery({ type: 'notes', includeAll: 'true' }), {
+    status: 'published',
+    type: 'notes'
+  });
   assert.equal(parseCatalogueSearch('one-shot').kind, 'one-shot');
   assert.equal(parseCatalogueSearch('one-shot').textSearch, null);
   assert.equal(parseCatalogueSearch('DBMS one-shot').textSearch, 'DBMS');
@@ -44,6 +48,7 @@ test('catalogueQuery and sourcesQuery validate educator source and type filters'
   assert.throws(() => catalogueQuery({ source: '   ' }, true));
   assert.throws(() => catalogueQuery({ type: 'notes,bogus' }, true));
   assert.throws(() => sourcesQuery({ unknown: 'x' }));
+  assert.throws(() => sourcesQuery({ includeAll: 'invalid' }));
 });
 
 test('educator sources, subject folders, and materials never mix educators', async () => {
@@ -139,7 +144,7 @@ test('educator sources, subject folders, and materials never mix educators', asy
         headers.get('x-test-session') ? { user: { id: 'student', emailVerified: true }, session: { id: 's1' } } : null
     }
   };
-  const server = createApp(connection, auth, {}, { env }).listen(0, '127.0.0.1');
+  const server = createApp(connection, auth, {}, { env, minSourceThreshold: false }).listen(0, '127.0.0.1');
   await new Promise(resolveListen => server.once('listening', resolveListen));
   const origin = `http://127.0.0.1:${server.address().port}`;
 
@@ -398,6 +403,205 @@ test('educator sources, subject folders, and materials never mix educators', asy
   } finally {
     await new Promise(resolveClose => server.close(resolveClose));
     if (dirname(directory) !== resolve(tmpdir()) || !basename(directory).startsWith('aktu-educator-test-')) {
+      throw Error('Unexpected cleanup directory');
+    }
+    await rm(directory, { recursive: true, force: true });
+    await connection.close();
+  }
+});
+
+test('GET /api/sources filters top-level low-volume educators while keeping subject drilldown, includeAll, handwritten, and file access intact', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'aktu-educator-threshold-test-'));
+  const connection = testConnection();
+  const env = { UPLOAD_DIR: directory };
+
+  await mkdir(join(directory, 'multi'), { recursive: true });
+  await mkdir(join(directory, 'gateway'), { recursive: true });
+  await mkdir(join(directory, 'shortnotes'), { recursive: true });
+  await mkdir(join(directory, 'ec'), { recursive: true });
+
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  const bytes = await pdf.save();
+
+  const subjects = [
+    { name: 'Database Management Systems', code: 'BCS501', branches: ['CSE'], semester: 5, syllabusVersion: '2024-25' },
+    { name: 'Machine Learning Techniques', code: 'BCS502', branches: ['CSE'], semester: 5, syllabusVersion: '2024-25' },
+    { name: 'Design and Analysis of Algorithm', code: 'BCS503', branches: ['CSE'], semester: 5, syllabusVersion: '2024-25' },
+    { name: 'Compiler Design', code: 'BCS601', branches: ['CSE'], semester: 6, syllabusVersion: '2024-25' },
+    { name: 'Computer Networks', code: 'BCS602', branches: ['CSE'], semester: 6, syllabusVersion: '2024-25' },
+    { name: 'Software Engineering', code: 'BCS603', branches: ['CSE'], semester: 6, syllabusVersion: '2024-25' }
+  ];
+  const sharedSubject = subjects[0];
+
+  const entries = [];
+  const addEntry = async ({ folder, filename, title, type, source, unit, subject }) => {
+    const relPath = `${folder}/${filename}`;
+    await writeFile(join(directory, relPath), bytes);
+    entries.push({ file: relPath, title, type, source, unit, status: 'published', subject });
+  };
+
+  // Multi Atoms: 12 materials across 6 subjects (6 handwritten across 3 subjects + 6 notes across 6 subjects)
+  for (let i = 0; i < 3; i += 1) {
+    await addEntry({
+      folder: 'multi',
+      filename: `hw-s${i}-u1.pdf`,
+      title: `${subjects[i].code} Handwritten Unit 1`,
+      type: 'handwritten',
+      source: 'Multi Atoms',
+      unit: '1',
+      subject: subjects[i]
+    });
+    await addEntry({
+      folder: 'multi',
+      filename: `hw-s${i}-u2.pdf`,
+      title: `${subjects[i].code} Handwritten Unit 2`,
+      type: 'handwritten',
+      source: 'Multi Atoms',
+      unit: '2',
+      subject: subjects[i]
+    });
+  }
+  for (let i = 0; i < 6; i += 1) {
+    await addEntry({
+      folder: 'multi',
+      filename: `notes-s${i}-u3.pdf`,
+      title: `${subjects[i].code} Notes Unit 3`,
+      type: 'notes',
+      source: 'Multi Atoms',
+      unit: '3',
+      subject: subjects[i]
+    });
+  }
+
+  // Gateway Classes: 10 materials across 5 subjects (9 notes + 1 handwritten)
+  for (let i = 0; i < 5; i += 1) {
+    await addEntry({
+      folder: 'gateway',
+      filename: `gw-s${i}-u1.pdf`,
+      title: `${subjects[i].code} Gateway Unit 1`,
+      type: 'notes',
+      source: 'Gateway Classes',
+      unit: '1',
+      subject: subjects[i]
+    });
+    await addEntry({
+      folder: 'gateway',
+      filename: `gw-s${i}-u2.pdf`,
+      title: `${subjects[i].code} Gateway Unit 2`,
+      type: i === 0 ? 'handwritten' : 'notes',
+      source: 'Gateway Classes',
+      unit: '2',
+      subject: subjects[i]
+    });
+  }
+
+  // ShortNotes4U: 2 handwritten notes across 1 subject (below both top-level and handwritten thresholds)
+  await addEntry({
+    folder: 'shortnotes',
+    filename: 'sn-u1.pdf',
+    title: 'DBMS Short Handwritten Unit 1',
+    type: 'handwritten',
+    source: 'ShortNotes4U',
+    unit: '1',
+    subject: sharedSubject
+  });
+  await addEntry({
+    folder: 'shortnotes',
+    filename: 'sn-u2.pdf',
+    title: 'DBMS Short Handwritten Unit 2',
+    type: 'handwritten',
+    source: 'ShortNotes4U',
+    unit: '2',
+    subject: sharedSubject
+  });
+
+  // EC Academy: 1 Unit 1 note on sharedSubject
+  const ecEntryIndex = entries.length;
+  await addEntry({
+    folder: 'ec',
+    filename: 'ec-dbms-u1.pdf',
+    title: 'DBMS Unit 1 EC Academy',
+    type: 'notes',
+    source: 'EC Academy',
+    unit: '1',
+    subject: sharedSubject
+  });
+
+  const imported = await importMaterials(connection, entries, { env });
+  const ecMaterialId = imported[ecEntryIndex].id;
+
+  const auth = {
+    handler: () => {},
+    api: {
+      getSession: async () => null
+    }
+  };
+  const server = createApp(connection, auth, {}, { env }).listen(0, '127.0.0.1');
+  await new Promise(resolveListen => server.once('listening', resolveListen));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    // 1. Top-level /api/sources?type=notes,handwritten returns only Multi Atoms & Gateway Classes sorted by materialCount desc.
+    const topLevelRes = await fetch(`${origin}/api/sources?type=notes,handwritten`);
+    assert.equal(topLevelRes.status, 200);
+    const topLevelJson = await topLevelRes.json();
+    assert.deepEqual(
+      topLevelJson.items.map(item => ({ source: item.source, materialCount: item.materialCount, subjectCount: item.subjectCount })),
+      [
+        { source: 'Multi Atoms', materialCount: 12, subjectCount: 6 },
+        { source: 'Gateway Classes', materialCount: 10, subjectCount: 5 }
+      ]
+    );
+
+    // Resolve sharedSubjectId from /api/subjects
+    const subjectsRes = await fetch(`${origin}/api/subjects?type=notes,handwritten`);
+    assert.equal(subjectsRes.status, 200);
+    const subjectsJson = await subjectsRes.json();
+    const sharedSubjectDoc = subjectsJson.items.find(item => item.code === sharedSubject.code);
+    assert.ok(sharedSubjectDoc);
+    const sharedSubjectId = sharedSubjectDoc._id;
+
+    // 2. Subject drilldown STILL returns EC Academy alongside the major educators.
+    const drilldownRes = await fetch(`${origin}/api/sources?subjectId=${sharedSubjectId}&type=notes,handwritten`);
+    assert.equal(drilldownRes.status, 200);
+    const drilldownJson = await drilldownRes.json();
+    const drilldownSources = drilldownJson.items.map(item => item.source);
+    assert.ok(drilldownSources.includes('EC Academy'));
+    assert.ok(drilldownSources.includes('Multi Atoms'));
+    assert.ok(drilldownSources.includes('Gateway Classes'));
+
+    // 3. includeAll=true returns ALL educators including EC Academy and ShortNotes4U.
+    const includeAllRes = await fetch(`${origin}/api/sources?type=notes,handwritten&includeAll=true`);
+    assert.equal(includeAllRes.status, 200);
+    const includeAllJson = await includeAllRes.json();
+    assert.deepEqual(
+      includeAllJson.items.map(item => item.source).sort(),
+      ['EC Academy', 'Gateway Classes', 'Multi Atoms', 'ShortNotes4U']
+    );
+
+    // 4. type=handwritten applies subjectCount >= 3 && materialCount >= 6 (Multi Atoms visible, ShortNotes4U hidden).
+    const handwrittenRes = await fetch(`${origin}/api/sources?type=handwritten`);
+    assert.equal(handwrittenRes.status, 200);
+    const handwrittenJson = await handwrittenRes.json();
+    assert.deepEqual(
+      handwrittenJson.items.map(item => item.source),
+      ['Multi Atoms']
+    );
+
+    // 5. EC Academy's hidden-from-top-level material remains accessible via materials, subjects, and file download.
+    const materialsRes = await fetch(`${origin}/api/materials?subjectId=${sharedSubjectId}&type=notes,handwritten`);
+    assert.equal(materialsRes.status, 200);
+    const materialsJson = await materialsRes.json();
+    assert.ok(materialsJson.items.some(item => item._id === ecMaterialId && item.source === 'EC Academy'));
+
+    const ecFileRes = await fetch(`${origin}/api/materials/${ecMaterialId}/file`);
+    assert.equal(ecFileRes.status, 200);
+    assert.equal(ecFileRes.headers.get('content-type'), 'application/pdf');
+    await ecFileRes.arrayBuffer();
+  } finally {
+    await new Promise(resolveClose => server.close(resolveClose));
+    if (dirname(directory) !== resolve(tmpdir()) || !basename(directory).startsWith('aktu-educator-threshold-test-')) {
       throw Error('Unexpected cleanup directory');
     }
     await rm(directory, { recursive: true, force: true });

@@ -14,6 +14,7 @@ export function testConnection() {
     try { return await action({}); }
     catch (error) { for (const name of Object.keys(records)) records[name] = snapshot[name]; throw error; }
   };
+  const getPath = (doc, path) => path.split('.').reduce((acc, part) => (acc == null ? undefined : acc[part]), doc);
   const matches = (item, filter) => Object.entries(filter).every(([key, value]) => {
     if (key === '$or' && Array.isArray(value)) {
       return value.some(branch => matches(item, branch));
@@ -26,13 +27,28 @@ export function testConnection() {
       if (!needle) return true;
       return [item.name, item.code, item.title, item.source].some(field => String(field || '').toLowerCase().includes(needle));
     }
+    const fieldVal = key.includes('.') ? getPath(item, key) : item[key];
     if (value instanceof RegExp) {
-      return value.test(String(item[key] ?? ''));
+      return value.test(String(fieldVal ?? ''));
     }
-    if (value && typeof value === 'object' && Array.isArray(value.$in)) {
-      return value.$in.some(candidate => String(candidate) === String(item[key]));
+    if (value && typeof value === 'object' && !(value instanceof mongoose.Types.ObjectId) && !(value instanceof Date)) {
+      const ops = Object.entries(value).filter(([op]) => op.startsWith('$'));
+      if (ops.length > 0) {
+        return ops.every(([op, operand]) => {
+          if (op === '$in' && Array.isArray(operand)) {
+            return operand.some(candidate => String(candidate) === String(fieldVal));
+          }
+          if (op === '$ne') {
+            return fieldVal == null ? operand != null : String(fieldVal) !== String(operand);
+          }
+          if (op === '$gte') {
+            return fieldVal != null && fieldVal >= operand;
+          }
+          return false;
+        });
+      }
     }
-    return String(item[key]) === String(value);
+    return String(fieldVal) === String(value);
   });
   const project = (item, selection) => {
     if (!item) return null;
@@ -42,13 +58,62 @@ export function testConnection() {
     delete copy.uploadedBy;
     return copy;
   };
-  const getPath = (doc, path) => path.split('.').reduce((acc, part) => (acc == null ? undefined : acc[part]), doc);
+  const REMOVE = Symbol('REMOVE');
   const resolveExpr = (doc, expr) => {
+    if (expr === '$$REMOVE') return REMOVE;
     if (typeof expr === 'string' && expr.startsWith('$')) return getPath(doc, expr.slice(1));
-    if (expr && typeof expr === 'object' && !Array.isArray(expr)) {
+    if (Array.isArray(expr)) return expr.map(item => resolveExpr(doc, item));
+    if (expr && typeof expr === 'object' && !(expr instanceof mongoose.Types.ObjectId) && !(expr instanceof Date) && !(expr instanceof RegExp)) {
+      if ('$in' in expr && Array.isArray(expr.$in)) {
+        const [needleExpr, haystackExpr] = expr.$in;
+        const needle = resolveExpr(doc, needleExpr);
+        const haystack = resolveExpr(doc, haystackExpr);
+        return Array.isArray(haystack) && haystack.some(candidate =>
+          candidate === needle || (candidate != null && needle != null && String(candidate) === String(needle))
+        );
+      }
+      if ('$cond' in expr) {
+        const [condExpr, thenExpr, elseExpr] = Array.isArray(expr.$cond)
+          ? expr.$cond
+          : [expr.$cond?.if, expr.$cond?.then, expr.$cond?.else];
+        return resolveExpr(doc, condExpr) ? resolveExpr(doc, thenExpr) : resolveExpr(doc, elseExpr);
+      }
+      if ('$size' in expr) {
+        const val = resolveExpr(doc, expr.$size);
+        return Array.isArray(val) ? val.length : 0;
+      }
       return Object.fromEntries(Object.entries(expr).map(([k, v]) => [k, resolveExpr(doc, v)]));
     }
     return expr;
+  };
+  const projectAggregate = (doc, spec) => {
+    if (!doc || !spec || typeof spec !== 'object') return doc;
+    const entries = Object.entries(spec);
+    const isExclusion = entries.some(([k, v]) => k !== '_id' && (v === 0 || v === false));
+    if (isExclusion) {
+      const out = { ...doc };
+      for (const [k, v] of entries) {
+        if (v === 0 || v === false) delete out[k];
+      }
+      return out;
+    }
+    const out = {};
+    if (spec._id !== 0 && spec._id !== false && !('_id' in spec) && doc._id !== undefined) {
+      out._id = doc._id;
+    }
+    for (const [key, val] of entries) {
+      if (val === 0 || val === false) continue;
+      if (val === 1 || val === true) {
+        const resolved = getPath(doc, key);
+        if (resolved !== undefined) out[key] = resolved;
+        continue;
+      }
+      const resolved = resolveExpr(doc, val);
+      if (resolved !== REMOVE && resolved !== undefined) {
+        out[key] = resolved;
+      }
+    }
+    return out;
   };
   const keyForValue = value => {
     if (value === null) return 'null';
@@ -99,7 +164,7 @@ export function testConnection() {
               entry.doc[field] += inc;
             } else if ('$addToSet' in spec) {
               const val = resolveExpr(doc, spec.$addToSet);
-              if (val !== undefined) {
+              if (val !== undefined && val !== REMOVE) {
                 const seen = entry.sets.get(field);
                 const valKey = keyForValue(val);
                 if (!seen.has(valKey)) {
@@ -125,7 +190,7 @@ export function testConnection() {
       } else if (stage.$limit !== undefined) {
         docs = docs.slice(0, stage.$limit);
       } else if (stage.$project) {
-        docs = docs.map(doc => project(doc, stage.$project));
+        docs = docs.map(doc => projectAggregate(doc, stage.$project));
       } else {
         throw new Error(`Unsupported test aggregate stage: ${Object.keys(stage).join(', ')}`);
       }

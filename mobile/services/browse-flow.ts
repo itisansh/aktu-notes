@@ -28,12 +28,22 @@ const EDUCATOR_PRESETS: Partial<Record<MaterialSection, EducatorPreset[]>> = {
   notes: [
     { source: 'Multi Atoms', subtitle: 'All available notes, grouped by subject', color: '#D97706' },
     { source: 'Core Concepts', subtitle: 'All available notes, grouped by subject', color: '#16A34A' },
-    { source: 'Bitwise Learning', subtitle: 'All available notes, grouped by subject', color: '#0284C7' }
+    { source: 'Bitwise Learning', subtitle: 'All available notes, grouped by subject', color: '#0284C7' },
+    { source: 'Gateway Classes', subtitle: 'Complete Y1–Y4 notes, grouped by subject', color: '#2563EB' },
+    { source: 'EduShine', subtitle: 'Y1–Y4 study notes, grouped by subject', color: '#7C3AED' },
+    { source: 'I Tech World', subtitle: 'Y1–Y4 study notes, grouped by subject', color: '#0D9488' },
+    { source: 'NotesGallery', subtitle: 'First-year notes, grouped by subject', color: '#E11D48' },
+    { source: 'EIOV', subtitle: 'Y3–Y4 study notes, grouped by subject', color: '#4F46E5' },
+    { source: 'AKTutor', subtitle: 'First-year all-unit notes, grouped by subject', color: '#DC2626' }
   ],
   handwritten: [
     { source: 'Multi Atoms', subtitle: 'Browse handwritten notes by subject', color: '#D97706' },
     { source: 'Core Concepts', subtitle: 'Browse handwritten notes by subject', color: '#16A34A' },
-    { source: 'Bitwise Learning', subtitle: 'Browse handwritten notes by subject', color: '#0284C7' }
+    { source: 'Bitwise Learning', subtitle: 'Browse handwritten notes by subject', color: '#0284C7' },
+    { source: 'EduShine', subtitle: 'Browse handwritten notes by subject', color: '#7C3AED' },
+    { source: 'Gateway Classes', subtitle: 'Browse handwritten notes by subject', color: '#2563EB' },
+    { source: 'Brevi Learning', subtitle: 'Browse handwritten notes by subject', color: '#C026D3' },
+    { source: 'I Tech World', subtitle: 'Browse handwritten notes by subject', color: '#0D9488' }
   ]
 };
 
