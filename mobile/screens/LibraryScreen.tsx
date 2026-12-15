@@ -451,29 +451,36 @@ function LibraryContent({
     [loadProfileFeedOnce]
   );
 
-  const loadSourcesOnce = useCallback(async (sourceType: MaterialSection, force = false): Promise<SourceSummary[]> => {
-    if (!force && sourceCache.current.has(sourceType)) {
-      return sourceCache.current.get(sourceType)!;
-    }
-    const pending = sourceInFlight.current.get(sourceType);
-    if (pending && !force) return pending;
+  const loadSourcesOnce = useCallback(
+    async (sourceType: MaterialSection, year?: number, force = false): Promise<SourceSummary[]> => {
+      const cacheKey = `${sourceType}:${year ?? 'all'}`;
+      if (!force && sourceCache.current.has(cacheKey)) {
+        return sourceCache.current.get(cacheKey)!;
+      }
+      const pending = sourceInFlight.current.get(cacheKey);
+      if (pending && !force) return pending;
 
-    const req = fetchSources({ type: sourceType === 'notes' ? 'notes,handwritten' : sourceType })
-      .then((res) => {
-        sourceCache.current.set(sourceType, res.items);
-        if (alive.current) {
-          setSourcesBySection((prev) => ({ ...prev, [sourceType]: res.items }));
-        }
-        return res.items;
+      const req = fetchSources({
+        type: sourceType === 'notes' ? 'notes,handwritten' : sourceType,
+        ...(year ? { year } : {})
       })
-      .finally(() => {
-        if (sourceInFlight.current.get(sourceType) === req) {
-          sourceInFlight.current.delete(sourceType);
-        }
-      });
-    sourceInFlight.current.set(sourceType, req);
-    return req;
-  }, []);
+        .then((res) => {
+          sourceCache.current.set(cacheKey, res.items);
+          if (alive.current) {
+            setSourcesBySection((prev) => ({ ...prev, [cacheKey]: res.items }));
+          }
+          return res.items;
+        })
+        .finally(() => {
+          if (sourceInFlight.current.get(cacheKey) === req) {
+            sourceInFlight.current.delete(cacheKey);
+          }
+        });
+      sourceInFlight.current.set(cacheKey, req);
+      return req;
+    },
+    []
+  );
 
   const cacheResult = useCallback(
     (key: string, value: CatalogueCacheEntry) => {
@@ -489,6 +496,17 @@ function LibraryContent({
   );
 
   const { section, step: browseStep, selectedSource, browseYear, semester, subject } = browse;
+  const activeEducatorYear: number | undefined =
+    browseYear === 'all'
+      ? undefined
+      : browseYear === '1' || browseYear === '2' || browseYear === '3' || browseYear === '4'
+        ? Number(browseYear)
+        : prefs.year === '1' || prefs.year === '2' || prefs.year === '3' || prefs.year === '4'
+          ? Number(prefs.year)
+          : undefined;
+  const activeEducatorYearKey: AcademicYear | null = activeEducatorYear
+    ? (String(activeEducatorYear) as AcademicYear)
+    : null;
   const isBrowseTab = tab === 'home' || tab === 'search';
   const syllabusView = isBrowseTab && section === 'syllabus';
   const materialsView = syllabusView || (browseStep === 'materials' && !!subject);
@@ -784,7 +802,13 @@ function LibraryContent({
   useEffect(() => {
     if (!online) return;
     const task = InteractionManager.runAfterInteractions(() => {
-      if (!sourceCache.current.has('notes')) void loadSourcesOnce('notes').catch(() => {});
+      const activePrefetchKey = `notes:${activeEducatorYear ?? 'all'}`;
+      if (!sourceCache.current.has(activePrefetchKey)) {
+        void loadSourcesOnce('notes', activeEducatorYear).catch(() => {});
+      }
+      if (activeEducatorYear !== undefined && !sourceCache.current.has('notes:all')) {
+        void loadSourcesOnce('notes', undefined).catch(() => {});
+      }
       void loadHighlightNotesOnce(prefs.year, prefs.semester, revision)
         .then((items) => {
           if (alive.current) setHighlightNotes((prev) => (prev === items ? prev : items));
@@ -799,15 +823,18 @@ function LibraryContent({
     return () => {
       task.cancel();
     };
-  }, [online, prefs.year, prefs.semester, revision, loadSourcesOnce, loadHighlightNotesOnce, loadLabNotesOnce]);
+  }, [online, prefs.year, prefs.semester, activeEducatorYear, revision, loadSourcesOnce, loadHighlightNotesOnce, loadLabNotesOnce]);
 
   // Ensure educator options stay available when searching/filtering subjects or materials
   useEffect(() => {
     if (!isBrowseTab || isDashboard || !online || section === 'syllabus') return;
     const targetSection = section || 'notes';
     if (browseStep === 'sources' || browseStep === 'years') return;
-    if (!sourceCache.current.has(targetSection)) void loadSourcesOnce(targetSection).catch(() => {});
-  }, [isBrowseTab, isDashboard, online, browseStep, section, loadSourcesOnce]);
+    const cacheKey = `${targetSection}:${activeEducatorYear ?? 'all'}`;
+    if (!sourceCache.current.has(cacheKey)) {
+      void loadSourcesOnce(targetSection, activeEducatorYear).catch(() => {});
+    }
+  }, [isBrowseTab, isDashboard, online, browseStep, section, activeEducatorYear, loadSourcesOnce]);
 
   // Browse / Section catalogue fetch (sources, subjects, or materials + in-memory cache)
   useEffect(() => {
@@ -867,11 +894,18 @@ function LibraryContent({
         lastHandledRevision.current = revision;
         return;
       }
-      if (!forceRefresh && sourceCache.current.has(sourceSection)) {
+      const targetYear = browseStep === 'sources' ? activeEducatorYear : undefined;
+      const cacheKey = `${sourceSection}:${targetYear ?? 'all'}`;
+      if (!forceRefresh && sourceCache.current.has(cacheKey)) {
         lastHandledRevision.current = revision;
-        setSourcesBySection(prev => prev[sourceSection] ? prev : {
-          ...prev, [sourceSection]: sourceCache.current.get(sourceSection)!
-        });
+        setSourcesBySection((prev) =>
+          prev[cacheKey]
+            ? prev
+            : {
+                ...prev,
+                [cacheKey]: sourceCache.current.get(cacheKey)!
+              }
+        );
         setSourcesLoading(false);
         setNotice('');
         return;
@@ -879,7 +913,7 @@ function LibraryContent({
       let active = true;
       setSourcesLoading(true);
       setNotice('');
-      loadSourcesOnce(sourceSection, forceRefresh)
+      loadSourcesOnce(sourceSection, targetYear, forceRefresh)
         .catch(() => {
           if (active) setNotice('Could not reach the library. Your downloaded PDFs still work offline.');
         })
@@ -950,6 +984,7 @@ function LibraryContent({
     browse.branch,
     subject,
     browseYear,
+    activeEducatorYear,
     semester,
     search,
     page,
@@ -960,6 +995,15 @@ function LibraryContent({
     cacheResult,
     loadSourcesOnce
   ]);
+
+  useEffect(() => {
+    setBrowse((prev) => {
+      if (prev.step !== 'sources' || prev.browseYear === 'all') return prev;
+      const nextYear = prefs.year || null;
+      if (prev.browseYear === nextYear) return prev;
+      return { ...prev, browseYear: nextYear, semester: null };
+    });
+  }, [prefs.year]);
 
   useEffect(() => {
     if (tab !== initialTabRef.current) userNavigatedRef.current = true;
@@ -1352,11 +1396,11 @@ function LibraryContent({
       sectionHasEducator(section) || (browseStep === 'sources' && !section)
         ? mergeEducatorSources(
             section || 'notes',
-            sourcesBySection[section || 'notes'] || [],
-            prefs.year
+            sourcesBySection[`${section || 'notes'}:${activeEducatorYear ?? 'all'}`] || [],
+            activeEducatorYearKey
           )
         : [],
-    [section, browseStep, sourcesBySection, prefs.year]
+    [section, browseStep, sourcesBySection, activeEducatorYear, activeEducatorYearKey]
   );
   const subjectEducatorCards = useMemo(() => {
     if (browseStep !== 'subject-sources' || !subject) return [];
@@ -1366,9 +1410,10 @@ function LibraryContent({
   }, [browseStep, subject, section, subjectSourcesByKey]);
   const selectedEducatorInfo = useMemo(
     () =>
-      mergeEducatorSources(section || 'notes', sourcesBySection[section || 'notes'] || []).find(
-        (item) => item.source === selectedSource
-      ) || null,
+      mergeEducatorSources(
+        section || 'notes',
+        sourcesBySection[`${section || 'notes'}:all`] || []
+      ).find((item) => item.source === selectedSource) || null,
     [section, sourcesBySection, selectedSource]
   );
 
@@ -1616,8 +1661,8 @@ function LibraryContent({
 
   const educatorOptions: DropdownOption[] = useMemo(() => {
     const baseSection = section || 'notes';
-    const rawSources = sourcesBySection[baseSection] || [];
-    const merged = mergeEducatorSources(baseSection, rawSources, browseYear);
+    const rawSources = sourcesBySection[`${baseSection}:${activeEducatorYear ?? 'all'}`] || [];
+    const merged = mergeEducatorSources(baseSection, rawSources, activeEducatorYearKey);
     const allKnown = new Map<string, string>();
     for (const item of merged) {
       allKnown.set(item.source, `${item.materialCount} ${item.materialCount === 1 ? 'file' : 'files'}`);
@@ -1626,7 +1671,7 @@ function LibraryContent({
       { value: '', label: 'All educators', subtitle: 'Search across all uploaded sources' },
       ...Array.from(allKnown.entries()).map(([src, sub]) => ({ value: src, label: src, subtitle: sub }))
     ];
-  }, [section, sourcesBySection, browseYear]);
+  }, [section, sourcesBySection, activeEducatorYear, activeEducatorYearKey]);
 
   const yearOptions: DropdownOption[] = useMemo(
     () => [
@@ -1660,7 +1705,7 @@ function LibraryContent({
   );
 
   const profileEducatorOptions: DropdownOption[] = useMemo(() => {
-    const merged = mergeEducatorSources('notes', sourcesBySection.notes || []);
+    const merged = mergeEducatorSources('notes', sourcesBySection['notes:all'] || []);
     return [
       { value: '', label: 'All educators', subtitle: 'Show notes from every educator' },
       ...merged.map((item) => ({
@@ -1669,7 +1714,7 @@ function LibraryContent({
         subtitle: item.materialCount > 0 ? `${item.materialCount} ${item.materialCount === 1 ? 'file' : 'files'}` : undefined
       }))
     ];
-  }, [sourcesBySection.notes]);
+  }, [sourcesBySection]);
 
   const profileSemesterOptions: DropdownOption[] = useMemo(
     () => [
@@ -3460,7 +3505,7 @@ function LibraryContent({
                       <View style={s.grow}>
                         <Text style={[s.cardTitle, { color: palette.text }]}>Browse by Subject</Text>
                         <Text style={[s.muted, { color: palette.muted }]}>
-                          Notes from all educators
+                          {activeEducatorYearKey ? `${YEAR_LABELS[activeEducatorYearKey]} notes from all educators` : 'Notes from all educators'}
                         </Text>
                       </View>
                       <ChevronRightIcon color={palette.faint} size={16} />
@@ -3469,9 +3514,9 @@ function LibraryContent({
 
                   <View style={s.educatorHeading}>
                     <Text style={[s.profileSectionLabel, { color: palette.faint, marginTop: 0 }]}>
-                      {prefs.year ? `OR CHOOSE BY EDUCATOR (${YEAR_LABELS[prefs.year].toUpperCase()})` : 'OR CHOOSE BY EDUCATOR'}
+                      {activeEducatorYearKey ? `OR CHOOSE BY EDUCATOR (${YEAR_LABELS[activeEducatorYearKey].toUpperCase()})` : 'OR CHOOSE BY EDUCATOR'}
                     </Text>
-                    {sourcesLoading && !(sourcesBySection[section || 'notes']?.length) && (
+                    {sourcesLoading && !(sourcesBySection[`${section || 'notes'}:${activeEducatorYear ?? 'all'}`]?.length) && (
                       <LoadingIndicator size="small" accessibilityLabel="Updating educator counts" color={palette.accent} />
                     )}
                   </View>
@@ -3490,8 +3535,8 @@ function LibraryContent({
                   )) : !sourcesLoading ? (
                     <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line }]}>
                       <Text style={[s.muted, { color: palette.muted, textAlign: 'center' }]}>
-                        {prefs.year
-                          ? `No educators have uploaded notes for ${YEAR_LABELS[prefs.year]} yet.`
+                        {activeEducatorYearKey
+                          ? `No featured educators for ${YEAR_LABELS[activeEducatorYearKey]} yet — tap Browse by Subject above for all notes.`
                           : 'No educators have uploaded notes yet.'}
                       </Text>
                     </View>
@@ -3501,8 +3546,8 @@ function LibraryContent({
                     <>
                       <View style={s.educatorHeading}>
                         <Text style={[s.profileSectionLabel, { color: palette.faint, marginTop: 0 }]}>
-                          {prefs.year
-                            ? `OR BROWSE PYQS OF ${YEAR_LABELS[prefs.year].toUpperCase()}`
+                          {activeEducatorYearKey
+                            ? `OR BROWSE PYQS OF ${YEAR_LABELS[activeEducatorYearKey].toUpperCase()}`
                             : 'OR BROWSE AKTU PYQS'}
                         </Text>
                       </View>
@@ -3531,11 +3576,11 @@ function LibraryContent({
                           </View>
                           <View style={s.grow}>
                             <Text style={[s.cardTitle, { color: palette.text }]}>
-                              {prefs.year ? `Browse ${YEAR_LABELS[prefs.year]} PYQs` : 'Browse AKTU PYQs'}
+                              {activeEducatorYearKey ? `Browse ${YEAR_LABELS[activeEducatorYearKey]} PYQs` : 'Browse AKTU PYQs'}
                             </Text>
                             <Text style={[s.muted, { color: palette.muted }]}>
-                              {prefs.year
-                                ? `Open ${YEAR_LABELS[prefs.year]} previous-year question papers`
+                              {activeEducatorYearKey
+                                ? `Open ${YEAR_LABELS[activeEducatorYearKey]} previous-year question papers`
                                 : 'Open previous-year question papers by year'}
                             </Text>
                           </View>

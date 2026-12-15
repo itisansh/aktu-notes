@@ -34,7 +34,9 @@ const EDUCATOR_PRESETS: Partial<Record<MaterialSection, EducatorPreset[]>> = {
     { source: 'I Tech World', subtitle: 'Y1–Y4 study notes, grouped by subject', color: '#0D9488' },
     { source: 'NotesGallery', subtitle: 'First-year notes, grouped by subject', color: '#E11D48' },
     { source: 'EIOV', subtitle: 'Y3–Y4 study notes, grouped by subject', color: '#4F46E5' },
-    { source: 'AKTutor', subtitle: 'First-year all-unit notes, grouped by subject', color: '#DC2626' }
+    { source: 'AKTutor', subtitle: 'First-year all-unit notes, grouped by subject', color: '#DC2626' },
+    { source: 'Code Like Lily', subtitle: 'Curated unit notes, grouped by subject', color: '#EA580C' },
+    { source: 'Brevi Learning', subtitle: 'Concise study notes, grouped by subject', color: '#C026D3' }
   ],
   handwritten: [
     { source: 'Multi Atoms', subtitle: 'Browse handwritten notes by subject', color: '#D97706' },
@@ -43,7 +45,11 @@ const EDUCATOR_PRESETS: Partial<Record<MaterialSection, EducatorPreset[]>> = {
     { source: 'EduShine', subtitle: 'Browse handwritten notes by subject', color: '#7C3AED' },
     { source: 'Gateway Classes', subtitle: 'Browse handwritten notes by subject', color: '#2563EB' },
     { source: 'Brevi Learning', subtitle: 'Browse handwritten notes by subject', color: '#C026D3' },
-    { source: 'I Tech World', subtitle: 'Browse handwritten notes by subject', color: '#0D9488' }
+    { source: 'I Tech World', subtitle: 'Browse handwritten notes by subject', color: '#0D9488' },
+    { source: 'Code Like Lily', subtitle: 'Browse handwritten notes by subject', color: '#EA580C' },
+    { source: 'NotesGallery', subtitle: 'Browse handwritten notes by subject', color: '#E11D48' },
+    { source: 'EIOV', subtitle: 'Browse handwritten notes by subject', color: '#4F46E5' },
+    { source: 'AKTutor', subtitle: 'Browse handwritten notes by subject', color: '#DC2626' }
   ]
 };
 
@@ -94,6 +100,13 @@ export function mergeEducatorSources(
       color: preset?.color || EXTRA_COLORS[extraIdx++ % EXTRA_COLORS.length]
     });
   }
+
+  result.sort(
+    (a, b) =>
+      b.materialCount - a.materialCount ||
+      b.subjectCount - a.subjectCount ||
+      a.source.localeCompare(b.source)
+  );
 
   return result;
 }

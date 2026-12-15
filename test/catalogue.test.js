@@ -345,33 +345,46 @@ test('listSources enforces scope-aware thresholds, includeAll caching, subjectId
     syllabusVersion: '2024-25'
   });
 
-  // Year-3 borderline educator: 2 subjects & 3 notes in Year 3 -> hidden globally (< 5 subjects / < 10 notes),
-  // shown when year='3' scales threshold to subjectCount >= 2 && materialCount >= 3.
-  for (const [subj, count] of [[subjects[1], 2], [subjects[2], 1]]) {
-    for (let i = 0; i < count; i += 1) {
-      await Material.create({
-        title: `${subj.name} Year3 Note ${i + 1}`,
-        subjectId: subj._id,
-        type: 'notes',
-        status: 'published',
-        source: 'Year3 Educator',
-        branches: ['CSE'],
-        semester: subj.semester,
-        syllabusVersion: '2024-25'
-      });
-    }
+  // Year-3 depth educator: 4 notes across 1 subject in Year 3 -> hidden globally (< 5 subjects / < 10 notes),
+  // shown when year='3' applies OR threshold (materialCount >= 4 || subjectCount >= 3).
+  for (let i = 0; i < 4; i += 1) {
+    await Material.create({
+      title: `${subjects[1].name} Year3 Depth Note ${i + 1}`,
+      subjectId: subjects[1]._id,
+      type: 'notes',
+      status: 'published',
+      source: 'Year3 Educator',
+      branches: ['CSE'],
+      semester: subjects[1].semester,
+      syllabusVersion: '2024-25'
+    });
   }
 
-  // Year-3 below-threshold educator: 2 subjects & 2 notes -> hidden even in year='3'.
-  for (const subj of [subjects[1], subjects[2]]) {
+  // Year-3 breadth educator: 3 notes across 3 subjects in Year 3 -> hidden globally,
+  // shown when year='3' applies OR threshold via subjectCount >= 3.
+  for (const subj of [subjects[0], subjects[1], subjects[2]]) {
     await Material.create({
-      title: `${subj.name} Tiny Note`,
+      title: `${subj.name} Year3 Breadth Note`,
       subjectId: subj._id,
+      type: 'notes',
+      status: 'published',
+      source: 'Year3 Breadth',
+      branches: ['CSE'],
+      semester: subj.semester,
+      syllabusVersion: '2024-25'
+    });
+  }
+
+  // Year-3 below-threshold educator: 1 subject & 2 notes -> hidden even in year='3'.
+  for (let i = 0; i < 2; i += 1) {
+    await Material.create({
+      title: `${subjects[1].name} Tiny Note ${i + 1}`,
+      subjectId: subjects[1]._id,
       type: 'notes',
       status: 'published',
       source: 'Tiny Year3',
       branches: ['CSE'],
-      semester: subj.semester,
+      semester: subjects[1].semester,
       syllabusVersion: '2024-25'
     });
   }
@@ -407,13 +420,13 @@ test('listSources enforces scope-aware thresholds, includeAll caching, subjectId
   const allSources = await service.listSources({ type: 'notes,handwritten', includeAll: 'true' });
   assert.deepEqual(
     allSources.items.map(item => item.source),
-    ['Gateway Classes', 'Year3 Educator', 'Tiny Year3', 'EC Academy']
+    ['Gateway Classes', 'Year3 Educator', 'Year3 Breadth', 'Tiny Year3', 'EC Academy']
   );
   assert.equal(aggregateCalls, 2);
 
   // Repeated calls hit their respective cache entries without additional aggregates.
   assert.deepEqual((await service.listSources({ type: 'notes,handwritten' })).items.map(i => i.source), ['Gateway Classes']);
-  assert.equal((await service.listSources({ type: 'notes,handwritten', includeAll: 'true' })).items.length, 4);
+  assert.equal((await service.listSources({ type: 'notes,handwritten', includeAll: 'true' })).items.length, 5);
   assert.equal(aggregateCalls, 2);
 
   // invalidateCatalogueCache clears both cached entries.
@@ -427,14 +440,22 @@ test('listSources enforces scope-aware thresholds, includeAll caching, subjectId
   const subjectSources = await service.listSources({ subjectId: String(sharedSubject._id), type: 'notes,handwritten' });
   assert.deepEqual(
     subjectSources.items.map(item => item.source),
-    ['Gateway Classes', 'EC Academy']
+    ['Gateway Classes', 'EC Academy', 'Year3 Breadth']
   );
 
-  // Year-scoped threshold scales down to subjectCount >= 2 && materialCount >= 3.
+  // Year-scoped threshold applies OR rule: materialCount >= 4 || subjectCount >= 3.
   const year3Sources = await service.listSources({ type: 'notes,handwritten', year: '3' });
   assert.deepEqual(
     year3Sources.items.map(item => item.source),
-    ['Gateway Classes', 'Year3 Educator']
+    ['Gateway Classes', 'Year3 Educator', 'Year3 Breadth']
+  );
+  assert.deepEqual(
+    year3Sources.items.map(item => ({ source: item.source, materialCount: item.materialCount, subjectCount: item.subjectCount })),
+    [
+      { source: 'Gateway Classes', materialCount: 6, subjectCount: 3 },
+      { source: 'Year3 Educator', materialCount: 4, subjectCount: 1 },
+      { source: 'Year3 Breadth', materialCount: 3, subjectCount: 3 }
+    ]
   );
 
   // PYQ scope returns 1-note PYQ sources without thresholding.
@@ -581,4 +602,91 @@ test('listSubjects projects shortName & aliases and listMaterials projects paper
   assert.equal(mats.items[0].examSession, '2022-23');
   assert.equal(mats.items[0].driveFileId, undefined);
   assert.equal(mats.items[0].drivePath, undefined);
+});
+
+test('listSources supports year/semester handwritten OR rules, custom thresholds, tie-break sorting, and scoped caching', async () => {
+  const connection = testConnection();
+  const Subject = getSubjectModel(connection);
+  const Material = getMaterialModel(connection);
+
+  const y4Sem7Subj1 = await Subject.create({ name: 'Cloud Computing', code: 'BCS071', branches: ['CSE'], semester: 7, syllabusVersion: '2025-26' });
+  const y4Sem7Subj2 = await Subject.create({ name: 'Deep Learning', code: 'BCS072', branches: ['CSE'], semester: 7, syllabusVersion: '2025-26' });
+  const y4Sem8Subj3 = await Subject.create({ name: 'Big Data', code: 'BCS081', branches: ['CSE'], semester: 8, syllabusVersion: '2025-26' });
+
+  const createNote = (subject, source, type = 'handwritten') =>
+    Material.create({
+      title: `${subject.code} ${source} Note ${Math.random()}`,
+      subjectId: subject._id,
+      type,
+      status: 'published',
+      source,
+      branches: ['CSE'],
+      semester: subject.semester,
+      syllabusVersion: '2025-26'
+    });
+
+  // 3 handwritten notes in 1 subject (passes handwritten year OR rule: materialCount >= 3).
+  for (let i = 0; i < 3; i += 1) await createNote(y4Sem7Subj1, 'HW Depth');
+  // 2 handwritten notes across 2 subjects (passes handwritten year OR rule: subjectCount >= 2).
+  await createNote(y4Sem7Subj1, 'HW Breadth');
+  await createNote(y4Sem8Subj3, 'HW Breadth');
+  // Tie-breaker with equal materialCount (2) and subjectCount (2): 'Alpha HW' < 'HW Breadth'.
+  await createNote(y4Sem7Subj1, 'Alpha HW');
+  await createNote(y4Sem7Subj2, 'Alpha HW');
+  // 2 handwritten notes in 1 subject (hidden in year=4: 2 < 3 && 1 < 2).
+  for (let i = 0; i < 2; i += 1) await createNote(y4Sem7Subj1, 'HW Tiny');
+  // Regular notes in sem 7 (4 notes on 1 subject -> passes semester='7' notes OR rule: materialCount >= 4).
+  for (let i = 0; i < 4; i += 1) await createNote(y4Sem7Subj2, 'Sem7 Notes', 'notes');
+
+  let aggregateCalls = 0;
+  const origAggregate = Material.aggregate;
+  Material.aggregate = async pipeline => {
+    aggregateCalls += 1;
+    return origAggregate(pipeline);
+  };
+
+  const service = createCatalogueService(connection);
+  const y4Hw = await service.listSources({ type: 'handwritten', year: '4' });
+  assert.deepEqual(
+    y4Hw.items.map(item => ({ source: item.source, materialCount: item.materialCount, subjectCount: item.subjectCount })),
+    [
+      { source: 'HW Depth', materialCount: 3, subjectCount: 1 },
+      { source: 'Alpha HW', materialCount: 2, subjectCount: 2 },
+      { source: 'HW Breadth', materialCount: 2, subjectCount: 2 }
+    ]
+  );
+
+  // Semester scope caches separately and applies semester-scoped OR thresholds.
+  const sem7Hw = await service.listSources({ type: 'handwritten', semester: '7' });
+  assert.deepEqual(
+    sem7Hw.items.map(item => item.source),
+    ['HW Depth', 'Alpha HW']
+  );
+  const sem7Notes = await service.listSources({ type: 'notes,handwritten', semester: '7' });
+  assert.deepEqual(
+    sem7Notes.items.map(item => item.source),
+    ['Sem7 Notes']
+  );
+  assert.equal(aggregateCalls, 3);
+
+  // Custom object overrides support both 'or' and 'and' modes (clear cache since cache is keyed per connection).
+  invalidateCatalogueCache(connection);
+  const orService = createCatalogueService(connection, {
+    minSourceThreshold: { mode: 'or', minMaterials: 4, minSubjects: 2 }
+  });
+  const customOr = await orService.listSources({ type: 'notes,handwritten', year: '4' });
+  assert.deepEqual(
+    customOr.items.map(item => item.source),
+    ['Sem7 Notes', 'Alpha HW', 'HW Breadth']
+  );
+
+  invalidateCatalogueCache(connection);
+  const andService = createCatalogueService(connection, {
+    minSourceThreshold: { minMaterials: 2, minSubjects: 2 }
+  });
+  const customAnd = await andService.listSources({ type: 'handwritten', year: '4' });
+  assert.deepEqual(
+    customAnd.items.map(item => item.source),
+    ['Alpha HW', 'HW Breadth']
+  );
 });

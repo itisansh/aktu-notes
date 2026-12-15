@@ -113,17 +113,21 @@ function resolveSourceThreshold(query, options) {
   }
   if (options?.minSourceThreshold && typeof options.minSourceThreshold === 'object') {
     return {
+      mode: options.minSourceThreshold.mode === 'or' ? 'or' : 'and',
       minSubjects: Number(options.minSourceThreshold.minSubjects) || 1,
       minMaterials: Number(options.minSourceThreshold.minMaterials) || 1
     };
   }
   if (query?.year !== undefined || query?.semester !== undefined) {
-    return { minSubjects: 2, minMaterials: 3 };
+    if (query?.type === 'handwritten') {
+      return { mode: 'or', minMaterials: 3, minSubjects: 2 };
+    }
+    return { mode: 'or', minMaterials: 4, minSubjects: 3 };
   }
   if (query?.type === 'handwritten') {
-    return { minSubjects: 3, minMaterials: 6 };
+    return { mode: 'and', minSubjects: 3, minMaterials: 6 };
   }
-  return { minSubjects: 5, minMaterials: 10 };
+  return { mode: 'and', minSubjects: 5, minMaterials: 10 };
 }
 
 function buildSourcesPipeline(matchFilter, threshold) {
@@ -155,13 +159,21 @@ function buildSourcesPipeline(matchFilter, threshold) {
   ];
   if (threshold) {
     pipeline.push({
-      $match: {
-        subjectCount: { $gte: threshold.minSubjects },
-        materialCount: { $gte: threshold.minMaterials }
-      }
+      $match:
+        threshold.mode === 'or'
+          ? {
+              $or: [
+                { materialCount: { $gte: threshold.minMaterials } },
+                { subjectCount: { $gte: threshold.minSubjects } }
+              ]
+            }
+          : {
+              subjectCount: { $gte: threshold.minSubjects },
+              materialCount: { $gte: threshold.minMaterials }
+            }
     });
   }
-  pipeline.push({ $sort: { materialCount: -1, source: 1 } });
+  pipeline.push({ $sort: { materialCount: -1, subjectCount: -1, source: 1 } });
   return pipeline;
 }
 

@@ -177,8 +177,8 @@ test('educator sources, subject folders, and materials never mix educators', asy
         y3: item.years['3']
       })),
       [
-        { source: 'Bitwise Learning', materialCount: 2, subjectCount: 1, y3: { materials: 2, subjects: 1 } },
-        { source: 'Multi Atoms', materialCount: 2, subjectCount: 2, y3: { materials: 2, subjects: 2 } }
+        { source: 'Multi Atoms', materialCount: 2, subjectCount: 2, y3: { materials: 2, subjects: 2 } },
+        { source: 'Bitwise Learning', materialCount: 2, subjectCount: 1, y3: { materials: 2, subjects: 1 } }
       ]
     );
 
@@ -602,6 +602,246 @@ test('GET /api/sources filters top-level low-volume educators while keeping subj
   } finally {
     await new Promise(resolveClose => server.close(resolveClose));
     if (dirname(directory) !== resolve(tmpdir()) || !basename(directory).startsWith('aktu-educator-threshold-test-')) {
+      throw Error('Unexpected cleanup directory');
+    }
+    await rm(directory, { recursive: true, force: true });
+    await connection.close();
+  }
+});
+
+test('GET /api/sources applies year-4 OR thresholds with year-only counts/sorting while preserving global, subjectId, and handwritten scopes', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'aktu-year4-sources-test-'));
+  const connection = testConnection();
+  const env = { UPLOAD_DIR: directory };
+
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  const bytes = await pdf.save();
+
+  const y4Subjects = [
+    { name: 'Cloud Computing', code: 'BCS071', branches: ['CSE'], semester: 7, syllabusVersion: '2025-26' },
+    { name: 'Deep Learning', code: 'BCS072', branches: ['CSE'], semester: 7, syllabusVersion: '2025-26' },
+    { name: 'Distributed Systems', code: 'BCS081', branches: ['CSE'], semester: 8, syllabusVersion: '2025-26' },
+    { name: 'Quantum Computing', code: 'BCS082', branches: ['CSE'], semester: 8, syllabusVersion: '2025-26' }
+  ];
+  const earlierSubjects = [
+    { name: 'Operating Systems', code: 'BCS401', branches: ['CSE'], semester: 4, syllabusVersion: '2024-25' },
+    { name: 'Theory of Automata', code: 'BCS402', branches: ['CSE'], semester: 4, syllabusVersion: '2024-25' },
+    { name: 'Database Management Systems', code: 'BCS501', branches: ['CSE'], semester: 5, syllabusVersion: '2024-25' },
+    { name: 'Web Technology', code: 'BCS502', branches: ['CSE'], semester: 5, syllabusVersion: '2024-25' },
+    { name: 'Compiler Design', code: 'BCS601', branches: ['CSE'], semester: 6, syllabusVersion: '2024-25' }
+  ];
+
+  const entries = [];
+  let fileSeq = 0;
+  const addEntry = async ({ title, type, source, unit, subject }) => {
+    fileSeq += 1;
+    const relPath = `file-${fileSeq}.pdf`;
+    await writeFile(join(directory, relPath), bytes);
+    entries.push({ file: relPath, title, type, source, unit, status: 'published', subject });
+  };
+
+  // Code Like Lily: 15 Year-4 materials across 3 Year-4 subjects (15/3 in Y4; fails global 3 < 5 subjects).
+  for (let s = 0; s < 3; s += 1) {
+    for (let u = 1; u <= 5; u += 1) {
+      await addEntry({
+        title: `${y4Subjects[s].code} Lily Unit ${u}`,
+        type: 'notes',
+        source: 'Code Like Lily',
+        unit: String(u),
+        subject: y4Subjects[s]
+      });
+    }
+  }
+
+  // Multi Atoms: 12 Year-4 materials across 4 Year-4 subjects + 15 earlier-year materials across 5 subjects (all-year 27/9).
+  for (let s = 0; s < 4; s += 1) {
+    for (let u = 1; u <= 3; u += 1) {
+      await addEntry({
+        title: `${y4Subjects[s].code} Multi Unit ${u}`,
+        type: 'notes',
+        source: 'Multi Atoms',
+        unit: String(u),
+        subject: y4Subjects[s]
+      });
+    }
+  }
+  for (let s = 0; s < 5; s += 1) {
+    for (let u = 1; u <= 3; u += 1) {
+      await addEntry({
+        title: `${earlierSubjects[s].code} Multi Unit ${u}`,
+        type: 'notes',
+        source: 'Multi Atoms',
+        unit: String(u),
+        subject: earlierSubjects[s]
+      });
+    }
+  }
+
+  // Bitwise Learning: 0 Year-4 materials, 10 earlier-year materials across 5 subjects (passes global 10/5, excluded in Y4).
+  for (let s = 0; s < 5; s += 1) {
+    for (let u = 1; u <= 2; u += 1) {
+      await addEntry({
+        title: `${earlierSubjects[s].code} Bitwise Unit ${u}`,
+        type: 'notes',
+        source: 'Bitwise Learning',
+        unit: String(u),
+        subject: earlierSubjects[s]
+      });
+    }
+  }
+
+  // Anupam Ratn: 1 Year-4 material on y4Subjects[0] (excluded in Y4 and global, preserved in subjectId drilldown).
+  await addEntry({
+    title: `${y4Subjects[0].code} Anupam Unit 1`,
+    type: 'notes',
+    source: 'Anupam Ratn',
+    unit: '1',
+    subject: y4Subjects[0]
+  });
+
+  // Tie-break verification in Year 4 (4/2 > 4/1 asc): Alpha Notes (4/2), Aardvark Notes (4/1), Beta Notes (4/1).
+  for (const s of [0, 1]) {
+    for (let u = 1; u <= 2; u += 1) {
+      await addEntry({
+        title: `${y4Subjects[s].code} Alpha Unit ${u}`,
+        type: 'notes',
+        source: 'Alpha Notes',
+        unit: String(u),
+        subject: y4Subjects[s]
+      });
+    }
+  }
+  for (const source of ['Beta Notes', 'Aardvark Notes']) {
+    for (let u = 1; u <= 4; u += 1) {
+      await addEntry({
+        title: `${y4Subjects[2].code} ${source} Unit ${u}`,
+        type: 'notes',
+        source,
+        unit: String(u),
+        subject: y4Subjects[2]
+      });
+    }
+  }
+
+  // Year-4 handwritten educators:
+  // - Handwritten Depth: 3 handwritten on 1 subject (passes handwritten Y4 3 >= 3, fails notes,handwritten Y4 < 4 && < 3)
+  // - Handwritten Breadth: 2 handwritten across 2 subjects (passes handwritten Y4 2 >= 2, fails notes,handwritten Y4 < 4 && < 3)
+  // - Handwritten Tiny: 2 handwritten on 1 subject (fails both)
+  for (let u = 1; u <= 3; u += 1) {
+    await addEntry({
+      title: `${y4Subjects[0].code} HW Depth ${u}`,
+      type: 'handwritten',
+      source: 'Handwritten Depth',
+      unit: String(u),
+      subject: y4Subjects[0]
+    });
+  }
+  await addEntry({
+    title: `${y4Subjects[0].code} HW Breadth 1`,
+    type: 'handwritten',
+    source: 'Handwritten Breadth',
+    unit: '1',
+    subject: y4Subjects[0]
+  });
+  await addEntry({
+    title: `${y4Subjects[1].code} HW Breadth 2`,
+    type: 'handwritten',
+    source: 'Handwritten Breadth',
+    unit: '2',
+    subject: y4Subjects[1]
+  });
+  for (let u = 1; u <= 2; u += 1) {
+    await addEntry({
+      title: `${y4Subjects[1].code} HW Tiny ${u}`,
+      type: 'handwritten',
+      source: 'Handwritten Tiny',
+      unit: String(u),
+      subject: y4Subjects[1]
+    });
+  }
+
+  await importMaterials(connection, entries, { env });
+
+  const auth = {
+    handler: () => {},
+    api: { getSession: async () => null }
+  };
+  const server = createApp(connection, auth, {}, { env }).listen(0, '127.0.0.1');
+  await new Promise(resolveListen => server.once('listening', resolveListen));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    // 1. GET /api/sources?type=notes,handwritten&year=4 returns Year-4-only counts & sorting.
+    const y4Res = await fetch(`${origin}/api/sources?type=notes,handwritten&year=4`);
+    assert.equal(y4Res.status, 200);
+    const y4Json = await y4Res.json();
+    assert.deepEqual(
+      y4Json.items.map(item => ({
+        source: item.source,
+        materialCount: item.materialCount,
+        subjectCount: item.subjectCount
+      })),
+      [
+        { source: 'Code Like Lily', materialCount: 15, subjectCount: 3 },
+        { source: 'Multi Atoms', materialCount: 12, subjectCount: 4 },
+        { source: 'Alpha Notes', materialCount: 4, subjectCount: 2 },
+        { source: 'Aardvark Notes', materialCount: 4, subjectCount: 1 },
+        { source: 'Beta Notes', materialCount: 4, subjectCount: 1 }
+      ]
+    );
+    assert.equal(y4Json.items.some(item => item.source === 'Bitwise Learning'), false);
+    assert.equal(y4Json.items.some(item => item.source === 'Anupam Ratn'), false);
+
+    // 2. GET /api/sources?type=notes,handwritten (no year) still enforces global threshold (subjectCount >= 5 && materialCount >= 10).
+    const globalRes = await fetch(`${origin}/api/sources?type=notes,handwritten`);
+    assert.equal(globalRes.status, 200);
+    const globalJson = await globalRes.json();
+    assert.deepEqual(
+      globalJson.items.map(item => ({
+        source: item.source,
+        materialCount: item.materialCount,
+        subjectCount: item.subjectCount
+      })),
+      [
+        { source: 'Multi Atoms', materialCount: 27, subjectCount: 9 },
+        { source: 'Bitwise Learning', materialCount: 10, subjectCount: 5 }
+      ]
+    );
+
+    // 3. GET /api/sources?type=notes,handwritten&subjectId=<id> returns ALL educators for that subject, including 1-note Anupam Ratn.
+    const subjectsRes = await fetch(`${origin}/api/subjects?type=notes,handwritten&year=4`);
+    assert.equal(subjectsRes.status, 200);
+    const subjectsJson = await subjectsRes.json();
+    const y4Subject0 = subjectsJson.items.find(item => item.code === 'BCS071');
+    assert.ok(y4Subject0);
+
+    const subjectRes = await fetch(`${origin}/api/sources?type=notes,handwritten&subjectId=${y4Subject0._id}`);
+    assert.equal(subjectRes.status, 200);
+    const subjectJson = await subjectRes.json();
+    const subjectSources = subjectJson.items.map(item => item.source);
+    assert.ok(subjectSources.includes('Code Like Lily'));
+    assert.ok(subjectSources.includes('Multi Atoms'));
+    assert.ok(subjectSources.includes('Anupam Ratn'));
+
+    // 4. GET /api/sources?type=handwritten&year=4 applies materialCount >= 3 || subjectCount >= 2 cleanly.
+    const y4HwRes = await fetch(`${origin}/api/sources?type=handwritten&year=4`);
+    assert.equal(y4HwRes.status, 200);
+    const y4HwJson = await y4HwRes.json();
+    assert.deepEqual(
+      y4HwJson.items.map(item => ({
+        source: item.source,
+        materialCount: item.materialCount,
+        subjectCount: item.subjectCount
+      })),
+      [
+        { source: 'Handwritten Depth', materialCount: 3, subjectCount: 1 },
+        { source: 'Handwritten Breadth', materialCount: 2, subjectCount: 2 }
+      ]
+    );
+  } finally {
+    await new Promise(resolveClose => server.close(resolveClose));
+    if (dirname(directory) !== resolve(tmpdir()) || !basename(directory).startsWith('aktu-year4-sources-test-')) {
       throw Error('Unexpected cleanup directory');
     }
     await rm(directory, { recursive: true, force: true });

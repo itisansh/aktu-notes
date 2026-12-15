@@ -147,6 +147,114 @@ test('mergeEducatorSources filters out zero-count educators and scopes counts dy
   assert.deepEqual(mergeEducatorSources('notes', partialYears, '3'), []);
 });
 
+test('mergeEducatorSources scopes Year 4 strictly, sorts by Year-4 counts, and avoids generic subtitles for top educators', () => {
+  const apiSources = [
+    {
+      source: 'Gateway Classes',
+      materialCount: 120,
+      subjectCount: 24,
+      years: {
+        1: { materials: 40, subjects: 8 },
+        2: { materials: 40, subjects: 8 },
+        3: { materials: 36, subjects: 6 },
+        4: { materials: 4, subjects: 2 }
+      }
+    },
+    {
+      source: 'NotesGallery',
+      materialCount: 30,
+      subjectCount: 5,
+      years: {
+        1: { materials: 30, subjects: 5 },
+        2: { materials: 0, subjects: 0 },
+        3: { materials: 0, subjects: 0 },
+        4: { materials: 0, subjects: 0 }
+      }
+    },
+    {
+      source: 'Missing Year Four',
+      materialCount: 50,
+      subjectCount: 10,
+      years: {
+        1: { materials: 25, subjects: 5 },
+        2: { materials: 25, subjects: 5 }
+      }
+    },
+    {
+      source: 'Code Like Lily',
+      materialCount: 18,
+      subjectCount: 4,
+      years: {
+        1: { materials: 0, subjects: 0 },
+        2: { materials: 0, subjects: 0 },
+        3: { materials: 6, subjects: 2 },
+        4: { materials: 12, subjects: 3 }
+      }
+    },
+    {
+      source: 'Brevi Learning',
+      materialCount: 12,
+      subjectCount: 4,
+      years: {
+        1: { materials: 0, subjects: 0 },
+        2: { materials: 0, subjects: 0 },
+        3: { materials: 0, subjects: 0 },
+        4: { materials: 12, subjects: 4 }
+      }
+    },
+    {
+      source: 'AKTutor',
+      materialCount: 10,
+      subjectCount: 2,
+      years: {
+        1: { materials: 6, subjects: 1 },
+        2: { materials: 0, subjects: 0 },
+        3: { materials: 0, subjects: 0 },
+        4: { materials: 4, subjects: 2 }
+      }
+    }
+  ];
+
+  const year4 = mergeEducatorSources('notes', apiSources, '4');
+  assert.deepEqual(
+    year4.map((item) => [item.source, item.materialCount, item.subjectCount]),
+    [
+      ['Brevi Learning', 12, 4],
+      ['Code Like Lily', 12, 3],
+      ['AKTutor', 4, 2],
+      ['Gateway Classes', 4, 2]
+    ]
+  );
+
+  // Verify every top educator preset across years has a dedicated subtitle (not generic fallback).
+  const topEducators = [
+    'Gateway Classes',
+    'Multi Atoms',
+    'Bitwise Learning',
+    'EduShine',
+    'Core Concepts',
+    'I Tech World',
+    'NotesGallery',
+    'EIOV',
+    'AKTutor',
+    'Code Like Lily',
+    'Brevi Learning'
+  ].map((source) => ({
+    source,
+    materialCount: 1,
+    subjectCount: 1,
+    years: {
+      1: { materials: 1, subjects: 1 },
+      2: { materials: 0, subjects: 0 },
+      3: { materials: 0, subjects: 0 },
+      4: { materials: 0, subjects: 0 }
+    }
+  }));
+  for (const card of mergeEducatorSources('notes', topEducators)) {
+    assert.notEqual(card.subtitle, 'Uploaded study materials', `${card.source} should have a preset subtitle`);
+  }
+});
+
 test('dashboard hit stepBack returns to dashboard while global search subject stepBack returns to subjects', () => {
   const fromHit = {
     ...createInitialBrowseState('3'),
