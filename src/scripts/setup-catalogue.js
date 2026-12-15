@@ -88,7 +88,7 @@ export async function syncCatalogueValidators(db, log = console.log) {
   };
 
   await patchCollection(SUBJECT_COLLECTION, {
-    shortName: { bsonType: 'string', maxLength: 24 },
+    shortName: { bsonType: 'string', minLength: 1, maxLength: 24 },
     university: { bsonType: 'string', minLength: 1, maxLength: 200 },
     programme: { bsonType: 'string', minLength: 1, maxLength: 200 },
     category: { bsonType: 'string', maxLength: 120 },
@@ -104,8 +104,12 @@ export async function syncCatalogueValidators(db, log = console.log) {
     driveMd5Checksum: { bsonType: 'string', pattern: '^[a-fA-F0-9]{32}$' },
     driveModifiedTime: { bsonType: 'date' },
     isOneShot: { bsonType: 'bool' },
-    paperCode: { bsonType: 'string', maxLength: 24 },
-    examParity: { bsonType: 'string', enum: ['Odd', 'Even'] }
+    paperCode: { bsonType: 'string', minLength: 1, maxLength: 24 },
+    examParity: { bsonType: 'string', enum: ['Odd', 'Even'] },
+    size: { bsonType: ['int', 'long', 'double'], minimum: 1, maximum: 26214400 },
+    pageCount: { bsonType: ['int', 'long', 'double'], minimum: 1, maximum: 2000 },
+    contentHash: { bsonType: 'string', pattern: '^[a-fA-F0-9]{64}$' },
+    searchText: { bsonType: 'string', maxLength: 1000 }
   });
 
   return updated;
@@ -125,13 +129,15 @@ export async function reconcileCollectionIndexes(model, log = console.log) {
     const isStaleSparse = singlePartialCandidate && idx.sparse && !idx.partialFilterExpression;
     const isLegacySubjectText = model.collection.collectionName === SUBJECT_COLLECTION &&
       idx.textIndexVersion && idx.weights && !idx.weights.aliases;
+    const isLegacyMaterialText = model.collection.collectionName === MATERIAL_COLLECTION &&
+      idx.textIndexVersion && idx.weights && !idx.weights.searchText;
     const isLegacyMaterialCompound = model.collection.collectionName === MATERIAL_COLLECTION &&
       ((keys.length === 4 && keys[3] === '_id' && keys[1] === 'subjectId') ||
        (keys.length === 3 && keys[0] === 'status' && keys[1] === 'subjectId' && keys[2] === 'type') ||
        (keys.length === 4 && keys[0] === 'status' && keys[1] === 'branches' && keys[2] === 'semester' && keys[3] === 'syllabusVersion') ||
        (keys.length === 4 && keys[0] === 'status' && keys[1] === 'type' && keys[2] === 'source' && keys[3] === 'semester') ||
        (keys.length === 2 && keys[0] === 'status' && keys[1] === 'contentHash'));
-    if (isStaleSparse || isLegacySubjectText || isLegacyMaterialCompound) {
+    if (isStaleSparse || isLegacySubjectText || isLegacyMaterialText || isLegacyMaterialCompound) {
       await model.collection.dropIndex(idx.name);
       dropped.push(idx.name);
       log(`Dropped stale index "${idx.name}" on "${model.collection.collectionName}".`);

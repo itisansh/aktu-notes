@@ -690,3 +690,60 @@ test('listSources supports year/semester handwritten OR rules, custom thresholds
     ['Alpha HW', 'HW Breadth']
   );
 });
+
+test('listSources({ branch: CSE-AIML, type: notes,handwritten }) executes 1 Material.aggregate call even on empty-threshold fallback', async () => {
+  const connection = testConnection();
+  const Subject = getSubjectModel(connection);
+  const Material = getMaterialModel(connection);
+
+  const aimlSubject = await Subject.create({
+    name: 'Mathematical Foundation AI ML and Data Science',
+    code: 'BCAI051',
+    shortName: 'MFAIML',
+    branches: ['CSE-AIML'],
+    semester: 5,
+    syllabusVersion: '2024-25'
+  });
+
+  // Only small-volume educators on CSE-AIML (below global 5-subject / 10-material threshold).
+  for (let i = 1; i <= 2; i += 1) {
+    await Material.create({
+      title: `MFAIML ShortNotes4U Unit ${i}`,
+      subjectId: aimlSubject._id,
+      type: 'handwritten',
+      status: 'published',
+      source: 'ShortNotes4U',
+      branches: ['CSE-AIML'],
+      semester: 5,
+      syllabusVersion: '2024-25'
+    });
+  }
+  await Material.create({
+    title: 'MFAIML EC Academy Unit 1',
+    subjectId: aimlSubject._id,
+    type: 'notes',
+    status: 'published',
+    source: 'EC Academy',
+    branches: ['CSE-AIML'],
+    semester: 5,
+    syllabusVersion: '2024-25'
+  });
+
+  let aggregateCalls = 0;
+  const origAggregate = Material.aggregate;
+  Material.aggregate = async pipeline => {
+    aggregateCalls += 1;
+    return origAggregate(pipeline);
+  };
+
+  const service = createCatalogueService(connection);
+  const res = await service.listSources({ branch: 'CSE-AIML', type: 'notes,handwritten' });
+  assert.equal(aggregateCalls, 1);
+  assert.deepEqual(
+    res.items.map(item => ({ source: item.source, materialCount: item.materialCount, subjectCount: item.subjectCount })),
+    [
+      { source: 'ShortNotes4U', materialCount: 2, subjectCount: 1 },
+      { source: 'EC Academy', materialCount: 1, subjectCount: 1 }
+    ]
+  );
+});

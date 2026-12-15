@@ -8,7 +8,8 @@ import { loadCurriculumCatalog, parseDrivePath } from './drive-path-parser.js';
 import { InputError } from '../utils/errors.js';
 
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
-const OPTIONAL_FIELDS = ['unit', 'examSession', 'paperCode', 'examParity'];
+const BULK_METADATA_BATCH_SIZE = 150;
+const OPTIONAL_FIELDS = ['unit', 'examSession', 'paperCode', 'examParity', 'searchText'];
 
 async function inspectPdfBytes(bytes) {
   if (!Buffer.isBuffer(bytes) || bytes.length < 1 || bytes.length > MAX_PDF_BYTES) {
@@ -62,7 +63,58 @@ function metadataChanged(existing, next) {
   if ((existing.paperCode || undefined) !== (next.paperCode || undefined)) return true;
   if ((existing.examParity || undefined) !== (next.examParity || undefined)) return true;
   if ((existing.drivePath || undefined) !== (next.drivePath || undefined)) return true;
+  if ((existing.searchText || undefined) !== (next.searchText || undefined)) return true;
   return false;
+}
+
+function buildSearchText(subjectData) {
+  return [
+    subjectData.name,
+    subjectData.code,
+    ...(subjectData.aliases || []),
+    subjectData.shortName
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .slice(0, 1000);
+}
+
+function buildMaterialSet({ parsed, subjectId, subjectData, file, pdfInfo, searchText }) {
+  return {
+    title: parsed.title,
+    subjectId,
+    type: parsed.type,
+    status: parsed.status || 'published',
+    source: parsed.source,
+    isOneShot: Boolean(parsed.isOneShot),
+    branches: subjectData.branches,
+    semester: subjectData.semester,
+    syllabusVersion: subjectData.syllabusVersion,
+    storageProvider: 'gdrive',
+    driveFileId: file.driveFileId,
+    drivePath: file.drivePath,
+    ...(file.md5Checksum ? { driveMd5Checksum: file.md5Checksum } : {}),
+    ...(file.modifiedTime ? { driveModifiedTime: file.modifiedTime } : {}),
+    size: pdfInfo.size,
+    pageCount: pdfInfo.pageCount,
+    contentHash: pdfInfo.contentHash,
+    ...(searchText ? { searchText } : {}),
+    ...(parsed.unit ? { unit: parsed.unit } : {}),
+    ...(parsed.examSession ? { examSession: parsed.examSession } : {}),
+    ...(parsed.paperCode ? { paperCode: parsed.paperCode } : {}),
+    ...(parsed.examParity ? { examParity: parsed.examParity } : {})
+  };
+}
+
+function buildUpdateQuery(materialSet) {
+  const unset = {};
+  for (const field of OPTIONAL_FIELDS) {
+    if (materialSet[field] === undefined) unset[field] = '';
+  }
+  return {
+    $set: materialSet,
+    ...(Object.keys(unset).length ? { $unset: unset } : {})
+  };
 }
 
 /**
@@ -141,7 +193,7 @@ export async function syncDriveLibrary(connection, options = {}) {
       .select({
         title: 1, subjectId: 1, type: 1, status: 1, source: 1, isOneShot: 1,
         branches: 1, semester: 1, syllabusVersion: 1, unit: 1, examSession: 1,
-        paperCode: 1, examParity: 1,
+        paperCode: 1, examParity: 1, searchText: 1,
         size: 1, pageCount: 1, contentHash: 1, storageProvider: 1,
         driveFileId: 1, drivePath: 1, driveMd5Checksum: 1, driveModifiedTime: 1, filePath: 1
       })
@@ -213,6 +265,7 @@ export async function syncDriveLibrary(connection, options = {}) {
 
   const seenDriveIds = new Set();
   const matchedUnlinkedIds = new Set();
+  const bulkMetadataOps = [];
   let downloadsUsed = 0;
   const maxDownloads = Number.isFinite(Number(limit)) && Number(limit) > 0 ? Number(limit) : Infinity;
 
@@ -231,9 +284,37 @@ export async function syncDriveLibrary(connection, options = {}) {
         syllabusVersion: subjectData.syllabusVersion
       },
       { $set: subjectData },
-      { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true, session }
+      { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true, ...(session ? { session } : {}) }
     ).lean();
+    if (!session && upserted) {
+      subjectByKey.set(key, upserted);
+    }
     return { id: upserted._id, key, doc: upserted };
+  }
+
+  const canUseBulkWrite =
+    typeof Material.bulkWrite === 'function' &&
+    (Object.hasOwn(Material, 'bulkWrite') || typeof connection?.db?.collection === 'function');
+
+  async function flushBulkMetadataOps() {
+    if (bulkMetadataOps.length === 0) return;
+    const batch = bulkMetadataOps.splice(0, bulkMetadataOps.length);
+    const ops = batch.map(entry => entry.op);
+    if (canUseBulkWrite) {
+      await Material.bulkWrite(ops, { ordered: false });
+    } else {
+      for (const op of ops) {
+        await Material.findOneAndUpdate(
+          op.updateOne.filter,
+          op.updateOne.update,
+          { returnDocument: 'after' }
+        ).lean();
+      }
+    }
+    for (const entry of batch) {
+      summary.updated++;
+      summary.changes.push(entry.change);
+    }
   }
 
   for (const file of files) {
@@ -272,6 +353,7 @@ export async function syncDriveLibrary(connection, options = {}) {
     };
     const subjectKey = JSON.stringify([subjectData.university, subjectData.programme, subjectData.code, subjectData.semester, subjectData.syllabusVersion]);
     const knownSubject = subjectByKey.get(subjectKey);
+    const searchText = buildSearchText(subjectData);
 
     const existingByDrive = byDriveId.get(file.driveFileId);
     const sameDriveBytes = Boolean(
@@ -285,11 +367,13 @@ export async function syncDriveLibrary(connection, options = {}) {
     if (sameDriveBytes) {
       const nextPreview = {
         ...parsed,
+        status: parsed.status || 'published',
         subjectId: knownSubject?._id || existingByDrive.subjectId,
         branches: subjectData.branches,
         semester: subjectData.semester,
         syllabusVersion: subjectData.syllabusVersion,
-        drivePath: file.drivePath
+        drivePath: file.drivePath,
+        ...(searchText ? { searchText } : {})
       };
       if (knownSubject && !subjectNeedsRefresh(knownSubject, subjectData) && !metadataChanged(existingByDrive, nextPreview)) {
         summary.skipped++;
@@ -381,48 +465,62 @@ export async function syncDriveLibrary(connection, options = {}) {
       continue;
     }
 
+    if (sameDriveBytes && matched) {
+      let subjectId = knownSubject?._id;
+      if (!subjectId || subjectNeedsRefresh(knownSubject, subjectData)) {
+        const ensured = await ensureSubject(subjectData);
+        subjectId = ensured.id;
+      }
+      const materialSet = buildMaterialSet({
+        parsed,
+        subjectId,
+        subjectData,
+        file,
+        pdfInfo,
+        searchText
+      });
+      await new Material(materialSet).validate();
+      const updateQuery = buildUpdateQuery(materialSet);
+      bulkMetadataOps.push({
+        op: {
+          updateOne: {
+            filter: { _id: matched._id },
+            update: updateQuery
+          }
+        },
+        change: {
+          action,
+          id: String(matched._id),
+          driveFileId: file.driveFileId,
+          drivePath: file.drivePath,
+          title: parsed.title
+        }
+      });
+      if (bulkMetadataOps.length >= BULK_METADATA_BATCH_SIZE) {
+        await flushBulkMetadataOps();
+      }
+      continue;
+    }
+
     let subjectToCache = null;
     const record = await connection.transaction(async (session) => {
       subjectToCache = null;
       const ensured = await ensureSubject(subjectData, session);
       if (ensured.doc) subjectToCache = { key: ensured.key, doc: ensured.doc };
       const subjectId = ensured.id;
-      const materialSet = {
-        title: parsed.title,
+      const materialSet = buildMaterialSet({
+        parsed,
         subjectId,
-        type: parsed.type,
-        status: parsed.status || 'published',
-        source: parsed.source,
-        isOneShot: Boolean(parsed.isOneShot),
-        branches: subjectData.branches,
-        semester: subjectData.semester,
-        syllabusVersion: subjectData.syllabusVersion,
-        storageProvider: 'gdrive',
-        driveFileId: file.driveFileId,
-        drivePath: file.drivePath,
-        ...(file.md5Checksum ? { driveMd5Checksum: file.md5Checksum } : {}),
-        ...(file.modifiedTime ? { driveModifiedTime: file.modifiedTime } : {}),
-        size: pdfInfo.size,
-        pageCount: pdfInfo.pageCount,
-        contentHash: pdfInfo.contentHash,
-        ...(parsed.unit ? { unit: parsed.unit } : {}),
-        ...(parsed.examSession ? { examSession: parsed.examSession } : {}),
-        ...(parsed.paperCode ? { paperCode: parsed.paperCode } : {}),
-        ...(parsed.examParity ? { examParity: parsed.examParity } : {})
-      };
+        subjectData,
+        file,
+        pdfInfo,
+        searchText
+      });
 
       const doc = new Material(materialSet);
       await doc.validate();
 
-      const unset = {};
-      for (const field of OPTIONAL_FIELDS) {
-        if (materialSet[field] === undefined) unset[field] = '';
-      }
-
-      const updateQuery = {
-        $set: materialSet,
-        ...(Object.keys(unset).length ? { $unset: unset } : {})
-      };
+      const updateQuery = buildUpdateQuery(materialSet);
 
       const saved = matched
         ? await Material.findOneAndUpdate({ _id: matched._id }, updateQuery, { returnDocument: 'after', session }).lean()
@@ -447,6 +545,8 @@ export async function syncDriveLibrary(connection, options = {}) {
       title: parsed.title
     });
   }
+
+  await flushBulkMetadataOps();
 
   // Soft-archive missing Drive files ONLY on full tree scan with prune=true and zero errors/remaining.
   if (prune && !folderId && summary.remaining === 0 && summary.errors.length === 0) {

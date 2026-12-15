@@ -1069,3 +1069,178 @@ test('drive-sync metadata-only sameDriveBytes updates shortName, paperCode, exam
   assert.deepEqual(steadyRun.errors, []);
   assert.equal(driveClient.fetchCount, 0);
 });
+
+test('parseDrivePath classifies standalone Numericals/Important Questions/Formula as unit ALL, preserves Unit_1_Important_Questions, and resolves CSE-DS/CSE-AIML branches', () => {
+  const numericals = parseDrivePath(
+    'B.Tech/CSE/Notes/3rd Year/Sem 6/Space Science (BOE068)/Brevi Learning/Handwritten/BOE068_Brevi_Learning_Handwritten_Numericals.pdf'
+  );
+  assert.equal(numericals.unit, 'ALL');
+
+  const importantQuestions = parseDrivePath(
+    'B.Tech/CSE/Notes/3rd Year/Sem 6/Space Science (BOE068)/Brevi Learning/Notes/Important_Questions.pdf'
+  );
+  assert.equal(importantQuestions.unit, 'ALL');
+
+  const formulaSheet = parseDrivePath(
+    'B.Tech/CSE/Notes/3rd Year/Sem 6/Space Science (BOE068)/Brevi Learning/Notes/Formula_Sheet.pdf'
+  );
+  assert.equal(formulaSheet.unit, 'ALL');
+
+  const unitOneImportantQuestions = parseDrivePath(
+    'B.Tech/CSE/Notes/3rd Year/Sem 6/Space Science (BOE068)/Brevi Learning/Notes/Unit_1_Important_Questions.pdf'
+  );
+  assert.equal(unitOneImportantQuestions.unit, '1');
+
+  const bcds051 = parseDrivePath(
+    'B.Tech/CSE/PYQs/3rd Year/Sem 5/Business Intelligence and Analytics (BCDS051)/BCDS051-2024-25.pdf'
+  );
+  assert.deepEqual(bcds051.subject.branches, ['CSE-DS']);
+
+  const bcds501 = parseDrivePath(
+    'B.Tech/CSE/PYQs/3rd Year/Sem 5/Introduction to Data Analytics and Visualization (BCDS501)/BCDS501-2024-25.pdf'
+  );
+  assert.deepEqual(bcds501.subject.branches, ['CSE-DS']);
+
+  const bcai051 = parseDrivePath(
+    'B.Tech/CSE/PYQs/3rd Year/Sem 5/Mathematical Foundation AI ML and Data Science (BCAI051)/BCAI051-2024-25.pdf'
+  );
+  assert.deepEqual(bcai051.subject.branches, ['CSE-AIML']);
+});
+
+test('batched Material.bulkWrite metadata-only sync updates searchText, paperCode, examParity, and shortName preserving all _ids with 0 fetches', async () => {
+  const connection = testConnection();
+  const Subject = getSubjectModel(connection);
+  const Material = getMaterialModel(connection);
+
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  const pdf = Buffer.from(await doc.save());
+  const contentHash = createHash('sha256').update(pdf).digest('hex');
+  const md5 = createHash('md5').update(pdf).digest('hex');
+
+  const acssSubj = await Subject.create({
+    name: 'Applied Chemistry for Smart Systems',
+    code: 'AAS102D',
+    university: 'AKTU',
+    programme: 'B.Tech',
+    branches: ['CSE'],
+    semester: 1,
+    syllabusVersion: '2026-27'
+  });
+  const uhbSubj = await Subject.create({
+    name: 'Understanding the Human Being Comprehensively',
+    code: 'BOE069',
+    university: 'AKTU',
+    programme: 'B.Tech',
+    branches: ['CSE'],
+    semester: 6,
+    syllabusVersion: '2024-25'
+  });
+
+  const acssDrivePath = 'B.Tech/CSE/PYQs/1st Year/Sem 1/Applied Chemistry for Smart Systems (AAS102D)/o24-25-BAS102.pdf';
+  const uhbDrivePath = 'B.Tech/CSE/PYQs/3rd Year/Sem 6/Understanding the Human Being Comprehensively (BOE069)/e23-24-KOE069.pdf';
+
+  const acssMat = await Material.create({
+    title: 'Applied Chemistry — 2024-25 PYQ',
+    subjectId: acssSubj._id,
+    type: 'pyq',
+    status: 'published',
+    source: 'AKTU',
+    branches: ['CSE'],
+    semester: 1,
+    syllabusVersion: '2026-27',
+    storageProvider: 'gdrive',
+    driveFileId: 'bulk-meta-acss',
+    drivePath: acssDrivePath,
+    driveMd5Checksum: md5,
+    examSession: '2024-25',
+    size: pdf.length,
+    pageCount: 1,
+    contentHash
+  });
+  const uhbMat = await Material.create({
+    title: 'Understanding the Human Being — 2023-24 PYQ',
+    subjectId: uhbSubj._id,
+    type: 'pyq',
+    status: 'published',
+    source: 'AKTU',
+    branches: ['CSE'],
+    semester: 6,
+    syllabusVersion: '2024-25',
+    storageProvider: 'gdrive',
+    driveFileId: 'bulk-meta-uhb',
+    drivePath: uhbDrivePath,
+    driveMd5Checksum: md5,
+    examSession: '2023-24',
+    size: pdf.length,
+    pageCount: 1,
+    contentHash
+  });
+
+  const bulkWriteCalls = [];
+  const origBulkWrite = Material.bulkWrite;
+  Material.bulkWrite = async (ops, opts) => {
+    bulkWriteCalls.push(ops);
+    return origBulkWrite(ops, opts);
+  };
+
+  const driveClient = createFakeDriveClient([
+    {
+      driveFileId: 'bulk-meta-acss',
+      name: 'o24-25-BAS102.pdf',
+      drivePath: acssDrivePath,
+      size: pdf.length,
+      md5Checksum: md5,
+      modifiedTime: new Date('2026-12-15T12:00:00Z'),
+      bytes: pdf
+    },
+    {
+      driveFileId: 'bulk-meta-uhb',
+      name: 'e23-24-KOE069.pdf',
+      drivePath: uhbDrivePath,
+      size: pdf.length,
+      md5Checksum: md5,
+      modifiedTime: new Date('2026-12-15T12:00:00Z'),
+      bytes: pdf
+    }
+  ]);
+
+  const run = await syncDriveLibrary(connection, { driveClient, rootFolderId: 'root-1' });
+  assert.equal(run.updated, 2);
+  assert.equal(run.added, 0);
+  assert.equal(run.skipped, 0);
+  assert.deepEqual(run.errors, []);
+  assert.equal(driveClient.fetchCount, 0);
+  assert.equal(bulkWriteCalls.length, 1);
+  assert.equal(bulkWriteCalls[0].length, 2);
+
+  const updatedAcssSubj = connection.records.subjects.find(s => String(s._id) === String(acssSubj._id));
+  const updatedUhbSubj = connection.records.subjects.find(s => String(s._id) === String(uhbSubj._id));
+  assert.equal(updatedAcssSubj?.shortName, 'ACSS');
+  assert.equal(updatedUhbSubj?.shortName, 'UHB');
+
+  assert.equal(connection.records.materials.length, 2);
+  const updatedAcssMat = connection.records.materials.find(m => String(m._id) === String(acssMat._id));
+  const updatedUhbMat = connection.records.materials.find(m => String(m._id) === String(uhbMat._id));
+  assert.ok(updatedAcssMat);
+  assert.ok(updatedUhbMat);
+  assert.equal(updatedAcssMat.title, 'ACSS — BAS102 2024-25 (Odd) [PYQ]');
+  assert.equal(updatedAcssMat.paperCode, 'BAS102');
+  assert.equal(updatedAcssMat.examParity, 'Odd');
+  assert.match(updatedAcssMat.searchText, /Applied Chemistry for Smart Systems/);
+  assert.match(updatedAcssMat.searchText, /ACSS/);
+
+  assert.equal(updatedUhbMat.title, 'UHB — KOE069 2023-24 (Even) [PYQ]');
+  assert.equal(updatedUhbMat.paperCode, 'KOE069');
+  assert.equal(updatedUhbMat.examParity, 'Even');
+  assert.match(updatedUhbMat.searchText, /Understanding the Human Being Comprehensively/);
+  assert.match(updatedUhbMat.searchText, /UHB/);
+
+  // Re-running must skip both with 0 additional bulkWrite calls and 0 fetches.
+  const rerun = await syncDriveLibrary(connection, { driveClient, rootFolderId: 'root-1' });
+  assert.equal(rerun.skipped, 2);
+  assert.equal(rerun.updated, 0);
+  assert.deepEqual(rerun.errors, []);
+  assert.equal(driveClient.fetchCount, 0);
+  assert.equal(bulkWriteCalls.length, 1);
+});

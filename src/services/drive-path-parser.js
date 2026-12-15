@@ -261,10 +261,10 @@ const CANONICAL_LEGACY_ALIASES = {
 
 const SUBJECT_EXTRA_META = {
   BAI701: { shortName: 'DL', aliases: ['DL'], category: 'Core', branches: ['CSE', 'CSE-AIML'], syllabusVersion: '2025-26' },
-  BCAI051: { shortName: 'MFAIML', aliases: ['MFAIML'], branches: ['CSE'], syllabusVersion: '2024-25' },
+  BCAI051: { shortName: 'MFAIML', aliases: ['MFAIML'], branches: ['CSE-AIML'], strictBranches: true, syllabusVersion: '2024-25' },
   BCAI052: { shortName: 'NLP', aliases: ['NLP'], category: 'Departmental Elective', branches: ['CSE-AIML'], strictBranches: true, syllabusVersion: '2024-25' },
-  BCDS051: { shortName: 'BIA', aliases: ['BIA'], branches: ['CSE'], syllabusVersion: '2024-25' },
-  BCDS501: { shortName: 'IDAV', aliases: ['IDAV'], branches: ['CSE'], syllabusVersion: '2024-25' },
+  BCDS051: { shortName: 'BIA', aliases: ['BIA'], branches: ['CSE-DS'], strictBranches: true, syllabusVersion: '2024-25' },
+  BCDS501: { shortName: 'IDAV', aliases: ['IDAV'], branches: ['CSE-DS'], strictBranches: true, syllabusVersion: '2024-25' },
   BCAI601: { shortName: 'MLT', aliases: ['MLT'], category: 'Core', branches: ['CSE-AIML'], strictBranches: true, syllabusVersion: '2024-25' },
   BCDS601: { shortName: 'BDA', aliases: ['BDA'], category: 'Core', branches: ['CSE-DS'], strictBranches: true, syllabusVersion: '2024-25' },
   BCAI061: { shortName: 'CFA', aliases: ['CFA'], category: 'Departmental Elective', branches: ['CSE-AIML'], strictBranches: true, syllabusVersion: '2024-25' },
@@ -311,10 +311,10 @@ const EXTRA_CANONICAL_SUBJECTS = [
   { code: 'KOE046', name: 'Introduction to Soft Computing', shortName: 'ISC', aliases: ['ISC'], semester: 4, category: 'Open Elective', syllabusVersion: '2022-23', branches: ['CSE'] },
 
   // Sem 5 branch-allied & discontinued legacy
-  { code: 'BCAI051', name: 'Mathematical Foundation AI ML and Data Science', shortName: 'MFAIML', aliases: ['MFAIML'], semester: 5, syllabusVersion: '2024-25', branches: ['CSE'] },
+  { code: 'BCAI051', name: 'Mathematical Foundation AI ML and Data Science', shortName: 'MFAIML', aliases: ['MFAIML'], semester: 5, syllabusVersion: '2024-25', branches: ['CSE-AIML'], strictBranches: true },
   { code: 'BCAI052', name: 'Natural Language Processing', shortName: 'NLP', aliases: ['NLP'], semester: 5, category: 'Departmental Elective', syllabusVersion: '2024-25', branches: ['CSE-AIML'] },
-  { code: 'BCDS051', name: 'Business Intelligence and Analytics', shortName: 'BIA', aliases: ['BIA'], semester: 5, syllabusVersion: '2024-25', branches: ['CSE'] },
-  { code: 'BCDS501', name: 'Introduction to Data Analytics and Visualization', shortName: 'IDAV', aliases: ['IDAV'], semester: 5, syllabusVersion: '2024-25', branches: ['CSE'] },
+  { code: 'BCDS051', name: 'Business Intelligence and Analytics', shortName: 'BIA', aliases: ['BIA'], semester: 5, syllabusVersion: '2024-25', branches: ['CSE-DS'], strictBranches: true },
+  { code: 'BCDS501', name: 'Introduction to Data Analytics and Visualization', shortName: 'IDAV', aliases: ['IDAV'], semester: 5, syllabusVersion: '2024-25', branches: ['CSE-DS'], strictBranches: true },
   { code: 'KOT051', name: 'Sensors Actuators and Signal Processing', shortName: 'SASP', aliases: ['SASP'], semester: 5, syllabusVersion: '2022-23', branches: ['CSE'] },
   { code: 'KOT052', name: 'Programming Interfacing with Microcontrollers', shortName: 'PIM', aliases: ['PIM'], semester: 5, syllabusVersion: '2022-23', branches: ['CSE'] },
   { code: 'KOT053', name: 'Wearable Computing Mixed Reality and Internet of Everything', shortName: 'WCMRIE', aliases: ['WCMRIE'], semester: 5, syllabusVersion: '2022-23', branches: ['CSE'] },
@@ -436,7 +436,7 @@ export function parseSubjectFolderSegment(segment, subjects, semester, defaults 
     : Array.isArray(extraMeta.branches)
       ? extraMeta.branches
       : [];
-  const mergedBranches = (extraMeta.strictBranches && lookupBranches.length > 0 && defaultBranch === 'CSE')
+  const mergedBranches = ((extraMeta.strictBranches || lookup?.strictBranches) && lookupBranches.length > 0 && defaultBranch === 'CSE')
     ? lookupBranches
     : lookupBranches.includes(defaultBranch)
       ? lookupBranches
@@ -489,7 +489,10 @@ function extractUnit(value) {
   }
   const match = /(?:^|[^a-z0-9])(?:unit|u)[\s_-]*([0-9]+)(?:$|[^a-z0-9])/i.exec(raw);
   if (match) return match[1];
-  if (isOneShotText(trimmed)) {
+  if (
+    isOneShotText(trimmed) ||
+    /(?:^|[^a-z0-9])(?:numericals|important[\s_-]*questions?|formulas?)(?:$|[^a-z0-9])/i.test(raw)
+  ) {
     return 'ALL';
   }
   return undefined;

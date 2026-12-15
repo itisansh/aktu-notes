@@ -43,7 +43,8 @@ export const materialSchema = new Schema({
   size: { type: Number, min: 1, max: 25 * 1024 * 1024, validate: Number.isInteger },
   pageCount: { type: Number, min: 1, max: 2000, validate: Number.isInteger },
   uploadedBy: { type: String, select: false },
-  contentHash: { type: String, match: /^[a-f\d]{64}$/ }
+  contentHash: { type: String, match: /^[a-f\d]{64}$/ },
+  searchText: { type: String, required: false, select: false, maxlength: 1000 }
 }, { ...modelOptions, collection: MATERIAL_COLLECTION });
 
 materialSchema.index({ status: 1, subjectId: 1, type: 1, unit: 1 });
@@ -52,7 +53,7 @@ materialSchema.index({ status: 1, subjectId: 1, type: 1, examSession: -1 });
 materialSchema.index({ status: 1, type: 1, isOneShot: 1, _id: -1 });
 materialSchema.index({ status: 1, branches: 1, semester: 1, syllabusVersion: 1, _id: 1 });
 materialSchema.index({ contentHash: 1, status: 1 });
-materialSchema.index({ title: 'text', source: 'text' });
+materialSchema.index({ title: 'text', source: 'text', searchText: 'text' }, { weights: { title: 10, source: 5, searchText: 3 } });
 materialSchema.index({ filePath: 1 }, { unique: true, partialFilterExpression: { filePath: { $type: 'string' } } });
 materialSchema.index({ driveFileId: 1 }, { unique: true, partialFilterExpression: { driveFileId: { $type: 'string' } } });
 

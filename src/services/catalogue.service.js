@@ -130,7 +130,14 @@ function resolveSourceThreshold(query, options) {
   return { mode: 'and', minSubjects: 5, minMaterials: 10 };
 }
 
-function buildSourcesPipeline(matchFilter, threshold) {
+function meetsSourceThreshold(item, threshold) {
+  if (!threshold) return true;
+  const meetsMaterials = item.materialCount >= threshold.minMaterials;
+  const meetsSubjects = item.subjectCount >= threshold.minSubjects;
+  return threshold.mode === 'or' ? meetsMaterials || meetsSubjects : meetsMaterials && meetsSubjects;
+}
+
+function buildSourcesPipeline(matchFilter) {
   const groupStage = {
     _id: '$source',
     materialCount: { $sum: 1 },
@@ -152,29 +159,12 @@ function buildSourcesPipeline(matchFilter, threshold) {
     projectStage[`y${yr}Subjects`] = { $size: `$y${yr}Subjects` };
   }
 
-  const pipeline = [
+  return [
     { $match: matchFilter },
     { $group: groupStage },
-    { $project: projectStage }
+    { $project: projectStage },
+    { $sort: { materialCount: -1, subjectCount: -1, source: 1 } }
   ];
-  if (threshold) {
-    pipeline.push({
-      $match:
-        threshold.mode === 'or'
-          ? {
-              $or: [
-                { materialCount: { $gte: threshold.minMaterials } },
-                { subjectCount: { $gte: threshold.minSubjects } }
-              ]
-            }
-          : {
-              subjectCount: { $gte: threshold.minSubjects },
-              materialCount: { $gte: threshold.minMaterials }
-            }
-    });
-  }
-  pipeline.push({ $sort: { materialCount: -1, subjectCount: -1, source: 1 } });
-  return pipeline;
 }
 
 export function createCatalogueService(connection, options = {}) {
@@ -261,16 +251,13 @@ export function createCatalogueService(connection, options = {}) {
       const threshold = resolveSourceThreshold(query, options);
       return withCache('sources', query, async () => {
         const matchFilter = { ...filter, source: { $ne: 'AKTU Lab' } };
-        let rows = await Material.aggregate(buildSourcesPipeline(matchFilter, threshold));
-        if (threshold && rows.length === 0 && options?.fallbackIfEmpty !== false) {
-          rows = await Material.aggregate(buildSourcesPipeline(matchFilter, null));
-        }
+        const rows = await Material.aggregate(buildSourcesPipeline(matchFilter));
 
-        const items = [];
+        const mapped = [];
         for (const row of rows) {
           const source = typeof row.source === 'string' ? row.source.trim() : '';
           if (!source || source === 'AKTU Lab') continue;
-          items.push({
+          mapped.push({
             source,
             materialCount: row.materialCount || 0,
             subjectCount: row.subjectCount || 0,
@@ -285,6 +272,9 @@ export function createCatalogueService(connection, options = {}) {
             )
           });
         }
+
+        const filtered = threshold ? mapped.filter(item => meetsSourceThreshold(item, threshold)) : mapped;
+        const items = threshold && filtered.length === 0 && options?.fallbackIfEmpty !== false ? mapped : filtered;
 
         return { items };
       });

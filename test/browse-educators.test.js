@@ -6,6 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { createApp } from '../src/app.js';
 import { getMaterialModel } from '../src/models/material.model.js';
+import { getSubjectModel } from '../src/models/subject.model.js';
 import { importMaterials } from '../src/services/material-import.service.js';
 import { testConnection } from './helpers/models.js';
 import {
@@ -845,6 +846,93 @@ test('GET /api/sources applies year-4 OR thresholds with year-only counts/sortin
       throw Error('Unexpected cleanup directory');
     }
     await rm(directory, { recursive: true, force: true });
+    await connection.close();
+  }
+});
+
+test('GET /api/materials matches short-titled materials via searchText while never exposing searchText in public responses', async () => {
+  const connection = testConnection();
+  const Subject = getSubjectModel(connection);
+  const Material = getMaterialModel(connection);
+
+  const acssSubj = await Subject.create({
+    name: 'Applied Chemistry for Smart Systems',
+    code: 'AAS102D',
+    shortName: 'ACSS',
+    aliases: ['ACSS', 'Chemistry', 'Applied Chemistry', 'BAS102'],
+    branches: ['CSE'],
+    semester: 1,
+    syllabusVersion: '2026-27'
+  });
+  const uhbSubj = await Subject.create({
+    name: 'Understanding the Human Being Comprehensively',
+    code: 'BOE069',
+    shortName: 'UHB',
+    aliases: ['UHB', 'KOE069'],
+    branches: ['CSE'],
+    semester: 6,
+    syllabusVersion: '2024-25'
+  });
+
+  const acssMat = await Material.create({
+    title: 'ACSS — BAS102 2024-25 (Odd) [PYQ]',
+    subjectId: acssSubj._id,
+    type: 'pyq',
+    status: 'published',
+    source: 'AKTU',
+    branches: ['CSE'],
+    semester: 1,
+    syllabusVersion: '2026-27',
+    examSession: '2024-25',
+    paperCode: 'BAS102',
+    examParity: 'Odd',
+    searchText: 'Applied Chemistry for Smart Systems AAS102D ACSS Chemistry Applied Chemistry BAS102'
+  });
+
+  const uhbMat = await Material.create({
+    title: 'UHB — KOE069 2023-24 (Even) [PYQ]',
+    subjectId: uhbSubj._id,
+    type: 'pyq',
+    status: 'published',
+    source: 'AKTU',
+    branches: ['CSE'],
+    semester: 6,
+    syllabusVersion: '2024-25',
+    examSession: '2023-24',
+    paperCode: 'KOE069',
+    examParity: 'Even',
+    searchText: 'Understanding the Human Being Comprehensively BOE069 UHB KOE069'
+  });
+
+  const server = createApp(connection, null, {}, { env: { NODE_ENV: 'test' } }).listen(0, '127.0.0.1');
+  await new Promise(resolveListen => server.once('listening', resolveListen));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    const chemRes = await fetch(`${origin}/api/materials?q=${encodeURIComponent('Chemistry')}`);
+    assert.equal(chemRes.status, 200);
+    const chemJson = await chemRes.json();
+    assert.equal(chemJson.items.length, 1);
+    assert.equal(chemJson.items[0]._id, String(acssMat._id));
+    assert.equal(chemJson.items[0].title, 'ACSS — BAS102 2024-25 (Odd) [PYQ]');
+    assert.equal(Object.hasOwn(chemJson.items[0], 'searchText'), false);
+
+    const uhbRes = await fetch(`${origin}/api/materials?q=${encodeURIComponent('Human Being')}`);
+    assert.equal(uhbRes.status, 200);
+    const uhbJson = await uhbRes.json();
+    assert.equal(uhbJson.items.length, 1);
+    assert.equal(uhbJson.items[0]._id, String(uhbMat._id));
+    assert.equal(uhbJson.items[0].title, 'UHB — KOE069 2023-24 (Even) [PYQ]');
+    assert.equal(Object.hasOwn(uhbJson.items[0], 'searchText'), false);
+
+    for (const id of [String(acssMat._id), String(uhbMat._id)]) {
+      const detailRes = await fetch(`${origin}/api/materials/${id}`);
+      assert.equal(detailRes.status, 200);
+      const detailJson = await detailRes.json();
+      assert.equal(Object.hasOwn(detailJson, 'searchText'), false);
+    }
+  } finally {
+    await new Promise(resolveClose => server.close(resolveClose));
     await connection.close();
   }
 });

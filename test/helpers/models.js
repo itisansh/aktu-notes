@@ -25,7 +25,18 @@ export function testConnection() {
     if (key === '$text' && value && typeof value === 'object') {
       const needle = String(value.$search || '').trim().toLowerCase();
       if (!needle) return true;
-      return [item.name, item.code, item.title, item.source].some(field => String(field || '').toLowerCase().includes(needle));
+      const fields = [
+        item.name,
+        item.code,
+        item.title,
+        item.source,
+        item.searchText,
+        Array.isArray(item.aliases) ? item.aliases.join(' ') : ''
+      ].map(field => String(field || '').toLowerCase());
+      if (fields.some(field => field.includes(needle))) return true;
+      const tokens = needle.split(/\s+/).filter(Boolean);
+      const haystack = fields.join(' ');
+      return tokens.length > 0 && tokens.every(tok => haystack.includes(tok));
     }
     const fieldVal = key.includes('.') ? getPath(item, key) : item[key];
     if (value instanceof RegExp) {
@@ -252,6 +263,34 @@ export function testConnection() {
         return project(stored);
       }
     });
+    Model.bulkWrite = async (ops = []) => {
+      if (name === 'materials' && connection.failInsert) throw Error('Private database diagnostic');
+      let matchedCount = 0;
+      let modifiedCount = 0;
+      let upsertedCount = 0;
+      for (const op of ops) {
+        if (!op?.updateOne) continue;
+        const { filter, update = {}, upsert = false } = op.updateOne;
+        const item = records[name].find(candidate => matches(candidate, filter));
+        if (!item && !upsert) continue;
+        if (item) matchedCount += 1;
+        const setFields = update.$set || (!update.$unset ? update : {});
+        const data = { ...(item || filter), ...setFields };
+        for (const key of Object.keys(update.$unset || {})) delete data[key];
+        const document = new Model(data);
+        await document.validate();
+        const stored = document.toObject();
+        if (item) {
+          for (const key of Object.keys(update.$unset || {})) delete item[key];
+          Object.assign(item, stored);
+          modifiedCount += 1;
+        } else {
+          records[name].push(stored);
+          upsertedCount += 1;
+        }
+      }
+      return { matchedCount, modifiedCount, upsertedCount };
+    };
   }
   return connection;
 }
