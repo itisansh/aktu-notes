@@ -15,7 +15,6 @@
     "seed:admin": "node --env-file-if-exists=.env src/scripts/seed-admin.js",
     "setup:catalogue": "node --env-file-if-exists=.env src/scripts/setup-catalogue.js",
     "check:catalogue": "node --env-file-if-exists=.env src/scripts/check-catalogue.js",
-    "migrate:drive": "node --env-file-if-exists=.env notes-sync/drive-migrate.mjs",
     "start": "node --env-file-if-exists=.env server.js",
     "start:render": "node server.js",
     "dev": "node --env-file-if-exists=.env --watch server.js",

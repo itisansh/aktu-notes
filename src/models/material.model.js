@@ -30,7 +30,7 @@ export const materialSchema = new Schema({
   storageProvider: { type: String, enum: ['local', 'gdrive'], default: 'local', required: true },
   filePath: { ...labelField, required: false, select: false },
   driveFileId: { ...labelField, required: false, select: false },
-  drivePath: { ...labelField, required: false, select: false },
+  drivePath: { ...labelField, maxlength: 1000, required: false, select: false },
   driveMd5Checksum: { type: String, match: /^[a-f\d]{32}$/i, required: false, select: false },
   driveModifiedTime: { type: Date, required: false, select: false },
   isOneShot: { type: Boolean, default: false, required: true },

@@ -1605,7 +1605,7 @@ function LibraryContent({
   const educatorOptions: DropdownOption[] = useMemo(() => {
     const baseSection = section || 'notes';
     const rawSources = sourcesBySection[baseSection] || [];
-    const merged = mergeEducatorSources(baseSection, rawSources, browseYear || prefs.year);
+    const merged = mergeEducatorSources(baseSection, rawSources, browseYear);
     const allKnown = new Map<string, string>();
     for (const item of merged) {
       allKnown.set(item.source, `${item.materialCount} ${item.materialCount === 1 ? 'file' : 'files'}`);
@@ -1614,7 +1614,7 @@ function LibraryContent({
       { value: '', label: 'All educators', subtitle: 'Search across all uploaded sources' },
       ...Array.from(allKnown.entries()).map(([src, sub]) => ({ value: src, label: src, subtitle: sub }))
     ];
-  }, [section, sourcesBySection, browseYear, prefs.year]);
+  }, [section, sourcesBySection, browseYear]);
 
   const yearOptions: DropdownOption[] = useMemo(
     () => [

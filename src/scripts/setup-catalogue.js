@@ -78,6 +78,9 @@ export async function syncCatalogueValidators(db, log = console.log) {
     const jsonSchema = info?.options?.validator?.$jsonSchema;
     if (!jsonSchema || typeof jsonSchema !== 'object') return;
     const nextSchema = structuredClone(jsonSchema);
+    if (name === MATERIAL_COLLECTION && Array.isArray(nextSchema.required)) {
+      nextSchema.required = nextSchema.required.filter(field => field !== 'filePath');
+    }
     nextSchema.properties = { ...(nextSchema.properties || {}), ...patchProps };
     await db.command({ collMod: name, validator: { $jsonSchema: nextSchema } });
     updated.push(name);
@@ -96,7 +99,7 @@ export async function syncCatalogueValidators(db, log = console.log) {
     status: { bsonType: 'string', enum: ['draft', 'published', 'archived'] },
     storageProvider: { bsonType: 'string', enum: ['local', 'gdrive'] },
     driveFileId: { bsonType: 'string', minLength: 1, maxLength: 200 },
-    drivePath: { bsonType: 'string', minLength: 1, maxLength: 200 },
+    drivePath: { bsonType: 'string', minLength: 1, maxLength: 1000 },
     driveMd5Checksum: { bsonType: 'string', pattern: '^[a-fA-F0-9]{32}$' },
     driveModifiedTime: { bsonType: 'date' },
     isOneShot: { bsonType: 'bool' }

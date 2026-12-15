@@ -1,6 +1,6 @@
 import { createHash, createSign } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, stat, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -20,16 +20,20 @@ function base64Url(input) {
   return Buffer.from(input).toString('base64url');
 }
 
-function parseServiceAccount(env = process.env) {
+export function parseServiceAccount(env = process.env) {
   const rawJson = typeof env.GDRIVE_SERVICE_ACCOUNT_JSON === 'string' ? env.GDRIVE_SERVICE_ACCOUNT_JSON.trim() : '';
   if (rawJson) {
-    const decoded = rawJson.startsWith('{') ? rawJson : Buffer.from(rawJson, 'base64').toString('utf8');
-    const parsed = JSON.parse(decoded);
-    if (parsed?.client_email && parsed?.private_key) {
-      return {
-        clientEmail: String(parsed.client_email).trim(),
-        privateKey: String(parsed.private_key).replace(/\\n/g, '\n')
-      };
+    try {
+      const decoded = rawJson.startsWith('{') ? rawJson : Buffer.from(rawJson, 'base64').toString('utf8');
+      const parsed = JSON.parse(decoded);
+      if (parsed?.client_email && parsed?.private_key) {
+        return {
+          clientEmail: String(parsed.client_email).trim(),
+          privateKey: String(parsed.private_key).replace(/\\n/g, '\n')
+        };
+      }
+    } catch {
+      return null;
     }
   }
   const clientEmail = typeof env.GDRIVE_SERVICE_ACCOUNT_EMAIL === 'string' ? env.GDRIVE_SERVICE_ACCOUNT_EMAIL.trim() : '';
@@ -271,7 +275,7 @@ export function createDriveClient(env = process.env, options = {}) {
   }
 
   async function fetchFileBuffer(fileId, maxBytes = DEFAULT_MAX_BYTES) {
-    const streamRes = await getFileStream(fileId);
+    const streamRes = await getFileStream(fileId, { signal: AbortSignal.timeout(60_000) });
     const declared = Number(streamRes.contentLength);
     if (Number.isFinite(declared) && declared > maxBytes) {
       await streamRes.body?.cancel?.().catch(() => {});
@@ -315,14 +319,18 @@ export function createDriveClient(env = process.env, options = {}) {
       : createHash('sha256').update(String(fileId)).digest('hex');
     const target = join(tempRoot, `${key}.pdf`);
     const existing = await stat(target).catch(() => null);
-    if (existing?.isFile() && existing.size > 0) return target;
+    if (existing?.isFile() && existing.size > 0) {
+      const now = new Date();
+      await utimes(target, now, now).catch(() => {});
+      return target;
+    }
 
     if (inflightDownloads.has(key)) return inflightDownloads.get(key);
     const task = (async () => {
       await mkdir(tempRoot, { recursive: true });
       const part = `${target}.${process.pid}.${Date.now()}.part`;
       try {
-        const streamRes = await getFileStream(fileId);
+        const streamRes = await getFileStream(fileId, { signal: AbortSignal.timeout(60_000) });
         const declared = Number(streamRes.contentLength) || 0;
         await pruneTempCache(declared);
         await pipeline(Readable.fromWeb(streamRes.body), createWriteStream(part));

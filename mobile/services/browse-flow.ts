@@ -70,8 +70,8 @@ export function mergeEducatorSources(
     const key = item.source.trim().toLowerCase();
     if (!key || seen.has(key)) continue;
     const yearBucket = scopedYear ? item.years?.[scopedYear] : null;
-    const activeMaterials = yearBucket ? yearBucket.materials : item.materialCount;
-    const activeSubjects = yearBucket ? yearBucket.subjects : item.subjectCount;
+    const activeMaterials = scopedYear ? (yearBucket?.materials ?? 0) : item.materialCount;
+    const activeSubjects = scopedYear ? (yearBucket?.subjects ?? 0) : item.subjectCount;
     if (activeMaterials <= 0) continue;
 
     seen.add(key);

@@ -63,13 +63,15 @@ function compareSubjects(a, b) {
   if (rankDiff !== 0) return rankDiff;
   const countDiff = (b.materialCount || 0) - (a.materialCount || 0);
   if (countDiff !== 0) return countDiff;
+  const codeDiff = String(a.code || '').localeCompare(String(b.code || ''), undefined, { numeric: true });
+  if (codeDiff !== 0) return codeDiff;
+  const nameDiff = String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true });
+  if (nameDiff !== 0) return nameDiff;
   if (a._id && b._id) {
     const idDiff = String(a._id).localeCompare(String(b._id));
     if (idDiff !== 0) return idDiff;
   }
-  const codeDiff = String(a.code || '').localeCompare(String(b.code || ''));
-  if (codeDiff !== 0) return codeDiff;
-  return String(a.name || '').localeCompare(String(b.name || ''));
+  return 0;
 }
 
 function isLabSubjectDoc(subject) {
@@ -163,6 +165,7 @@ export function createCatalogueService(connection) {
   }
 
   async function withCache(prefix, query, producer) {
+    if (query?.q !== undefined) return producer();
     const cache = getConnectionCache(connection);
     const key = stableCacheKey(prefix, query);
     const now = Date.now();

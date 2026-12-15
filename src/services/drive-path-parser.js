@@ -399,10 +399,16 @@ export function parseSubjectFolderSegment(segment, subjects, semester, defaults 
 
 function extractUnit(value) {
   const raw = String(value || '');
+  const trimmed = raw.trim();
+  if (
+    /(?:^|[^a-z0-9])all[\s_-]*(?:five|5|1[\s_-]*(?:to|[-–])[\s_-]*5)?[\s_-]*units?(?:$|[^a-z0-9])/i.test(raw) ||
+    /(?:^|[^a-z0-9])units?[\s_-]*[1-5](?:[\s_-]*(?:to|and|&|,|unit|u|[-–_])+[\s_-]*[1-5])+(?:$|[^a-z0-9])/i.test(raw)
+  ) {
+    return 'ALL';
+  }
   const match = /(?:^|[^a-z0-9])(?:unit|u)[\s_-]*([0-9]+)(?:$|[^a-z0-9])/i.exec(raw);
   if (match) return match[1];
-  const trimmed = raw.trim();
-  if (/(?:^|[^a-z0-9])all[\s_-]*units?(?:$|[^a-z0-9])/i.test(raw) || /units?[\s_-]*1[\s_-]*(?:to|[-–&_])+[\s_-]*5/i.test(raw) || isOneShotText(trimmed)) {
+  if (isOneShotText(trimmed)) {
     return 'ALL';
   }
   return undefined;

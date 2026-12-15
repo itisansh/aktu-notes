@@ -4,16 +4,20 @@ import { authSettings } from '../services/auth.service.js';
 import { resolveProviderConfig } from '../services/aktu-nodob-provider.service.js';
 import { databaseConfig, connectDatabase } from '../database/db.js';
 import { materialDirectory } from '../services/material-files.service.js';
+import { parseServiceAccount } from '../services/gdrive.service.js';
 import { isDriveStorageEnabled, prepareMaterialStorage } from '../services/storage-startup.service.js';
 
 function hasDriveCredentials(env = process.env) {
-  const hasSa = Boolean(
-    (typeof env.GDRIVE_SERVICE_ACCOUNT_JSON === 'string' && env.GDRIVE_SERVICE_ACCOUNT_JSON.trim()) ||
-    (typeof env.GDRIVE_SERVICE_ACCOUNT_EMAIL === 'string' &&
-      env.GDRIVE_SERVICE_ACCOUNT_EMAIL.trim() &&
-      typeof env.GDRIVE_SERVICE_ACCOUNT_PRIVATE_KEY === 'string' &&
-      env.GDRIVE_SERVICE_ACCOUNT_PRIVATE_KEY.trim())
+  const rawSaJson = typeof env.GDRIVE_SERVICE_ACCOUNT_JSON === 'string' ? env.GDRIVE_SERVICE_ACCOUNT_JSON.trim() : '';
+  const hasSeparateSa = Boolean(
+    (typeof env.GDRIVE_SERVICE_ACCOUNT_EMAIL === 'string' && env.GDRIVE_SERVICE_ACCOUNT_EMAIL.trim()) ||
+    (typeof env.GDRIVE_SERVICE_ACCOUNT_PRIVATE_KEY === 'string' && env.GDRIVE_SERVICE_ACCOUNT_PRIVATE_KEY.trim())
   );
+  const sa = parseServiceAccount(env);
+  const validSa = Boolean(sa?.clientEmail && sa?.privateKey?.includes('BEGIN PRIVATE KEY'));
+  if ((rawSaJson || hasSeparateSa) && !validSa) {
+    return false;
+  }
   const hasOAuth = Boolean(
     typeof env.GDRIVE_OAUTH_CLIENT_ID === 'string' &&
     env.GDRIVE_OAUTH_CLIENT_ID.trim() &&
@@ -22,7 +26,7 @@ function hasDriveCredentials(env = process.env) {
     typeof env.GDRIVE_OAUTH_REFRESH_TOKEN === 'string' &&
     env.GDRIVE_OAUTH_REFRESH_TOKEN.trim()
   );
-  return hasSa || hasOAuth;
+  return validSa || hasOAuth;
 }
 
 /**

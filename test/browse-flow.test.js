@@ -139,6 +139,12 @@ test('mergeEducatorSources filters out zero-count educators and scopes counts dy
   );
 
   assert.deepEqual(mergeEducatorSources('notes', sources, '4'), []);
+
+  // Missing year key must resolve to 0 rather than falling back to overall materialCount.
+  const partialYears = [
+    { source: 'Partial Educator', materialCount: 5, subjectCount: 2, years: { 1: { materials: 5, subjects: 2 } } }
+  ];
+  assert.deepEqual(mergeEducatorSources('notes', partialYears, '3'), []);
 });
 
 test('dashboard hit stepBack returns to dashboard while global search subject stepBack returns to subjects', () => {

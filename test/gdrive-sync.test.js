@@ -305,7 +305,10 @@ test('gdrive storage startup skips Render disk checks and syncCatalogueValidator
     NODE_ENV: 'production',
     STORAGE_MODE: 'gdrive',
     GDRIVE_ROOT_FOLDER_ID: 'root-id',
-    GDRIVE_SERVICE_ACCOUNT_JSON: JSON.stringify({ client_email: 'sa@proj.iam.gserviceaccount.com', private_key: 'key' }),
+    GDRIVE_SERVICE_ACCOUNT_JSON: JSON.stringify({
+      client_email: 'sa@proj.iam.gserviceaccount.com',
+      private_key: '-----BEGIN PRIVATE KEY-----\nkey\n-----END PRIVATE KEY-----'
+    }),
     MONGODB_URI: 'mongodb+srv://user:pass@cluster.example/aktu-notes-app',
     BETTER_AUTH_SECRET: '0123456789abcdef0123456789abcdef',
     BETTER_AUTH_URL: 'https://api.aktunotes.itsansh.xyz',
@@ -316,6 +319,14 @@ test('gdrive storage startup skips Render disk checks and syncCatalogueValidator
   };
   assert.equal(isDriveStorageEnabled(env), true);
   assert.doesNotThrow(() => verifyRenderConfig(env));
+  assert.throws(() => verifyRenderConfig({ ...env, GDRIVE_SERVICE_ACCOUNT_JSON: '{' }), /credentials/i);
+  assert.throws(
+    () => verifyRenderConfig({
+      ...env,
+      GDRIVE_SERVICE_ACCOUNT_JSON: JSON.stringify({ client_email: 'sa@proj.iam.gserviceaccount.com', private_key: 'not-a-pem' })
+    }),
+    /credentials/i
+  );
   assert.equal(await prepareMaterialStorage(env), null);
 
   assert.equal(sourcesQuery({ subjectId: '507f1f77bcf86cd799439011' }).subjectId.toString(), '507f1f77bcf86cd799439011');
@@ -822,4 +833,116 @@ test('drive-sync prioritizes published legacy docs over archived history and mat
   assert.equal(dry.changes.find(c => c.driveFileId === 'drv-odd')?.matchedId, String(liveDoc._id));
   assert.equal(dry.changes.find(c => c.driveFileId === 'drv-ai-renamed')?.matchedId, String(aiDoc._id));
   assert.equal(dry.changes.find(c => c.driveFileId === 'drv-even')?.action, 'add');
+});
+
+test('extractUnit recognizes All-Five-Units and multi-unit lists without misclassifying Unit_1_2026_One_Shot', () => {
+  const allFive = parseDrivePath(
+    'B.Tech/CSE/Notes/1st Year/Sem 1/Fundamentals of Electronics Engineering (AEC101A)/Multi Atoms/Notes/Digital Electronics All-Five-Units Notes.pdf'
+  );
+  assert.equal(allFive.unit, 'ALL');
+
+  const multiList = parseDrivePath(
+    'B.Tech/CSE/Notes/3rd Year/Sem 6/Data Compression (BCS064)/Multi Atoms/Handwritten/BCS064_Multi_Atoms_Handwritten_Units_1_2_4_5.pdf'
+  );
+  assert.equal(multiList.unit, 'ALL');
+
+  const unitOne2026 = parseDrivePath(
+    'B.Tech/CSE/Notes/3rd Year/Sem 6/Software Engineering (BCS601)/Gateway Classes/Notes/One Shot/BCS601_Gateway_Classes_Notes_Unit_1_2026_One_Shot.pdf'
+  );
+  assert.equal(unitOne2026.unit, '1');
+});
+
+test('compareSubjects sorts by code and name before _id tie-breaking', async () => {
+  const { createCatalogueService } = await import('../src/services/catalogue.service.js');
+  const connection = testConnection();
+  const Subject = getSubjectModel(connection);
+
+  // Create Z before A so Z gets a smaller _id in memory.
+  await Subject.create({ name: 'Computer Networks', code: 'BCS603', category: 'Core', branches: ['CSE'], semester: 6, syllabusVersion: '2024-25' });
+  await Subject.create({ name: 'Software Engineering', code: 'BCS601', category: 'Core', branches: ['CSE'], semester: 6, syllabusVersion: '2024-25' });
+
+  const service = createCatalogueService(connection);
+  const res = await service.listSubjects({ branch: 'CSE', semester: '6' });
+  assert.deepEqual(res.items.map(s => s.code), ['BCS601', 'BCS603']);
+});
+
+test('streamDrivePdf keeps streaming if req finishes before body and aborts upstream silently on res close', async () => {
+  const connection = testConnection();
+  const Subject = getSubjectModel(connection);
+  const Material = getMaterialModel(connection);
+
+  const subj = await Subject.create({
+    name: 'Database Management Systems',
+    code: 'BCS501',
+    branches: ['CSE'],
+    semester: 5,
+    syllabusVersion: '2024-25'
+  });
+  const mat = await Material.create({
+    title: 'DBMS PYQ 2024-25',
+    subjectId: subj._id,
+    type: 'pyq',
+    status: 'published',
+    source: 'AKTU',
+    examSession: '2024-25',
+    branches: ['CSE'],
+    semester: 5,
+    syllabusVersion: '2024-25',
+    storageProvider: 'gdrive',
+    driveFileId: 'drv-stream-1',
+    size: 10,
+    pageCount: 1,
+    contentHash: 'a'.repeat(64)
+  });
+
+  const abortedSignals = [];
+  let releaseSecondChunk;
+  let chunk1WrittenResolve;
+  const chunk1Written = new Promise(r => { chunk1WrittenResolve = r; });
+
+  const driveClient = {
+    async getFileStream(_fileId, { signal } = {}) {
+      signal?.addEventListener('abort', () => abortedSignals.push(true), { once: true });
+      const body = new ReadableStream({
+        async start(controller) {
+          controller.enqueue(new TextEncoder().encode('%PDF-'));
+          chunk1WrittenResolve();
+          await new Promise(resolve => { releaseSecondChunk = resolve; });
+          if (!signal?.aborted) {
+            controller.enqueue(new TextEncoder().encode('1.4\n%'));
+            controller.close();
+          }
+        }
+      });
+      return { status: 200, contentType: 'application/pdf', contentLength: '10', body };
+    }
+  };
+
+  const server = createApp(connection, null, {}, { env: { NODE_ENV: 'test', STORAGE_MODE: 'gdrive', GDRIVE_ROOT_FOLDER_ID: 'r' }, driveClient }).listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const resPromise = fetch(`${base}/api/materials/${mat._id}/file`);
+    await chunk1Written;
+    // Allow second chunk after HTTP GET request finishes arriving on Node 24.
+    await new Promise(r => setTimeout(r, 25));
+    releaseSecondChunk();
+    const res = await resPromise;
+    assert.equal(res.status, 200);
+    assert.equal(await res.text(), '%PDF-1.4\n%');
+    assert.equal(abortedSignals.length, 0);
+
+    // Client socket close must trigger AbortController abort cleanly.
+    const abortPromise = new Promise(r => { chunk1WrittenResolve = r; });
+    const ac = new AbortController();
+    const abortedFetch = fetch(`${base}/api/materials/${mat._id}/file`, { signal: ac.signal }).catch(e => e);
+    await abortPromise;
+    ac.abort();
+    await abortedFetch;
+    await new Promise(r => setTimeout(r, 30));
+    releaseSecondChunk?.();
+    assert.ok(abortedSignals.length >= 1);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
 });

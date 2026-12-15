@@ -6,6 +6,7 @@ export const SUBJECT_COLLECTION = 'subjects';
 export const subjectPublicProjection = {
   name: 1,
   code: 1,
+  category: 1,
   branches: 1,
   semester: 1,
   syllabusVersion: 1,

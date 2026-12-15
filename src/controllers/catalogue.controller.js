@@ -38,7 +38,6 @@ export function createCatalogueController(connection, options = {}) {
         nodeStream?.destroy();
       }
     };
-    req.on('close', onClose);
     res.on('close', onClose);
     try {
       const upstream = await driveClient.getFileStream(material.driveFileId, {
@@ -65,14 +64,13 @@ export function createCatalogueController(connection, options = {}) {
 
       nodeStream = Readable.fromWeb(upstream.body);
       pipeline(nodeStream, res, (error) => {
-        req.off('close', onClose);
         res.off('close', onClose);
         if (!error || abortController.signal.aborted) return;
         if (!res.headersSent) next(error);
       });
     } catch (error) {
-      req.off('close', onClose);
       res.off('close', onClose);
+      if (abortController.signal.aborted) return;
       throw error;
     }
   };
