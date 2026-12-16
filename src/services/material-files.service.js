@@ -38,13 +38,19 @@ export async function resolveMaterialFile(directory, filename) {
 export async function inspectMaterialFile(directory, filename) {
   const { path, size } = await resolveMaterialFile(directory, filename);
   if (size < 1 || size > MAX_PDF_BYTES) throw new InputError('PDF must be between 1 byte and 25 MB');
-  const bytes = await readFile(path);
-  if (bytes.subarray(0, 5).toString() !== '%PDF-') throw new InputError('File is not a PDF');
+  return inspectPdfBytes(await readFile(path));
+}
+
+export async function inspectPdfBytes(bytes, { drive = false } = {}) {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 1 || bytes.length > MAX_PDF_BYTES) {
+    throw new InputError(drive ? 'PDF must be between 1 byte and 25 MiB' : 'PDF must be between 1 byte and 25 MB');
+  }
+  if (bytes.subarray(0, 5).toString() !== '%PDF-') throw new InputError(drive ? 'File is not a valid PDF' : 'File is not a PDF');
   let pageCount;
   try {
     const pdf = await PDFDocument.load(bytes, { throwOnInvalidObject: true, updateMetadata: false });
     pageCount = pdf.getPageCount();
     if (pdf.isEncrypted || pageCount < 1 || pageCount > 2000) throw Error();
-  } catch { throw new InputError('Use a valid, unencrypted PDF with 1–2000 pages'); }
+  } catch { throw new InputError(drive ? 'Use an unencrypted PDF with 1–2000 pages' : 'Use a valid, unencrypted PDF with 1–2000 pages'); }
   return { size: bytes.length, pageCount, contentHash: createHash('sha256').update(bytes).digest('hex') };
 }

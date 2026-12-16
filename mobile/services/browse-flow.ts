@@ -17,13 +17,6 @@ export type EducatorCardItem = SourceSummary & {
   color: string;
 };
 
-const EMPTY_YEARS = (): SourceSummary['years'] => ({
-  1: { materials: 0, subjects: 0 },
-  2: { materials: 0, subjects: 0 },
-  3: { materials: 0, subjects: 0 },
-  4: { materials: 0, subjects: 0 }
-});
-
 const EDUCATOR_PRESETS: Partial<Record<MaterialSection, EducatorPreset[]>> = {
   notes: [
     { source: 'Multi Atoms', subtitle: 'All available notes, grouped by subject', color: '#D97706' },

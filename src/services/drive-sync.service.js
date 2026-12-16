@@ -1,39 +1,13 @@
-import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { PDFDocument } from 'pdf-lib';
+import { inspectPdfBytes, MAX_PDF_BYTES } from './material-files.service.js';
 import { getSubjectModel } from '../models/subject.model.js';
 import { getMaterialModel } from '../models/material.model.js';
 import { invalidateCatalogueCache } from './catalogue.service.js';
 import { loadCurriculumCatalog, parseDrivePath } from './drive-path-parser.js';
 import { InputError } from '../utils/errors.js';
 
-const MAX_PDF_BYTES = 25 * 1024 * 1024;
 const BULK_METADATA_BATCH_SIZE = 150;
 const OPTIONAL_FIELDS = ['unit', 'examSession', 'paperCode', 'examParity', 'searchText'];
-
-async function inspectPdfBytes(bytes) {
-  if (!Buffer.isBuffer(bytes) || bytes.length < 1 || bytes.length > MAX_PDF_BYTES) {
-    throw new InputError('PDF must be between 1 byte and 25 MiB');
-  }
-  if (bytes.subarray(0, 5).toString() !== '%PDF-') {
-    throw new InputError('File is not a valid PDF');
-  }
-  let pageCount;
-  try {
-    const pdf = await PDFDocument.load(bytes, { throwOnInvalidObject: true, updateMetadata: false });
-    pageCount = pdf.getPageCount();
-    if (pdf.isEncrypted || pageCount < 1 || pageCount > 2000) {
-      throw new Error('Invalid PDF page count or encrypted');
-    }
-  } catch {
-    throw new InputError('Use an unencrypted PDF with 1–2000 pages');
-  }
-  return {
-    size: bytes.length,
-    pageCount,
-    contentHash: createHash('sha256').update(bytes).digest('hex')
-  };
-}
 
 function sameStringArray(a, b) {
   const left = [...(a || [])].sort();
@@ -396,7 +370,7 @@ export async function syncDriveLibrary(connection, options = {}) {
       downloadsUsed++;
       try {
         const bytes = await driveClient.fetchFileBuffer(file.driveFileId, MAX_PDF_BYTES);
-        pdfInfo = await inspectPdfBytes(bytes);
+        pdfInfo = await inspectPdfBytes(bytes, { drive: true });
       } catch (err) {
         summary.errors.push({ driveFileId: file.driveFileId, drivePath: file.drivePath, message: err.message });
         continue;

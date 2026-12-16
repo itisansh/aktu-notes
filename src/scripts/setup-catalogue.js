@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connectDatabase } from '../database/db.js';
@@ -77,12 +78,22 @@ export async function syncCatalogueValidators(db, log = console.log) {
     const info = byName.get(name);
     const jsonSchema = info?.options?.validator?.$jsonSchema;
     if (!jsonSchema || typeof jsonSchema !== 'object') return;
-    const nextSchema = structuredClone(jsonSchema);
+    const nextSchema = { ...jsonSchema, properties: { ...jsonSchema.properties } };
     if (name === MATERIAL_COLLECTION && Array.isArray(nextSchema.required)) {
       nextSchema.required = nextSchema.required.filter(field => field !== 'filePath');
     }
-    nextSchema.properties = { ...(nextSchema.properties || {}), ...patchProps };
-    await db.command({ collMod: name, validator: { $jsonSchema: nextSchema } });
+    for (const [field, rule] of Object.entries(patchProps)) {
+      const previous = nextSchema.properties[field];
+      const merged = { ...previous, ...rule };
+      if (Array.isArray(previous?.enum) && rule.enum) {
+        merged.enum = [...new Set([...previous.enum, ...rule.enum])];
+      }
+      // Multi-programme subjects must no longer be restricted to B.Tech.
+      if (name === SUBJECT_COLLECTION && field === 'programme') delete merged.enum;
+      nextSchema.properties[field] = merged;
+    }
+    if (isDeepStrictEqual(nextSchema, jsonSchema)) return;
+    await db.command({ collMod: name, validator: { ...info.options.validator, $jsonSchema: nextSchema } });
     updated.push(name);
     log(`Updated $jsonSchema validator on "${name}" for Google Drive & multi-programme fields.`);
   };
@@ -149,7 +160,7 @@ export async function reconcileCollectionIndexes(model, log = console.log) {
 async function main() {
   const { connection } = await connectDatabase();
   try {
-    // Add missing collections/indexes only. Existing records and database validators stay intact.
+    // Reconcile indexes and validators without rewriting existing documents.
     await Subject.createCollection();
     await Material.createCollection();
     await reconcileCollectionIndexes(Subject);

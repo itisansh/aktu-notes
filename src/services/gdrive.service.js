@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { MAX_PDF_BYTES } from './material-files.service.js';
 import { HttpError } from '../utils/errors.js';
 
 const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3';
@@ -13,7 +14,6 @@ const OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const DRIVE_READ_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 const PDF_MIME = 'application/pdf';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
-const DEFAULT_MAX_BYTES = 25 * 1024 * 1024;
 const TEMP_CACHE_MAX_BYTES = 96 * 1024 * 1024;
 
 function base64Url(input) {
@@ -139,24 +139,18 @@ export function createDriveClient(env = process.env, options = {}) {
   }
 
   async function driveFetch(url, init = {}) {
-    const token = await getAccessToken();
-    const headers = new Headers(init.headers || {});
-    headers.set('Authorization', `Bearer ${token}`);
-    const defaultSignal = !init.signal && !String(url).includes('alt=media')
-      ? AbortSignal.timeout(String(url).includes('uploadType=') ? 120_000 : 25_000)
-      : init.signal;
-    let res = await fetchImpl(url, { ...init, headers, ...(defaultSignal ? { signal: defaultSignal } : {}) });
-    if (res.status === 401) {
-      cachedToken = null;
-      tokenExpiresAt = 0;
-      const refreshed = await getAccessToken();
-      headers.set('Authorization', `Bearer ${refreshed}`);
-      const retrySignal = !init.signal && !String(url).includes('alt=media')
-        ? AbortSignal.timeout(String(url).includes('uploadType=') ? 120_000 : 25_000)
-        : init.signal;
-      res = await fetchImpl(url, { ...init, headers, ...(retrySignal ? { signal: retrySignal } : {}) });
+    const timeout = String(url).includes('uploadType=') ? 120_000 : 25_000;
+    const useTimeout = !init.signal && !String(url).includes('alt=media');
+    async function request() {
+      const headers = new Headers(init.headers || {});
+      headers.set('Authorization', 'Bearer ' + await getAccessToken());
+      return fetchImpl(url, { ...init, headers, ...(useTimeout ? { signal: AbortSignal.timeout(timeout) } : {}) });
     }
-    return res;
+    const res = await request();
+    if (res.status !== 401) return res;
+    cachedToken = null;
+    tokenExpiresAt = 0;
+    return request();
   }
 
   async function listFolderChildren(folderId) {
@@ -274,7 +268,7 @@ export function createDriveClient(env = process.env, options = {}) {
     };
   }
 
-  async function fetchFileBuffer(fileId, maxBytes = DEFAULT_MAX_BYTES) {
+  async function fetchFileBuffer(fileId, maxBytes = MAX_PDF_BYTES) {
     const streamRes = await getFileStream(fileId, { signal: AbortSignal.timeout(60_000) });
     const declared = Number(streamRes.contentLength);
     if (Number.isFinite(declared) && declared > maxBytes) {

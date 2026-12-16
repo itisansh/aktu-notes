@@ -9,6 +9,7 @@ import { getMaterialModel } from '../src/models/material.model.js';
 import { getSubjectModel } from '../src/models/subject.model.js';
 import { parseDrivePath } from '../src/services/drive-path-parser.js';
 import { getDriveSyncStatus, syncDriveLibrary } from '../src/services/drive-sync.service.js';
+import { createDriveClient } from '../src/services/gdrive.service.js';
 import { syncCatalogueValidators } from '../src/scripts/setup-catalogue.js';
 import { verifyRenderConfig } from '../src/scripts/check-render.js';
 import { isDriveStorageEnabled, prepareMaterialStorage } from '../src/services/storage-startup.service.js';
@@ -1243,4 +1244,44 @@ test('batched Material.bulkWrite metadata-only sync updates searchText, paperCod
   assert.deepEqual(rerun.errors, []);
   assert.equal(driveClient.fetchCount, 0);
   assert.equal(bulkWriteCalls.length, 1);
+});
+
+test('catalogue setup preserves legacy values and sibling rules and skips a second collMod', async () => {
+  const options = { validator: {
+    title: { $exists: true },
+    $jsonSchema: { required: ['title', 'filePath'], properties: {
+      type: { enum: ['old-format', 'notes'], description: 'Legacy type' }
+    } }
+  } };
+  const db = {
+    listCollections: () => ({ toArray: async () => [{ name: 'materials', options }] }),
+    command: async command => { options.validator = command.validator; }
+  };
+  assert.deepEqual(await syncCatalogueValidators(db, () => {}), ['materials']);
+  const { title, $jsonSchema } = options.validator;
+  assert.deepEqual(title, { $exists: true });
+  assert.deepEqual($jsonSchema.required, ['title']);
+  assert.equal($jsonSchema.properties.type.description, 'Legacy type');
+  assert.ok($jsonSchema.properties.type.enum.includes('old-format'));
+  assert.ok($jsonSchema.properties.type.enum.includes('pyq'));
+  assert.deepEqual(await syncCatalogueValidators(db, () => {}), []);
+});
+
+test('Drive refreshes credentials once without losing the PDF range or cancellation signal', async () => {
+  const { signal } = new AbortController();
+  const requests = [];
+  let tokens = 0;
+  const client = createDriveClient({}, {
+    oauth: { clientId: 'test', clientSecret: 'test', refreshToken: 'test' },
+    fetchImpl: async (url, init) => {
+      if (init.method === 'POST') return Response.json({ access_token: String(++tokens) });
+      assert.equal(init.signal, signal);
+      assert.equal(init.headers.get('Range'), 'bytes=0-2');
+      requests.push(init.headers.get('Authorization'));
+      return new Response(null, { status: requests.length === 1 ? 401 : 206 });
+    }
+  });
+  const result = await client.getFileStream('sample', { rangeHeader: 'bytes=0-2', signal });
+  assert.equal(result.status, 206);
+  assert.deepEqual(requests, ['Bearer 1', 'Bearer 2']);
 });
