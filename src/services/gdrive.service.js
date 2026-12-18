@@ -1,4 +1,4 @@
-import { createHash, createSign } from 'node:crypto';
+import { createHash, createSign, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readdir, rename, rm, stat, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -322,7 +322,7 @@ export function createDriveClient(env = process.env, options = {}) {
     if (inflightDownloads.has(key)) return inflightDownloads.get(key);
     const task = (async () => {
       await mkdir(tempRoot, { recursive: true });
-      const part = `${target}.${process.pid}.${Date.now()}.part`;
+      const part = `${target}.${randomUUID()}.tmp`;
       try {
         const streamRes = await getFileStream(fileId, { signal: AbortSignal.timeout(60_000) });
         const declared = Number(streamRes.contentLength) || 0;

@@ -113,11 +113,11 @@
 const TUTORIAL_STEPS = {
     notifications: {
         title: 'Notifications',
-        body: 'The bell opens both feeds. Official has AKTU circulars, and Developer has app and catalogue updates.'
+        body: 'Tap the bell in the top-right corner for Official AKTU circulars and Developer app & catalogue updates.'
     },
     appearance: {
         title: 'Appearance',
-        body: 'Switch between light and AMOLED dark mode here or in Settings.'
+        body: 'Use the light/dark switch next to the bell (or in Settings) to toggle between light and AMOLED dark mode.'
     },
     search: {
         title: 'Search',
@@ -125,15 +125,15 @@ const TUTORIAL_STEPS = {
     },
     browse: {
         title: 'Browse Library',
-        body: 'Up to two older PYQs per subject are free to view, download and share without signing in. Other PYQs require sign-in. Syllabus and Unit 1 notes are free to read. Notes stay inside the app.'
+        body: 'All notes, PYQs and syllabus are completely free. Guest access includes syllabus, Unit 1 notes and two older PYQs per subject; sign in for full access.'
     },
     tools: {
         title: 'AKTU Tools & Circulars',
-        body: 'Open official circulars and results, find university resources, or calculate SGPA and CGPA.'
+        body: 'Open official circulars and results, find university resources, calculate SGPA and CGPA, or view About AKTU Notes.'
     },
     settings: {
         title: 'Settings',
-        body: 'Tap Settings to log in or create an account. Edit your preferences and avatar here. Hold or double-tap the tab for account options. Replay this guide anytime. Notes stay inside the app; sign in to save them offline.'
+        body: 'The whole app is free. Log in with Google or create an account in Settings to unlock all notes, PYQs and offline downloads. Edit preferences and replay this guide anytime.'
     }
 };
 function availableTutorialTargets(online) {
@@ -157,7 +157,7 @@ function tutorialScrollY(target, viewport, content) {
     return null;
 }
 function tutorialRadius(target, rect) {
-    return Math.min(rect.width / 2, rect.height / 2, target === 'notifications' || target === 'appearance' || target === 'settings' ? 28 : 18);
+    return Math.min(rect.width / 2, rect.height / 2, target === 'notifications' || target === 'appearance' || target === 'settings' ? 28 : 20);
 }
 function tutorialMaskPath(frame, spot, radius) {
     const { x, y, width: w, height: h } = spot;
@@ -166,7 +166,7 @@ function tutorialMaskPath(frame, spot, radius) {
 }
 function tutorialLayout(frame, insets, target) {
     const { width, height } = frame;
-    const pad = 6;
+    const pad = 10;
     const safeLeft = insets.left + 12;
     const safeRight = width - insets.right - 12;
     const safeTop = insets.top + 8;

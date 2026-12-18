@@ -53,19 +53,6 @@ export function validApkDownloadUrl(value: unknown): string | null {
   }
 }
 
-/**
- * Returns true when an HTTPS URL points directly to an Android APK binary rather than a web page.
- */
-export function isDirectApkUrl(value: unknown): boolean {
-  const safe = validApkDownloadUrl(value);
-  if (!safe) return false;
-  try {
-    return new URL(safe).pathname.toLowerCase().endsWith('.apk');
-  } catch {
-    return false;
-  }
-}
-
 export async function fetchAppUpdate(
   apiURL: string,
   currentVersion: string,

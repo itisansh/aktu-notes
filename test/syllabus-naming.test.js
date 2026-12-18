@@ -177,16 +177,16 @@ test('formatSimpleMaterialTitle resolves canonical names, parenthesized codes, u
   );
 });
 
-test('mobile syllabus catalog has full parity with local notes-sync syllabus-*.json and subjects.json when present', async t => {
-  const syncDir = fileURLToPath(new URL('../notes-sync/', import.meta.url));
-  if (!existsSync(syncDir)) return t.skip('Local notes-sync folder is unavailable.');
+test('mobile syllabus catalog has full 1-to-1 parity with canonical src/data/curriculum JSONs', async () => {
+  const curriculumDir = fileURLToPath(new URL('../src/data/curriculum/', import.meta.url));
+  assert.ok(existsSync(curriculumDir), 'Canonical src/data/curriculum directory must exist.');
 
-  const entries = await readdir(syncDir, { withFileTypes: true });
+  const entries = await readdir(curriculumDir, { withFileTypes: true });
   const syllabusFiles = entries
     .filter((entry) => entry.isFile() && /^syllabus-.*\.json$/i.test(entry.name))
-    .map((entry) => join(syncDir, entry.name))
+    .map((entry) => join(curriculumDir, entry.name))
     .sort();
-  assert.ok(syllabusFiles.length, 'The notes-sync folder must contain at least one syllabus JSON file.');
+  assert.ok(syllabusFiles.length >= 4, 'Canonical curriculum directory must contain at least 4 syllabus JSON files.');
 
   const expected = new Map();
   for (const file of syllabusFiles) {
@@ -201,6 +201,8 @@ test('mobile syllabus catalog has full parity with local notes-sync syllabus-*.j
         expected.set(item.code, {
           code: item.code,
           name: item.name,
+          shortName: item.shortName ? String(item.shortName).trim().toUpperCase() : undefined,
+          branches: syllabus.branches,
           semester,
           syllabusVersion: syllabus.syllabusVersion,
           aliases: item.aliases || [],
@@ -210,15 +212,14 @@ test('mobile syllabus catalog has full parity with local notes-sync syllabus-*.j
     }
   }
 
-  const overridesPath = join(syncDir, 'subjects.json');
-  if (existsSync(overridesPath)) {
-    const overrides = JSON.parse(await readFile(overridesPath, 'utf8'));
-    for (const [key, item] of Object.entries(overrides)) {
-      if (!item || typeof item !== 'object') continue;
-      const code = (item.code || key).toUpperCase();
-      const prev = expected.get(code) || {};
-      expected.set(code, { ...prev, ...item, code });
-    }
+  const overridesPath = join(curriculumDir, 'subjects.json');
+  assert.ok(existsSync(overridesPath), 'Canonical subjects.json override file must exist.');
+  const overrides = JSON.parse(await readFile(overridesPath, 'utf8'));
+  for (const [key, item] of Object.entries(overrides)) {
+    if (!item || typeof item !== 'object') continue;
+    const code = (item.code || key).toUpperCase();
+    const prev = expected.get(code) || {};
+    expected.set(code, { ...prev, ...item, code });
   }
 
   assert.equal(SYLLABUS_SUBJECTS.length, expected.size);
@@ -227,11 +228,75 @@ test('mobile syllabus catalog has full parity with local notes-sync syllabus-*.j
     assert.ok(match, `Missing ${code} in syllabus-catalog.ts`);
     assert.equal(match.code, exp.code);
     assert.equal(match.name, exp.name);
+    assert.equal(match.shortName, exp.shortName);
+    assert.deepEqual(match.branches ? [...match.branches] : [], exp.branches);
     assert.equal(match.semester, exp.semester);
     assert.equal(match.syllabusVersion, exp.syllabusVersion);
     assert.deepEqual(match.aliases ? [...match.aliases] : [], exp.aliases);
     assert.deepEqual(match.units, exp.units);
   }
+});
+
+test('extra-subjects.json adheres to canonical schema and preserves branch/alias fixes (1.1 & 1.8)', async () => {
+  const extraPath = fileURLToPath(new URL('../src/data/curriculum/extra-subjects.json', import.meta.url));
+  assert.ok(existsSync(extraPath), 'extra-subjects.json must exist.');
+  const data = JSON.parse(await readFile(extraPath, 'utf8'));
+
+  assert.ok(data && typeof data === 'object' && !Array.isArray(data));
+  assert.ok(data.branchGroups && typeof data.branchGroups === 'object');
+  assert.ok(Array.isArray(data.branchGroups.CSE_FAMILY) && data.branchGroups.CSE_FAMILY.includes('CSE'));
+  assert.ok(data.legacyAliases && typeof data.legacyAliases === 'object');
+  assert.ok(Array.isArray(data.subjects) && data.subjects.length > 0);
+
+  const seenCodes = new Set();
+  for (const entry of data.subjects) {
+    assert.equal(typeof entry.code, 'string', 'code must be string');
+    assert.match(entry.code, /^[A-Z0-9-]+$/, `Invalid code format: ${entry.code}`);
+    assert.equal(seenCodes.has(entry.code), false, `Duplicate code in extra-subjects.json: ${entry.code}`);
+    seenCodes.add(entry.code);
+    assert.equal(typeof entry.name, 'string', `Missing name for ${entry.code}`);
+    assert.ok(entry.name.trim().length > 0, `Empty name for ${entry.code}`);
+    assert.equal(typeof entry.shortName, 'string', `Missing shortName for ${entry.code}`);
+    assert.ok(entry.shortName.trim().length > 0, `Empty shortName for ${entry.code}`);
+    assert.ok(Number.isInteger(entry.semester) && entry.semester >= 1 && entry.semester <= 8, `Invalid semester for ${entry.code}`);
+    assert.equal(typeof entry.syllabusVersion, 'string', `Missing syllabusVersion for ${entry.code}`);
+    assert.match(entry.syllabusVersion, /^\d{4}-\d{2}$/, `Invalid syllabusVersion for ${entry.code}`);
+    assert.ok(
+      (Array.isArray(entry.branches) && entry.branches.length > 0) || typeof entry.branchGroup === 'string',
+      `Missing branches/branchGroup for ${entry.code}`
+    );
+    if (entry.aliases !== undefined) {
+      assert.ok(Array.isArray(entry.aliases) && entry.aliases.every((a) => typeof a === 'string' && a.trim().length > 0));
+    }
+    if (entry.strictBranches !== undefined) {
+      assert.equal(typeof entry.strictBranches, 'boolean');
+    }
+    if (entry.discontinued !== undefined) {
+      assert.equal(typeof entry.discontinued, 'boolean');
+    }
+  }
+
+  for (const [canonicalCode, legacyList] of Object.entries(data.legacyAliases)) {
+    assert.match(canonicalCode, /^[A-Z0-9-]+$/);
+    assert.ok(Array.isArray(legacyList) && legacyList.length > 0 && legacyList.every((c) => typeof c === 'string' && c.trim().length > 0));
+  }
+
+  // Bug 1.1: branch-exclusive Sem 5 subjects must never leak into CSE.
+  const byCode = new Map(data.subjects.map((s) => [s.code, s]));
+  assert.deepEqual(byCode.get('BCAI051')?.branches, ['CSE-AIML']);
+  assert.equal(byCode.get('BCAI051')?.strictBranches, true);
+  assert.deepEqual(byCode.get('BCDS051')?.branches, ['CSE-DS']);
+  assert.equal(byCode.get('BCDS051')?.strictBranches, true);
+  assert.deepEqual(byCode.get('BCDS501')?.branches, ['CSE-DS']);
+  assert.equal(byCode.get('BCDS501')?.strictBranches, true);
+
+  // Bug 1.8: BOE309 and BOE409 must include 'EE' in aliases.
+  assert.ok(byCode.get('BOE309')?.aliases?.includes('EE'), 'BOE309 aliases must include EE');
+  assert.ok(byCode.get('BOE409')?.aliases?.includes('EE'), 'BOE409 aliases must include EE');
+  const boe309Parsed = parseDrivePath('B.Tech/CSE/PYQs/2nd Year/Sem 3/Electronics Engineering (BOE309)/BOE309-2023-24.pdf');
+  const boe409Parsed = parseDrivePath('B.Tech/CSE/PYQs/2nd Year/Sem 4/Electronics Engineering (BOE409)/BOE409-2023-24.pdf');
+  assert.deepEqual(boe309Parsed.subject.aliases, ['EE', 'KOE038']);
+  assert.deepEqual(boe409Parsed.subject.aliases, ['EE', 'KOE048']);
 });
 
 test('curriculum JSON and static subjects have non-empty shortName, zero same-semester collisions, and resolve BOE061-BOE069', async () => {

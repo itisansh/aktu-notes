@@ -4,6 +4,7 @@ import { createApp } from './src/app.js';
 import { createAuth, authSettings } from './src/services/auth.service.js';
 import { prepareMaterialStorage } from './src/services/storage-startup.service.js';
 import { startResultTempPdfSweeper } from './src/services/result-temp-cleanup.service.js';
+import { resolveProviderConfig } from './src/services/aktu-nodob-provider.service.js';
 
 let stage = 'server configuration';
 let server;
@@ -27,7 +28,9 @@ try {
   stage = 'application initialization';
   const auth = createAuth(connection);
   const app = createApp(connection, auth, { email: settings.emailReady, google: settings.googleReady });
-  resultSweeper = startResultTempPdfSweeper();
+  if (resolveProviderConfig().configured) {
+    resultSweeper = startResultTempPdfSweeper();
+  }
 
   stage = 'HTTP listener';
   server = app.listen(

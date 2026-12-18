@@ -157,7 +157,14 @@ Lists published educators/sources with overall and per-year (`1`–`4`) material
 | `branch` | string (1–100 chars) | Uppercased branch filter |
 | `year` | integer `1–4` | Maps to semesters `[year*2 - 1, year*2]` |
 | `semester` | integer `1–8` | Must match `year` if both are supplied |
+| `subjectId` | 24-hex ObjectId | Filter sources to those with published materials for a specific subject (also disables minimum source eligibility thresholds) |
+| `includeAll` | boolean (`true`/`1` \| `false`/`0`) | When `true`, disables minimum material/subject eligibility thresholds and returns all matching non-lab sources |
 | `syllabusVersion` | string (1–100 chars) | e.g. `2024-25` |
+
+---
+
+### `GET /api/labs`
+Lists published materials belonging to lab subjects matching the supplied curriculum filters (`branch`, `year`, `semester`, `syllabusVersion`, `q`, `limit` up to `50`). Returns `{ "items": [...] }`, with each material augmented with `subjectName` and `subjectCode`.
 
 ---
 
@@ -167,7 +174,7 @@ Lists subjects with optional curriculum filters and pagination. Unknown query ke
 **Query Parameters:**
 | Param | Type / Constraints | Description |
 | --- | --- | --- |
-| `q` | string (1–120 chars) | Full-text search on `name` and `code` |
+| `q` | string (1–120 chars) | Full-text search on `name`, `code`, and `aliases` (style keywords such as `one-shot` or `handwritten` also scope to subjects with matching published materials) |
 | `branch` | string (1–100 chars) | Uppercased branch filter (e.g. `CSE`) |
 | `year` | integer `1–4` | Maps to semesters `[year*2 - 1, year*2]` |
 | `semester` | integer `1–8` | Must match `year` if both are supplied |
@@ -185,6 +192,9 @@ Lists subjects with optional curriculum filters and pagination. Unknown query ke
       "_id": "675...",
       "name": "Database Management System",
       "code": "BCS501",
+      "shortName": "DBMS",
+      "category": "Core",
+      "aliases": ["DBMS"],
       "branches": ["CSE"],
       "semester": 5,
       "syllabusVersion": "2024-25",
@@ -210,13 +220,14 @@ Fetches a single subject by 24-character hex MongoDB ObjectId.
 ### `GET /api/materials`
 Catalogue list endpoints accept comma-separated types; Notes uses `type=notes,handwritten` to include both categories.
 
-Lists **published** study materials only (`draft` and `archived` items are always excluded). Private fields (`filePath`, `uploadedBy`) are never returned.
+Lists **published** study materials only (`draft` and `archived` items are always excluded). Private fields (`filePath`, `uploadedBy`, `searchText`, `driveFileId`, `drivePath`, `driveMd5Checksum`, `driveModifiedTime`) are never returned.
 
 **Query Parameters:**
 Supports all `GET /api/subjects` parameters plus:
 | Param | Type / Constraints | Description |
 | --- | --- | --- |
-| `noteStyle` | `one-shot` \| `handwritten` | Optional note-style filter applied before pagination; omit it to include all styles |
+| `q` | string (1–120 chars) | Weighted full-text search across `title` (weight `10`), `source` (weight `5`), and private `searchText` (weight `3`). Explicit `one-shot` keywords filter by `isOneShot: true` (plus `$text` on any remaining terms) to avoid hyphen negation or false positives on `"one"`. Exact `handwritten` matches `type: 'handwritten'` or titles containing `handwritten`. |
+| `noteStyle` | `one-shot` \| `handwritten` | Optional note-style filter applied before pagination (`one-shot` filters by `isOneShot: true`; `handwritten` matches `type: 'handwritten'` or titles containing `handwritten`); omit it to include all styles |
 | `subjectId` | 24-hex ObjectId | Filter materials belonging to a subject |
 | `type` | `notes` \| `handwritten` \| `pyq` \| `syllabus` | Filter by material category |
 | `source` | string (1–200 chars) | Filter by exact educator/source name |
@@ -235,6 +246,9 @@ Supports all `GET /api/subjects` parameters plus:
       "syllabusVersion": "2024-25",
       "source": "Department Notes",
       "unit": "1",
+      "examSession": "2024-25",
+      "paperCode": "BCS501",
+      "examParity": "Odd",
       "createdAt": "2026-12-06T00:00:00.000Z",
       "size": 1048576,
       "pageCount": 24,
@@ -255,7 +269,7 @@ Fetches metadata for a single **published** material by 24-hex ObjectId (`400` i
 ---
 
 ### `GET /api/materials/:id/file`
-Streams a published file for the app reader and app-private offline storage. Supports HTTP byte ranges. Syllabus PDFs, Unit 1 notes and handwritten Unit 1 materials are guest-readable. Up to two older published PYQs per subject are also guest-readable. Their metadata contains `guestAccessible: true`. Other PYQs require sign-in.
+Streams a published file from Google Drive (`STORAGE_MODE=gdrive`) or the configured local disk (`UPLOAD_DIR`) for the app reader and app-private offline storage. Supports HTTP byte ranges (`Accept-Ranges: bytes`). Syllabus PDFs, Unit 1 notes and handwritten Unit 1 materials are guest-readable. Up to two older published PYQs per subject are also guest-readable. Their metadata contains `guestAccessible: true`. Other PYQs and non-Unit-1 notes require sign-in.
 
 **Response Headers (`200` / `206`):**
 - `Content-Type: application/pdf`
@@ -263,12 +277,15 @@ Streams a published file for the app reader and app-private offline storage. Sup
 - `X-Content-Type-Options: nosniff`
 - `Cache-Control: no-store`
 - `Content-Security-Policy: sandbox`
+- `Accept-Ranges: bytes` (Drive-backed streams)
+- `Content-Range` / `Content-Length` (when provided by Drive or known size)
 - `ETag: "<sha256>"` (when `contentHash` is present)
 
 **Error Responses:**
-- `401` if not signed in
+- `401` if not signed in and the material is not guest-accessible
 - `400` if `:id` is invalid
-- `404` (`{ "error": "PDF unavailable" }`) if unpublished or missing on disk
+- `404` (`{ "error": "PDF unavailable" }`) if unpublished or missing from storage
+- `503` if a Drive-backed material is requested while Google Drive is not configured
 
 ### `GET /api/materials/:id/preview/:version/:page`
 Returns one rendered PNG page of a published PYQ. Guests can read the server-selected papers with `guestAccessible: true`. Other papers require sign-in and return `401` to guests. Responses use `Cache-Control: no-store`. Use the material's `contentHash` as `:version` and a one-based page number within `pageCount`. Missing materials, stale hashes and out-of-range pages return `404`. A busy renderer may return `503`, which the app lets a reader retry.
@@ -314,3 +331,51 @@ Returned when `RESULT_NODOB_PROVIDER_URL` is unconfigured or unreachable.
 
 ### `GET /api/result/no-dob/pdf?rollNo=<13-digit>`
 Returns either `{ "directUrl": "https://oneview.aktu.ac.in/..." }` or an ephemeral generated `application/pdf` marksheet with `X-Temp-File-Expires-At`. Sets `Cache-Control: no-store`.
+
+---
+
+## Announcements & Developer Notices
+
+### `GET /api/announcements`
+Public cached snapshot of recent AKTU circulars synced from MongoDB's `announcementFeed` collection (up to 200 notices). Sets `Cache-Control: public, max-age=60`. Returns `{ items, lastUpdated, stale, source }`. See [docs/announcements.md](docs/announcements.md).
+
+---
+
+### `GET /api/developer-notices`
+Public list of developer notices shown in the in-app notification bell. Sets `Cache-Control: public, max-age=30`.
+
+### `POST /api/developer-notices` *(Bearer auth)*
+Publishes a new notice (max 50 retained). Requires `Authorization: Bearer <DEV_NOTICE_SECRET>` (falls back to `ADMIN_SECRET`). Sets `Cache-Control: no-store`. Request body (max `16kb`):
+```json
+{
+  "title": "Short title (1–140 chars)",
+  "body": "Message body (1–2000 chars)",
+  "tag": "Update",
+  "url": "https://aktunotes.itsansh.xyz"
+}
+```
+Allowed `tag` values: `Update`, `Notes`, `Fix`, `Alert`. Returns `201` with `{ item }`. Returns `503` if no secret is configured, `401` on invalid/missing token, or `400` on validation errors.
+
+### `DELETE /api/developer-notices/:id` *(Bearer auth)*
+Deletes a developer notice by ID using the same Bearer token. Returns `{ "deleted": true }` or `404` if not found.
+
+---
+
+## Admin Google Drive Sync
+
+All `/api/admin/*` endpoints require `Authorization: Bearer <DRIVE_SYNC_SECRET>` (falls back to `ADMIN_SYNC_TOKEN`, then `ADMIN_SECRET`) and set `Cache-Control: no-store`. Returns `503` if unconfigured or `401` on invalid/missing token.
+
+### `GET /api/admin/drive-sync/status`
+Returns current Drive sync metadata from MongoDB plus `driveConfigured` and `syncRunning` flags.
+
+### `POST /api/admin/drive-sync`
+Triggers a Google Drive → MongoDB catalogue sync (accepts options via query string or JSON body, max `16kb`):
+
+| Param | Default | Description |
+| --- | --- | --- |
+| `dryRun` | `false` | Inspect Drive and report planned changes without writing to MongoDB |
+| `prune` | `false` | Archive Drive-backed materials missing from the scanned Drive tree |
+| `folderId` | `GDRIVE_ROOT_FOLDER_ID` | Optional Drive folder ID override |
+| `limit` | `50` | Integer `1–500` bounding processed items per run |
+
+Returns `409` if another sync is already running, or `503` if Drive credentials / `GDRIVE_ROOT_FOLDER_ID` are not configured.

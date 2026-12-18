@@ -99,6 +99,13 @@ test('appendZeroCountSubjects keeps populated subjects on top and appends missin
   for (const code of ['BCS051', 'BCS052', 'BCS053', 'BCS054', 'BCS055', 'BCS056', 'BCS057', 'BCS058']) {
     assert.ok(combined.some(item => item.code === code), `Expected Sem 5 elective ${code} to be present`);
   }
+  // Bug 1.1: branch-exclusive Sem 5 subjects must never leak as 0-file CSE cards.
+  for (const leakedCode of ['BCAI051', 'BCDS051', 'BCDS501']) {
+    assert.equal(combined.some(item => item.code === leakedCode), false, `${leakedCode} must not appear in Sem 5 CSE`);
+  }
+  assert.ok(staticSubjects({ semester: 5, branch: 'CSE-AIML' }).some(item => item.code === 'BCAI051'));
+  assert.ok(staticSubjects({ semester: 5, branch: 'CSE-DS' }).some(item => item.code === 'BCDS051'));
+  assert.ok(staticSubjects({ semester: 5, branch: 'CSE-DS' }).some(item => item.code === 'BCDS501'));
   assert.equal(formatSubjectCountLabel(5, true), '5 PYQs');
   assert.equal(formatSubjectCountLabel(1, true), '1 PYQ');
   assert.equal(formatSubjectCountLabel(0, true), '0 PYQs');

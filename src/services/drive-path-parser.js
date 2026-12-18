@@ -97,6 +97,41 @@ function normalizeUnitMap(units) {
   return units;
 }
 
+function expandBranchGroup(entry, branchGroups = {}) {
+  const groupName = typeof entry?.branchGroup === 'string' ? entry.branchGroup.trim().toUpperCase() : '';
+  const groupBranches = groupName && Array.isArray(branchGroups[groupName]) ? branchGroups[groupName] : [];
+  const rawBranches = Array.isArray(entry?.branches) ? entry.branches : [];
+  if (!groupBranches.length && !rawBranches.length) return undefined;
+  return normalizeBranches([...rawBranches, ...groupBranches]);
+}
+
+function loadExtraCurriculum(curriculumDir = DEFAULT_CURRICULUM_DIR) {
+  const extraPath = join(curriculumDir, 'extra-subjects.json');
+  if (!existsSync(extraPath)) {
+    return { branchGroups: {}, legacyAliases: {}, subjects: [], byCode: new Map() };
+  }
+  const parsed = JSON.parse(readFileSync(extraPath, 'utf8'));
+  const branchGroups = parsed?.branchGroups && typeof parsed.branchGroups === 'object' ? parsed.branchGroups : {};
+  const legacyAliases = parsed?.legacyAliases && typeof parsed.legacyAliases === 'object' ? parsed.legacyAliases : {};
+  const rawSubjects = Array.isArray(parsed?.subjects) ? parsed.subjects : [];
+  const subjects = rawSubjects
+    .filter((item) => item && typeof item === 'object' && item.code && item.name)
+    .map((item) => {
+      const code = String(item.code).trim().toUpperCase();
+      const expandedBranches = expandBranchGroup(item, branchGroups);
+      return {
+        ...item,
+        code,
+        ...(item.shortName ? { shortName: String(item.shortName).trim().toUpperCase() } : {}),
+        ...(expandedBranches ? { branches: expandedBranches } : {})
+      };
+    });
+  const byCode = new Map(subjects.map((item) => [item.code, item]));
+  return { branchGroups, legacyAliases, subjects, byCode };
+}
+
+const DEFAULT_EXTRA_CURRICULUM = loadExtraCurriculum(DEFAULT_CURRICULUM_DIR);
+
 /**
  * Loads canonical AKTU syllabus JSON files and subject overrides synchronously.
  */
@@ -104,6 +139,10 @@ export function loadCurriculumCatalog(curriculumDir = DEFAULT_CURRICULUM_DIR) {
   const subjects = {};
   const yearMeta = {};
   if (existsSync(curriculumDir)) {
+    const branchGroups =
+      curriculumDir === DEFAULT_CURRICULUM_DIR
+        ? DEFAULT_EXTRA_CURRICULUM.branchGroups
+        : loadExtraCurriculum(curriculumDir).branchGroups;
     const files = readdirSync(curriculumDir)
       .filter((name) => /^syllabus-.*\.json$/i.test(name))
       .sort();
@@ -124,11 +163,13 @@ export function loadCurriculumCatalog(curriculumDir = DEFAULT_CURRICULUM_DIR) {
           if (!item?.code || !item?.name) continue;
           const code = String(item.code).trim().toUpperCase();
           const unitMap = normalizeUnitMap(item.units);
+          const expandedBranches =
+            expandBranchGroup(item, branchGroups) || normalizeBranches(syllabus.branches, ['CSE']);
           subjects[code] = {
             name: item.name,
             code,
             programme: syllabus.programme || 'B.Tech',
-            branches: normalizeBranches(syllabus.branches, ['CSE']),
+            branches: expandedBranches,
             semester,
             syllabusVersion: syllabus.syllabusVersion || '2024-25',
             ...(item.shortName ? { shortName: String(item.shortName).trim().toUpperCase() } : {}),
@@ -149,10 +190,12 @@ export function loadCurriculumCatalog(curriculumDir = DEFAULT_CURRICULUM_DIR) {
         const existing = subjects[codeKey] || subjects[key];
         if (key !== codeKey && subjects[key]) delete subjects[key];
         const overrideUnits = normalizeUnitMap(override.units);
+        const expandedOverrideBranches = expandBranchGroup(override, branchGroups);
         subjects[codeKey] = {
           ...(existing || {}),
           ...override,
           code: codeKey,
+          ...(expandedOverrideBranches ? { branches: expandedOverrideBranches } : {}),
           ...(override.shortName
             ? { shortName: String(override.shortName).trim().toUpperCase() }
             : existing?.shortName
@@ -175,7 +218,7 @@ function matchesSubjectEntry(item, { rawName, rawCode, trimmed }) {
 
   // Explicit subject codes must never be hijacked by another course's name or word alias across semesters.
   if (rawCode) {
-    const legacyCodes = CANONICAL_LEGACY_ALIASES[String(item.code || '').toUpperCase()] || [];
+    const legacyCodes = DEFAULT_EXTRA_CURRICULUM.legacyAliases[String(item.code || '').toUpperCase()] || [];
     if (legacyCodes.some(code => codeCandidates.includes(normalizeCodeKey(code)))) return true;
     if (Array.isArray(item.aliases)) {
       return item.aliases.some((alias) => {
@@ -203,157 +246,6 @@ function matchesSubjectEntry(item, { rawName, rawCode, trimmed }) {
 }
 
 const DISCONTINUED_LEGACY_CODE_RE = /^(?:KOT05\d|KOT601|KCS072|KOE031|KOE036|KOE041|KOE046)$/i;
-
-const CANONICAL_LEGACY_ALIASES = {
-  AAS101E: ['BAS101'],
-  AAS102D: ['BAS102'],
-  AAS103D: ['BAS103'],
-  AAC101: ['BAS104'],
-  AAS105: ['BAS105'],
-  ACS101: ['BCS101', 'BCS201'],
-  AEC101A: ['BEC101'],
-  AEE101A: ['BEE101'],
-  AME101A: ['BME101'],
-  AAS201E: ['BAS201'],
-  AAS202D: ['BAS202'],
-  AAS203D: ['BAS203'],
-  AAC201: ['BAS204'],
-  AAS205: ['BAS205'],
-  AEC201A: ['BEC201'],
-  AEE201A: ['BEE201'],
-  AME201A: ['BME201'],
-  BCAI501: ['KOT063', 'KDS071'],
-  BCAM051: ['KCS713', 'KOE081'],
-  BCS051: ['KIT051'],
-  BCS053: ['KCS053'],
-  BCS056: ['KCS056'],
-  BCS057: ['KCS062'],
-  BCS058: ['KOE093'],
-  BCS502: ['KCS052', 'KCS602'],
-  BCS061: ['KCS061'],
-  BCS062: ['KCS057'],
-  BCS063: ['KIT061'],
-  BCS064: ['KCS064', 'ECS077'],
-  BCS601: ['KCS601'],
-  BCS602: ['KCS502'],
-  BCS070: ['KOT501'],
-  BCS072: ['KCS074'],
-  BCS073: ['KCS075'],
-  BCS701: ['KDS071'],
-  BAI701: ['KDS078'],
-  BOE303: ['KOE032'],
-  BOE304: ['KOE033'],
-  BOE305: ['KOE034'],
-  BOE306: ['KOE035'],
-  BOE308: ['KOE037'],
-  BOE309: ['KOE038'],
-  BOE310: ['KOE039'],
-  BOE403: ['KOE042'],
-  BOE404: ['KOE043'],
-  BOE405: ['KOE044'],
-  BOE406: ['KOE045'],
-  BOE408: ['KOE047'],
-  BOE409: ['KOE048'],
-  BOE410: ['KOE049'],
-  BOE068: ['KOE068'],
-  BOE076: ['KOE076']
-};
-
-const SUBJECT_EXTRA_META = {
-  BAI701: { shortName: 'DL', aliases: ['DL'], category: 'Core', branches: ['CSE', 'CSE-AIML'], syllabusVersion: '2025-26' },
-  BCAI051: { shortName: 'MFAIML', aliases: ['MFAIML'], branches: ['CSE-AIML'], strictBranches: true, syllabusVersion: '2024-25' },
-  BCAI052: { shortName: 'NLP', aliases: ['NLP'], category: 'Departmental Elective', branches: ['CSE-AIML'], strictBranches: true, syllabusVersion: '2024-25' },
-  BCDS051: { shortName: 'BIA', aliases: ['BIA'], branches: ['CSE-DS'], strictBranches: true, syllabusVersion: '2024-25' },
-  BCDS501: { shortName: 'IDAV', aliases: ['IDAV'], branches: ['CSE-DS'], strictBranches: true, syllabusVersion: '2024-25' },
-  BCAI601: { shortName: 'MLT', aliases: ['MLT'], category: 'Core', branches: ['CSE-AIML'], strictBranches: true, syllabusVersion: '2024-25' },
-  BCDS601: { shortName: 'BDA', aliases: ['BDA'], category: 'Core', branches: ['CSE-DS'], strictBranches: true, syllabusVersion: '2024-25' },
-  BCAI061: { shortName: 'CFA', aliases: ['CFA'], category: 'Departmental Elective', branches: ['CSE-AIML'], strictBranches: true, syllabusVersion: '2024-25' },
-  BCAM061: { shortName: 'SMA', aliases: ['SMA'], category: 'Departmental Elective', branches: ['CSE-AIML'], strictBranches: true, syllabusVersion: '2024-25' },
-  BCAM062: { shortName: 'SPA', aliases: ['SPA'], category: 'Departmental Elective', branches: ['CSE-AIML'], strictBranches: true, syllabusVersion: '2024-25' },
-  BCDS061: { shortName: 'IA', aliases: ['IA'], category: 'Departmental Elective', branches: ['CSE-DS'], strictBranches: true, syllabusVersion: '2024-25' },
-  BAI071: { shortName: 'BAD', aliases: ['BAD'], category: 'Departmental Elective', branches: ['CSE-AIML'], strictBranches: true, syllabusVersion: '2025-26' }
-};
-
-const EXTRA_CANONICAL_SUBJECTS = [
-  // Sem 3 Open Electives & discontinued legacy
-  { code: 'BOE301', name: 'Electric and Hybrid Vehicles', shortName: 'EHV', aliases: ['EHV'], semester: 3, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE302', name: 'Automation and Robotics', shortName: 'AR', aliases: ['AR'], semester: 3, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE303', name: 'Material Science', shortName: 'MS', aliases: ['MS'], semester: 3, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE304', name: 'Energy Science and Engineering', shortName: 'ESE', aliases: ['ESE'], semester: 3, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE305', name: 'Sensor and Instrumentation', shortName: 'SI', aliases: ['SI'], semester: 3, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE306', name: 'Basic Data Structures and Algorithms', shortName: 'BDSA', aliases: ['BDSA'], semester: 3, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE307', name: 'Basics of Database Management Systems', shortName: 'BDBMS', aliases: ['BDBMS'], semester: 3, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE308', name: 'Analog Electronics Circuits', shortName: 'AEC', aliases: ['AEC'], semester: 3, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE309', name: 'Electronics Engineering', shortName: 'EE', semester: 3, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE310', name: 'Digital Electronics', shortName: 'DE', aliases: ['DE'], semester: 3, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE312H', name: 'Laser System and Applications', shortName: 'LSA', aliases: ['LSA'], semester: 3, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE313', name: 'Food Science and Nutrition', shortName: 'FSN', aliases: ['FSN'], semester: 3, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE314', name: 'Building Science and Engineering', shortName: 'BSE', aliases: ['BSE'], semester: 3, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'KOE031', name: 'Engineering Mechanics', shortName: 'EM', aliases: ['EM'], semester: 3, category: 'Open Elective', syllabusVersion: '2022-23', branches: ['CSE'] },
-  { code: 'KOE036', name: 'Introduction to Soft Computing', shortName: 'ISC', aliases: ['ISC'], semester: 3, category: 'Open Elective', syllabusVersion: '2022-23', branches: ['CSE'] },
-
-  // Sem 4 Open Electives & discontinued legacy
-  { code: 'BOE401', name: 'Electric and Hybrid Vehicles', shortName: 'EHV', aliases: ['EHV'], semester: 4, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE402', name: 'Automation and Robotics', shortName: 'AR', aliases: ['AR'], semester: 4, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE403', name: 'Material Science', shortName: 'MS', aliases: ['MS'], semester: 4, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE404', name: 'Energy Science and Engineering', shortName: 'ESE', aliases: ['ESE'], semester: 4, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE405', name: 'Sensor and Instrumentation', shortName: 'SI', aliases: ['SI'], semester: 4, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE406', name: 'Basic Data Structures and Algorithms', shortName: 'BDSA', aliases: ['BDSA'], semester: 4, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE407', name: 'Basics of Database Management Systems', shortName: 'BDBMS', aliases: ['BDBMS'], semester: 4, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE408', name: 'Analog Electronics Circuits', shortName: 'AEC', aliases: ['AEC'], semester: 4, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE409', name: 'Electronics Engineering', shortName: 'EE', semester: 4, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE410', name: 'Digital Electronics', shortName: 'DE', aliases: ['DE'], semester: 4, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE411', name: 'Polymer Science and Technology', shortName: 'PST', aliases: ['PST'], semester: 4, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE412', name: 'Laser System and Applications', shortName: 'LSA', aliases: ['LSA'], semester: 4, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE413', name: 'Food Science and Nutrition', shortName: 'FSN', aliases: ['FSN'], semester: 4, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'BOE414', name: 'Building Science and Engineering', shortName: 'BSE', aliases: ['BSE'], semester: 4, category: 'Open Elective', syllabusVersion: '2023-24', branches: ['CSE'] },
-  { code: 'KOE041', name: 'Engineering Mechanics', shortName: 'EM', aliases: ['EM'], semester: 4, category: 'Open Elective', syllabusVersion: '2022-23', branches: ['CSE'] },
-  { code: 'KOE046', name: 'Introduction to Soft Computing', shortName: 'ISC', aliases: ['ISC'], semester: 4, category: 'Open Elective', syllabusVersion: '2022-23', branches: ['CSE'] },
-
-  // Sem 5 branch-allied & discontinued legacy
-  { code: 'BCAI051', name: 'Mathematical Foundation AI ML and Data Science', shortName: 'MFAIML', aliases: ['MFAIML'], semester: 5, syllabusVersion: '2024-25', branches: ['CSE-AIML'], strictBranches: true },
-  { code: 'BCAI052', name: 'Natural Language Processing', shortName: 'NLP', aliases: ['NLP'], semester: 5, category: 'Departmental Elective', syllabusVersion: '2024-25', branches: ['CSE-AIML'] },
-  { code: 'BCDS051', name: 'Business Intelligence and Analytics', shortName: 'BIA', aliases: ['BIA'], semester: 5, syllabusVersion: '2024-25', branches: ['CSE-DS'], strictBranches: true },
-  { code: 'BCDS501', name: 'Introduction to Data Analytics and Visualization', shortName: 'IDAV', aliases: ['IDAV'], semester: 5, syllabusVersion: '2024-25', branches: ['CSE-DS'], strictBranches: true },
-  { code: 'KOT051', name: 'Sensors Actuators and Signal Processing', shortName: 'SASP', aliases: ['SASP'], semester: 5, syllabusVersion: '2022-23', branches: ['CSE'] },
-  { code: 'KOT052', name: 'Programming Interfacing with Microcontrollers', shortName: 'PIM', aliases: ['PIM'], semester: 5, syllabusVersion: '2022-23', branches: ['CSE'] },
-  { code: 'KOT053', name: 'Wearable Computing Mixed Reality and Internet of Everything', shortName: 'WCMRIE', aliases: ['WCMRIE'], semester: 5, syllabusVersion: '2022-23', branches: ['CSE'] },
-  { code: 'KOT054', name: 'Privacy and Security in IoT', shortName: 'PSIOT', aliases: ['PSIOT'], semester: 5, syllabusVersion: '2022-23', branches: ['CSE'] },
-  { code: 'KOT055', name: 'Embedded Systems and Real Time Operating System', shortName: 'ESRTOS', aliases: ['ESRTOS'], semester: 5, syllabusVersion: '2022-23', branches: ['CSE'] },
-
-  // Sem 6 Open Electives, branch-allied & discontinued legacy
-  { code: 'BCAI061', name: 'Cyber Forensic Analytics', shortName: 'CFA', aliases: ['CFA'], semester: 6, category: 'Departmental Elective', syllabusVersion: '2024-25', branches: ['CSE-AIML'] },
-  { code: 'BCAI601', name: 'Machine Learning Techniques', shortName: 'MLT', aliases: ['MLT'], semester: 6, category: 'Core', syllabusVersion: '2024-25', branches: ['CSE-AIML'] },
-  { code: 'BCAM061', name: 'Social Media Analytics', shortName: 'SMA', aliases: ['SMA'], semester: 6, category: 'Departmental Elective', syllabusVersion: '2024-25', branches: ['CSE-AIML'] },
-  { code: 'BCAM062', name: 'Stream Processing and Analytics', shortName: 'SPA', aliases: ['SPA'], semester: 6, category: 'Departmental Elective', syllabusVersion: '2024-25', branches: ['CSE-AIML'] },
-  { code: 'BCDS061', name: 'Image Analytics', shortName: 'IA', aliases: ['IA'], semester: 6, category: 'Departmental Elective', syllabusVersion: '2024-25', branches: ['CSE-DS'] },
-  { code: 'BCDS601', name: 'Big Data and Analytics', shortName: 'BDA', aliases: ['BDA'], semester: 6, category: 'Core', syllabusVersion: '2024-25', branches: ['CSE-DS'] },
-  { code: 'BOE060', name: 'Idea to Business Model', shortName: 'ITBM', aliases: ['ITBM'], semester: 6, category: 'Open Elective', syllabusVersion: '2024-25', branches: ['CSE'] },
-  { code: 'BOE061', name: 'Real Time Systems', shortName: 'RTS', aliases: ['RTS'], semester: 6, category: 'Open Elective', syllabusVersion: '2024-25', branches: ['CSE'] },
-  { code: 'BOE062', name: 'Embedded System', shortName: 'ES', aliases: ['ES'], semester: 6, category: 'Open Elective', syllabusVersion: '2024-25', branches: ['CSE'] },
-  { code: 'BOE063', name: 'Introduction to MEMS', shortName: 'MEMS', aliases: ['MEMS'], semester: 6, category: 'Open Elective', syllabusVersion: '2024-25', branches: ['CSE'] },
-  { code: 'BOE064', name: 'Object Oriented Programming', shortName: 'OOP', aliases: ['OOP'], semester: 6, category: 'Open Elective', syllabusVersion: '2024-25', branches: ['CSE'] },
-  { code: 'BOE065', name: 'Computer Based Numerical Techniques', shortName: 'CBNT', aliases: ['CBNT'], semester: 6, category: 'Open Elective', syllabusVersion: '2024-25', branches: ['CSE'] },
-  { code: 'BOE066', name: 'GIS and Remote Sensing', shortName: 'GIS', aliases: ['GIS'], semester: 6, category: 'Open Elective', syllabusVersion: '2024-25', branches: ['CSE'] },
-  { code: 'BOE069', name: 'Understanding the Human Being Comprehensively', shortName: 'UHB', aliases: ['UHB'], semester: 6, category: 'Open Elective', syllabusVersion: '2024-25', branches: ['CSE'] },
-  { code: 'KOT601', name: 'IoT Architecture and Protocols', shortName: 'IOTAP', aliases: ['IOTAP'], semester: 6, syllabusVersion: '2022-23', branches: ['CSE'] },
-
-  // Sem 7 Open Electives & branch-allied
-  { code: 'BAI071', name: 'Blockchain Architecture and Design', shortName: 'BAD', aliases: ['BAD'], semester: 7, category: 'Departmental Elective', syllabusVersion: '2025-26', branches: ['CSE-AIML'] },
-  { code: 'BAI701', name: 'Deep Learning', shortName: 'DL', aliases: ['DL'], semester: 7, category: 'Core', syllabusVersion: '2025-26', branches: ['CSE', 'CSE-AIML'] },
-  { code: 'BOE071', name: 'Filter Design', shortName: 'FD', aliases: ['FD'], semester: 7, category: 'Open Elective', syllabusVersion: '2025-26', branches: ['CSE'] },
-  { code: 'BOE072', name: 'Bioeconomics', shortName: 'BIOECO', aliases: ['BIOECO'], semester: 7, category: 'Open Elective', syllabusVersion: '2025-26', branches: ['CSE'] },
-  { code: 'BOE073', name: 'Machine Learning', shortName: 'ML', aliases: ['ML'], semester: 7, category: 'Open Elective', syllabusVersion: '2025-26', branches: ['CSE'] },
-  { code: 'BOE074', name: 'Renewable Energy Resources', shortName: 'RER', aliases: ['RER'], semester: 7, category: 'Open Elective', syllabusVersion: '2025-26', branches: ['CSE'] },
-  { code: 'BOE075', name: 'Operations Research', shortName: 'OR', aliases: ['OR'], semester: 7, category: 'Open Elective', syllabusVersion: '2025-26', branches: ['CSE'] },
-  { code: 'BOE076', name: 'Vision for Human Society', shortName: 'VHS', aliases: ['VHS'], semester: 7, category: 'Open Elective', syllabusVersion: '2025-26', branches: ['CSE'] },
-  { code: 'BOE077', name: 'Design Thinking', shortName: 'DT', aliases: ['DT'], semester: 7, category: 'Open Elective', syllabusVersion: '2025-26', branches: ['CSE'] },
-  { code: 'BOE078', name: 'Soil and Water Conservation Engineering', shortName: 'SWCE', aliases: ['SWCE'], semester: 7, category: 'Open Elective', syllabusVersion: '2025-26', branches: ['CSE'] },
-  { code: 'BOE079', name: 'Introduction to Womens and Gender Studies', shortName: 'WGS', aliases: ['WGS'], semester: 7, category: 'Open Elective', syllabusVersion: '2025-26', branches: ['CSE'] },
-
-  // Sem 8 discontinued legacy
-  { code: 'KCS072', name: 'Real Time Systems', shortName: 'RTS', aliases: ['RTS'], semester: 8, syllabusVersion: '2022-23', branches: ['CSE'] }
-];
 
 function defaultSyllabusVersionForSemester(semester, fallback = '2024-25') {
   if (semester === 1 || semester === 2) return '2026-27';
@@ -387,9 +279,10 @@ export function parseSubjectFolderSegment(segment, subjects, semester, defaults 
       : null;
   const normalizedRawCode = rawCode ? normalizeCodeKey(rawCode) : null;
 
-  const entries = [...Object.values(subjects), ...EXTRA_CANONICAL_SUBJECTS];
+  const extraSubjects = DEFAULT_EXTRA_CURRICULUM.subjects;
+  const entries = [...Object.values(subjects), ...extraSubjects];
   const directCandidate =
-    (rawCode && (subjects[rawCode] || subjects[normalizedRawCode] || EXTRA_CANONICAL_SUBJECTS.find(e => e.code === rawCode || normalizeCodeKey(e.code) === normalizedRawCode))) ||
+    (rawCode && (subjects[rawCode] || subjects[normalizedRawCode] || extraSubjects.find(e => e.code === rawCode || normalizeCodeKey(e.code) === normalizedRawCode))) ||
     subjects[trimmed] ||
     subjects[normalizeCodeKey(trimmed)];
   const directMatch =
@@ -429,7 +322,7 @@ export function parseSubjectFolderSegment(segment, subjects, semester, defaults 
     throw new InputError(`Invalid semester (${resolvedSemester}) for "${segment}".`);
   }
 
-  const extraMeta = SUBJECT_EXTRA_META[code] || {};
+  const extraMeta = DEFAULT_EXTRA_CURRICULUM.byCode.get(code) || {};
   const defaultBranch = defaults.branch || 'CSE';
   const lookupBranches = Array.isArray(lookup?.branches)
     ? lookup.branches
@@ -444,13 +337,13 @@ export function parseSubjectFolderSegment(segment, subjects, semester, defaults 
         ? normalizeBranches([defaultBranch, ...lookupBranches])
         : normalizeBranches(lookupBranches, [defaultBranch]);
 
-  const isDiscontinuedLegacy = DISCONTINUED_LEGACY_CODE_RE.test(code);
+  const isDiscontinuedLegacy = Boolean(lookup?.discontinued || extraMeta.discontinued || DISCONTINUED_LEGACY_CODE_RE.test(code));
   const category = inferCategory(code, lookup?.category || extraMeta.category);
   const resolvedShortName = String(lookup?.shortName || extraMeta.shortName || '').trim().toUpperCase();
   const mergedAliases = [...new Set([
     ...(Array.isArray(lookup?.aliases) ? lookup.aliases : []),
     ...(Array.isArray(extraMeta.aliases) ? extraMeta.aliases : []),
-    ...(CANONICAL_LEGACY_ALIASES[code] || [])
+    ...(DEFAULT_EXTRA_CURRICULUM.legacyAliases[code] || [])
   ].map(a => String(a || '').trim()).filter(Boolean))];
 
   const resolvedSyllabusVersion = isDiscontinuedLegacy

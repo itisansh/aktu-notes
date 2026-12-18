@@ -1310,7 +1310,7 @@ function LibraryContent({
       await refresh();
       if (alive.current) setNotice('Downloaded. You can read it offline from Library.');
     });
-  }, [owner, onSignIn, run, refresh]);
+  }, [owner, onSignIn, run, refresh, transferPyq]);
 
   const shareMaterial = useCallback((input: Material) => transferPyq(input, 'share'), [transferPyq]);
 
@@ -1591,7 +1591,11 @@ function LibraryContent({
     isBrowseTab &&
     !isDashboard &&
     online &&
-    (isFlowSelectionView ? sourcesLoading : loading || remote.scope !== scope);
+    (isFlowSelectionView
+      ? browseStep === 'subject-sources'
+        ? subjectSourcesLoading
+        : sourcesLoading
+      : loading || remote.scope !== scope);
 
   const handlePullRefresh = useCallback(() => {
     if (tab === 'downloads') {
@@ -1612,6 +1616,7 @@ function LibraryContent({
     setPullRefreshing(true);
     catalogueCache.current.clear();
     sourceCache.current.clear();
+    setSubjectSourcesByKey({});
     highlightCache.current = null;
     labCache.current = null;
     setRevision((value) => value + 1);
@@ -1631,7 +1636,11 @@ function LibraryContent({
       }
       return;
     }
-    const stillLoading = isFlowSelectionView ? sourcesLoading : loading;
+    const stillLoading = isFlowSelectionView
+      ? browseStep === 'subject-sources'
+        ? subjectSourcesLoading
+        : sourcesLoading
+      : loading;
     if (lastHandledRevision.current === revision && !stillLoading) {
       setPullRefreshing(false);
     }
@@ -1642,6 +1651,8 @@ function LibraryContent({
     isDashboard,
     relevantLoading,
     isFlowSelectionView,
+    browseStep,
+    subjectSourcesLoading,
     sourcesLoading,
     loading,
     revision
@@ -4646,7 +4657,7 @@ const MaterialCard = React.memo(function MaterialCard({
               {material.type === 'syllabus'
                 ? `${syllabusYear ? `Year ${syllabusYear}` : 'Year unavailable'} · ${material.syllabusVersion} · `
                 : compact && !inSubjectView ? `Sem ${material.semester} · ` : ''}
-              {isPyq && material.paperCode ? `${material.paperCode} · ` : ''}
+              {!inSubjectView && isPyq && material.paperCode ? `${material.paperCode} · ` : ''}
               {displaySize(material.size)}
               {pageLabel ? ` · ${pageLabel}` : ''}
               {localDoc && showBookmarkStats
@@ -5145,7 +5156,6 @@ const s = StyleSheet.create({
   },
   sourceDotText: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
   status: { padding: 12, gap: 8, alignItems: 'center' },
-  notice: { paddingHorizontal: 20, lineHeight: 20, marginTop: 6, fontWeight: '600', fontSize: 13 },
   toastWrap: {
     position: 'absolute',
     left: 20,

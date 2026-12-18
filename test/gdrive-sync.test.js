@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { mkdtemp, readdir, rm, stat, utimes } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { createApp } from '../src/app.js';
@@ -592,7 +594,7 @@ test('parseDrivePath preserves BOE309/BOE409 Open Electives, BAI701 Core metadat
   assert.equal(boe309.subject.semester, 3);
   assert.equal(boe309.subject.syllabusVersion, '2023-24');
   assert.equal(boe309.subject.category, 'Open Elective');
-  assert.deepEqual(boe309.subject.aliases, ['KOE038']);
+  assert.deepEqual(boe309.subject.aliases, ['EE', 'KOE038']);
   assert.match(boe309.title, /\(Odd\)/);
 
   const boe409 = parseDrivePath(
@@ -602,7 +604,7 @@ test('parseDrivePath preserves BOE309/BOE409 Open Electives, BAI701 Core metadat
   assert.equal(boe409.subject.semester, 4);
   assert.equal(boe409.subject.syllabusVersion, '2023-24');
   assert.equal(boe409.subject.category, 'Open Elective');
-  assert.deepEqual(boe409.subject.aliases, ['KOE048']);
+  assert.deepEqual(boe409.subject.aliases, ['EE', 'KOE048']);
   assert.match(boe409.title, /\(Even\)/);
 
   const bai701 = parseDrivePath(
@@ -1284,4 +1286,109 @@ test('Drive refreshes credentials once without losing the PDF range or cancellat
   const result = await client.getFileStream('sample', { rangeHeader: 'bytes=0-2', signal });
   assert.equal(result.status, 206);
   assert.deepEqual(requests, ['Bearer 1', 'Bearer 2']);
+});
+
+test('getDriveSyncStatus uses Material.aggregate (not Material.find) and returns exact summary shape', async () => {
+  const connection = testConnection();
+  const Subject = getSubjectModel(connection);
+  const Material = getMaterialModel(connection);
+  const subj = await Subject.create({
+    name: 'Database Management Systems',
+    code: 'BCS501',
+    branches: ['CSE'],
+    semester: 5,
+    syllabusVersion: '2024-25'
+  });
+  const base = {
+    subjectId: subj._id,
+    type: 'notes',
+    source: 'Gateway Classes',
+    branches: ['CSE'],
+    semester: 5,
+    syllabusVersion: '2024-25'
+  };
+  await Material.create({
+    ...base,
+    title: 'Drive Published',
+    status: 'published',
+    storageProvider: 'gdrive',
+    driveFileId: 'drv-1',
+    driveModifiedTime: new Date('2026-12-16T10:00:00.000Z')
+  });
+  await Material.create({
+    ...base,
+    title: 'Drive Archived',
+    status: 'archived',
+    storageProvider: 'gdrive',
+    driveFileId: 'drv-2',
+    driveModifiedTime: new Date('2026-12-15T10:00:00.000Z')
+  });
+  await Material.create({
+    ...base,
+    title: 'Local Draft',
+    status: 'draft',
+    storageProvider: 'local',
+    filePath: 'draft.pdf'
+  });
+
+  const origFind = Material.find;
+  const origAgg = Material.aggregate;
+  let findCalls = 0;
+  let aggCalls = 0;
+  Material.find = (...args) => { findCalls++; return origFind.apply(Material, args); };
+  Material.aggregate = async (...args) => { aggCalls++; return origAgg.apply(Material, args); };
+  try {
+    const status = await getDriveSyncStatus(connection);
+    assert.equal(findCalls, 0);
+    assert.equal(aggCalls, 1);
+    assert.deepEqual(status, {
+      subjects: 1,
+      materials: {
+        total: 3,
+        published: 1,
+        archived: 1,
+        draft: 1,
+        gdrive: 2,
+        local: 1
+      },
+      latestDriveModifiedAt: '2026-12-16T10:00:00.000Z'
+    });
+  } finally {
+    Material.find = origFind;
+    Material.aggregate = origAgg;
+    await connection.close();
+  }
+});
+
+test('downloadToTempFile writes atomically with no leftover temp files and touches mtime on cache hit', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'aktu-gdrive-atomic-'));
+  let fetchCount = 0;
+  try {
+    const client = createDriveClient({}, {
+      tempDir: dir,
+      oauth: { clientId: 'test', clientSecret: 'test', refreshToken: 'test' },
+      fetchImpl: async (_url, init) => {
+        if (init.method === 'POST') return Response.json({ access_token: 'tok' });
+        fetchCount++;
+        return new Response(Buffer.from('%PDF-1.7 test'), {
+          status: 200,
+          headers: { 'content-type': 'application/pdf', 'content-length': '13' }
+        });
+      }
+    });
+    const hash = 'a'.repeat(64);
+    const target = await client.downloadToTempFile('file-1', hash);
+    assert.equal(fetchCount, 1);
+    assert.deepEqual(await readdir(dir), [`${hash}.pdf`]);
+
+    const oldDate = new Date('2020-01-01T00:00:00.000Z');
+    await utimes(target, oldDate, oldDate);
+    const hitTarget = await client.downloadToTempFile('file-1', hash);
+    assert.equal(hitTarget, target);
+    assert.equal(fetchCount, 1);
+    const afterStat = await stat(target);
+    assert.ok(afterStat.mtimeMs > oldDate.getTime() + 1000);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

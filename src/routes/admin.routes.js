@@ -1,26 +1,18 @@
-import { timingSafeEqual } from 'node:crypto';
 import express, { Router } from 'express';
 import { createDriveClient, isDriveConfigured } from '../services/gdrive.service.js';
 import { getDriveSyncStatus, syncDriveLibrary } from '../services/drive-sync.service.js';
+import { verifyBearerToken } from '../utils/bearerAuth.js';
 
 /**
  * Timing-safe Bearer token verification for admin Google Drive sync routes.
  */
 export function verifyDriveSyncToken(authHeader, env = process.env) {
   const configured = String(env.DRIVE_SYNC_SECRET || env.ADMIN_SYNC_TOKEN || env.ADMIN_SECRET || '').trim();
-  if (!configured) {
-    return { ok: false, status: 503, error: 'Drive sync secret is not configured.' };
-  }
-  if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
-    return { ok: false, status: 401, error: 'Missing Drive sync authorization token.' };
-  }
-  const presented = authHeader.slice(7).trim();
-  const a = Buffer.from(presented, 'utf8');
-  const b = Buffer.from(configured, 'utf8');
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    return { ok: false, status: 401, error: 'Invalid Drive sync authorization token.' };
-  }
-  return { ok: true };
+  return verifyBearerToken(authHeader, configured, {
+    unconfiguredError: 'Drive sync secret is not configured.',
+    missingError: 'Missing Drive sync authorization token.',
+    invalidError: 'Invalid Drive sync authorization token.'
+  });
 }
 
 function parseBool(value) {

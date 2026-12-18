@@ -35,9 +35,9 @@ Deploy as a **Static Site** from `itisansh/aktu-notes` alongside the API service
 - Build Command: `pnpm install && pnpm build`
 - Publish Directory: `dist`
 
-## Publish the APK later
+## Update the published APK release
 
-Create the Android APK using EAS, upload it to GitHub Releases, and set `APK_URL` in `src/data/siteData.js` to the release asset HTTPS URL. That switches the primary CTA, hero link, status label, and APK FAQ wording from “coming soon” to download wording.
+`APK_URL` and `RELEASE_INFO` in `src/data/siteData.js` currently point to `v1.0.1` (`versionCode: 2`). When publishing a newer Android APK (e.g., `v1.0.2`), build with EAS, upload the APK to GitHub Releases, and update `APK_URL`, `version`, `versionCode`, `size`, `sizeBytes`, `sha256`, `releaseUrl`, and `virusTotalUrl` together in `src/data/siteData.js`.
 
 ## Interactive preview & placeholders
 

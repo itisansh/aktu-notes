@@ -32,7 +32,6 @@ const materialTypeFilter = (value) => {
 };
 
 const ONE_SHOT_TOKEN_RE = /(?:^|[\s_.:()\[\]-])one[\s_-]*shot(?=$|[\s_.:()\[\]-])/gi;
-const HANDWRITTEN_TITLE_RE = /(?:^|[\s_.:()\[\]-])handwritten(?=$|[\s_.:()\[\]-])/i;
 const EXACT_ONE_SHOT_RE = /^one[\s_-]*shot$/i;
 const EXACT_HANDWRITTEN_RE = /^handwritten$/i;
 
@@ -46,7 +45,7 @@ export function parseCatalogueSearch(raw) {
     return { kind: 'one-shot', textSearch: null, titleRegex: null };
   }
   if (EXACT_HANDWRITTEN_RE.test(trimmed)) {
-    return { kind: 'handwritten', textSearch: null, titleRegex: HANDWRITTEN_TITLE_RE };
+    return { kind: 'handwritten', textSearch: null, titleRegex: null };
   }
   if (ONE_SHOT_TOKEN_RE.test(trimmed)) {
     ONE_SHOT_TOKEN_RE.lastIndex = 0;
@@ -62,7 +61,7 @@ export function parseCatalogueSearch(raw) {
 
 function applyStyleOrTextSearch(searchSpec, filter, { includeText = true } = {}) {
   if (searchSpec.kind === 'handwritten') {
-    filter.$or = [{ type: 'handwritten' }, { title: searchSpec.titleRegex }];
+    filter.type = 'handwritten';
     return;
   }
   if (searchSpec.kind === 'one-shot') {
@@ -156,7 +155,7 @@ export function catalogueQuery(query = {}, materials = false) {
   if (materials && query.noteStyle !== undefined) {
     if (query.noteStyle !== 'one-shot' && query.noteStyle !== 'handwritten') throw new InputError('Invalid note style');
     const styleClause = query.noteStyle === 'handwritten'
-      ? { $or: [{ type: 'handwritten' }, { title: HANDWRITTEN_TITLE_RE }] }
+      ? { type: 'handwritten' }
       : { isOneShot: true };
     filter.$and = [
       ...(filter.$and || []),

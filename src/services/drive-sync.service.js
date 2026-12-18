@@ -97,45 +97,58 @@ function buildUpdateQuery(materialSet) {
 export async function getDriveSyncStatus(connection) {
   const Material = getMaterialModel(connection);
   const Subject = getSubjectModel(connection);
-  const [totalSubjects, docs] = await Promise.all([
+  const [totalSubjects, grouped, latestDriveDoc] = await Promise.all([
     Subject.countDocuments({}),
-    Material.find({})
-      .select({ status: 1, storageProvider: 1, driveFileId: 1, driveModifiedTime: 1, createdAt: 1 })
+    Material.aggregate([
+      {
+        $group: {
+          _id: { status: '$status', storageProvider: '$storageProvider' },
+          count: { $sum: 1 }
+        }
+      }
+    ]),
+    Material.findOne({ driveModifiedTime: { $ne: null } })
+      .sort({ driveModifiedTime: -1 })
+      .select({ driveModifiedTime: 1 })
       .lean()
   ]);
 
+  let total = 0;
   let published = 0;
   let archived = 0;
   let draft = 0;
   let gdrive = 0;
   let local = 0;
-  let latestDriveModifiedAt = null;
 
-  for (const doc of docs) {
-    if (doc.status === 'published') published++;
-    else if (doc.status === 'archived') archived++;
-    else draft++;
-    if (doc.storageProvider === 'gdrive' || doc.driveFileId) gdrive++;
-    else local++;
-    if (doc.driveModifiedTime) {
-      const ts = new Date(doc.driveModifiedTime).getTime();
-      if (!Number.isNaN(ts) && (!latestDriveModifiedAt || ts > latestDriveModifiedAt)) {
-        latestDriveModifiedAt = ts;
-      }
-    }
+  for (const row of grouped) {
+    const count = Number(row?.count) || 0;
+    const status = row?._id?.status;
+    const storageProvider = row?._id?.storageProvider;
+    total += count;
+    if (status === 'published') published += count;
+    else if (status === 'archived') archived += count;
+    else draft += count;
+    if (storageProvider === 'gdrive') gdrive += count;
+    else local += count;
+  }
+
+  let latestDriveModifiedAt = null;
+  if (latestDriveDoc?.driveModifiedTime) {
+    const ts = new Date(latestDriveDoc.driveModifiedTime).getTime();
+    if (!Number.isNaN(ts)) latestDriveModifiedAt = new Date(ts).toISOString();
   }
 
   return {
     subjects: totalSubjects,
     materials: {
-      total: docs.length,
+      total,
       published,
       archived,
       draft,
       gdrive,
       local
     },
-    latestDriveModifiedAt: latestDriveModifiedAt ? new Date(latestDriveModifiedAt).toISOString() : null
+    latestDriveModifiedAt
   };
 }
 

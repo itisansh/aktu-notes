@@ -2,9 +2,11 @@
 
 ## Static website
 
-The public landing page is in [`website/`](website/README.md) (React + Vite + Tailwind CSS), configured in `render.yaml` as the `aktu-notes-web` Render Static Site alongside the API. It includes an interactive phone preview, app information, privacy details, and direct links to the published Android APK release (`v1.0.0`).
+The public landing page is in [`website/`](website/README.md) (React + Vite + Tailwind CSS), configured in `render.yaml` as the `aktu-notes-web` Render Static Site alongside the API. It includes an interactive phone preview, app information, privacy details, and direct links to the published Android APK release (`v1.0.1` in `website/src/data/siteData.js`; app source on this branch is `1.0.2`, Android `versionCode: 3`).
 
-Free study materials for university students. React Native (Expo) app with a Node.js 24, Express and Mongoose backend connected to MongoDB Atlas. Owners transfer PDFs directly to a Render persistent disk and register them with a command. Catalogue, authentication, file registration, the native PDF reader and app-private offline downloads are implemented. Deployment and native device verification remain pending.
+Free study materials for university students. React Native (Expo SDK 55) app with a Node.js 24, Express 5 and Mongoose backend connected to MongoDB Atlas. Production storage uses Google Drive streaming (`STORAGE_MODE=gdrive`) with legacy Render persistent-disk support (`STORAGE_MODE=local`, `UPLOAD_DIR`) retained for existing local records and rollback. Catalogue, authentication, Drive sync, announcements, developer notices, AKTU results, native PDF reader, and app-private offline downloads are implemented.
+
+**Key docs:** [api.md](api.md) · [docs/render-deployment.md](docs/render-deployment.md) · [docs/announcements.md](docs/announcements.md) · [docs/guest-sessions.md](docs/guest-sessions.md) · [docs/v1.0.2-cleanup.md](docs/v1.0.2-cleanup.md) · [src/database/README.md](src/database/README.md)
 
 ## Run
 
@@ -26,25 +28,31 @@ Database overview: [src/database/README.md](src/database/README.md). Model field
 - Environment: `MONGODB_URI`, `MONGODB_DB=aktu-notes-app`
 - Allow your Render service's outbound IP ranges in Atlas network access.
 
-Repository: [itisansh/aktu-notes](https://github.com/itisansh/aktu-notes). Deployment and domain binding are pending.
+Repository: [itisansh/aktu-notes](https://github.com/itisansh/aktu-notes).
 
 | Purpose | Production address |
 | --- | --- |
 | APK download, app information and privacy policy | `https://aktunotes.itsansh.xyz` |
-| Render backend: `APP_URL` and mobile `EXPO_PUBLIC_API_URL` | `https://api.aktunotes.itsansh.xyz` |
+| Render backend: `BETTER_AUTH_URL` and mobile `EXPO_PUBLIC_API_URL` | `https://api.aktunotes.itsansh.xyz` |
 | Resend `EMAIL_FROM` | `noreply@aktunotes.itsansh.xyz` |
 
-Before the custom API domain is connected, use the actual Render `https://SERVICE.onrender.com` address for both API variables. The Google redirect must use that same backend origin plus `/api/auth/callback/google`. Change all three together when switching domains. Keep `APP_URL=http://localhost:3000` for local backend development.
+Before the custom API domain is connected, use the actual Render `https://SERVICE.onrender.com` address for both API variables. The Google redirect must use that same backend origin plus `/api/auth/callback/google`. Change all three together when switching domains. Keep `BETTER_AUTH_URL=http://localhost:3000` for local backend development.
 
 ## Module 2 — Catalogue
 
-Run `npm run setup:catalogue` once per database to create missing collections and Mongoose indexes. It preserves existing records, indexes and Atlas validators. Mongoose schemas validate new application writes.
+Run `npm run setup:catalogue` once per database (and before deploys) to create missing collections/indexes, reconcile changed index specs, and merge missing catalogue fields/enums into Atlas `$jsonSchema` validators via `collMod`.
 
-- `GET /api/subjects` — subjects, with optional `q`, `branch`, `semester`, `syllabusVersion`.
-- `GET /api/materials` — published materials; also accepts `subjectId` and `type` (`notes`, `handwritten`, `pyq`).
+- `GET /api/sources` — published educators/sources with per-year counts.
+- `GET /api/labs` — published lab materials matching curriculum filters.
+- `GET /api/subjects` — subjects, with optional `q`, `branch`, `semester`, `syllabusVersion`, `type`, `source`.
+- `GET /api/materials` — published materials; also accepts `subjectId`, `type` (`notes`, `handwritten`, `pyq`, `syllabus`, or comma-separated combinations), `source`, and `noteStyle` (`one-shot`, `handwritten`).
 - `GET /api/subjects/:id` and `/api/materials/:id` — individual records.
+- `GET /api/announcements` and `GET /api/developer-notices` — cached AKTU circulars and developer notification bell items.
+- `GET/POST /api/admin/drive-sync` — Bearer-protected Google Drive sync (`DRIVE_SYNC_SECRET`).
 - Both lists accept `page` and `limit` (maximum 50).
 - Example: `/api/subjects?branch=CSE&semester=5&syllabusVersion=2024-25`.
+
+See [api.md](api.md) for the complete endpoint reference.
 
 Run `npm run check:catalogue` to test the live database and API without writing records.
 
@@ -56,11 +64,11 @@ Run `npm run check:models` to test Mongoose create/find/populate and validation 
 
 ## Module 3 — Authentication
 
-- Website: `https://aktunotes.itsansh.xyz`; backend: `https://api.aktunotes.itsansh.xyz` (deployment and DNS binding still pending verification).
+- Website: `https://aktunotes.itsansh.xyz`; backend: `https://api.aktunotes.itsansh.xyz`.
 - Login: verified email/password plus Google OAuth2/OpenID Connect using Better Auth.
 - Email service: Resend, for verification and password-reset emails.
 - Sender: `noreply@aktunotes.itsansh.xyz`; verify `aktunotes.itsansh.xyz` in Resend before sending. Use Resend's exact DNS records, with email link tracking disabled for authentication emails.
-- Set `APP_URL=https://api.aktunotes.itsansh.xyz` in production, keeping localhost for local development.
+- Set `BETTER_AUTH_URL=https://api.aktunotes.itsansh.xyz` in production, keeping localhost for local development.
 - Add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `RESEND_API_KEY` privately in `.env` and Render environment settings. Never commit them or paste them in chat.
 - Create a Google **Web application** OAuth client. Local redirect: `http://localhost:3000/api/auth/callback/google`. Production redirect: `https://api.aktunotes.itsansh.xyz/api/auth/callback/google` after connecting that domain to the backend.
 - Set `BETTER_AUTH_SECRET` to a random value of at least 32 characters. Production requires HTTPS and configured Google and Resend credentials.
@@ -82,13 +90,15 @@ The React Native app lives in `mobile/`. The backend follows the shared `routes 
 ### Mobile app
 
 1. In `mobile`, run `npm ci`.
-2. Copy `.env.example` to `.env`. Set `EXPO_PUBLIC_API_URL` to a backend URL your phone can reach; localhost on a phone points to the phone itself. Set the backend's `APP_URL` consistently. Google sign-in on a physical device needs a reachable HTTPS backend with an exact registered callback.
+2. Copy `.env.example` to `.env`. Set `EXPO_PUBLIC_API_URL` to a backend URL your phone can reach; localhost on a phone points to the phone itself. Set the backend's `BETTER_AUTH_URL` consistently. Google sign-in on a physical device needs a reachable HTTPS backend with an exact registered callback.
 3. Run `npm run android` with Android SDK tooling installed, or build an iOS development app on macOS. Use a development build for authentication deep links.
 4. Run `npm start` to start the development server, and `npm run check` for TypeScript checks.
 
 Only the backend URL belongs in the mobile environment. Google client secrets, the Resend key and MongoDB credentials belong on the backend. Native device sign-in has not yet been verified.
 
-### Module 5 — Direct Render uploads and registration
+### Module 5 — PDF storage (Google Drive & legacy Render disk)
+
+Production uses `STORAGE_MODE=gdrive` to stream PDFs directly from Google Drive (see [docs/render-deployment.md](docs/render-deployment.md) and `/api/admin/drive-sync` in [api.md](api.md)). The legacy Render persistent-disk workflow below remains supported while local-backed records exist:
 
 1. Attach a persistent disk at `/var/data` and set backend `UPLOAD_DIR=/var/data/notes`.
 2. In the service's Shell, run `mkdir -p /var/data/notes`, then transfer PDFs into that directory with SSH/SFTP/SCP. Preserve your chosen subfolders and filenames.
@@ -111,6 +121,8 @@ The app now browses real subjects/materials, renders continuously scrolling PDFs
 The reader and offline library use account-scoped app-private directories. Guests can export up to two server-selected older PYQs per subject to public storage or the native share sheet. Other PYQs require sign-in. Local SQLite tracks downloads, saved references, bookmarks and reading positions. Signing out asks for confirmation and clears that account's local library. Better Auth's SecureStore cache permits offline access during an unexpired session.
 
 The PDF reader requires a development/native build, not Expo Go. Expo SDK 55-compatible PDF/blob plugins are pinned. Follow [mobile/README.md](mobile/README.md) for build and device checks. TypeScript, Android bundle generation, native prebuild configuration, and private-storage integration tests are checked; an actual APK/device test is still required. App-private storage is not DRM and cannot guarantee protection on a rooted/modified device.
+
+Useful backend scripts in `package.json`: `npm run check:render` (validates production config; add `-- --runtime` to test storage/DB/text indexes), `npm run sync:announcements`, and `npm run send:dev-notice`.
 
 References: [Resend domains](https://resend.com/docs/dashboard/domains/introduction), [Google web-server OAuth](https://developers.google.com/identity/protocols/oauth2/web-server).
 

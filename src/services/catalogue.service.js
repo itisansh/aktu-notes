@@ -289,7 +289,7 @@ export function createCatalogueService(connection, options = {}) {
             query?.branch !== undefined || query?.programme !== undefined
           );
           if (hasCurriculumScope) {
-            const allSubjects = (await Subject.find(filter).select({ ...subjectPublicProjection, category: 1 }).lean())
+            const allSubjects = (await Subject.find(filter).select(subjectPublicProjection).lean())
               .filter(subject => !isNonTheorySubjectDoc(subject));
             if (allSubjects.length === 0) return { items: [], total: 0, page, limit };
             const countRows = await Material.aggregate([
@@ -304,7 +304,7 @@ export function createCatalogueService(connection, options = {}) {
             return { items: sorted.slice(start, start + limit), total: sorted.length, page, limit };
           }
 
-          const result = await paginate(Subject, filter, { ...subjectPublicProjection, category: 1 }, page, limit);
+          const result = await paginate(Subject, filter, subjectPublicProjection, page, limit);
           const visibleSubjects = result.items.filter(subject => !isNonTheorySubjectDoc(subject));
           if (visibleSubjects.length === 0) return { ...result, items: [], total: result.items.length > 0 ? 0 : result.total };
           const countRows = await Material.aggregate([
@@ -328,7 +328,7 @@ export function createCatalogueService(connection, options = {}) {
           const year = Math.ceil(requestedSem / 2);
           const semPair = [year * 2 - 1, year * 2];
           const yearFilter = { ...filter, semester: { $in: semPair } };
-          const yearSubjects = (await Subject.find(yearFilter).select({ ...subjectPublicProjection, category: 1 }).sort({ _id: 1 }).lean())
+          const yearSubjects = (await Subject.find(yearFilter).select(subjectPublicProjection).sort({ _id: 1 }).lean())
             .filter(subject => !isNonTheorySubjectDoc(subject));
           const semSubjects = yearSubjects.filter(subject => subject.semester === requestedSem);
           if (semSubjects.length > 0) {

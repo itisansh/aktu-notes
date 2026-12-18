@@ -1,12 +1,13 @@
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+import { verifyBearerToken } from '../utils/bearerAuth.js';
 
 export const MAX_DEVELOPER_NOTICES = 50;
 export const DEVELOPER_NOTICE_TAGS = ['Update', 'Notes', 'Fix', 'Alert'];
 
 export const DEFAULT_WELCOME_NOTICE = Object.freeze({
   id: 'aktu-3rd-year-notes-v3',
-  title: 'AKTU 3rd Year notes are live',
-  body: 'All AKTU 3rd Year notes are now available. Notes for 1st, 2nd & 4th years are coming soon.',
+  title: 'AKTU B.Tech notes are live for all 4 years',
+  body: 'Notes, handwritten PDFs, and PYQs are now available for 1st, 2nd, 3rd & 4th year AKTU B.Tech students.',
   tag: 'Notes',
   createdAt: '2026-12-11T00:00:00.000Z',
   url: 'https://aktunotes.itsansh.xyz'
@@ -47,18 +48,12 @@ export function normalizeDeveloperNoticeInput(input) {
 }
 
 export function verifyDeveloperNoticeToken(authHeader, env = process.env) {
-  const configured = (env.DEV_NOTICE_SECRET || env.ADMIN_SECRET || '').trim();
-  if (!configured) return { ok: false, status: 503, error: 'Developer notifications secret is not configured.' };
-  if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
-    return { ok: false, status: 401, error: 'Missing developer authorization token.' };
-  }
-  const presented = authHeader.slice(7).trim();
-  const a = Buffer.from(presented, 'utf8');
-  const b = Buffer.from(configured, 'utf8');
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    return { ok: false, status: 401, error: 'Invalid developer authorization token.' };
-  }
-  return { ok: true };
+  const configured = String(env.DEV_NOTICE_SECRET || env.ADMIN_SECRET || '').trim();
+  return verifyBearerToken(authHeader, configured, {
+    unconfiguredError: 'Developer notifications secret is not configured.',
+    missingError: 'Missing developer authorization token.',
+    invalidError: 'Invalid developer authorization token.'
+  });
 }
 
 /**

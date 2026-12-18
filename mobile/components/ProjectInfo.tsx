@@ -14,12 +14,9 @@ type Page = ProjectInfoPage;
 
 const SAFETY_LINKS = [
   { label: 'Official website (aktunotes.itsansh.xyz) ↗', url: 'https://aktunotes.itsansh.xyz' },
-  { label: 'GitHub Releases & SHA-256 checksums ↗', url: 'https://github.com/itisansh/aktu-notes/releases' },
-  { label: 'Inspect source code on GitHub ↗', url: 'https://github.com/itisansh/aktu-notes' },
-  {
-    label: 'VirusTotal scan report (0 / 62 engines) ↗',
-    url: 'https://www.virustotal.com/gui/file/f4949403702a0a8b7d82e826a5f675e2d7199afd931641a22db60577633eea77'
-  }
+  { label: 'Latest release checksums & VirusTotal report ↗', url: 'https://github.com/itisansh/aktu-notes/releases/latest' },
+  { label: 'All GitHub Releases & SHA-256 checksums ↗', url: 'https://github.com/itisansh/aktu-notes/releases' },
+  { label: 'Inspect source code on GitHub ↗', url: 'https://github.com/itisansh/aktu-notes' }
 ] as const;
 
 const CREATOR_LINKS = [
@@ -132,7 +129,7 @@ const privacy = [
   ],
   [
     'Storage and retention',
-    'The backend uses MongoDB for account and catalogue records; PDF files are stored separately on the server. Account records remain on the server unless removed. Sessions and verification records have expiry rules. To request account deletion or ask about your data, email hnkhbno@gmail.com from your account email address. There is currently no in-app account-deletion control.'
+    'The backend uses MongoDB for account and catalogue records; PDF files are stored separately in Google Drive / cloud document storage and streamed through the backend. Account records remain on the server unless removed. Sessions and verification records have expiry rules. To request account deletion or ask about your data, email hnkhbno@gmail.com from your account email address. There is currently no in-app account-deletion control.'
   ],
   [
     'Study materials and ownership',
@@ -165,8 +162,8 @@ const dmca = [
 
 const safety = [
   [
-    'VirusTotal verification (0 / 58)',
-    'The signed release APK was scanned across 58 antivirus engines on VirusTotal with 0 detections (100% clean). Every release publishes its SHA-256 checksum on GitHub Releases so you can verify the exact APK before or after installing.'
+    'Checksums & VirusTotal verification',
+    'Every signed APK release publishes its SHA-256 checksum and VirusTotal scan status on GitHub Releases so you can verify the exact file before or after installing.'
   ],
   [
     'Zero sensitive device permissions',
@@ -199,8 +196,8 @@ const playProtect = [
 
 const verify = [
   [
-    '1. Check the VirusTotal security certificate',
-    'You can view our independent multi-engine malware scan on VirusTotal (0 / 62 engines flagged). Every signed APK release is tested before being linked on our website.'
+    '1. Check the latest release scan report',
+    'Each release on GitHub includes the current VirusTotal scan link and verification status for that exact signed APK. We avoid hardcoding old scan reports inside the app so you always check the version you install.'
   ],
   [
     '2. Verify the SHA-256 checksum on GitHub Releases',

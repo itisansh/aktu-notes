@@ -1,6 +1,6 @@
-# Render deployment and persistent PDF storage
+# Render deployment and PDF storage (Google Drive / persistent disk)
 
-The backend has deployment configuration prepared locally. A live Render deployment, mounted disk and external sign-in/email delivery have not been verified. The React Native mobile app is built separately; Render runs the API.
+The backend is configured in `render.yaml` with `STORAGE_MODE=gdrive` (primary Google Drive streaming) while retaining legacy persistent-disk support (`UPLOAD_DIR=/var/data/notes`, `PERSISTENT_DISK_PATH=/var/data`) for local-backed records and rollback. The React Native mobile app is built separately; Render runs the API and static website.
 
 ## 1. Publish the reviewed code
 
@@ -62,8 +62,14 @@ Enter secrets privately in Render Environment; do not put them in Git or chat.
 | GOOGLE_CLIENT_SECRET | Google OAuth client secret |
 | RESEND_API_KEY | Sending API key |
 | EMAIL_FROM | Verified sender address, e.g. noreply@aktunotes.itsansh.xyz |
-| UPLOAD_DIR | /var/data/notes |
-| PERSISTENT_DISK_PATH | /var/data |
+| STORAGE_MODE | `gdrive` (production default in `render.yaml`) or `local` |
+| GDRIVE_ROOT_FOLDER_ID | Google Drive root folder ID when `STORAGE_MODE=gdrive` |
+| GDRIVE_SERVICE_ACCOUNT_JSON | Service account JSON string (or use `GDRIVE_SERVICE_ACCOUNT_EMAIL` + `GDRIVE_SERVICE_ACCOUNT_PRIVATE_KEY`) |
+| GDRIVE_OAUTH_CLIENT_ID / SECRET / REFRESH_TOKEN | Optional OAuth2 user credentials for Drive access (alternative to service account) |
+| DRIVE_SYNC_SECRET | Bearer token for `GET/POST /api/admin/drive-sync` (falls back to `ADMIN_SYNC_TOKEN` / `ADMIN_SECRET`) |
+| DEV_NOTICE_SECRET | Optional Bearer token for `POST/DELETE /api/developer-notices` (falls back to `ADMIN_SECRET`) |
+| UPLOAD_DIR | `/var/data/notes` (required for `local` mode or while legacy local records remain) |
+| PERSISTENT_DISK_PATH | `/var/data` (required when mounting the Render disk) |
 | RESULT_NODOB_PROVIDER_URL | Optional HTTPS URL for pluggable No-DOB AKTU result provider |
 | RESULT_NODOB_PROVIDER_METHOD | Optional provider HTTP method: `POST` (default) or `GET` |
 | RESULT_NODOB_PROVIDER_TIMEOUT_MS | Optional provider timeout in ms (`1000`–`30000`, default `15000`) |
@@ -94,7 +100,7 @@ Open the service Shell and run:
 npm run check:render -- --runtime
 ```
 
-It checks production configuration (including HTTPS `RESULT_NODOB_PROVIDER_URL` if set), mounted writable PDF storage, database connectivity and text indexes. It creates/removes only its storage probe; it does not insert database records. If index checks fail, run npm run setup:catalogue and retry. That command creates missing collections/indexes and can fail if existing data conflicts with an index; inspect the failure before changing data.
+It checks production configuration (including Drive credentials when `STORAGE_MODE=gdrive`, and HTTPS `RESULT_NODOB_PROVIDER_URL` if set), writable PDF storage (skipped only when Drive mode is enabled and `UPLOAD_DIR` is unset), database connectivity and text indexes. It creates/removes only its storage probe; it does not insert database records. If index checks fail, run `npm run setup:catalogue` and retry; it reconciles changed index definitions and merges missing schema fields/enums into existing Atlas `$jsonSchema` validators via `collMod`.
 
 Check the public API:
 
@@ -103,7 +109,20 @@ Check the public API:
 - GET /api/subjects and /api/materials → HTTP 200 (an empty catalogue is valid).
 - GET /api/materials/VALID_ID/file without a session → HTTP 401.
 
-## 6. Upload PDFs and register them
+## 6. Sync Google Drive PDFs (or upload to legacy disk)
+
+### Google Drive (`STORAGE_MODE=gdrive`)
+
+After uploading PDFs into the Drive folder referenced by `GDRIVE_ROOT_FOLDER_ID` and sharing it with the service account, trigger a dry-run sync first:
+
+```sh
+curl -H "Authorization: Bearer $DRIVE_SYNC_SECRET" https://api.aktunotes.itsansh.xyz/api/admin/drive-sync/status
+curl -X POST -H "Authorization: Bearer $DRIVE_SYNC_SECRET" "https://api.aktunotes.itsansh.xyz/api/admin/drive-sync?dryRun=true&prune=false&limit=50"
+```
+
+Review the dry-run report before running without `dryRun=true`. Keep `prune=false` until you explicitly verify removed paths. See [api.md](../api.md) for all parameters and [docs/v1.0.2-cleanup.md](v1.0.2-cleanup.md) for the rollout checklist.
+
+### Legacy persistent disk (`STORAGE_MODE=local`)
 
 Add your SSH public key to Render Account Settings → SSH Public Keys. Use the service's Connect → SSH command to obtain its exact SSH username/host. Paid web services support SSH/Shell.
 

@@ -217,12 +217,3 @@ export function createAktuNoDobProvider(options = {}) {
     getHealth
   };
 }
-
-const defaultProvider = createAktuNoDobProvider();
-
-/**
- * Pluggable default export matching section 3.2 contract.
- */
-export async function fetchResultByRollNo(rollNo) {
-  return defaultProvider.fetchResultByRollNo(rollNo);
-}

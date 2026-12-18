@@ -70,7 +70,7 @@ export default function PrivacyPage() {
 
       <Section title="Storage and account deletion">
         The backend uses MongoDB for account and catalogue records; PDF files are stored separately
-        on the server. Account records remain unless removed. Sessions and verification records have
+        in Google Drive / cloud document storage and streamed through the backend. Account records remain unless removed. Sessions and verification records have
         expiry rules. To request account deletion or ask about your data, email{' '}
         <a className={inlineLinkClass} href="mailto:hnkhbno@gmail.com">
           hnkhbno@gmail.com

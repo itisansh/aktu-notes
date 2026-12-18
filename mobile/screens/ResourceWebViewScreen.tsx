@@ -83,6 +83,7 @@ export default function ResourceWebViewScreen({
   theme,
   title,
   url,
+  note,
   isPayment = false,
   backLabel = 'Back',
   onClose
@@ -188,6 +189,7 @@ export default function ResourceWebViewScreen({
 
   const WebViewComponent = getNativeWebViewComponent();
   const hostLabel = formatResourceHostLabel(currentUrl || url);
+  const trimmedNote = note?.trim() || '';
 
   const backButton = (
     <IconButton label={backLabel} palette={palette} onPress={onClose} icon={color => <BackIcon color={color} />} />
@@ -286,6 +288,12 @@ export default function ResourceWebViewScreen({
       {isPayment ? (
         <View style={[s.warningBanner, { backgroundColor: palette.bannerBg, borderBottomColor: palette.bannerBorder }]}>
           <Text style={[s.warningText, { color: palette.bannerText }]}>{PAYMENT_WARNING_COPY}</Text>
+        </View>
+      ) : null}
+
+      {trimmedNote ? (
+        <View style={[s.noteBar, { backgroundColor: palette.cardAlt, borderBottomColor: palette.lineSoft }]}>
+          <Text style={[s.noteText, { color: palette.muted }]}>{trimmedNote}</Text>
         </View>
       ) : null}
 
@@ -409,6 +417,11 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderBottomWidth: 1
+  },
+  noteText: {
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 16
   },
   viewerWrap: {
     flex: 1,
