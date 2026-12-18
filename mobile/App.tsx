@@ -177,6 +177,7 @@ function AccountApp({
   }, []);
 
   const [authOpen, setAuthOpen] = useState(false);
+  const [authReason, setAuthReason] = useState('');
   const [mode, setMode] = useState<Mode>('login');
   const [verifyReturnMode, setVerifyReturnMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
@@ -352,6 +353,7 @@ function AccountApp({
     const parsed = Linking.parse(link);
     const route = parsed.hostname || parsed.path;
     if (route === 'reset-password') {
+      setAuthReason('');
       setAuthOpen(true);
       const value = parsed.queryParams?.token;
       if (typeof value === 'string' && value.length) {
@@ -365,6 +367,7 @@ function AccountApp({
         setMessage('This reset link is invalid or expired. Request another.');
       }
     } else if (route === 'verified') {
+      setAuthReason('');
       setAuthOpen(true);
       setMode('login');
       const hasErr = Boolean(parsed.queryParams?.error);
@@ -372,6 +375,7 @@ function AccountApp({
       setMessage(hasErr ? 'Verification failed. Request a new email.' : 'Email verified. You can sign in.');
     } else if (route === 'home') {
       setLocallySignedOut(false);
+      setAuthReason('');
       setAuthOpen(false);
       setMessage('');
     }
@@ -394,6 +398,11 @@ function AccountApp({
   };
 
   const resendLeft = remainingCooldownSeconds(resendUntilMs, nowMs);
+
+  const closeAuthModal = useCallback(() => {
+    setAuthReason('');
+    setAuthOpen(false);
+  }, []);
 
   const change = (next: Mode) => {
     setMode(next);
@@ -478,7 +487,7 @@ function AccountApp({
           setResendUntilMs(null);
           if (result.data && typeof result.data === 'object' && 'token' in result.data && result.data.token) {
             setLocallySignedOut(false);
-            setAuthOpen(false);
+            closeAuthModal();
           } else {
             setMode('login');
           }
@@ -542,6 +551,7 @@ function AccountApp({
 
   useEffect(() => {
     if (signedIn && mode !== 'forgot' && mode !== 'reset') {
+      setAuthReason('');
       setAuthOpen(false);
       setScreenNotice('');
     }
@@ -593,16 +603,22 @@ function AccountApp({
         onOpenUpdate={startAppUpdate}
         onDismissUpdate={() => setUpdateDismissed(true)}
         onCheckForUpdates={checkForUpdates}
-        onSignIn={() => {
+        onSignIn={(reason?: string) => {
           change('login');
+          setAuthReason(typeof reason === 'string' ? reason : '');
           setAuthOpen(true);
         }}
-        onCreateAccount={() => { change('signup'); setAuthOpen(true); }}
+        onCreateAccount={() => {
+          change('signup');
+          setAuthReason('');
+          setAuthOpen(true);
+        }}
         onOpenTutorial={onOpenTutorial}
         tutorialActive={tutorialActive}
         tutorialBridge={tutorialBridge}
         onChangePassword={() => {
           change('forgot');
+          setAuthReason('');
           if (session?.user?.email) setEmail(session.user.email);
           setAuthOpen(true);
         }}
@@ -613,6 +629,7 @@ function AccountApp({
             () => authClient.signOut({ fetchOptions: { timeout: 10000 } })
           );
           setLocallySignedOut(true);
+          setAuthReason('');
           setAuthOpen(true);
           const signOutMsg = result.cleanupFailed
             ? 'Signed out locally, but some saved files could not be removed. Retry cleanup before sharing this phone.'
@@ -637,7 +654,7 @@ function AccountApp({
         transparent
         animationType="fade"
         onRequestClose={() => {
-          if (!busy) setAuthOpen(false);
+          if (!busy) closeAuthModal();
         }}
       >
         <KeyboardAvoidingView
@@ -656,7 +673,7 @@ function AccountApp({
             accessibilityLabel="Dismiss sign-in dialog"
             disabled={busy}
             style={StyleSheet.absoluteFillObject}
-            onPress={() => setAuthOpen(false)}
+            onPress={closeAuthModal}
           />
           <View
             style={[
@@ -706,7 +723,7 @@ function AccountApp({
                   accessibilityLabel="Close"
                   disabled={busy}
                   hitSlop={8}
-                  onPress={() => setAuthOpen(false)}
+                  onPress={closeAuthModal}
                   style={({ pressed }) => [
                     s.closeIconBtn,
                     { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
@@ -717,6 +734,12 @@ function AccountApp({
                   <CloseIcon color={palette.muted} />
                 </Pressable>
               </View>
+
+              {(mode === 'login' || mode === 'signup') && !!authReason && (
+                <View style={[s.reasonBanner, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+                  <Text style={[s.reasonText, { color: palette.bannerText }]}>{authReason}</Text>
+                </View>
+              )}
 
               {mode !== 'login' && mode !== 'signup' && (
                 <View style={s.stepHeader}>
@@ -1011,6 +1034,18 @@ const s = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'
+  },
+  reasonBanner: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 14
+  },
+  reasonText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    lineHeight: 18
   },
   stepHeader: { marginBottom: 14, gap: 4 },
   title: { fontSize: 22, fontWeight: '800' },

@@ -2,7 +2,6 @@ import LoadingIndicator from '../components/LoadingIndicator';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
-  InteractionManager,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -18,6 +17,7 @@ import type { StyleProp, TextInput as RNTextInput, ViewStyle } from 'react-nativ
 import { Text, TextInput } from '../components/Typography';
 import Animated from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 import { ProjectLinks, useProjectInfo } from '../components/ProjectInfo';
 import Action from '../components/Action';
 import IconButton from '../components/IconButton';
@@ -32,6 +32,9 @@ import { availableTutorialTargets, relativeTutorialRect, tutorialScrollY } from 
 import type { TutorialBridge, TutorialRect, TutorialTarget } from '../services/tutorial-model';
 import DropdownField from '../components/DropdownField';
 import type { DropdownOption } from '../components/DropdownField';
+import ContextPickerModal from '../components/ContextPickerModal';
+import type { ContextPickerOption } from '../components/ContextPickerModal';
+import TransferProgressPill from '../components/TransferProgressPill';
 import { FadeSlideIn, SkeletonList } from '../components/SkeletonList';
 import {
   BackIcon,
@@ -73,6 +76,10 @@ import CalculatorScreen from './CalculatorScreen';
 import { appendZeroCountSubjects, formatSubjectCountLabel } from '../services/static-subjects';
 import { ApiError, fetchLabs, fetchMaterials, fetchSources, fetchSubjects } from '../services/api';
 import { browsePageBounds, loadBrowseCatalogue, sortSyllabusMaterials, syllabusYearForSemester } from '../services/browse-catalogue';
+import { readCatalogueSwr, writeCatalogueSwr } from '../services/catalogue-cache';
+import { buildReadingProgressMap, getMaterialStyleBadges } from '../services/material-card-meta';
+import type { ReadingProgressEntry } from '../services/material-card-meta';
+import { transferProgress } from '../services/transfer-progress';
 import { libraryStore } from '../services/library-store';
 import { downloads } from '../services/downloads';
 import { exportPyq } from '../services/pyq-export';
@@ -119,8 +126,6 @@ import type { DeveloperNotice } from '../services/developer-notices-model';
 import type { LocalDocument, Material, ReadableMaterial, SourceSummary, Subject } from '../services/types';
 import {
   BRANCH_OPTIONS,
-  cycleAcademicYear,
-  cycleYearSemester,
   formatBranchLabel,
   FOURTH_YEAR_BRANCH_FILTERS,
   loadAccountAvatar,
@@ -149,6 +154,10 @@ type CatalogueCacheEntry = {
 type HomeSearchHit =
   | { kind: 'subject'; item: Subject }
   | { kind: 'material'; item: Material };
+
+const GUEST_REASON_NOTES = 'Free account required — unlock Unit 2–5 notes, all PYQs, and offline downloads.';
+const GUEST_REASON_PYQ = 'Free account required — download, save, and share all AKTU PYQs.';
+const GUEST_REASON_OFFLINE = 'Free account required — save notes offline so you can study without internet.';
 
 const SECTION_META: Record<
   MaterialSection,
@@ -184,7 +193,7 @@ type LibraryScreenProps = {
   onOpenUpdate?: () => void;
   onDismissUpdate?: () => void;
   onCheckForUpdates?: (manual?: boolean) => Promise<void>;
-  onSignIn: () => void;
+  onSignIn: (reason?: string) => void;
   onCreateAccount?: () => void;
   onChangePassword?: () => void;
   onOpenTutorial?: () => void;
@@ -291,10 +300,13 @@ function LibraryContent({
   const [local, setLocal] = useState<LocalDocument[]>([]);
   const [savedDocs, setSavedDocs] = useState<LocalDocument[]>([]);
   const [busy, setBusy] = useState(false);
+  const [savingIds, setSavingIds] = useState<Set<string>>(() => new Set());
+  const [pyqTransferBusy, setPyqTransferBusy] = useState(false);
+  const [contextPicker, setContextPicker] = useState<'year' | 'semester' | null>(null);
   const [loading, setLoading] = useState(false);
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [fraction, setFraction] = useState(0);
+  const [pyqTransferFraction, setPyqTransferFraction] = useState(0);
   const [openingPdf, setOpeningPdf] = useState(false);
   const [notice, setNotice] = useState('');
   const [reader, setReader] = useState<{ material: ReadableMaterial; path: string | null } | null>(null);
@@ -418,9 +430,11 @@ function LibraryContent({
           Promise.all([
             fetchMaterials({ type: 'notes', q: 'one shot', year: yearParam, semester: semParam, limit: 50 }, signal),
             fetchMaterials({ type: 'handwritten', year: yearParam, semester: semParam, limit: 50 }, signal)
-          ]).then(([oneShotRes, handwrittenRes]) =>
-            filterMaterialsForProfile(mergeHighlightNotes(oneShotRes.items, handwrittenRes.items, year), year, sem)
-          ),
+          ]).then(([oneShotRes, handwrittenRes]) => {
+            const merged = filterMaterialsForProfile(mergeHighlightNotes(oneShotRes.items, handwrittenRes.items, year), year, sem);
+            void writeCatalogueSwr(`highlights:${year || 'all'}`, merged);
+            return merged;
+          }),
         signal
       );
     },
@@ -436,9 +450,11 @@ function LibraryContent({
         sem,
         rev,
         () =>
-          fetchLabs({ year: year ? Number(year) : undefined, semester: sem ?? undefined, limit: 30 }, signal).then((res) =>
-            filterMaterialsForProfile(res.items, year, sem)
-          ),
+          fetchLabs({ year: year ? Number(year) : undefined, semester: sem ?? undefined, limit: 30 }, signal).then((res) => {
+            const filtered = filterMaterialsForProfile(res.items, year, sem);
+            void writeCatalogueSwr(`labs:${year || 'all'}`, filtered);
+            return filtered;
+          }),
         signal
       ),
     [loadProfileFeedOnce]
@@ -459,6 +475,7 @@ function LibraryContent({
       })
         .then((res) => {
           sourceCache.current.set(cacheKey, res.items);
+          void writeCatalogueSwr(`sources:${cacheKey}`, res.items);
           if (alive.current) {
             setSourcesBySection((prev) => ({ ...prev, [cacheKey]: res.items }));
           }
@@ -695,17 +712,19 @@ function LibraryContent({
     };
   }, [universalQuery, universalDropdownOpen, isDashboard, isBrowseTab, online, section, selectedSource, browseYear, semester, browse.branch]);
 
-  // Load One Shot, Handwritten & Lab notes together for the Browse Notes dashboard (cached per year/semester & refresh)
+  // Load One Shot, Handwritten & Lab notes together for the Browse Notes dashboard (bound to activeEducatorYear + SQLite SWR)
   useEffect(() => {
     if (!isBrowseTab || isDashboard || section !== 'notes' || browseStep !== 'sources' || !online) {
       return;
     }
+    const targetYear: AcademicYear | '' = activeEducatorYearKey ?? '';
+    const swrSuffix = activeEducatorYear ?? 'all';
     const cached = highlightCache.current;
     const cachedLabs = labCache.current;
     const hasHighlightCache =
-      cached && cached.year === prefs.year && cached.semester === prefs.semester && cached.revision === revision;
+      cached && cached.year === targetYear && cached.semester === null && cached.revision === revision;
     const hasLabCache =
-      cachedLabs && cachedLabs.year === prefs.year && cachedLabs.semester === prefs.semester && cachedLabs.revision === revision;
+      cachedLabs && cachedLabs.year === targetYear && cachedLabs.semester === null && cachedLabs.revision === revision;
     if (hasHighlightCache && hasLabCache) {
       setHighlightNotes((prev) => (prev === cached.items ? prev : cached.items));
       setLabNotes((prev) => (prev === cachedLabs.items ? prev : cachedLabs.items));
@@ -714,19 +733,37 @@ function LibraryContent({
     }
     const controller = new AbortController();
     let active = true;
+    let networkResolved = false;
+    let hydratedSwr = false;
     setHighlightLoading(true);
+    void Promise.all([
+      readCatalogueSwr<Material[]>(`highlights:${swrSuffix}`),
+      readCatalogueSwr<Material[]>(`labs:${swrSuffix}`)
+    ]).then(([swrHighlights, swrLabs]) => {
+      if (!active || networkResolved) return;
+      if (Array.isArray(swrHighlights) && swrHighlights.length > 0) {
+        hydratedSwr = true;
+        setHighlightNotes(swrHighlights);
+        setHighlightLoading(false);
+      }
+      if (Array.isArray(swrLabs) && swrLabs.length > 0) {
+        hydratedSwr = true;
+        setLabNotes(swrLabs);
+      }
+    });
     Promise.all([
-      loadHighlightNotesOnce(prefs.year, prefs.semester, revision, controller.signal),
-      loadLabNotesOnce(prefs.year, prefs.semester, revision, controller.signal).catch(() => [] as Material[])
+      loadHighlightNotesOnce(targetYear, null, revision, controller.signal),
+      loadLabNotesOnce(targetYear, null, revision, controller.signal).catch(() => [] as Material[])
     ])
       .then(([merged, labs]) => {
         if (active) {
+          networkResolved = true;
           setHighlightNotes(merged);
           setLabNotes(labs);
         }
       })
       .catch(() => {
-        if (active) {
+        if (active && !hydratedSwr) {
           setHighlightNotes([]);
           setLabNotes([]);
         }
@@ -738,15 +775,26 @@ function LibraryContent({
       active = false;
       controller.abort();
     };
-  }, [isBrowseTab, isDashboard, section, browseStep, online, prefs.year, prefs.semester, revision, loadHighlightNotesOnce, loadLabNotesOnce]);
+  }, [isBrowseTab, isDashboard, section, browseStep, online, activeEducatorYear, activeEducatorYearKey, revision, loadHighlightNotesOnce, loadLabNotesOnce]);
 
-  // Load relevant materials tailored to the user's saved academic profile & electives
+  // Load relevant materials tailored to the user's saved academic profile & electives (with SQLite SWR instant paint)
   useEffect(() => {
     if (!isDashboard || !online) return;
     const controller = new AbortController();
     let active = true;
+    let networkResolved = false;
+    let hydratedSwr = false;
+    const relevantSwrKey = `relevant:${prefs.branch}:${prefs.year}:${prefs.semester}`;
     setRelevantLoading(true);
     setRelevantError(false);
+    void readCatalogueSwr<Material[]>(relevantSwrKey).then((swrItems) => {
+      if (!active || networkResolved) return;
+      if (Array.isArray(swrItems) && swrItems.length > 0) {
+        hydratedSwr = true;
+        setRelevantItems(swrItems);
+        setRelevantLoading(false);
+      }
+    });
     const baseQuery = relevantMaterialQuery(prefs);
     const electiveRequests = electives.slice(0, 4).map((code) => {
       const entry = findSyllabusSubject(code);
@@ -760,24 +808,30 @@ function LibraryContent({
     Promise.all([fetchMaterials(baseQuery, controller.signal), ...electiveRequests])
       .then(([baseRes, ...electiveRes]) => {
         if (!active) return;
+        networkResolved = true;
         const electivePool = sortMaterialsForDisplay(
           electiveRes.flatMap((res) => res.items)
         );
         const merged = mergeUniqueMaterials(electivePool, sortMaterialsForDisplay(baseRes.items));
-        if (electives.length === 0) {
-          setRelevantItems(merged);
-          return;
+        let finalItems = merged;
+        if (electives.length > 0) {
+          const preferred: Material[] = [];
+          const fallback: Material[] = [];
+          for (const item of merged) {
+            if (matchesSelectedElectives(item.title, electives, item.semester)) preferred.push(item);
+            else fallback.push(item);
+          }
+          finalItems = [...preferred, ...fallback];
         }
-        const preferred: Material[] = [];
-        const fallback: Material[] = [];
-        for (const item of merged) {
-          if (matchesSelectedElectives(item.title, electives, item.semester)) preferred.push(item);
-          else fallback.push(item);
-        }
-        setRelevantItems([...preferred, ...fallback]);
+        setRelevantItems(finalItems);
+        setRelevantError(false);
+        void writeCatalogueSwr(relevantSwrKey, finalItems);
       })
       .catch(() => {
-        if (active) { setRelevantItems([]); setRelevantError(true); }
+        if (active && !hydratedSwr) {
+          setRelevantItems([]);
+          setRelevantError(true);
+        }
       })
       .finally(() => {
         if (active) {
@@ -794,29 +848,33 @@ function LibraryContent({
   // Background prefetch Notes educator counts & highlight notes so switching Home -> Browse is instant
   useEffect(() => {
     if (!online) return;
-    const task = InteractionManager.runAfterInteractions(() => {
-      const activePrefetchKey = `notes:${activeEducatorYear ?? 'all'}`;
-      if (!sourceCache.current.has(activePrefetchKey)) {
-        void loadSourcesOnce('notes', activeEducatorYear).catch(() => {});
-      }
-      if (activeEducatorYear !== undefined && !sourceCache.current.has('notes:all')) {
-        void loadSourcesOnce('notes', undefined).catch(() => {});
-      }
-      void loadHighlightNotesOnce(prefs.year, prefs.semester, revision)
-        .then((items) => {
-          if (alive.current) setHighlightNotes((prev) => (prev === items ? prev : items));
-        })
-        .catch(() => {});
-      void loadLabNotesOnce(prefs.year, prefs.semester, revision)
-        .then((items) => {
-          if (alive.current) setLabNotes((prev) => (prev === items ? prev : items));
-        })
-        .catch(() => {});
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const raf = requestAnimationFrame(() => {
+      timer = setTimeout(() => {
+        const activePrefetchKey = `notes:${activeEducatorYear ?? 'all'}`;
+        if (!sourceCache.current.has(activePrefetchKey)) {
+          void loadSourcesOnce('notes', activeEducatorYear).catch(() => {});
+        }
+        if (activeEducatorYear !== undefined && !sourceCache.current.has('notes:all')) {
+          void loadSourcesOnce('notes', undefined).catch(() => {});
+        }
+        void loadHighlightNotesOnce(activeEducatorYearKey ?? '', null, revision)
+          .then((items) => {
+            if (alive.current) setHighlightNotes((prev) => (prev === items ? prev : items));
+          })
+          .catch(() => {});
+        void loadLabNotesOnce(activeEducatorYearKey ?? '', null, revision)
+          .then((items) => {
+            if (alive.current) setLabNotes((prev) => (prev === items ? prev : items));
+          })
+          .catch(() => {});
+      }, 120);
     });
     return () => {
-      task.cancel();
+      cancelAnimationFrame(raf);
+      if (timer !== null) clearTimeout(timer);
     };
-  }, [online, prefs.year, prefs.semester, activeEducatorYear, revision, loadSourcesOnce, loadHighlightNotesOnce, loadLabNotesOnce]);
+  }, [online, activeEducatorYear, activeEducatorYearKey, revision, loadSourcesOnce, loadHighlightNotesOnce, loadLabNotesOnce]);
 
   // Ensure educator options stay available when searching/filtering subjects or materials
   useEffect(() => {
@@ -904,11 +962,28 @@ function LibraryContent({
         return;
       }
       let active = true;
+      let networkResolved = false;
+      let hydratedSwr = false;
       setSourcesLoading(true);
       setNotice('');
+      if (!forceRefresh) {
+        void readCatalogueSwr<SourceSummary[]>(`sources:${cacheKey}`).then((swrSources) => {
+          if (!active || networkResolved) return;
+          if (Array.isArray(swrSources) && swrSources.length > 0) {
+            hydratedSwr = true;
+            setSourcesBySection((prev) => (prev[cacheKey]?.length ? prev : { ...prev, [cacheKey]: swrSources }));
+            setSourcesLoading(false);
+          }
+        });
+      }
       loadSourcesOnce(sourceSection, targetYear, forceRefresh)
+        .then(() => {
+          networkResolved = true;
+        })
         .catch(() => {
-          if (active) setNotice('Could not reach the library. Your downloaded PDFs still work offline.');
+          if (active && !hydratedSwr) {
+            setNotice('Could not reach the library. Your downloaded PDFs still work offline.');
+          }
         })
         .finally(() => {
           if (active) {
@@ -1223,10 +1298,20 @@ function LibraryContent({
     [online, expand, refresh, prefs.year, clearBrowseSearch, tab, section, browseStep, selectedSource, subject, search, stopScrollTracking, owner, onSignIn]
   );
 
+  const markSaving = useCallback((id: string, active: boolean) => {
+    setSavingIds((prev) => {
+      const has = prev.has(id);
+      if (active === has) return prev;
+      const next = new Set(prev);
+      if (active) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
   const run = useCallback(async (action: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
-    setFraction(0);
     setNotice('');
     try {
       await action();
@@ -1243,13 +1328,21 @@ function LibraryContent({
     }
   }, [busy]);
 
+  const cancelActiveTransfer = useCallback(() => {
+    pyqTransfer.current?.abort();
+    batchDownloadSignal.current?.abort();
+    void downloads().then((manager) => manager.cancel(readerOwner)).catch(() => {});
+    transferProgress.finish();
+  }, [readerOwner]);
+
   const open = useCallback((input: Material) => {
     if (busy) return;
     if (!owner && !isGuestFreeMaterial(input)) {
-      onSignIn();
+      onSignIn(input.type === 'pyq' ? GUEST_REASON_PYQ : GUEST_REASON_NOTES);
       return;
     }
     setOpeningPdf(true);
+    setPyqTransferFraction(0);
     void run(async () => {
       const material = readableMaterial(input);
       if (!owner && material.type === 'pyq') {
@@ -1259,7 +1352,7 @@ function LibraryContent({
         return;
       }
       const path = await (await downloads()).readable(readerOwner, material, online, (value) => {
-        if (alive.current) setFraction(value);
+        if (alive.current) setPyqTransferFraction(value);
       });
       if (alive.current) {
         collapse();
@@ -1271,28 +1364,47 @@ function LibraryContent({
   const transferPyq = useCallback((input: Material, action: PyqAction) => {
     if (pyqTransfer.current) return;
     if (!owner && !isGuestFreeMaterial(input)) {
-      onSignIn();
+      onSignIn(GUEST_REASON_PYQ);
       return;
     }
-    void run(async () => {
-      const controller = new AbortController();
-      pyqTransfer.current = controller;
-      try {
-        const result = await exportPyq(input, action, controller.signal, (value) => {
-          if (alive.current) setFraction(value);
-        });
-        if (result === 'downloads' && alive.current) setNotice('PDF saved in Downloads → AKTU Notes.');
-      } finally {
+    const controller = new AbortController();
+    pyqTransfer.current = controller;
+    setPyqTransferBusy(true);
+    setPyqTransferFraction(0);
+    markSaving(input._id, true);
+    const label = action === 'share' ? `Preparing ${formatSimpleMaterialTitle(input)}` : formatSimpleMaterialTitle(input);
+    transferProgress.start(
+      { id: `pyq:${input._id}`, label, cancellable: true, fraction: 0 },
+      cancelActiveTransfer
+    );
+    void exportPyq(input, action, controller.signal, (value) => {
+      transferProgress.update(value);
+      if (alive.current && !owner) setPyqTransferFraction(value);
+    })
+      .then((result) => {
+        if (result === 'downloads' && alive.current) {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          setNotice('PDF saved in Downloads → AKTU Notes.');
+        }
+      })
+      .catch((error) => {
+        if (alive.current && !controller.signal.aborted) {
+          setNotice(
+            error instanceof ApiError || error instanceof LibraryError
+              ? error.message
+              : 'Could not export PYQ. Please try again.'
+          );
+        }
+      })
+      .finally(() => {
         if (pyqTransfer.current === controller) pyqTransfer.current = null;
-      }
-    });
-  }, [owner, onSignIn, run]);
-
-  const cancelActiveTransfer = useCallback(() => {
-    pyqTransfer.current?.abort();
-    batchDownloadSignal.current?.abort();
-    void downloads().then((manager) => manager.cancel(readerOwner));
-  }, [readerOwner]);
+        transferProgress.finish(`pyq:${input._id}`);
+        if (alive.current) {
+          setPyqTransferBusy(false);
+          markSaving(input._id, false);
+        }
+      });
+  }, [owner, onSignIn, markSaving, cancelActiveTransfer]);
 
   const downloadMaterial = useCallback((input: Material) => {
     if (input.type === 'pyq') {
@@ -1300,25 +1412,49 @@ function LibraryContent({
       return;
     }
     if (!owner) {
-      onSignIn();
+      onSignIn(GUEST_REASON_OFFLINE);
       return;
     }
-    void run(async () => {
-      await (await downloads()).save(owner, readableMaterial(input), (value) => {
-        if (alive.current) setFraction(value);
-      });
-      await refresh();
-      if (alive.current) setNotice('Downloaded. You can read it offline from Library.');
-    });
-  }, [owner, onSignIn, run, refresh, transferPyq]);
+    if (savingIds.has(input._id)) return;
+    markSaving(input._id, true);
+    const transferId = `dl:${input._id}`;
+    transferProgress.start(
+      { id: transferId, label: formatSimpleMaterialTitle(input), cancellable: true, fraction: 0 },
+      cancelActiveTransfer
+    );
+    void (async () => {
+      try {
+        await (await downloads()).save(owner, readableMaterial(input), (value) => {
+          transferProgress.update(value);
+        });
+        await refresh();
+        if (alive.current) {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          setNotice('Downloaded. You can read it offline from Library.');
+        }
+      } catch (error) {
+        if (alive.current) {
+          setNotice(
+            error instanceof ApiError || error instanceof LibraryError
+              ? error.message
+              : 'Download failed. Please try again.'
+          );
+        }
+      } finally {
+        transferProgress.finish(transferId);
+        if (alive.current) markSaving(input._id, false);
+      }
+    })();
+  }, [owner, onSignIn, savingIds, markSaving, cancelActiveTransfer, refresh, transferPyq]);
 
   const shareMaterial = useCallback((input: Material) => transferPyq(input, 'share'), [transferPyq]);
 
   const setMaterialSaved = useCallback((input: Material, saved: boolean) => {
     if (!owner) {
-      onSignIn();
+      onSignIn(input.type === 'pyq' ? GUEST_REASON_PYQ : GUEST_REASON_NOTES);
       return;
     }
+    void Haptics.selectionAsync().catch(() => {});
     void run(async () => {
       await (await libraryStore()).setSaved(owner, readableMaterial(input), saved);
       await refresh();
@@ -1363,6 +1499,10 @@ function LibraryContent({
   const savedKeys = useMemo(
     () => new Set(savedDocs.map(({ material }) => `${material._id}:${material.contentHash}`)),
     [savedDocs]
+  );
+  const readingProgressById = useMemo(
+    () => buildReadingProgressMap(recent),
+    [recent]
   );
   const offlineRecent = useMemo(
     () => (online ? recent : recent.filter((item) => storedKeys.has(`${item.material._id}:${item.material.contentHash}`))),
@@ -1478,7 +1618,7 @@ function LibraryContent({
     [subjectMaterials, storedKeys]
   );
   const downloadAllSubjectNotes = useCallback(() => {
-    if (busy || !subject || subjectMaterials.length === 0) return;
+    if (batchDownloadSignal.current || !subject || subjectMaterials.length === 0) return;
     if (!online) {
       setNotice('You are offline. Connect to download files.');
       return;
@@ -1487,16 +1627,29 @@ function LibraryContent({
       (item) => item.type !== 'pyq' || !isGuestFreeMaterial(item)
     );
     if (!owner && needsAccount) {
-      onSignIn();
+      onSignIn(section === 'pyq' ? GUEST_REASON_PYQ : GUEST_REASON_OFFLINE);
       return;
     }
     if (pendingSubjectDownloads.length === 0) {
       setNotice('All files in this subject are already downloaded.');
       return;
     }
-    void run(async () => {
-      const controller = new AbortController();
-      batchDownloadSignal.current = controller;
+    const controller = new AbortController();
+    batchDownloadSignal.current = controller;
+    const batchId = `batch:${subject._id}`;
+    const subjectLabel = subject.shortName || subject.name;
+    transferProgress.start(
+      {
+        id: batchId,
+        label: `Downloading ${subjectLabel}`,
+        batchCurrent: 1,
+        batchTotal: pendingSubjectDownloads.length,
+        cancellable: true,
+        fraction: 0
+      },
+      cancelActiveTransfer
+    );
+    void (async () => {
       try {
         let allItems = subjectMaterials;
         if (browsePageBounds(remote.loadedThrough, remote.total).canGoForward) {
@@ -1523,7 +1676,7 @@ function LibraryContent({
           return;
         }
         if (!owner && queue.some((item) => item.type !== 'pyq' || !isGuestFreeMaterial(item))) {
-          onSignIn();
+          onSignIn(section === 'pyq' ? GUEST_REASON_PYQ : GUEST_REASON_OFFLINE);
           return;
         }
 
@@ -1533,22 +1686,29 @@ function LibraryContent({
         for (let i = 0; i < queue.length; i += 1) {
           if (controller.signal.aborted) throw new LibraryError('Download cancelled.');
           const item = queue[i];
+          if (alive.current) markSaving(item._id, true);
           const updateBatchFraction = (itemFraction: number) => {
-            if (alive.current) {
-              setFraction((i + Math.max(0, Math.min(1, itemFraction))) / queue.length);
-            }
+            transferProgress.update(
+              (i + Math.max(0, Math.min(1, itemFraction))) / queue.length,
+              { batchCurrent: i + 1, batchTotal: queue.length }
+            );
           };
-          if (item.type === 'pyq') {
-            await exportPyq(item, 'download', controller.signal, updateBatchFraction);
-            savedPyqs += 1;
-          } else {
-            await manager.save(owner, readableMaterial(item), updateBatchFraction);
-            savedNotes += 1;
+          try {
+            if (item.type === 'pyq') {
+              await exportPyq(item, 'download', controller.signal, updateBatchFraction);
+              savedPyqs += 1;
+            } else {
+              await manager.save(owner, readableMaterial(item), updateBatchFraction);
+              savedNotes += 1;
+            }
+            updateBatchFraction(1);
+          } finally {
+            if (alive.current) markSaving(item._id, false);
           }
-          updateBatchFraction(1);
         }
         if (savedNotes > 0) await refresh();
         if (alive.current) {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
           const totalDone = savedNotes + savedPyqs;
           setNotice(
             savedPyqs > 0 && savedNotes === 0
@@ -1556,19 +1716,29 @@ function LibraryContent({
               : `Downloaded ${totalDone} ${totalDone === 1 ? 'file' : 'files'} for offline reading.`
           );
         }
+      } catch (error) {
+        if (alive.current && !controller.signal.aborted) {
+          setNotice(
+            error instanceof ApiError || error instanceof LibraryError
+              ? error.message
+              : 'Batch download failed. Please try again.'
+          );
+        }
       } finally {
         if (batchDownloadSignal.current === controller) batchDownloadSignal.current = null;
+        transferProgress.finish(batchId);
       }
-    });
+    })();
   }, [
-    busy,
     subject,
     subjectMaterials,
     pendingSubjectDownloads,
     online,
     owner,
+    section,
     onSignIn,
-    run,
+    cancelActiveTransfer,
+    markSaving,
     remote.loadedThrough,
     remote.total,
     buildBrowseParams,
@@ -1726,6 +1896,30 @@ function LibraryContent({
       ...profileSems.map((value) => ({ value: String(value), label: `Semester ${value}` }))
     ],
     [profileSems]
+  );
+
+  const homeYearPickerOptions: ContextPickerOption<AcademicYear | ''>[] = useMemo(
+    () => [
+      ...(['1', '2', '3', '4'] as const).map((yr) => ({
+        value: yr,
+        label: YEAR_LABELS[yr],
+        subtitle: YEAR_SEMESTER_RANGE[yr]
+      })),
+      { value: '', label: 'All Years', subtitle: 'Show materials across all years' }
+    ],
+    []
+  );
+
+  const homeSemesterPickerOptions: ContextPickerOption<string>[] = useMemo(
+    () => [
+      {
+        value: '',
+        label: 'All semesters',
+        subtitle: prefs.year ? YEAR_SEMESTER_RANGE[prefs.year] : 'Semesters 1–8'
+      },
+      ...profileSems.map((value) => ({ value: String(value), label: `Semester ${value}` }))
+    ],
+    [prefs.year, profileSems]
   );
 
   const availableElectives = useMemo(
@@ -1930,6 +2124,8 @@ function LibraryContent({
       localDoc={null}
       stored={storedKeys.has(`${item._id}:${item.contentHash}`)}
       saved={savedKeys.has(`${item._id}:${item.contentHash}`)}
+      saving={savingIds.has(item._id)}
+      readingProgress={readingProgressById.get(item._id)}
       owner={owner}
       online={online}
       busy={busy}
@@ -2260,13 +2456,7 @@ function LibraryContent({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Change academic year"
-            onPress={() => {
-              const nextYear = cycleAcademicYear(prefs.year);
-              onUpdatePref('year', nextYear);
-              if (prefs.semester !== null && !yearSemesters(nextYear).includes(prefs.semester)) {
-                onUpdatePref('semester', null);
-              }
-            }}
+            onPress={() => setContextPicker('year')}
             style={({ pressed }) => [
               s.ctxChip,
               { backgroundColor: palette.card, borderColor: palette.lineSoft },
@@ -2284,14 +2474,7 @@ function LibraryContent({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Change semester"
-            onPress={() => {
-              if (!prefs.year) {
-                setTab('profile');
-                setEditingProfile(true);
-                return;
-              }
-              onUpdatePref('semester', cycleYearSemester(prefs.year, prefs.semester));
-            }}
+            onPress={() => setContextPicker('semester')}
             style={({ pressed }) => [
               s.ctxChip,
               { backgroundColor: palette.card, borderColor: palette.lineSoft },
@@ -2331,7 +2514,7 @@ function LibraryContent({
         {!owner && (
           <Pressable
             accessibilityRole="button"
-            onPress={onSignIn}
+            onPress={() => onSignIn()}
             style={({ pressed }) => [
               s.ctxChip,
               { flexShrink: 0, backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder },
@@ -3144,21 +3327,6 @@ function LibraryContent({
         </View>
       )}
 
-      {busy && !openingPdf && (
-        <View style={s.status}>
-          <LoadingIndicator color={palette.accent} />
-          <Text style={[s.muted, { color: palette.text, fontWeight: '700' }]}>
-            {`${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`}
-          </Text>
-          <Action
-            label="Cancel download"
-            secondary
-            theme={prefs.theme}
-            onPress={cancelActiveTransfer}
-          />
-        </View>
-      )}
-
       {tab === 'profile' ? (
         <FadeSlideIn transitionKey="profile" style={{ flex: 1 }}>
           <View style={s.scrollSurface} {...(!settingsViewport.scrollEnabled ? stationaryHandlers : {})}>
@@ -3379,7 +3547,7 @@ function LibraryContent({
           <View style={s.scrollSurface}>
           <Animated.FlatList<Subject | Material | LocalDocument>
             data={hideFlatListItems ? [] : records}
-            extraData={`${scope}:${revision}:${loading}:${pullRefreshing}:${online}:${busy}:${storedKeys.size}:${savedKeys.size}`}
+            extraData={`${scope}:${revision}:${loading}:${pullRefreshing}:${online}:${busy}:${storedKeys.size}:${savedKeys.size}:${savingIds.size}`}
             showsVerticalScrollIndicator={false}
             onLayout={browseViewport.onLayout}
             onContentSizeChange={browseViewport.onContentSizeChange}
@@ -3442,7 +3610,7 @@ function LibraryContent({
                         backgroundColor: palette.card,
                         borderColor: palette.mode === 'dark' ? palette.lineSoft : palette.bannerBorder
                       },
-                      pressed && { opacity: 0.86 }
+                      pressed && { opacity: 0.86, transform: [{ scale: 0.985 }] }
                     ]}
                   >
                     <View style={s.itemRow}>
@@ -3550,7 +3718,7 @@ function LibraryContent({
                           <View style={s.sectionHeaderRow}>
                             <View style={s.grow}>
                               <Text style={[s.heading, { color: palette.text }]}>
-                                {prefs.year ? `${YEAR_LABELS[prefs.year]} Lab Notes` : 'Lab Notes'}
+                                {activeEducatorYearKey ? `${YEAR_LABELS[activeEducatorYearKey]} Lab Notes` : 'Lab Notes'}
                               </Text>
                               <Text style={[s.muted, { color: palette.muted }]}>
                                 Tap any lab to open its PDF directly
@@ -3568,8 +3736,8 @@ function LibraryContent({
                         <View style={s.grow}>
                           <Text style={[s.heading, { color: palette.text }]}>One Shot & Handwritten Notes</Text>
                           <Text style={[s.muted, { color: palette.muted }]}>
-                            {prefs.year
-                              ? `${YEAR_LABELS[prefs.year]}${prefs.semester ? ` · Sem ${prefs.semester}` : ''} · choose an educator and subject for the complete list`
+                            {activeEducatorYearKey
+                              ? `${YEAR_LABELS[activeEducatorYearKey]} · choose an educator and subject for the complete list`
                               : 'Preview · choose an educator and subject for the complete list'}
                           </Text>
                         </View>
@@ -3826,6 +3994,8 @@ function LibraryContent({
                   localDoc={localDoc}
                   stored={stored}
                   saved={savedKeys.has(`${material._id}:${material.contentHash}`)}
+                  saving={savingIds.has(material._id)}
+                  readingProgress={readingProgressById.get(material._id)}
                   owner={owner}
                   online={online}
                   busy={busy}
@@ -3847,6 +4017,7 @@ function LibraryContent({
       )}
 
         <GlassTabBar tabs={tabs} activeKey={tab} onSelect={handleTabSelect} onProfileMenu={openAccountMenu} theme={prefs.theme} settingsTabRef={settingsTabRef} />
+        <TransferProgressPill theme={prefs.theme} bottomOffset={dockClearance + 10} />
       </SafeAreaView>
 
       <Modal visible={accountMenuOpen} transparent animationType="none" onRequestClose={() => setAccountMenuOpen(false)}>
@@ -3862,7 +4033,11 @@ function LibraryContent({
             </> : <>
               <Action label="Log in" theme={prefs.theme} onPress={() => { setAccountMenuOpen(false); onSignIn(); }} />
               <Action label="Create account" secondary theme={prefs.theme}
-                onPress={() => { setAccountMenuOpen(false); (onCreateAccount || onSignIn)(); }} />
+                onPress={() => {
+                  setAccountMenuOpen(false);
+                  if (onCreateAccount) onCreateAccount();
+                  else onSignIn();
+                }} />
             </>}
           </View>
         </View>
@@ -4218,12 +4393,41 @@ function LibraryContent({
         </View>
       )}
 
+      <ContextPickerModal
+        visible={contextPicker === 'year'}
+        title="Academic Year"
+        subtitle="Personalize your Home feed and Browse defaults."
+        options={homeYearPickerOptions}
+        selected={prefs.year}
+        theme={prefs.theme}
+        onSelect={(nextYear) => {
+          onUpdatePref('year', nextYear);
+          if (prefs.semester !== null && (!nextYear || !yearSemesters(nextYear).includes(prefs.semester))) {
+            onUpdatePref('semester', null);
+          }
+        }}
+        onClose={() => setContextPicker(null)}
+      />
+
+      <ContextPickerModal
+        visible={contextPicker === 'semester'}
+        title="Semester"
+        subtitle={prefs.year ? `Choose a semester in ${YEAR_LABELS[prefs.year]}.` : 'Choose any B.Tech semester.'}
+        options={homeSemesterPickerOptions}
+        selected={prefs.semester === null ? '' : String(prefs.semester)}
+        theme={prefs.theme}
+        onSelect={(nextSem) => {
+          onUpdatePref('semester', nextSem ? Number(nextSem) : null);
+        }}
+        onClose={() => setContextPicker(null)}
+      />
+
       {openingPdf && <View style={[StyleSheet.absoluteFillObject, {
         zIndex: 60, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: palette.panel
       }]}>
         <LoadingIndicator accessibilityLabel="Opening PDF" color={palette.accent} />
         <Text style={[s.muted, { color: palette.text, fontWeight: '700' }]}>
-          {`${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`}
+          {`${Math.round(Math.max(0, Math.min(1, pyqTransferFraction)) * 100)}%`}
         </Text>
         <Action label="Cancel download" shape="pill" secondary theme={prefs.theme}
           onPress={cancelActiveTransfer} />
@@ -4236,11 +4440,11 @@ function LibraryContent({
               material={reader.material}
               theme={prefs.theme}
               onClose={closeReader}
-              onRequireSignIn={onSignIn}
+              onRequireSignIn={() => onSignIn(GUEST_REASON_PYQ)}
               onDownload={() => transferPyq(reader.material, 'download')}
               onChatGpt={() => transferPyq(reader.material, 'chatgpt')}
-              busy={busy && !openingPdf}
-              fraction={fraction}
+              busy={pyqTransferBusy && !openingPdf}
+              fraction={pyqTransferFraction}
               notice={notice}
               onCancel={cancelActiveTransfer}
             />
@@ -4251,8 +4455,9 @@ function LibraryContent({
             online={online}
             canSaveOffline={Boolean(owner)}
             onRequireSignIn={(savedPosition) => {
+              const reason = reader.material.type === 'pyq' ? GUEST_REASON_PYQ : GUEST_REASON_NOTES;
               closeReader(savedPosition);
-              onSignIn();
+              onSignIn(reason);
             }}
             appTheme={prefs.theme}
             onClose={closeReader}
@@ -4395,7 +4600,7 @@ const EducatorCard = React.memo(function EducatorCard({
       style={({ pressed }) => [
         s.card,
         { backgroundColor: palette.card, borderColor: palette.lineSoft },
-        pressed && { opacity: 0.86 }
+        pressed && { opacity: 0.86, transform: [{ scale: 0.985 }] }
       ]}
     >
       <View style={s.itemRow}>
@@ -4491,7 +4696,7 @@ const SubjectCard = React.memo(function SubjectCard({
       style={({ pressed }) => [
         s.subjectCard,
         { backgroundColor: palette.card, borderColor: palette.lineSoft },
-        pressed && { opacity: 0.84 }
+        pressed && { opacity: 0.84, transform: [{ scale: 0.985 }] }
       ]}
     >
       <View style={s.subjectRow}>
@@ -4571,6 +4776,8 @@ const MaterialCard = React.memo(function MaterialCard({
   localDoc,
   stored,
   saved,
+  saving = false,
+  readingProgress,
   owner,
   online,
   busy,
@@ -4593,6 +4800,8 @@ const MaterialCard = React.memo(function MaterialCard({
   localDoc: LocalDocument | null;
   stored: boolean;
   saved: boolean;
+  saving?: boolean;
+  readingProgress?: ReadingProgressEntry;
   owner: string;
   online: boolean;
   busy: boolean;
@@ -4623,6 +4832,9 @@ const MaterialCard = React.memo(function MaterialCard({
   });
   const pageLabel = formatPageCount(material.pageCount);
   const syllabusYear = material.type === 'syllabus' ? syllabusYearForSemester(material.semester) : null;
+  const badges = getMaterialStyleBadges(material, {
+    hidePyqBadge: inSubjectView && material.type === 'pyq'
+  });
 
   return (
     <View style={[s.materialRowCard, compact && s.relevantRow, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
@@ -4634,7 +4846,10 @@ const MaterialCard = React.memo(function MaterialCard({
         onPress={() => onOpen(material)}
         onLongPress={() => onInspect(material)}
         delayLongPress={320}
-        style={({ pressed }) => [s.materialTapArea, pressed && !busy && { opacity: 0.72 }]}
+        style={({ pressed }) => [
+          s.materialTapArea,
+          pressed && !busy && { opacity: 0.76, transform: [{ scale: 0.985 }] }
+        ]}
       >
         {!compact && <View
           style={[
@@ -4663,7 +4878,34 @@ const MaterialCard = React.memo(function MaterialCard({
               {localDoc && showBookmarkStats
                 ? ` · P.${localDoc.page} · ${localDoc.bookmarkCount}★`
                 : ''}
+              {readingProgress ? (
+                <Text style={{ color: palette.accentStrong, fontWeight: '700' }}>
+                  {` · ${readingProgress.label}`}
+                </Text>
+              ) : null}
             </Text>
+            {badges.map((badge) => {
+              const styleColors =
+                badge.kind === 'one-shot'
+                  ? palette.mode === 'dark'
+                    ? { bg: 'rgba(251, 191, 36, 0.14)', border: 'rgba(251, 191, 36, 0.35)', text: '#FBBF24' }
+                    : { bg: 'rgba(217, 119, 6, 0.11)', border: 'rgba(217, 119, 6, 0.28)', text: '#D97706' }
+                  : badge.kind === 'handwritten'
+                    ? palette.mode === 'dark'
+                      ? { bg: 'rgba(96, 165, 250, 0.14)', border: 'rgba(96, 165, 250, 0.35)', text: '#60A5FA' }
+                      : { bg: 'rgba(37, 99, 235, 0.1)', border: 'rgba(37, 99, 235, 0.26)', text: '#2563EB' }
+                    : palette.mode === 'dark'
+                      ? { bg: 'rgba(74, 222, 128, 0.14)', border: 'rgba(74, 222, 128, 0.32)', text: palette.greenInk }
+                      : { bg: 'rgba(22, 163, 74, 0.1)', border: 'rgba(22, 163, 74, 0.28)', text: palette.greenInk };
+              return (
+                <View
+                  key={badge.kind}
+                  style={[s.styleBadgePill, { backgroundColor: styleColors.bg, borderColor: styleColors.border }]}
+                >
+                  <Text style={[s.styleBadgeText, { color: styleColors.text }]}>{badge.label}</Text>
+                </View>
+              );
+            })}
             {!owner && freeForGuest && (
               <View style={[s.freePill, { borderColor: palette.greenInk }]}>
                 <Text style={[s.freePillText, { color: palette.greenInk }]}>FREE</Text>
@@ -4678,14 +4920,14 @@ const MaterialCard = React.memo(function MaterialCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Remove ${material.title} from downloads`}
-          disabled={busy}
+          disabled={busy || saving}
           hitSlop={compact ? 6 : undefined}
           onPress={() => onRemove(readableMaterial(material))}
           style={({ pressed }) => [
             compact ? s.materialIconBtnCompact : s.materialIconBtn,
             { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-            busy && { opacity: 0.45 },
-            pressed && !busy && { opacity: 0.72 }
+            (busy || saving) && { opacity: 0.45 },
+            pressed && !busy && !saving && { opacity: 0.72 }
           ]}
         >
           <TrashIcon color={palette.danger} size={compact ? 16 : 18} />
@@ -4695,8 +4937,8 @@ const MaterialCard = React.memo(function MaterialCard({
           accessibilityRole="button"
           accessibilityLabel={isPyq
             ? `${owner || freeForGuest ? 'Download' : 'Sign in to download'} ${displayTitle} as a PDF`
-            : downloaded ? `${material.title} downloaded` : `Download ${material.title} for offline reading`}
-          disabled={busy || downloaded || !online}
+            : downloaded ? `${material.title} downloaded` : saving ? `Downloading ${material.title}` : `Download ${material.title} for offline reading`}
+          disabled={saving || downloaded || !online}
           hitSlop={compact ? 6 : undefined}
           onPress={() => onDownload(material)}
           style={({ pressed }) => [
@@ -4704,11 +4946,13 @@ const MaterialCard = React.memo(function MaterialCard({
             downloaded
               ? { backgroundColor: 'rgba(22, 163, 74, 0.12)', borderColor: 'rgba(22, 163, 74, 0.32)' }
               : { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-            (busy || (!downloaded && !online)) && { opacity: 0.42 },
-            pressed && !busy && !downloaded && online && { opacity: 0.72 }
+            !downloaded && !online && { opacity: 0.42 },
+            pressed && !saving && !downloaded && online && { opacity: 0.72 }
           ]}
         >
-          {downloaded ? (
+          {saving ? (
+            <LoadingIndicator color={palette.accent} size={compact ? 15 : 17} accessibilityLabel="Downloading" />
+          ) : downloaded ? (
             <DownloadedIcon color={palette.greenInk} size={compact ? 17 : 20} />
           ) : (
             <DownloadIcon color={palette.text} size={compact ? 17 : 20} />
@@ -4719,7 +4963,7 @@ const MaterialCard = React.memo(function MaterialCard({
         <IconButton
           label={`${owner || freeForGuest ? 'Share' : 'Sign in to share'} ${displayTitle} as a PDF`}
           palette={palette}
-          disabled={busy || !online}
+          disabled={saving || !online}
           onPress={() => onShare(material)}
           icon={color => <ShareIcon color={color} size={18} />}
         />
@@ -4751,13 +4995,17 @@ const Chip = React.memo(function Chip({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
-      onPress={onPress}
-      style={[
+      onPress={() => {
+        void Haptics.selectionAsync().catch(() => {});
+        onPress();
+      }}
+      style={({ pressed }) => [
         s.chip,
         {
           backgroundColor: active ? palette.ink : palette.card,
           borderColor: active ? palette.ink : palette.line
-        }
+        },
+        pressed && { opacity: 0.82 }
       ]}
     >
       <Text style={[s.chipText, { color: active ? palette.inkText : palette.muted }]}>{label}</Text>
@@ -4909,6 +5157,8 @@ const s = StyleSheet.create({
   thumbText: { fontSize: 10.5, fontWeight: '800', textAlign: 'center' },
   freePill: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
   freePillText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
+  styleBadgePill: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  styleBadgeText: { fontSize: 9.5, fontWeight: '800', letterSpacing: 0.5 },
   shortBadge: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   shortBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
   subjectCard: {
