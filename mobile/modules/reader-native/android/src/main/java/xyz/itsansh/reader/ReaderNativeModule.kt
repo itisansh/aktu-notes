@@ -26,9 +26,6 @@ class ReaderNativeModule : Module() {
     private const val PDF_VIEW_CLASS = "com.github.barteksc.pdfviewer.PDFView"
     private const val PDF_CONSTANTS_CLASS = "com.github.barteksc.pdfviewer.util.Constants"
     private const val PDF_CACHE_CONSTANTS_CLASS = "com.github.barteksc.pdfviewer.util.Constants\$Cache"
-    private const val DEFAULT_PRELOAD_OFFSET_DP = 300
-    private const val DEFAULT_CACHE_SIZE = 200
-    private const val DEFAULT_THUMBNAILS_CACHE_SIZE = 36
   }
 
   private fun chatGptIntent() = Intent(Intent.ACTION_SEND).apply {
@@ -36,7 +33,7 @@ class ReaderNativeModule : Module() {
     setPackage("com.openai.chatgpt")
   }
 
-  private fun setNumericStaticField(className: String, fieldName: String, value: Int): Boolean {
+  private fun setStaticNumericField(className: String, fieldName: String, value: Int): Boolean {
     return runCatching {
       val clazz = Class.forName(className)
       val field = clazz.getDeclaredField(fieldName)
@@ -60,42 +57,41 @@ class ReaderNativeModule : Module() {
     }.getOrDefault(false)
   }
 
-  private fun applyPdfCacheConfig(
-    preloadOffsetDp: Int = DEFAULT_PRELOAD_OFFSET_DP,
-    cacheSize: Int = DEFAULT_CACHE_SIZE,
-    thumbnailsCacheSize: Int = DEFAULT_THUMBNAILS_CACHE_SIZE
-  ): Map<String, Boolean> {
-    val preload = preloadOffsetDp.coerceIn(20, 600)
-    val cache = cacheSize.coerceIn(60, 320)
-    val thumbs = thumbnailsCacheSize.coerceIn(8, 64)
-    return mapOf(
-      "preloadOffset" to setNumericStaticField(PDF_CONSTANTS_CLASS, "PRELOAD_OFFSET", preload),
-      "cacheSize" to setNumericStaticField(PDF_CACHE_CONSTANTS_CLASS, "CACHE_SIZE", cache),
-      "thumbnailsCacheSize" to setNumericStaticField(PDF_CACHE_CONSTANTS_CLASS, "THUMBNAILS_CACHE_SIZE", thumbs)
-    )
+  private fun applyPdfCacheConstants(
+    preloadOffsetDp: Int,
+    cacheSize: Int,
+    thumbnailsCacheSize: Int
+  ): Boolean {
+    val preloadUpdated = setStaticNumericField(PDF_CONSTANTS_CLASS, "PRELOAD_OFFSET", preloadOffsetDp.coerceIn(20, 600))
+    val cacheUpdated = setStaticNumericField(PDF_CACHE_CONSTANTS_CLASS, "CACHE_SIZE", cacheSize.coerceIn(60, 320))
+    val thumbsUpdated = setStaticNumericField(PDF_CACHE_CONSTANTS_CLASS, "THUMBNAILS_CACHE_SIZE", thumbnailsCacheSize.coerceIn(8, 64))
+    return preloadUpdated || cacheUpdated || thumbsUpdated
   }
 
-  private fun applyNightModeRecursive(
-    view: View,
-    pdfViewClass: Class<*>,
-    setNightModeMethod: java.lang.reflect.Method,
-    enabled: Boolean
-  ): Boolean {
+  private fun isPdfViewerView(view: View): Boolean {
+    var current: Class<*>? = view.javaClass
+    while (current != null) {
+      if (current.name == PDF_VIEW_CLASS) return true
+      current = current.superclass
+    }
+    return false
+  }
+
+  private fun applyNightModeRecursive(view: View, enabled: Boolean): Boolean {
     var applied = false
-    if (pdfViewClass.isInstance(view)) {
-      val ok = runCatching {
-        setNightModeMethod.invoke(view, enabled)
+    if (isPdfViewerView(view)) {
+      applied = runCatching {
+        val method = view.javaClass.getMethod("setNightMode", Boolean::class.javaPrimitiveType)
+        method.invoke(view, enabled)
         view.invalidate()
         true
       }.getOrDefault(false)
-      if (ok) applied = true
     }
     if (view is ViewGroup) {
       for (index in 0 until view.childCount) {
         val child = view.getChildAt(index) ?: continue
-        if (applyNightModeRecursive(child, pdfViewClass, setNightModeMethod, enabled)) {
-          applied = true
-        }
+        val childApplied = applyNightModeRecursive(child, enabled)
+        applied = applied || childApplied
       }
     }
     return applied
@@ -105,20 +101,16 @@ class ReaderNativeModule : Module() {
     Name("ReaderNative")
 
     OnCreate {
-      applyPdfCacheConfig()
+      applyPdfCacheConstants(300, 200, 36)
     }
 
     AsyncFunction("configurePdfCache") { preloadOffsetDp: Int, cacheSize: Int, thumbnailsCacheSize: Int ->
-      applyPdfCacheConfig(preloadOffsetDp, cacheSize, thumbnailsCacheSize)
+      applyPdfCacheConstants(preloadOffsetDp, cacheSize, thumbnailsCacheSize)
     }
 
     AsyncFunction("setPdfNightMode") { enabled: Boolean ->
       val decorView = appContext.currentActivity?.window?.decorView ?: return@AsyncFunction false
-      val pdfViewClass = runCatching { Class.forName(PDF_VIEW_CLASS) }.getOrNull() ?: return@AsyncFunction false
-      val setNightModeMethod = runCatching {
-        pdfViewClass.getMethod("setNightMode", Boolean::class.javaPrimitiveType)
-      }.getOrNull() ?: return@AsyncFunction false
-      applyNightModeRecursive(decorView, pdfViewClass, setNightModeMethod, enabled)
+      applyNightModeRecursive(decorView, enabled)
     }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("setKeepScreenOn") { enabled: Boolean ->

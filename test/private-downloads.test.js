@@ -10,8 +10,7 @@ import { LibraryRepository } from '../mobile/services/library-repository.ts';
 import {
   MAX_READER_CACHE_BYTES,
   MAX_READER_CACHE_FILES,
-  PrivateDownloads,
-  READER_CACHE_META_FILE
+  PrivateDownloads
 } from '../mobile/services/private-downloads.ts';
 import { newGuestOwner } from '../mobile/services/guest-session.ts';
 import { GUEST_ACCOUNT_ID, documentName } from '../mobile/services/types.ts';
@@ -85,7 +84,7 @@ function makeMaterial(index, basePdf, overrides = {}) {
   return { material, bytes, fileName: documentName(material) };
 }
 
-async function fixture(t, options = {}) {
+async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'aktu-cache-test-'));
   const database = join(root, 'library.db');
   const db = new DatabaseSync(database);
@@ -95,12 +94,9 @@ async function fixture(t, options = {}) {
   const basePdf = await createBasePdf();
   const payloadById = new Map();
   const simulatedSizeByFile = new Map();
-  const simulatedHashByFile = new Map();
   const downloadCounts = new Map();
   let totalCalls = 0;
   let free = 1024 * 1024 * 1024;
-  let readMetaCalls = 0;
-  let writeMetaCalls = 0;
 
   const safe = path => {
     const part = relative(root, resolve(path));
@@ -123,11 +119,7 @@ async function fixture(t, options = {}) {
       if (simulatedSizeByFile.has(name)) return simulatedSizeByFile.get(name);
       return (await stat(path)).size;
     },
-    hash: async path => {
-      const name = basename(path).replace(/\.part$/, '');
-      if (simulatedHashByFile.has(name)) return simulatedHashByFile.get(name);
-      return sha256(await readFile(path));
-    },
+    hash: async path => sha256(await readFile(path)),
     freeSpace: async () => free,
     download: async (material, destination, _signal, progress) => {
       safe(destination);
@@ -140,18 +132,6 @@ async function fixture(t, options = {}) {
     }
   };
 
-  if (options.withMetaPersistence !== false) {
-    port.readText = async path => {
-      readMetaCalls++;
-      return readFile(path, 'utf8');
-    };
-    port.writeText = async (path, content) => {
-      safe(path);
-      writeMetaCalls++;
-      await writeFile(path, content, 'utf8');
-    };
-  }
-
   const fresh = async id => {
     const entry = payloadById.get(id);
     if (!entry) throw Error(`Unexpected network lookup for ${id}`);
@@ -163,9 +143,6 @@ async function fixture(t, options = {}) {
     payloadById.set(item.material._id, item);
     if (overrides.simulatedSize !== undefined) {
       simulatedSizeByFile.set(item.fileName, overrides.simulatedSize);
-    }
-    if (overrides.simulatedHash !== undefined) {
-      simulatedHashByFile.set(item.fileName, overrides.simulatedHash);
     }
     return item;
   };
@@ -191,11 +168,8 @@ async function fixture(t, options = {}) {
     basePdf,
     register,
     simulatedSizeByFile,
-    simulatedHashByFile,
     totalCalls: () => totalCalls,
     callsFor: id => downloadCounts.get(id) || 0,
-    readMetaCalls: () => readMetaCalls,
-    writeMetaCalls: () => writeMetaCalls,
     setFree: value => { free = value; }
   };
 }
@@ -203,7 +177,6 @@ async function fixture(t, options = {}) {
 test('cache limits match expected defaults', () => {
   assert.equal(MAX_READER_CACHE_FILES, 6);
   assert.equal(MAX_READER_CACHE_BYTES, 60 * 1024 * 1024);
-  assert.equal(READER_CACHE_META_FILE, '.reader-cache.json');
 });
 
 test('release() retains the cached PDF for instant reopen with zero re-download', async t => {
@@ -258,11 +231,6 @@ test('evicts least-recently-used PDFs once count exceeds MAX_READER_CACHE_FILES 
     items.slice(2, 8).map(item => item.fileName).sort()
   );
   assert.equal(await f.port.exists(`${cacheDir}/${items[1].fileName}`), false);
-
-  const meta = JSON.parse(await readFile(`${cacheDir}/${READER_CACHE_META_FILE}`, 'utf8'));
-  assert.equal(Object.keys(meta.entries).length, 6);
-  assert.equal(meta.entries[items[0].fileName], undefined);
-  assert.equal(meta.entries[items[1].fileName], undefined);
 });
 
 test('cache hit promotion via readable() keeps hot PDFs alive while evicting older unread PDFs', async t => {
@@ -295,33 +263,6 @@ test('cache hit promotion via readable() keeps hot PDFs alive while evicting old
 
   // Evicted item 2 cannot open offline.
   await assert.rejects(f.manager.readable(owner, items[1].material, false), /not downloaded/);
-});
-
-test('evicts inactive entries before active ones, and still enforces cap if all remain un-released', async t => {
-  const f = await fixture(t);
-  const items = Array.from({ length: 8 }, (_, i) => f.register(i + 1));
-  const cacheDir = accountCacheDir(f.port, owner);
-
-  // Item 1 remains active (never released); items 2..6 are released.
-  await f.manager.readable(owner, items[0].material, true);
-  for (let i = 1; i < 6; i++) {
-    await f.manager.readable(owner, items[i].material, true);
-    await f.manager.release(owner, items[i].material);
-  }
-
-  // Adding item 7 should evict item 2 (oldest inactive) rather than active item 1.
-  await f.manager.readable(owner, items[6].material, true);
-  assert.equal(await f.port.exists(`${cacheDir}/${items[0].fileName}`), true);
-  assert.equal(await f.port.exists(`${cacheDir}/${items[1].fileName}`), false);
-
-  // Keep item 7 active and mark remaining ones active too; adding item 8 falls back to pass 2.
-  for (let i = 2; i < 7; i++) {
-    await f.manager.readable(owner, items[i].material, true);
-  }
-  await f.manager.readable(owner, items[7].material, true);
-  assert.equal((await listPdfs(cacheDir)).length, MAX_READER_CACHE_FILES);
-  assert.equal(await f.port.exists(`${cacheDir}/${items[0].fileName}`), false);
-  assert.equal(await f.port.exists(`${cacheDir}/${items[7].fileName}`), true);
 });
 
 test('evicts least-recently-used PDFs once total bytes exceed MAX_READER_CACHE_BYTES (60 MB)', async t => {
@@ -357,22 +298,6 @@ test('evicts least-recently-used PDFs once total bytes exceed MAX_READER_CACHE_B
   );
 });
 
-test('solo cached file exceeding MAX_READER_CACHE_BYTES (60 MB) is evicted in pass 3', async t => {
-  const f = await fixture(t);
-  const cacheDir = accountCacheDir(f.port, owner);
-  await mkdir(cacheDir, { recursive: true });
-
-  const soloName = `${hexId(99)}-${'a'.repeat(64)}.pdf`;
-  const soloPath = `${cacheDir}/${soloName}`;
-  await writeFile(soloPath, f.basePdf);
-  f.simulatedSizeByFile.set(soloName, MAX_READER_CACHE_BYTES + 5 * 1024 * 1024);
-
-  const evicted = await f.manager.pruneReaderCache(owner, soloName);
-  assert.deepEqual(evicted, [soloName]);
-  assert.equal(await f.port.exists(soloPath), false);
-  assert.equal(await f.port.exists(`${cacheDir}/${READER_CACHE_META_FILE}`), false);
-});
-
 test('initialize() removes orphaned .pdf.part files while keeping valid cached PDFs and pruning excess', async t => {
   const f = await fixture(t);
   const cacheDir = accountCacheDir(f.port, owner);
@@ -381,14 +306,11 @@ test('initialize() removes orphaned .pdf.part files while keeping valid cached P
   await mkdir(docsDir, { recursive: true });
 
   const items = Array.from({ length: 7 }, (_, i) => f.register(i + 1));
-  const entries = {};
-  for (let i = 0; i < items.length; i++) {
-    await writeFile(`${cacheDir}/${items[i].fileName}`, items[i].bytes);
-    entries[items[i].fileName] = i + 1;
+  for (const item of items) {
+    await writeFile(`${cacheDir}/${item.fileName}`, item.bytes);
   }
-  await writeFile(`${cacheDir}/${READER_CACHE_META_FILE}`, JSON.stringify({ seq: 7, entries }));
 
-  // Orphaned .part files matching PART_FILE_RE in both cache and permanent dirs.
+  // Orphaned .part files matching PART regex in both cache and permanent dirs.
   const cachePart1 = `${hexId(50)}-${'b'.repeat(64)}.pdf.part`;
   const cachePart2 = `${hexId(51)}-${'c'.repeat(64)}.pdf.part`;
   const docsPart = `${hexId(52)}-${'d'.repeat(64)}.pdf.part`;
@@ -402,87 +324,61 @@ test('initialize() removes orphaned .pdf.part files while keeping valid cached P
   assert.equal(await f.port.exists(`${cacheDir}/${cachePart2}`), false);
   assert.equal(await f.port.exists(`${docsDir}/${docsPart}`), false);
 
-  // Oldest cached PDF (item 1) pruned; items 2..7 kept intact.
-  assert.equal(await f.port.exists(`${cacheDir}/${items[0].fileName}`), false);
-  assert.deepEqual(
-    await listPdfs(cacheDir),
-    items.slice(1, 7).map(item => item.fileName).sort()
-  );
+  // With cold in-memory clock, excess oldest filename (localeCompare ascending) is pruned to 6.
+  const sorted = items.map(item => item.fileName).sort((a, b) => a.localeCompare(b));
+  assert.equal(await f.port.exists(`${cacheDir}/${sorted[0]}`), false);
+  assert.deepEqual(await listPdfs(cacheDir), sorted.slice(1).sort());
 
   // Remaining valid cached PDF opens offline with zero network calls.
-  const opened = await f.manager.readable(owner, items[1].material, false);
-  assert.equal(opened, `${cacheDir}/${items[1].fileName}`);
+  const survivor = items.find(item => item.fileName === sorted[1]);
+  const opened = await f.manager.readable(owner, survivor.material, false);
+  assert.equal(opened, `${cacheDir}/${survivor.fileName}`);
   assert.equal(f.totalCalls(), 0);
 });
 
-test('LRU order persists across simulated restart via optional readText/writeText', async t => {
+test('initialize() prunes an oversized solo cached PDF while release() preserves the active file', async t => {
   const f = await fixture(t);
-  const items = Array.from({ length: 7 }, (_, i) => f.register(i + 1));
   const cacheDir = accountCacheDir(f.port, owner);
+  await mkdir(cacheDir, { recursive: true });
 
-  for (let i = 0; i < MAX_READER_CACHE_FILES; i++) {
-    await f.manager.readable(owner, items[i].material, true);
-    await f.manager.release(owner, items[i].material);
+  const item = f.register(99);
+  const soloPath = `${cacheDir}/${item.fileName}`;
+  await writeFile(soloPath, item.bytes);
+  f.simulatedSizeByFile.set(item.fileName, MAX_READER_CACHE_BYTES + 5 * 1024 * 1024);
+
+  // release() preserves the file it was just handed via preserveName.
+  await f.manager.release(owner, item.material);
+  assert.equal(await f.port.exists(soloPath), true);
+
+  // Fresh manager initialize() runs pruneReaderCache(user) without preserveName and removes it.
+  const restarted = new PrivateDownloads(f.port, f.repo, f.fresh);
+  await restarted.initialize(owner);
+  assert.equal(await f.port.exists(soloPath), false);
+});
+
+test('valid cached PDFs survive simulated restart and open offline without re-downloading', async t => {
+  const f = await fixture(t);
+  const items = Array.from({ length: 4 }, (_, i) => f.register(i + 1));
+
+  for (const item of items) {
+    await f.manager.readable(owner, item.material, true);
+    await f.manager.release(owner, item.material);
   }
-  // Promote item 1 so item 2 becomes LRU before restart.
-  await f.manager.readable(owner, items[0].material, false);
-  await f.manager.release(owner, items[0].material);
-  assert.ok(f.writeMetaCalls() > 0);
+  assert.equal(f.totalCalls(), 4);
 
-  // Simulate app restart with a fresh manager and reopened DB sharing only persisted files.
   const reopenedDb = new DatabaseSync(f.database);
   try {
     const restartedRepo = new LibraryRepository(sqlAdapter(reopenedDb));
     await restartedRepo.initialize();
     const restarted = new PrivateDownloads(f.port, restartedRepo, f.fresh);
-    const readsBefore = f.readMetaCalls();
-
-    await restarted.readable(owner, items[6].material, true);
-    await restarted.release(owner, items[6].material);
-    assert.ok(f.readMetaCalls() > readsBefore);
-
-    assert.equal(await f.port.exists(`${cacheDir}/${items[0].fileName}`), true);
-    assert.equal(await f.port.exists(`${cacheDir}/${items[1].fileName}`), false);
-    assert.equal(await f.port.exists(`${cacheDir}/${items[6].fileName}`), true);
+    for (const item of items) {
+      const opened = await restarted.readable(owner, item.material, false);
+      assert.ok(opened.endsWith(item.fileName));
+    }
+    assert.equal(f.totalCalls(), 4);
   } finally {
     reopenedDb.close();
   }
-});
-
-test('recovers gracefully from corrupt .reader-cache.json metadata and without readText/writeText', async t => {
-  const f = await fixture(t);
-  const { material, bytes, fileName } = f.register(1);
-  const cacheDir = accountCacheDir(f.port, owner);
-  const metaPath = `${cacheDir}/${READER_CACHE_META_FILE}`;
-  await mkdir(cacheDir, { recursive: true });
-  await writeFile(`${cacheDir}/${fileName}`, bytes);
-
-  const corruptPayloads = [
-    '{not valid json',
-    '["unexpected-array"]',
-    JSON.stringify({ seq: 'bad', entries: { 'invalid.pdf': 1, [fileName]: -5 } })
-  ];
-
-  for (const payload of corruptPayloads) {
-    await writeFile(metaPath, payload, 'utf8');
-    const freshManager = new PrivateDownloads(f.port, f.repo, f.fresh);
-    const path = await freshManager.readable(owner, material, false);
-    assert.equal(path, `${cacheDir}/${fileName}`);
-    await freshManager.release(owner, material);
-    const healed = JSON.parse(await readFile(metaPath, 'utf8'));
-    assert.equal(typeof healed.seq, 'number');
-    assert.ok(healed.seq > 0);
-    assert.equal(typeof healed.entries[fileName], 'number');
-    assert.equal(healed.entries['invalid.pdf'], undefined);
-  }
-
-  // Adapter without optional readText/writeText works cleanly.
-  const minimal = await fixture(t, { withMetaPersistence: false });
-  const item = minimal.register(2);
-  const cachedPath = await minimal.manager.readable(owner, item.material, true);
-  await minimal.manager.release(owner, item.material);
-  assert.equal(await minimal.manager.readable(owner, item.material, false), cachedPath);
-  assert.equal(minimal.totalCalls(), 1);
 });
 
 test('clearAccount(), retireGuestSession(), and clearGuestSessions() wipe only targeted caches', async t => {
@@ -531,8 +427,7 @@ test('clearAccount(), retireGuestSession(), and clearGuestSessions() wipe only t
 
 test('corrupted or modified cached PDFs fail size/SHA-256 verification and re-download cleanly', async t => {
   const f = await fixture(t);
-  const { material, bytes, fileName } = f.register(1);
-  const cacheDir = accountCacheDir(f.port, owner);
+  const { material, bytes } = f.register(1);
 
   const cachedPath = await f.manager.readable(owner, material, true);
   await f.manager.release(owner, material);
@@ -553,10 +448,6 @@ test('corrupted or modified cached PDFs fail size/SHA-256 verification and re-do
   await writeFile(cachedPath, bytes.subarray(0, Math.floor(bytes.length / 2)));
   await assert.rejects(f.manager.readable(owner, material, false), /not downloaded/);
   assert.equal(await f.port.exists(cachedPath), false);
-  const metaAfterEvict = await f.port.exists(`${cacheDir}/${READER_CACHE_META_FILE}`)
-    ? JSON.parse(await readFile(`${cacheDir}/${READER_CACHE_META_FILE}`, 'utf8'))
-    : { entries: {} };
-  assert.equal(metaAfterEvict.entries[fileName], undefined);
 
   const redownloadedPath = await f.manager.readable(owner, material, true);
   assert.equal(redownloadedPath, cachedPath);

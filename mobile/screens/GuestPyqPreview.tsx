@@ -51,7 +51,7 @@ export default function GuestPyqPreview({
   const list = useRef<FlatList<number>>(null);
   const currentPage = useRef(1);
   const loaded = useRef(new Set<number>());
-  const prefetched = useRef(new Set<string>());
+  const prefetched = useRef(new Set<number>());
   const saved = useRef(Promise.resolve());
   const leaving = useRef(false);
   const viewability = useRef({ viewAreaCoveragePercentThreshold: 50 });
@@ -87,12 +87,12 @@ export default function GuestPyqPreview({
   useEffect(() => {
     if (initialPage === null) return;
     const targets = [page + 1, page + 2, page - 1];
-    for (const target of targets) {
-      if (target < 1 || target > pageCount) continue;
-      const url = pyqPreviewUrl(material._id, material.contentHash, target);
-      if (prefetched.current.has(url)) continue;
-      prefetched.current.add(url);
-      void Image.prefetch(url).catch(() => {});
+    for (const num of targets) {
+      if (num < 1 || num > pageCount || prefetched.current.has(num)) continue;
+      prefetched.current.add(num);
+      void Image.prefetch(pyqPreviewUrl(material._id, material.contentHash, num)).catch(() => {
+        prefetched.current.delete(num);
+      });
     }
   }, [initialPage, page, pageCount, material._id, material.contentHash]);
 

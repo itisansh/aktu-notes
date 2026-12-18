@@ -20,7 +20,7 @@ import Action from '../components/Action';
 import IconButton from '../components/IconButton';
 import { ReaderFullscreenExit, ReaderHeader, ReaderToolbar } from '../components/ReaderChrome';
 import FallbackErrorBoundary from '../components/FallbackErrorBoundary';
-import { BookmarkIcon, ChatIcon, DownloadedIcon, DownloadIcon, FullscreenIcon, MoonIcon, ShareIcon, SunIcon, ZoomIcon } from '../components/StudyArtwork';
+import { BookmarkIcon, ChatIcon, CloseIcon, DownloadedIcon, DownloadIcon, FullscreenIcon, MoonIcon, ShareIcon, SunIcon, ZoomIcon } from '../components/StudyArtwork';
 import {
   configureAndroidPdfCache,
   setAndroidPdfNightMode,
@@ -164,7 +164,7 @@ export default function ReaderScreen({
   const [pdfFailed, setPdfFailed] = useState(false);
   const [pdfReady, setPdfReady] = useState(false);
   const [showControls, setShowControls] = useState(true);
-  const [jumpSheetOpen, setJumpSheetOpen] = useState(false);
+  const [jumpModalOpen, setJumpModalOpen] = useState(false);
   const [jumpInput, setJumpInput] = useState('');
   const [jumpError, setJumpError] = useState('');
   useReaderFullscreen(!showControls);
@@ -194,12 +194,16 @@ export default function ReaderScreen({
   }, []);
 
   useEffect(() => {
-    void configureAndroidPdfCache();
+    configureAndroidPdfCache();
   }, []);
 
   useEffect(() => {
     if (!pdfReady || pdfFailed) return;
     void setAndroidPdfNightMode(isDark);
+    const retry = setTimeout(() => {
+      void setAndroidPdfNightMode(isDark);
+    }, 120);
+    return () => clearTimeout(retry);
   }, [pdfReady, pdfFailed, isDark]);
 
   useEffect(() => {
@@ -318,31 +322,15 @@ export default function ReaderScreen({
 
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (jumpModalOpen) { setJumpModalOpen(false); setJumpError(''); return true; }
       if (!showControls) { setShowControls(true); return true; }
       if (!busy) leaveReader();
       return true;
     });
     return () => listener.remove();
-  }, [busy, leaveReader, showControls]);
+  }, [busy, jumpModalOpen, leaveReader, showControls]);
 
-  const bookmark = useCallback(async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const store = await libraryStore();
-      await store.toggleBookmark(owner, material, page);
-      const next = await store.bookmarks(owner, material);
-      void Haptics.selectionAsync().catch(() => {});
-      setMarks(next);
-      setNotice(next.includes(page) ? `Bookmarked page ${page}` : `Removed bookmark on page ${page}`);
-    } catch {
-      setNotice('Could not save the bookmark. Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  }, [busy, owner, material, page]);
-
-  const removeBookmark = useCallback(async (targetPage: number) => {
+  const toggleBookmarkForPage = useCallback(async (targetPage: number, removedOnly = false) => {
     if (busy) return;
     setBusy(true);
     try {
@@ -351,13 +339,25 @@ export default function ReaderScreen({
       const next = await store.bookmarks(owner, material);
       void Haptics.selectionAsync().catch(() => {});
       setMarks(next);
-      setNotice(`Removed bookmark on page ${targetPage}`);
+      setNotice(
+        removedOnly
+          ? `Removed bookmark on page ${targetPage}`
+          : next.includes(targetPage)
+            ? `Bookmarked page ${targetPage}`
+            : `Removed bookmark on page ${targetPage}`
+      );
     } catch {
-      setNotice('Could not remove the bookmark. Please try again.');
+      setNotice(
+        removedOnly
+          ? 'Could not remove the bookmark. Please try again.'
+          : 'Could not save the bookmark. Please try again.'
+      );
     } finally {
       setBusy(false);
     }
   }, [busy, owner, material]);
+
+  const bookmark = useCallback(() => toggleBookmarkForPage(page), [toggleBookmarkForPage, page]);
 
   const save = useCallback(async () => {
     if (busy) return;
@@ -413,7 +413,7 @@ export default function ReaderScreen({
 
   const pageCount = Math.max(1, totalPages || material.pageCount);
   pageCountRef.current = pageCount;
-  const midPage = Math.max(1, Math.round(pageCount / 2));
+  const midPage = Math.max(1, Math.ceil(pageCount / 2));
   const displayPage = scrubPage ?? page;
   const progressPct = Math.max(0, Math.min(100, Math.round(sliderFractionForPage(displayPage, pageCount) * 100)));
   const bookmarked = marks.includes(page);
@@ -446,11 +446,11 @@ export default function ReaderScreen({
   const openJumpSheet = useCallback(() => {
     setJumpInput(String(currentPage.current));
     setJumpError('');
-    setJumpSheetOpen(true);
+    setJumpModalOpen(true);
   }, []);
 
   const closeJumpSheet = useCallback(() => {
-    setJumpSheetOpen(false);
+    setJumpModalOpen(false);
     setJumpError('');
   }, []);
 
@@ -466,7 +466,7 @@ export default function ReaderScreen({
       return;
     }
     const clamped = Math.max(1, Math.min(pageCountRef.current, parsed));
-    setJumpSheetOpen(false);
+    setJumpModalOpen(false);
     setJumpError('');
     jumpToPage(clamped);
   }, [jumpInput, jumpToPage]);
@@ -547,6 +547,7 @@ export default function ReaderScreen({
       onPanResponderRelease: () => {
         const target = scrubTargetRef.current;
         setScrubPage(null);
+        void Haptics.selectionAsync().catch(() => {});
         currentPage.current = target;
         setPage(target);
         pdf.current?.setPage(target);
@@ -816,7 +817,7 @@ export default function ReaderScreen({
       {!showControls && <ReaderFullscreenExit palette={palette} onPress={() => setShowControls(true)} />}
 
       <Modal
-        visible={jumpSheetOpen}
+        visible={jumpModalOpen}
         transparent
         animationType="fade"
         onRequestClose={closeJumpSheet}
@@ -856,7 +857,7 @@ export default function ReaderScreen({
                   pressed && { opacity: 0.72 }
                 ]}
               >
-                <Text style={[s.sheetCloseText, { color: palette.text }]}>✕</Text>
+                <CloseIcon color={palette.text} size={15} />
               </Pressable>
             </View>
 
@@ -871,6 +872,7 @@ export default function ReaderScreen({
                 keyboardType="number-pad"
                 returnKeyType="go"
                 selectTextOnFocus
+                maxLength={4}
                 placeholder={`1 – ${pageCount}`}
                 placeholderTextColor={palette.faint}
                 accessibilityLabel="Page number"
@@ -932,7 +934,7 @@ export default function ReaderScreen({
 
             <View style={[s.marksSection, { borderTopColor: palette.lineSoft }]}>
               <Text style={[s.marksHeading, { color: palette.text }]}>
-                {`Bookmarks (${sortedMarks.length})`}
+                {`BOOKMARKS (${sortedMarks.length})`}
               </Text>
               {sortedMarks.length === 0 ? (
                 <Text style={[s.marksEmpty, { color: palette.muted }]}>
@@ -973,14 +975,14 @@ export default function ReaderScreen({
                           accessibilityLabel={`Remove bookmark on page ${mark}`}
                           disabled={busy}
                           hitSlop={6}
-                          onPress={() => void removeBookmark(mark)}
+                          onPress={() => void toggleBookmarkForPage(mark, true)}
                           style={({ pressed }) => [
                             s.markRemoveBtn,
                             busy && s.disabled,
                             pressed && { opacity: 0.65 }
                           ]}
                         >
-                          <Text style={[s.markRemoveText, { color: palette.muted }]}>✕</Text>
+                          <CloseIcon color={palette.muted} size={14} />
                         </Pressable>
                       </View>
                     );
@@ -1129,7 +1131,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  sheetCloseText: { fontSize: 13, fontWeight: '800' },
   jumpRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1194,6 +1195,5 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  markRemoveText: { fontSize: 12, fontWeight: '800' },
   disabled: { opacity: 0.38 }
 });
