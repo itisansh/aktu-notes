@@ -9,7 +9,7 @@ import Action from '../components/Action';
 import IconButton from '../components/IconButton';
 import { ReaderFullscreenExit, ReaderHeader, ReaderToolbar } from '../components/ReaderChrome';
 import { ChatIcon, ChevronIcon, DownloadIcon, FullscreenIcon, ZoomIcon } from '../components/StudyArtwork';
-import { useChatGptSharing, useReaderFullscreen } from '../services/reader-native';
+import { useChatGptSharing, useReaderFullscreen, useReaderKeepAwake } from '../services/reader-native';
 import { Text } from '../components/Typography';
 import { pyqPreviewUrl } from '../services/api';
 import { libraryStore } from '../services/library-store';
@@ -44,12 +44,14 @@ export default function GuestPyqPreview({
   const pinchScale = useSharedValue(1);
   const [fullscreen, setFullscreen] = useState(false);
   useReaderFullscreen(fullscreen);
+  useReaderKeepAwake(initialPage !== null);
   const chatGptAvailable = useChatGptSharing();
   const [ratios, setRatios] = useState<Record<number, number>>({});
   const [canRotate, setCanRotate] = useState(false);
   const list = useRef<FlatList<number>>(null);
   const currentPage = useRef(1);
   const loaded = useRef(new Set<number>());
+  const prefetched = useRef(new Set<string>());
   const saved = useRef(Promise.resolve());
   const leaving = useRef(false);
   const viewability = useRef({ viewAreaCoveragePercentThreshold: 50 });
@@ -77,6 +79,22 @@ export default function GuestPyqPreview({
     }).catch(() => { if (active) setInitialPage(1); });
     return () => { active = false; };
   }, [owner, material, pageCount]);
+
+  useEffect(() => {
+    prefetched.current.clear();
+  }, [material._id, material.contentHash]);
+
+  useEffect(() => {
+    if (initialPage === null) return;
+    const targets = [page + 1, page + 2, page - 1];
+    for (const target of targets) {
+      if (target < 1 || target > pageCount) continue;
+      const url = pyqPreviewUrl(material._id, material.contentHash, target);
+      if (prefetched.current.has(url)) continue;
+      prefetched.current.add(url);
+      void Image.prefetch(url).catch(() => {});
+    }
+  }, [initialPage, page, pageCount, material._id, material.contentHash]);
 
   useEffect(() => {
     if (!canRotate) return;
@@ -204,9 +222,9 @@ export default function GuestPyqPreview({
               }}
               onViewableItemsChanged={visibleChanged}
               viewabilityConfig={viewability.current}
-              initialNumToRender={2}
-              maxToRenderPerBatch={2}
-              windowSize={5}
+              initialNumToRender={3}
+              maxToRenderPerBatch={3}
+              windowSize={7}
               contentContainerStyle={s.preview}
               ItemSeparatorComponent={PageGap}
               renderItem={({ item: number }) => (
