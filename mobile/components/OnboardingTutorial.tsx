@@ -1,6 +1,7 @@
 import LoadingIndicator from './LoadingIndicator';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Animated, BackHandler, Easing, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import Action from './Action';
@@ -40,10 +41,55 @@ export default function OnboardingTutorial({
   const overlay = useRef<View | null>(null);
   const stepLocked = useRef(false);
   const finished = useRef(false);
+  const reduceMotion = useRef(false);
+  const copyOpacity = useRef(new Animated.Value(1)).current;
+  const copyOffset = useRef(new Animated.Value(0)).current;
   const insets = useSafeAreaInsets();
   const palette = getTheme(theme);
   const target = targets?.[index];
   const failed = prepareFailed || measureFailed;
+  const activeStep = display;
+  const shownIndex = activeStep ? activeStep.index : index;
+
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => { if (active) reduceMotion.current = enabled; })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
+      reduceMotion.current = enabled;
+    });
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (reduceMotion.current) {
+      copyOpacity.setValue(1);
+      copyOffset.setValue(0);
+      return;
+    }
+    copyOpacity.setValue(0);
+    copyOffset.setValue(6);
+    const anim = Animated.parallel([
+      Animated.timing(copyOpacity, {
+        toValue: 1,
+        duration: 210,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true
+      }),
+      Animated.timing(copyOffset, {
+        toValue: 0,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true
+      })
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [shownIndex, copyOpacity, copyOffset]);
 
   useEffect(() => {
     if (targets) return bridge.current?.onLayoutChange(() => setLayoutVersion(value => value + 1));
@@ -120,6 +166,7 @@ export default function OnboardingTutorial({
     const ready = Boolean(display && display.index === index && !failed);
     const destination = tutorialNavigation(index, targets?.length ?? 0, action, ready, stepLocked.current);
     if (destination === null) return;
+    void Haptics.selectionAsync().catch(() => {});
     if (destination === 'finished') {
       finished.current = true;
       onDone();
@@ -130,10 +177,8 @@ export default function OnboardingTutorial({
     setIndex(destination);
   }
 
-  const activeStep = display;
   const rect = activeStep ? activeStep.rect : null;
   const shownTarget = activeStep ? activeStep.target : target;
-  const shownIndex = activeStep ? activeStep.index : index;
   const current = shownTarget ? TUTORIAL_STEPS[shownTarget] : null;
   const layout = tutorialLayout(frame, insets, rect);
   const { spot } = layout;
@@ -142,19 +187,10 @@ export default function OnboardingTutorial({
   const finalStep = targets !== null && shownIndex === targets.length - 1;
   const title = failed ? 'Could not find this control' : current?.title ?? 'App walkthrough';
   const showCard = frame.width > 0 && frame.height > 0 && (Boolean(spot) || failed || showInitialPending);
-  const spotBorderStyle = theme === 'dark'
-    ? {
-        borderTopColor: 'rgba(255, 255, 255, 0.34)',
-        borderLeftColor: 'rgba(255, 255, 255, 0.20)',
-        borderRightColor: 'rgba(255, 255, 255, 0.20)',
-        borderBottomColor: 'rgba(255, 255, 255, 0.08)'
-      }
-    : {
-        borderTopColor: 'rgba(255, 255, 255, 0.92)',
-        borderLeftColor: 'rgba(255, 255, 255, 0.72)',
-        borderRightColor: 'rgba(255, 255, 255, 0.72)',
-        borderBottomColor: 'rgba(15, 17, 21, 0.22)'
-      };
+  const accentSoft = theme === 'dark' ? 'rgba(245, 158, 11, 0.45)' : 'rgba(217, 119, 6, 0.45)';
+  const spotBorderStyle = {
+    borderColor: theme === 'dark' ? 'rgba(245, 158, 11, 0.72)' : 'rgba(217, 119, 6, 0.68)'
+  };
   const cardSurfaceStyle = {
     backgroundColor: palette.card,
     borderColor: theme === 'dark' ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 17, 21, 0.09)',
@@ -208,13 +244,40 @@ export default function OnboardingTutorial({
       {showCard && (
         <View style={[s.card, layout.card, cardSurfaceStyle]}>
           <ScrollView style={s.copy} bounces={false} showsVerticalScrollIndicator>
-            <Pressable accessible={false} onPress={() => navigate('next')}>
-              {targets && <Text style={[s.step, { color: palette.accentStrong }]}>{shownIndex + 1} / {targets.length}</Text>}
-              <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[s.title, { color: palette.text }]}>{title}</Text>
-              <Text style={[s.body, { color: palette.muted }]}>
-                {failed ? 'Try again to locate the control.' : rect ? current?.body : 'Finding the control…'}
-              </Text>
-            </Pressable>
+            <Animated.View style={{ opacity: copyOpacity, transform: [{ translateY: copyOffset }] }}>
+              <Pressable accessible={false} onPress={() => navigate('next')}>
+                {targets && (
+                  <View style={s.progressRow}>
+                    <View style={s.dots} accessible={false}>
+                      {targets.map((stepTarget, i) => {
+                        const isActive = i === shownIndex;
+                        const isCompleted = i < shownIndex;
+                        return (
+                          <View
+                            key={stepTarget}
+                            style={[
+                              s.dot,
+                              isActive
+                                ? { width: 18, backgroundColor: palette.accent }
+                                : { backgroundColor: isCompleted ? accentSoft : palette.line }
+                            ]}
+                          />
+                        );
+                      })}
+                    </View>
+                    <View style={[s.stepBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+                      <Text style={[s.step, { color: palette.accentStrong }]}>
+                        Step {shownIndex + 1} of {targets.length}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+                <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[s.title, { color: palette.text }]}>{title}</Text>
+                <Text style={[s.body, { color: palette.muted }]}>
+                  {failed ? 'Try again to locate the control.' : rect ? current?.body : 'Finding the control…'}
+                </Text>
+              </Pressable>
+            </Animated.View>
           </ScrollView>
           <View style={s.actions}>
             <Pressable
@@ -223,16 +286,18 @@ export default function OnboardingTutorial({
               onPress={() => navigate('skip')}
               style={s.skip}
             >
-              <Text style={{ color: palette.text, fontWeight: '700' }}>Skip</Text>
+              <Text style={[s.skipText, { color: palette.muted }]}>Skip</Text>
             </Pressable>
-            {failed ? <Action label="Try again" shape="pill" theme={theme} onPress={() => { setMeasureFailed(false); setAttempt(value => value + 1); }} />
-              : rect ? (
-                <>
-                  {shownIndex > 0 && <Action label="Previous" secondary shape="pill" theme={theme}
-                    onPress={() => navigate('previous')} />}
-                  <Action label={finalStep ? 'Finish' : 'Next'} shape="pill" theme={theme} onPress={() => navigate('next')} />
-                </>
-              ) : <LoadingIndicator accessibilityLabel="Finding tutorial control" color={palette.accent} />}
+            <View style={s.rightActions}>
+              {failed ? <Action label="Try again" shape="pill" theme={theme} onPress={() => { setMeasureFailed(false); setAttempt(value => value + 1); }} />
+                : rect ? (
+                  <>
+                    {shownIndex > 0 && <Action label="Back" secondary shape="pill" theme={theme}
+                      onPress={() => navigate('previous')} />}
+                    <Action label={finalStep ? 'Get Started' : 'Next'} shape="pill" theme={theme} onPress={() => navigate('next')} />
+                  </>
+                ) : <LoadingIndicator accessibilityLabel="Finding tutorial control" color={palette.accent} />}
+            </View>
           </View>
         </View>
       )}
@@ -242,23 +307,29 @@ export default function OnboardingTutorial({
 
 const s = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFillObject, zIndex: 100, elevation: 100 },
-  spotFrame: { position: 'absolute', borderWidth: 1.25 },
+  spotFrame: { position: 'absolute', borderWidth: 1.75 },
   card: {
     position: 'absolute',
     borderWidth: 1,
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    gap: 8,
+    gap: 10,
     shadowColor: '#0F1115',
     shadowOffset: { width: 0, height: 10 },
     shadowRadius: 20,
     elevation: 14
   },
   copy: { flexGrow: 0, flexShrink: 1 },
-  step: { fontSize: 11, fontWeight: '800' },
-  title: { fontSize: 17, fontWeight: '800', marginTop: 4 },
+  progressRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  stepBadge: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  step: { fontSize: 10.5, fontWeight: '800' },
+  title: { fontSize: 17, fontWeight: '800', marginTop: 2 },
   body: { fontSize: 13, lineHeight: 19, marginTop: 4 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  skip: { flex: 1, minHeight: 44, justifyContent: 'center', alignSelf: 'stretch' }
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  rightActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  skip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 },
+  skipText: { fontSize: 13, fontWeight: '700' }
 });

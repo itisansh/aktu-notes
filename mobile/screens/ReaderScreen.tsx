@@ -93,6 +93,7 @@ const MemoPdfCanvas = React.memo(function MemoPdfCanvas({
       enablePaging={false}
       singlePage={false}
       fitPolicy={0}
+      spacing={10}
       minScale={MIN_READER_ZOOM}
       maxScale={MAX_READER_ZOOM}
       scale={scale}
@@ -141,6 +142,11 @@ export default function ReaderScreen({
   onClose: (savedPosition: Promise<void>) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const stableInsetsRef = useRef({ top: Math.max(insets.top, 24), bottom: Math.max(insets.bottom, 16) });
+  if (insets.top > 0) stableInsetsRef.current.top = Math.max(stableInsetsRef.current.top, insets.top);
+  if (insets.bottom > 0) stableInsetsRef.current.bottom = Math.max(stableInsetsRef.current.bottom, insets.bottom);
+  const fullscreenTopPad = Math.max(stableInsetsRef.current.top, 24);
+  const fullscreenBottomPad = Math.max(stableInsetsRef.current.bottom, 18);
   const pdf = useRef<PdfRef>(null);
   const pyqTransfer = useRef<AbortController | null>(null);
   const currentPage = useRef(1);
@@ -642,7 +648,13 @@ export default function ReaderScreen({
         </View>
       )}
 
-      <View style={s.pdfStage}>
+      <View
+        style={[
+          s.pdfStage,
+          { backgroundColor: palette.panel },
+          !showControls && { paddingTop: fullscreenTopPad, paddingBottom: fullscreenBottomPad }
+        ]}
+      >
         {initialPage === null ? (
           <View style={[s.centerFallback, { backgroundColor: palette.panel }]}>
             <LoadingIndicator size="large" accessibilityLabel="Loading PDF" color={palette.accent} />
@@ -814,7 +826,13 @@ export default function ReaderScreen({
           </ReaderToolbar>
         </View>
       )}
-      {!showControls && <ReaderFullscreenExit palette={palette} onPress={() => setShowControls(true)} />}
+      {!showControls && (
+        <ReaderFullscreenExit
+          palette={palette}
+          bottomOffset={fullscreenBottomPad}
+          onPress={() => setShowControls(true)}
+        />
+      )}
 
       <Modal
         visible={jumpModalOpen}

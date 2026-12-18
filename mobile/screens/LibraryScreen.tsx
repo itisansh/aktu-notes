@@ -302,12 +302,13 @@ function LibraryContent({
   const [busy, setBusy] = useState(false);
   const [savingIds, setSavingIds] = useState<Set<string>>(() => new Set());
   const [pyqTransferBusy, setPyqTransferBusy] = useState(false);
-  const [contextPicker, setContextPicker] = useState<'year' | 'semester' | null>(null);
+  const [contextPicker, setContextPicker] = useState<'year' | 'semester' | 'branch' | null>(null);
   const [loading, setLoading] = useState(false);
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pyqTransferFraction, setPyqTransferFraction] = useState(0);
   const [openingPdf, setOpeningPdf] = useState(false);
+  const [openingMaterial, setOpeningMaterial] = useState<Material | null>(null);
   const [notice, setNotice] = useState('');
   const [reader, setReader] = useState<{ material: ReadableMaterial; path: string | null } | null>(null);
   const [inspectedMaterial, setInspectedMaterial] = useState<Material | null>(null);
@@ -365,6 +366,8 @@ function LibraryContent({
   const dashboardScrollRef = useRef<ScrollView | null>(null);
   const dashboardFrameRef = useRef<View | null>(null);
   const dashboardContentRef = useRef<View | null>(null);
+  const contextChipsRef = useRef<View | null>(null);
+  const headerUtilityRef = useRef<View | null>(null);
   const notificationsRef = useRef<View | null>(null);
   const themeSwitchRef = useRef<View | null>(null);
   const searchBarRef = useRef<View | null>(null);
@@ -1168,11 +1171,11 @@ function LibraryContent({
   useEffect(() => {
     if (!tutorialBridge) return;
     const targets: Record<TutorialTarget, React.RefObject<View | null>> = {
-      notifications: notificationsRef,
-      appearance: themeSwitchRef,
+      context: contextChipsRef,
       search: searchBarRef,
       browse: browseCardRef,
       tools: toolsCardRef,
+      appearance: headerUtilityRef,
       settings: settingsTabRef
     };
     const bridge: TutorialBridge = {
@@ -1195,7 +1198,7 @@ function LibraryContent({
       },
       measure: async (target, signal) => {
         const usesDashboard = target !== 'settings';
-        const scrollTarget = target === 'search' || target === 'browse' || target === 'tools';
+        const scrollTarget = target === 'context' || target === 'search' || target === 'browse' || target === 'tools';
         const deadline = Date.now() + 2200;
         let previous: TutorialRect | null = null;
         let lastScroll: number | null = null;
@@ -1341,6 +1344,7 @@ function LibraryContent({
       onSignIn(input.type === 'pyq' ? GUEST_REASON_PYQ : GUEST_REASON_NOTES);
       return;
     }
+    setOpeningMaterial(input);
     setOpeningPdf(true);
     setPyqTransferFraction(0);
     void run(async () => {
@@ -1358,7 +1362,12 @@ function LibraryContent({
         collapse();
         setReader({ material, path });
       }
-    }).finally(() => { if (alive.current) setOpeningPdf(false); });
+    }).finally(() => {
+      if (alive.current) {
+        setOpeningPdf(false);
+        setOpeningMaterial(null);
+      }
+    });
   }, [busy, owner, readerOwner, onSignIn, run, online, collapse]);
 
   const transferPyq = useCallback((input: Material, action: PyqAction) => {
@@ -1922,6 +1931,11 @@ function LibraryContent({
     [prefs.year, profileSems]
   );
 
+  const homeBranchPickerOptions: ContextPickerOption<string>[] = useMemo(
+    () => BRANCH_OPTIONS.map((item) => ({ value: item.value, label: item.label })),
+    []
+  );
+
   const availableElectives = useMemo(
     () => getElectiveSubjects(prefs.year, prefs.semester),
     [prefs.year, prefs.semester]
@@ -2452,7 +2466,7 @@ function LibraryContent({
     return (
     <View style={s.dashboard}>
       <View style={s.ctxRow}>
-        <View style={s.ctxChipsGroup}>
+        <View ref={contextChipsRef} collapsable={false} style={s.ctxChipsGroup}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Change academic year"
@@ -2496,19 +2510,19 @@ function LibraryContent({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Change branch"
-            onPress={() => {
-              setTab('profile');
-              setEditingProfile(true);
-            }}
+            onPress={() => setContextPicker('branch')}
             style={({ pressed }) => [
               s.ctxChip,
               { backgroundColor: palette.card, borderColor: palette.lineSoft },
               pressed && { opacity: 0.78 }
             ]}
           >
-            <Text numberOfLines={1} style={[s.ctxChipText, { color: palette.text }]}>
-              {formatBranchLabel(prefs.branch)}
-            </Text>
+            <View style={s.ctxChipInner}>
+              <Text numberOfLines={1} style={[s.ctxChipText, { color: palette.text }]}>
+                {formatBranchLabel(prefs.branch)}
+              </Text>
+              <ChevronIcon direction="down" color={palette.muted} size={11} />
+            </View>
           </Pressable>
         </View>
         {!owner && (
@@ -2572,6 +2586,8 @@ function LibraryContent({
         </View>
       )}
 
+      {renderContinueReadingSection(recent)}
+
       <View ref={browseCardRef} collapsable={false} style={{ gap: 10 }}>
       <View style={s.sectionHeaderRow}>
         <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>Browse Library</Text>
@@ -2614,21 +2630,40 @@ function LibraryContent({
       </View>
       </View>
 
-      {renderContinueReadingSection(recent)}
-
       <View style={s.sectionHeaderRow}>
         <View style={s.grow}>
-          <Text style={[s.heading, { color: palette.text }]}>Relevant for You</Text>
+          <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>Relevant for You</Text>
           <Text numberOfLines={1} style={[s.relevantSummary, { color: palette.muted }]}>{profileSummary}</Text>
         </View>
-        <Action label="Customize" secondary theme={prefs.theme} onPress={() => setEditingProfile(true)} />
+        <View style={s.relevantHeaderActions}>
+          {relevantItems.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={openRelevantInBrowse}
+              style={({ pressed }) => [pressed && { opacity: 0.7 }]}
+            >
+              <Text style={[s.relevantViewAll, { color: palette.accentStrong }]}>View all →</Text>
+            </Pressable>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setEditingProfile(true)}
+            style={({ pressed }) => [
+              s.customizePill,
+              { backgroundColor: palette.card, borderColor: palette.lineSoft },
+              pressed && { opacity: 0.78 }
+            ]}
+          >
+            <Text style={[s.customizePillText, { color: palette.text }]}>Customize</Text>
+          </Pressable>
+        </View>
       </View>
       {relevantLoading ? (
         <SkeletonList count={1} palette={palette} />
       ) : relevantItems.length > 0 ? (
         <View style={s.relevantList}>
           {relevantItems.slice(0, 3).map((item) => renderMaterialRow(item, 'rel', true))}
-          <Action label="View all" secondary theme={prefs.theme} onPress={openRelevantInBrowse} />
         </View>
       ) : (
         <View style={[s.relevantEmpty, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
@@ -2641,150 +2676,125 @@ function LibraryContent({
 
       <View ref={toolsCardRef} collapsable={false} style={{ gap: 10 }}>
       <View style={{ alignSelf: 'flex-start' }}>
-        <Text style={[s.heading, { color: palette.text }]}>AKTU Tools &amp; Circulars</Text>
+        <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>AKTU Tools &amp; Circulars</Text>
       </View>
-      <View style={s.compactToolsList}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => { collapse(); openAnnouncementsRef.current?.(); }}
-          style={({ pressed }) => [
-            s.compactToolCard,
-            { backgroundColor: palette.card, borderColor: palette.lineSoft },
-            pressed && { opacity: 0.86 }
-          ]}
-        >
-          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
-            <BellIcon color={palette.text} size={18} />
-          </View>
-          <View style={s.grow}>
-            <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
-              Official AKTU Announcements
-            </Text>
-            <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
-              {latestNotice
-                ? `${latestNotice.publishedAt} · ${latestNotice.title}`
-                : 'Live exam, result & circular notices (aktu.ac.in)'}
-            </Text>
-          </View>
-          <ChevronRightIcon color={palette.faint} size={16} />
-        </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => { collapse(); openAnnouncementsRef.current?.(); }}
+        style={({ pressed }) => [
+          s.noticeBannerRow,
+          { backgroundColor: palette.card, borderColor: palette.lineSoft },
+          pressed && { opacity: 0.86 }
+        ]}
+      >
+        <View style={[s.compactToolBadge, { backgroundColor: palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)', borderColor: 'transparent' }]}>
+          <BellIcon color={palette.mode === 'dark' ? '#60A5FA' : '#2563EB'} size={17} />
+        </View>
+        <View style={s.grow}>
+          <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
+            Official AKTU Announcements
+          </Text>
+          <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
+            {latestNotice
+              ? `${latestNotice.publishedAt} · ${latestNotice.title}`
+              : 'Live exam, result & circular notices (aktu.ac.in)'}
+          </Text>
+        </View>
+        <ChevronRightIcon color={palette.faint} size={16} />
+      </Pressable>
 
+      <View style={s.quickToolsGrid}>
         <Pressable
           accessibilityRole="button"
           onPress={() => { collapse(); setShowResults(true); }}
           style={({ pressed }) => [
-            s.compactToolCard,
+            s.quickToolCard,
             { backgroundColor: palette.card, borderColor: palette.lineSoft },
             pressed && { opacity: 0.86 }
           ]}
         >
-          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
-            <ResultChartIcon color={palette.text} size={18} />
+          <View style={s.entryHead}>
+            <View style={[s.quickToolIconBox, { backgroundColor: palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)' }]}>
+              <ResultChartIcon color={palette.mode === 'dark' ? '#60A5FA' : '#2563EB'} size={18} />
+            </View>
+            <ChevronRightIcon color={palette.faint} size={14} />
           </View>
-          <View style={s.grow}>
-            <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
-              Check AKTU Result
-            </Text>
-            <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
-              Open official AKTU OneView portal
-            </Text>
-          </View>
-          <ChevronRightIcon color={palette.faint} size={16} />
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => { collapse(); setShowResources(true); }}
-          style={({ pressed }) => [
-            s.compactToolCard,
-            { backgroundColor: palette.card, borderColor: palette.lineSoft },
-            pressed && { opacity: 0.86 }
-          ]}
-        >
-          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
-            <BookOpenIcon color={palette.text} size={18} />
-          </View>
-          <View style={s.grow}>
-            <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
-              AKTU Tools
-            </Text>
-            <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
-              ERP, Admit Card, Datesheet, Syllabus &amp; Fees
-            </Text>
-          </View>
-          <ChevronRightIcon color={palette.faint} size={16} />
+          <Text style={[s.quickToolTitle, { color: palette.text }]} numberOfLines={1}>
+            Check Result
+          </Text>
+          <Text style={[s.quickToolSub, { color: palette.muted }]} numberOfLines={1}>
+            AKTU OneView portal
+          </Text>
         </Pressable>
 
         <Pressable
           accessibilityRole="button"
           onPress={() => { collapse(); setShowCalculator(true); }}
           style={({ pressed }) => [
-            s.compactToolCard,
+            s.quickToolCard,
             { backgroundColor: palette.card, borderColor: palette.lineSoft },
             pressed && { opacity: 0.86 }
           ]}
         >
-          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
-            <CalculatorIcon color={palette.text} size={18} />
+          <View style={s.entryHead}>
+            <View style={[s.quickToolIconBox, { backgroundColor: palette.mode === 'dark' ? 'rgba(168, 85, 247, 0.18)' : 'rgba(124, 58, 237, 0.10)' }]}>
+              <CalculatorIcon color={palette.mode === 'dark' ? '#C084FC' : '#7C3AED'} size={18} />
+            </View>
+            <ChevronRightIcon color={palette.faint} size={14} />
           </View>
-          <View style={s.grow}>
-            <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
-              SGPA Calculator
-            </Text>
-            <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
-              Calculate AKTU SGPA &amp; CGPA offline
-            </Text>
+          <Text style={[s.quickToolTitle, { color: palette.text }]} numberOfLines={1}>
+            SGPA Calc
+          </Text>
+          <Text style={[s.quickToolSub, { color: palette.muted }]} numberOfLines={1}>
+            SGPA &amp; CGPA offline
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => { collapse(); setShowResources(true); }}
+          style={({ pressed }) => [
+            s.quickToolCard,
+            { backgroundColor: palette.card, borderColor: palette.lineSoft },
+            pressed && { opacity: 0.86 }
+          ]}
+        >
+          <View style={s.entryHead}>
+            <View style={[s.quickToolIconBox, { backgroundColor: palette.mode === 'dark' ? 'rgba(245, 158, 11, 0.18)' : 'rgba(217, 119, 6, 0.11)' }]}>
+              <BookOpenIcon color={palette.mode === 'dark' ? '#FBBF24' : '#D97706'} size={18} />
+            </View>
+            <ChevronRightIcon color={palette.faint} size={14} />
           </View>
-          <ChevronRightIcon color={palette.faint} size={16} />
+          <Text style={[s.quickToolTitle, { color: palette.text }]} numberOfLines={1}>
+            AKTU Tools
+          </Text>
+          <Text style={[s.quickToolSub, { color: palette.muted }]} numberOfLines={1}>
+            ERP, Admit Card, Fees
+          </Text>
         </Pressable>
 
         <Pressable
           accessibilityRole="button"
           onPress={() => { collapse(); openDevNoticesRef.current?.(); }}
           style={({ pressed }) => [
-            s.compactToolCard,
+            s.quickToolCard,
             { backgroundColor: palette.card, borderColor: palette.lineSoft },
             pressed && { opacity: 0.86 }
           ]}
         >
-          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
-            <BellIcon color={palette.text} size={18} />
-            {devNoticeState.unreadCount > 0 && <View style={[s.badgeDot, { borderColor: palette.cardAlt }]} />}
+          <View style={s.entryHead}>
+            <View style={[s.quickToolIconBox, { position: 'relative', backgroundColor: palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.16)' : 'rgba(22, 163, 74, 0.10)' }]}>
+              <BellIcon color={palette.mode === 'dark' ? '#4ADE80' : '#16A34A'} size={18} />
+              {devNoticeState.unreadCount > 0 && <View style={[s.badgeDot, { borderColor: palette.card }]} />}
+            </View>
+            <ChevronRightIcon color={palette.faint} size={14} />
           </View>
-          <View style={s.grow}>
-            <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
-              Developer Notifications
-            </Text>
-            <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
-              {devNoticeState.latest
-                ? `${devNoticeState.latest.tag} · ${devNoticeState.latest.title}`
-                : 'Direct updates & new notes alerts from the developer'}
-            </Text>
-          </View>
-          <ChevronRightIcon color={palette.faint} size={16} />
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => openInfo('about')}
-          style={({ pressed }) => [
-            s.compactToolCard,
-            { backgroundColor: palette.card, borderColor: palette.lineSoft },
-            pressed && { opacity: 0.86 }
-          ]}
-        >
-          <View style={[s.compactToolBadge, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
-            <InfoCircleIcon color={palette.text} size={18} />
-          </View>
-          <View style={s.grow}>
-            <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
-              About AKTU Notes
-            </Text>
-            <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
-              Creators, contributors, Safety, Play Protect &amp; DMCA
-            </Text>
-          </View>
-          <ChevronRightIcon color={palette.faint} size={16} />
+          <Text style={[s.quickToolTitle, { color: palette.text }]} numberOfLines={1}>
+            Dev Updates
+          </Text>
+          <Text style={[s.quickToolSub, { color: palette.muted }]} numberOfLines={1}>
+            {devNoticeState.latest ? devNoticeState.latest.tag : 'Releases & alerts'}
+          </Text>
         </Pressable>
       </View>
       </View>
@@ -2864,7 +2874,7 @@ function LibraryContent({
             </Text>
           </View>
         </View>
-        <View style={s.headerUtilityInline}>
+        <View ref={headerUtilityRef} collapsable={false} style={s.headerUtilityInline}>
           {isDashboard && (
             <View ref={themeSwitchRef} collapsable={false}>
               <ThemeModeSwitch
@@ -3340,30 +3350,119 @@ function LibraryContent({
             contentContainerStyle={[s.profileBody, { paddingBottom: dockClearance }]}
           >
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft, padding: 18, gap: 14 }]}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Change avatar" disabled={busy || !avatarReady} onPress={openAvatarPicker} style={[s.row, { alignItems: 'center' }]}>
-              <AccountAvatar id={vectorAvatar} photo={avatarPhoto} initial={avatarInitial} size={56} background={palette.ink} color={palette.inkText} />
+            <View style={[s.row, { alignItems: 'center', gap: 14 }]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Change avatar"
+                disabled={busy || !avatarReady}
+                onPress={openAvatarPicker}
+                style={({ pressed }) => [s.avatarBadgeWrap, pressed && { opacity: 0.82 }]}
+              >
+                <AccountAvatar id={vectorAvatar} photo={avatarPhoto} initial={avatarInitial} size={60} background={palette.ink} color={palette.inkText} />
+                <View style={[s.avatarEditBadge, { backgroundColor: palette.ink, borderColor: palette.card }]}>
+                  <Text style={[s.avatarEditBadgeText, { color: palette.inkText }]}>✎</Text>
+                </View>
+              </Pressable>
               <View style={s.grow}>
-                <Text style={[s.setRowTitle, { color: palette.text }]}>{prefs.displayName || accountName}</Text>
-                <Text style={[s.setRowCopy, { color: palette.muted }]}>{owner ? accountEmail : 'Guest account'}</Text>
+                <Text numberOfLines={1} style={[s.heroDisplayName, { color: palette.text }]}>
+                  {prefs.displayName || accountName}
+                </Text>
+                <View style={s.heroSubRow}>
+                  <Text numberOfLines={1} style={[s.setRowCopy, { color: palette.muted, marginTop: 0, flexShrink: 1 }]}>
+                    {owner ? accountEmail : 'Guest mode'}
+                  </Text>
+                  {!owner && (
+                    <View style={[s.heroMiniBadge, { backgroundColor: palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)' }]}>
+                      <Text style={[s.heroMiniBadgeText, { color: palette.mode === 'dark' ? '#60A5FA' : '#2563EB' }]}>FREE</Text>
+                    </View>
+                  )}
+                </View>
               </View>
-              <ChevronRightIcon color={palette.muted} />
-            </Pressable>
-            <Text style={[s.muted, { color: palette.muted }]}>{profileSummary}</Text>
-            <Action label="Edit profile" shape="pill" secondary theme={prefs.theme} onPress={() => setEditingProfile(true)} />
+            </View>
+
+            <View style={s.heroContextWrap}>
+              <View style={[s.heroContextPill, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+                <Text style={[s.heroContextPillText, { color: palette.text }]}>
+                  {prefs.year ? YEAR_LABELS[prefs.year] : 'All Years'}
+                </Text>
+              </View>
+              <View style={[s.heroContextPill, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+                <Text style={[s.heroContextPillText, { color: palette.text }]}>
+                  {prefs.semester ? `Sem ${prefs.semester}` : prefs.year ? YEAR_SEMESTER_RANGE[prefs.year] : 'All sems'}
+                </Text>
+              </View>
+              <View style={[s.heroContextPill, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+                <Text style={[s.heroContextPillText, { color: palette.text }]}>
+                  {formatBranchLabel(prefs.branch)}
+                </Text>
+              </View>
+              {electives.length > 0 && (
+                <View style={[s.heroContextPill, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+                  <Text style={[s.heroContextPillText, { color: palette.muted }]}>
+                    {`${electives.length} ${electives.length === 1 ? 'elective' : 'electives'}`}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            <View style={[s.heroStatsRow, { borderColor: palette.lineSoft, backgroundColor: palette.panel }]}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setLibTab('saved');
+                  handleTabSelect('downloads');
+                }}
+                style={({ pressed }) => [s.heroStatCell, pressed && { opacity: 0.72 }]}
+              >
+                <Text style={[s.heroStatValue, { color: palette.text }]}>{savedDocs.length}</Text>
+                <Text style={[s.heroStatLabel, { color: palette.muted }]}>Saved</Text>
+              </Pressable>
+              <View style={[s.heroStatDivider, { backgroundColor: palette.lineSoft }]} />
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setLibTab('downloaded');
+                  handleTabSelect('downloads');
+                }}
+                style={({ pressed }) => [s.heroStatCell, pressed && { opacity: 0.72 }]}
+              >
+                <Text style={[s.heroStatValue, { color: palette.text }]}>{local.length}</Text>
+                <Text numberOfLines={1} style={[s.heroStatLabel, { color: palette.muted }]}>
+                  Downloaded · {displaySize(totalSavedBytes)}
+                </Text>
+              </Pressable>
+            </View>
+
+            <View style={s.heroActionRow}>
+              <View style={{ flex: 1 }}>
+                <Action label="Edit profile" shape="pill" secondary theme={prefs.theme} onPress={() => setEditingProfile(true)} />
+              </View>
+              {!owner && (
+                <View style={{ flex: 1 }}>
+                  <Action
+                    label="Sign in"
+                    shape="pill"
+                    theme={prefs.theme}
+                    onPress={() => {
+                      if (!online) {
+                        setNotice('You are offline. Connect to sign in.');
+                        return;
+                      }
+                      onSignIn();
+                    }}
+                  />
+                </View>
+              )}
+            </View>
           </View>
 
+          <Text style={[s.profileSectionLabel, { color: palette.faint }]}>STUDY &amp; APPEARANCE</Text>
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-            <ProfileSettingRow
-              icon={<DownloadIcon color={palette.text} size={18} />}
-              title="Downloads"
-              subtitle={`${local.length} ${local.length === 1 ? 'document' : 'documents'} · ${displaySize(totalSavedBytes)} stored privately inside the app.`}
-              palette={palette}
-              onPress={() => handleTabSelect('downloads')}
-            />
-
-            <View style={[s.setRow, { borderTopWidth: 1, borderTopColor: palette.lineSoft }]}>
-              <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
-                <MoonIcon color={palette.text} size={18} />
+            <View style={s.setRow}>
+              <View style={[s.tile, { backgroundColor: palette.mode === 'dark' ? 'rgba(168, 85, 247, 0.18)' : 'rgba(217, 119, 6, 0.12)' }]}>
+                {prefs.theme === 'dark'
+                  ? <MoonIcon color="#C084FC" size={18} />
+                  : <SunIcon color="#D97706" size={18} />}
               </View>
               <View style={s.grow}>
                 <Text style={[s.setRowTitle, { color: palette.text }]}>Appearance</Text>
@@ -3381,8 +3480,39 @@ function LibraryContent({
 
             <ProfileSettingRow
               divided
+              icon={<BellIcon color={palette.mode === 'dark' ? '#60A5FA' : '#2563EB'} size={18} />}
+              tileBg={palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)'}
+              title="Notifications &amp; Circulars"
+              subtitle={
+                devNoticeState.unreadCount > 0
+                  ? `${devNoticeState.unreadCount} unread developer ${devNoticeState.unreadCount === 1 ? 'update' : 'updates'}`
+                  : 'Official AKTU notices & developer updates'
+              }
+              palette={palette}
+              onPress={() => openAnnouncementsRef.current?.()}
+            />
+          </View>
+
+          <Text style={[s.profileSectionLabel, { color: palette.faint }]}>ACCOUNT</Text>
+          <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            {owner && onChangePassword && (
+              <ProfileSettingRow
+                disabled={busy}
+                icon={<LockIcon color={palette.mode === 'dark' ? '#60A5FA' : '#2563EB'} size={18} />}
+                tileBg={palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)'}
+                title="Change / Reset password"
+                subtitle={`Send a 6-digit verification code to ${accountEmail || 'your email'}.`}
+                palette={palette}
+                onPress={onChangePassword}
+              />
+            )}
+            <ProfileSettingRow
+              divided={Boolean(owner && onChangePassword)}
               disabled={busy}
-              icon={<LockIcon color={palette.text} size={18} />}
+              icon={<LockIcon color={owner ? '#EF4444' : palette.mode === 'dark' ? '#4ADE80' : '#16A34A'} size={18} />}
+              tileBg={owner
+                ? (palette.mode === 'dark' ? 'rgba(239, 68, 68, 0.16)' : 'rgba(220, 38, 38, 0.09)')
+                : (palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.16)' : 'rgba(22, 163, 74, 0.10)')}
               title={owner ? 'Sign out' : 'Sign in / Create account'}
               subtitle={owner ? 'Clears reading history, saved files and downloads on this device.' : 'Sign in with Google or email.'}
               palette={palette}
@@ -3394,18 +3524,6 @@ function LibraryContent({
                 onSignIn();
               }}
             />
-
-            {owner && onChangePassword && (
-              <ProfileSettingRow
-                divided
-                disabled={busy}
-                icon={<LockIcon color={palette.text} size={18} />}
-                title="Change / Reset password"
-                subtitle={`Send a 6-digit verification code to ${accountEmail || 'your email'}.`}
-                palette={palette}
-                onPress={onChangePassword}
-              />
-            )}
           </View>
 
           <Text style={[s.profileSectionLabel, { color: palette.faint }]}>HELP &amp; ABOUT</Text>
@@ -3413,7 +3531,9 @@ function LibraryContent({
             {(onOpenUpdate || onCheckForUpdates) && (
               <ProfileSettingRow
                 disabled={busy || checkingUpdate}
-                icon={<RefreshIcon color={palette.text} size={18} />}
+                icon={<RefreshIcon color={palette.mode === 'dark' ? '#60A5FA' : '#2563EB'} size={18} />}
+                tileBg={palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)'}
+                badge={settingsAppUpdate ? 'NEW' : undefined}
                 title={
                   settingsAppUpdate
                     ? `Update available · v${settingsAppUpdate.latestVersion}`
@@ -3435,7 +3555,8 @@ function LibraryContent({
             )}
             <ProfileSettingRow
               divided={Boolean(onOpenUpdate || onCheckForUpdates)}
-              icon={<ShieldCheckIcon color={palette.text} size={18} />}
+              icon={<ShieldCheckIcon color={palette.mode === 'dark' ? '#4ADE80' : '#16A34A'} size={18} />}
+              tileBg={palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.16)' : 'rgba(22, 163, 74, 0.10)'}
               title="Installation and verification"
               subtitle="Play Protect, checksums and release verification"
               expanded={installationHelpOpen}
@@ -3446,7 +3567,8 @@ function LibraryContent({
               <>
                 <ProfileSettingRow
                   divided
-                  icon={<ShieldCheckIcon color={palette.text} size={18} />}
+                  icon={<ShieldCheckIcon color={palette.mode === 'dark' ? '#4ADE80' : '#16A34A'} size={18} />}
+                  tileBg={palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.14)' : 'rgba(22, 163, 74, 0.08)'}
                   title="App safety"
                   subtitle="Permissions and data handling"
                   palette={palette}
@@ -3454,7 +3576,8 @@ function LibraryContent({
                 />
                 <ProfileSettingRow
                   divided
-                  icon={<ShieldCheckIcon color={palette.text} size={18} />}
+                  icon={<ShieldCheckIcon color={palette.mode === 'dark' ? '#4ADE80' : '#16A34A'} size={18} />}
+                  tileBg={palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.14)' : 'rgba(22, 163, 74, 0.08)'}
                   title="Google Play Protect guide"
                   subtitle="How to check a directly installed APK"
                   palette={palette}
@@ -3462,7 +3585,8 @@ function LibraryContent({
                 />
                 <ProfileSettingRow
                   divided
-                  icon={<VerifiedBadgeIcon color={palette.text} size={18} />}
+                  icon={<VerifiedBadgeIcon color={palette.mode === 'dark' ? '#4ADE80' : '#16A34A'} size={18} />}
+                  tileBg={palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.14)' : 'rgba(22, 163, 74, 0.08)'}
                   title="Verify this app"
                   subtitle="Release downloads and checksums"
                   palette={palette}
@@ -3472,7 +3596,8 @@ function LibraryContent({
             )}
             <ProfileSettingRow
               divided
-              icon={<InfoCircleIcon color={palette.text} size={18} />}
+              icon={<InfoCircleIcon color={palette.mode === 'dark' ? '#C084FC' : '#7C3AED'} size={18} />}
+              tileBg={palette.mode === 'dark' ? 'rgba(168, 85, 247, 0.16)' : 'rgba(124, 58, 237, 0.10)'}
               title="About us &amp; contributors"
               subtitle="Ansh &amp; Aditya · Thanks: Anshika Bajpai (free notes) &amp; Mohd. Aamir (testing)."
               palette={palette}
@@ -3497,7 +3622,8 @@ function LibraryContent({
             {onOpenTutorial && (
               <ProfileSettingRow
                 divided
-                icon={<InfoCircleIcon color={palette.text} size={18} />}
+                icon={<InfoCircleIcon color={palette.mode === 'dark' ? '#FBBF24' : '#D97706'} size={18} />}
+                tileBg={palette.mode === 'dark' ? 'rgba(245, 158, 11, 0.16)' : 'rgba(217, 119, 6, 0.10)'}
                 title="App walkthrough &amp; guide"
                 subtitle="Replay the tour of notes, tools &amp; notifications."
                 palette={palette}
@@ -3505,6 +3631,9 @@ function LibraryContent({
               />
             )}
           </View>
+          <Text style={[s.settingsFooter, { color: palette.faint }]}>
+            {`AKTU Notes v${appVersion || '1.0.2'} · Free open-source student project`}
+          </Text>
           </Animated.ScrollView>
           </View>
         </FadeSlideIn>
@@ -4020,25 +4149,144 @@ function LibraryContent({
         <TransferProgressPill theme={prefs.theme} bottomOffset={dockClearance + 10} />
       </SafeAreaView>
 
-      <Modal visible={accountMenuOpen} transparent animationType="none" onRequestClose={() => setAccountMenuOpen(false)}>
+      <Modal visible={accountMenuOpen} transparent animationType="fade" onRequestClose={() => setAccountMenuOpen(false)}>
         <View style={{ flex: 1, justifyContent: 'flex-end', padding: 20, paddingBottom: insets.bottom + 90 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close account options" onPress={() => setAccountMenuOpen(false)}
-            style={[StyleSheet.absoluteFillObject, { backgroundColor: palette.overlay }]} />
-          <View accessibilityViewIsModal style={{ alignSelf: 'flex-end', width: '100%', maxWidth: 280, padding: 16, gap: 10, borderRadius: 22, backgroundColor: palette.card }}>
-            <Text accessibilityRole="header" style={[s.setRowTitle, { color: palette.text }]}>Account</Text>
-            {owner ? <>
-              <Action label="Log out" theme={prefs.theme} disabled={busy} onPress={() => { setAccountMenuOpen(false); signOut(); }} />
-              {onChangePassword && <Action label="Forgot password" secondary theme={prefs.theme} disabled={busy}
-                onPress={() => { setAccountMenuOpen(false); onChangePassword(); }} />}
-            </> : <>
-              <Action label="Log in" theme={prefs.theme} onPress={() => { setAccountMenuOpen(false); onSignIn(); }} />
-              <Action label="Create account" secondary theme={prefs.theme}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close account options"
+            onPress={() => setAccountMenuOpen(false)}
+            style={[StyleSheet.absoluteFillObject, { backgroundColor: palette.overlay }]}
+          />
+          <View
+            accessibilityViewIsModal
+            style={[
+              s.quickMenuCard,
+              {
+                backgroundColor: palette.card,
+                borderColor: palette.line
+              }
+            ]}
+          >
+            <View style={s.quickMenuHeader}>
+              <AccountAvatar id={vectorAvatar} photo={avatarPhoto} initial={avatarInitial} size={40} background={palette.ink} color={palette.inkText} />
+              <View style={s.grow}>
+                <Text numberOfLines={1} accessibilityRole="header" style={[s.setRowTitle, { color: palette.text, fontWeight: '800' }]}>
+                  {prefs.displayName || accountName}
+                </Text>
+                <Text numberOfLines={1} style={[s.setRowCopy, { color: palette.muted, marginTop: 1 }]}>
+                  {owner ? accountEmail : `Guest · ${profileSummary}`}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close menu"
+                hitSlop={6}
+                onPress={() => setAccountMenuOpen(false)}
+                style={({ pressed }) => [
+                  s.quickMenuCloseBtn,
+                  { backgroundColor: palette.cardAlt },
+                  pressed && { opacity: 0.72 }
+                ]}
+              >
+                <CloseIcon color={palette.muted} size={15} />
+              </Pressable>
+            </View>
+
+            <View style={[s.quickMenuActions, { borderTopColor: palette.lineSoft, borderBottomColor: palette.lineSoft }]}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  const nextMode = prefs.theme === 'dark' ? 'light' : 'dark';
+                  void Haptics.selectionAsync().catch(() => {});
+                  onUpdatePref('theme', nextMode);
+                  setAccountMenuOpen(false);
+                }}
+                style={({ pressed }) => [s.quickMenuRow, pressed && { opacity: 0.72 }]}
+              >
+                {prefs.theme === 'dark'
+                  ? <SunIcon color="#FBBF24" size={17} />
+                  : <MoonIcon color="#7C3AED" size={17} />}
+                <Text style={[s.quickMenuRowText, { color: palette.text }]}>
+                  {`Switch to ${prefs.theme === 'dark' ? 'Light' : 'AMOLED Dark'} mode`}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
                 onPress={() => {
                   setAccountMenuOpen(false);
-                  if (onCreateAccount) onCreateAccount();
-                  else onSignIn();
-                }} />
-            </>}
+                  setEditingProfile(true);
+                }}
+                style={({ pressed }) => [
+                  s.quickMenuRow,
+                  { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.lineSoft },
+                  pressed && { opacity: 0.72 }
+                ]}
+              >
+                <PenToolIcon color={palette.accentStrong} size={17} />
+                <Text style={[s.quickMenuRowText, { color: palette.text }]}>Edit study profile</Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy || !avatarReady}
+                onPress={() => {
+                  setAccountMenuOpen(false);
+                  openAvatarPicker();
+                }}
+                style={({ pressed }) => [
+                  s.quickMenuRow,
+                  { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.lineSoft },
+                  pressed && { opacity: 0.72 }
+                ]}
+              >
+                <VerifiedBadgeIcon color={palette.greenInk} size={17} />
+                <Text style={[s.quickMenuRowText, { color: palette.text }]}>Change avatar</Text>
+              </Pressable>
+            </View>
+
+            <View style={s.quickMenuFooter}>
+              {owner ? <>
+                {onChangePassword && (
+                  <Action
+                    label="Change password"
+                    shape="pill"
+                    secondary
+                    theme={prefs.theme}
+                    disabled={busy}
+                    onPress={() => { setAccountMenuOpen(false); onChangePassword(); }}
+                  />
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy}
+                  onPress={() => { setAccountMenuOpen(false); signOut(); }}
+                  style={({ pressed }) => [
+                    s.quickMenuDangerBtn,
+                    {
+                      backgroundColor: palette.mode === 'dark' ? 'rgba(239, 68, 68, 0.16)' : 'rgba(220, 38, 38, 0.09)',
+                      borderColor: palette.mode === 'dark' ? 'rgba(239, 68, 68, 0.32)' : 'rgba(220, 38, 38, 0.20)'
+                    },
+                    pressed && { opacity: 0.78 }
+                  ]}
+                >
+                  <Text style={s.quickMenuDangerText}>Sign out</Text>
+                </Pressable>
+              </> : <>
+                <Action label="Log in" shape="pill" theme={prefs.theme} onPress={() => { setAccountMenuOpen(false); onSignIn(); }} />
+                <Action
+                  label="Create free account"
+                  shape="pill"
+                  secondary
+                  theme={prefs.theme}
+                  onPress={() => {
+                    setAccountMenuOpen(false);
+                    if (onCreateAccount) onCreateAccount();
+                    else onSignIn();
+                  }}
+                />
+              </>}
+            </View>
           </View>
         </View>
       </Modal>
@@ -4050,177 +4298,230 @@ function LibraryContent({
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           >
             <View style={s.header}>
-              <Text style={[s.title, s.grow, { color: palette.text }]}>Edit profile</Text>
-              <Action label="Done" theme={prefs.theme} onPress={() => setEditingProfile(false)} />
-            </View>
-            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.profileBody, { paddingBottom: 32 }]}>
-            <Text style={[s.muted, { color: palette.muted }]}>Preferences save automatically on this device.</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Edit profile avatar" disabled={busy || !avatarReady}
-              onPress={openAvatarPicker} style={[s.row, { alignItems: 'center', gap: 12 }]}>
-              <AccountAvatar id={vectorAvatar} photo={avatarPhoto} initial={avatarInitial} size={56} background={palette.ink} color={palette.inkText} />
-              <Text style={[s.setRowTitle, { color: palette.text }]}>Change avatar</Text>
-            </Pressable>
-          <View style={[s.formCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-            <View style={s.formField}>
-              <Text style={[s.fieldLabel, { color: palette.faint }]}>DISPLAY NAME</Text>
-              <TextInput
-                accessibilityLabel="Display name"
-                placeholder={accountName || 'Your name'}
-                placeholderTextColor={palette.faint}
-                value={prefs.displayName}
-
-                onChangeText={(value) => onUpdatePref('displayName', value)}
-                style={[
-                  s.input,
-                  {
-                    backgroundColor: palette.panel,
-                    borderColor: palette.line,
-                    color: palette.text
-                  }
-                ]}
-              />
-            </View>
-
-            <View style={s.formField}>
-              <Text style={[s.fieldLabel, { color: palette.faint }]}>ACADEMIC YEAR</Text>
-              <View style={s.segRow}>
-                {(['1', '2', '3', '4'] as const).map((yr) => {
-                  const active = prefs.year === yr;
-                  return (
-                    <Pressable
-                      key={yr}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      onPress={() => {
-                        onUpdatePref('year', yr);
-                        if (prefs.semester !== null && !yearSemesters(yr).includes(prefs.semester)) {
-                          onUpdatePref('semester', null);
-                        }
-                        setBrowse((prev) => ({ ...prev, browseYear: yr, semester: null }));
-                      }}
-                      style={[
-                        s.segBtn,
-                        {
-                          backgroundColor: active ? palette.ink : palette.panel,
-                          borderColor: active ? palette.ink : palette.line
-                        }
-                      ]}
-                    >
-                      <Text style={[s.segBtnText, { color: active ? palette.inkText : palette.muted }]}>
-                        {YEAR_LABELS[yr]}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+              <View style={s.grow}>
+                <Text style={[s.title, { color: palette.text }]}>Edit profile</Text>
+                <Text style={[s.setRowCopy, { color: palette.muted, marginTop: 1 }]}>Saves automatically</Text>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: prefs.year === '' }}
-                onPress={() => {
-                  onUpdatePref('year', '');
-                  onUpdatePref('semester', null);
-                  setBrowse((prev) => ({ ...prev, browseYear: null, semester: null }));
-                }}
-                style={[
-                  s.askYearPill,
-                  {
-                    backgroundColor: prefs.year === '' ? palette.ink : palette.panel,
-                    borderColor: prefs.year === '' ? palette.ink : palette.line
-                  }
-                ]}
-              >
-                <Text style={[s.segBtnText, { color: prefs.year === '' ? palette.inkText : palette.muted }]}>
-                  {prefs.year === '' ? '✓ Ask year when browsing' : 'Ask year every time in Browse'}
-                </Text>
-              </Pressable>
+              <Action label="Done" shape="pill" theme={prefs.theme} onPress={() => setEditingProfile(false)} />
             </View>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.profileBody, { paddingBottom: 36 }]}>
+              <Text style={[s.profileSectionLabel, { color: palette.faint }]}>IDENTITY</Text>
+              <View style={[s.formCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Edit profile avatar"
+                  disabled={busy || !avatarReady}
+                  onPress={openAvatarPicker}
+                  style={({ pressed }) => [s.row, { alignItems: 'center', gap: 14 }, pressed && { opacity: 0.82 }]}
+                >
+                  <View style={s.avatarBadgeWrap}>
+                    <AccountAvatar id={vectorAvatar} photo={avatarPhoto} initial={avatarInitial} size={62} background={palette.ink} color={palette.inkText} />
+                    <View style={[s.avatarEditBadge, { backgroundColor: palette.ink, borderColor: palette.card }]}>
+                      <Text style={[s.avatarEditBadgeText, { color: palette.inkText }]}>✎</Text>
+                    </View>
+                  </View>
+                  <View style={s.grow}>
+                    <Text style={[s.setRowTitle, { color: palette.text }]}>{prefs.displayName || accountName}</Text>
+                    <Text style={[s.setRowCopy, { color: palette.muted }]}>Tap avatar to customize</Text>
+                  </View>
+                </Pressable>
 
-            <View style={s.formField}>
-              <DropdownField
-                label="Branch"
-                value={prefs.branch}
-                options={BRANCH_OPTIONS.map((item) => ({ value: item.value, label: item.label }))}
-                palette={palette}
-                onSelect={(value) => onUpdatePref('branch', value)}
-              />
-            </View>
-
-            <View style={s.formField}>
-              <DropdownField
-                label="Preferred Semester"
-                value={prefs.semester === null ? '' : String(prefs.semester)}
-                options={profileSemesterOptions}
-                palette={palette}
-                onSelect={(value) => onUpdatePref('semester', value ? Number(value) : null)}
-              />
-            </View>
-
-            <View style={s.formField}>
-              <DropdownField
-                label="Preferred Educator"
-                value={prefs.preferredSource}
-                options={profileEducatorOptions}
-                palette={palette}
-                onSelect={(value) => onUpdatePref('preferredSource', value)}
-              />
-            </View>
-
-            <View style={s.formField}>
-              <DropdownField
-                label="Preferred Study Focus"
-                value={prefs.preferredType}
-                options={typeOptions.map((opt) =>
-                  opt.value === '' ? { ...opt, value: 'all', label: 'All study materials' } : opt
-                )}
-                palette={palette}
-                onSelect={(value) => onUpdatePref('preferredType', (value || 'all') as PreferredMaterialType)}
-              />
-            </View>
-
-            {availableElectives.length > 0 && (
-              <View style={s.formField}>
-                <Text style={[s.fieldLabel, { color: palette.faint }]}>
-                  ELECTIVE SUBJECTS {electives.length > 0 ? `(${electives.length} SELECTED)` : '(OPTIONAL)'}
-                </Text>
-                <View style={s.electivesWrap}>
-                  {availableElectives.map((subj) => {
-                    const code = subj.code.toUpperCase();
-                    const active = electives.includes(code);
-                    const shortLabel = formatSubjectShortName(subj, subj.semester) || subj.name;
-                    return (
-                      <Pressable
-                        key={subj.code}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                        onPress={() => toggleElective(code)}
-                        style={[
-                          s.electiveChip,
-                          {
-                            backgroundColor: active ? palette.ink : palette.panel,
-                            borderColor: active ? palette.ink : palette.line
-                          }
-                        ]}
-                      >
-                        <Text
-                          numberOfLines={1}
-                          style={[s.electiveChipText, { color: active ? palette.inkText : palette.text }]}
-                        >
-                          {subj.code} · {shortLabel}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                <View style={s.formField}>
+                  <Text style={[s.fieldLabel, { color: palette.faint }]}>DISPLAY NAME</Text>
+                  <TextInput
+                    accessibilityLabel="Display name"
+                    placeholder={accountName || 'Your name'}
+                    placeholderTextColor={palette.faint}
+                    value={prefs.displayName}
+                    onChangeText={(value) => onUpdatePref('displayName', value)}
+                    style={[
+                      s.input,
+                      {
+                        backgroundColor: palette.panel,
+                        borderColor: palette.line,
+                        color: palette.text
+                      }
+                    ]}
+                  />
                 </View>
               </View>
-            )}
 
-            <Text style={[s.muted, { color: palette.muted }]}>
-              Academic year, semester, branch, educator, and elective preferences customize Relevant for You on Home and prefill Browse filters.
-            </Text>
-          </View>
+              <Text style={[s.profileSectionLabel, { color: palette.faint }]}>ACADEMIC SETUP</Text>
+              <View style={[s.formCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+                <View style={s.formField}>
+                  <Text style={[s.fieldLabel, { color: palette.faint }]}>ACADEMIC YEAR</Text>
+                  <View style={s.segRow}>
+                    {(['1', '2', '3', '4'] as const).map((yr) => {
+                      const active = prefs.year === yr;
+                      return (
+                        <Pressable
+                          key={yr}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                          onPress={() => {
+                            onUpdatePref('year', yr);
+                            if (prefs.semester !== null && !yearSemesters(yr).includes(prefs.semester)) {
+                              onUpdatePref('semester', null);
+                            }
+                            setBrowse((prev) => ({ ...prev, browseYear: yr, semester: null }));
+                          }}
+                          style={[
+                            s.segBtn,
+                            {
+                              backgroundColor: active ? palette.ink : palette.panel,
+                              borderColor: active ? palette.ink : palette.line
+                            }
+                          ]}
+                        >
+                          <Text style={[s.segBtnText, { color: active ? palette.inkText : palette.muted }]}>
+                            {YEAR_LABELS[yr]}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <Pressable
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: prefs.year === '' }}
+                    onPress={() => {
+                      if (prefs.year === '') {
+                        onUpdatePref('year', '1');
+                        setBrowse((prev) => ({ ...prev, browseYear: '1', semester: null }));
+                      } else {
+                        onUpdatePref('year', '');
+                        onUpdatePref('semester', null);
+                        setBrowse((prev) => ({ ...prev, browseYear: null, semester: null }));
+                      }
+                    }}
+                    style={[
+                      s.toggleRow,
+                      {
+                        backgroundColor: palette.panel,
+                        borderColor: prefs.year === '' ? palette.ink : palette.line
+                      }
+                    ]}
+                  >
+                    <Text style={[s.toggleRowText, { color: palette.text }]}>Ask year every time in Browse</Text>
+                    <View
+                      style={[
+                        s.toggleTrack,
+                        { backgroundColor: prefs.year === '' ? palette.ink : palette.cardAlt }
+                      ]}
+                    >
+                      <View
+                        style={[
+                          s.toggleThumb,
+                          {
+                            backgroundColor: prefs.year === '' ? palette.inkText : palette.muted,
+                            alignSelf: prefs.year === '' ? 'flex-end' : 'flex-start'
+                          }
+                        ]}
+                      />
+                    </View>
+                  </Pressable>
+                </View>
 
+                <View style={s.formField}>
+                  <DropdownField
+                    label="Branch"
+                    value={prefs.branch}
+                    options={BRANCH_OPTIONS.map((item) => ({ value: item.value, label: item.label }))}
+                    palette={palette}
+                    onSelect={(value) => onUpdatePref('branch', value)}
+                  />
+                </View>
 
-          </ScrollView>
+                <View style={s.formField}>
+                  <DropdownField
+                    label="Preferred Semester"
+                    value={prefs.semester === null ? '' : String(prefs.semester)}
+                    options={profileSemesterOptions}
+                    palette={palette}
+                    onSelect={(value) => onUpdatePref('semester', value ? Number(value) : null)}
+                  />
+                </View>
+              </View>
+
+              <Text style={[s.profileSectionLabel, { color: palette.faint }]}>STUDY FEED &amp; ELECTIVES</Text>
+              <View style={[s.formCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+                <View style={s.formField}>
+                  <DropdownField
+                    label="Preferred Educator"
+                    value={prefs.preferredSource}
+                    options={profileEducatorOptions}
+                    palette={palette}
+                    onSelect={(value) => onUpdatePref('preferredSource', value)}
+                  />
+                </View>
+
+                <View style={s.formField}>
+                  <DropdownField
+                    label="Preferred Study Focus"
+                    value={prefs.preferredType}
+                    options={typeOptions.map((opt) =>
+                      opt.value === '' ? { ...opt, value: 'all', label: 'All study materials' } : opt
+                    )}
+                    palette={palette}
+                    onSelect={(value) => onUpdatePref('preferredType', (value || 'all') as PreferredMaterialType)}
+                  />
+                </View>
+
+                {availableElectives.length > 0 && (
+                  <View style={s.formField}>
+                    <View style={s.electiveHeaderRow}>
+                      <Text style={[s.fieldLabel, { color: palette.faint }]}>
+                        ELECTIVE SUBJECTS {electives.length > 0 ? `(${electives.length})` : '(OPTIONAL)'}
+                      </Text>
+                      {electives.length > 0 && (
+                        <Pressable
+                          accessibilityRole="button"
+                          hitSlop={6}
+                          onPress={() => {
+                            setElectives([]);
+                            void saveElectives([]);
+                          }}
+                        >
+                          <Text style={[s.electiveClearText, { color: palette.accentStrong }]}>Clear</Text>
+                        </Pressable>
+                      )}
+                    </View>
+                    <View style={s.electivesWrap}>
+                      {availableElectives.map((subj) => {
+                        const code = subj.code.toUpperCase();
+                        const active = electives.includes(code);
+                        const shortLabel = formatSubjectShortName(subj, subj.semester) || subj.name;
+                        return (
+                          <Pressable
+                            key={subj.code}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: active }}
+                            onPress={() => toggleElective(code)}
+                            style={[
+                              s.electiveChip,
+                              {
+                                backgroundColor: active ? palette.ink : palette.panel,
+                                borderColor: active ? palette.ink : palette.line
+                              }
+                            ]}
+                          >
+                            <Text
+                              numberOfLines={1}
+                              style={[s.electiveChipText, { color: active ? palette.inkText : palette.text }]}
+                            >
+                              {`${active ? '✓ ' : ''}${subj.code} · ${shortLabel}`}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                )}
+
+                <Text style={[s.muted, { color: palette.muted }]}>
+                  Academic year, semester, branch, educator, and elective preferences customize Relevant for You on Home and prefill Browse filters.
+                </Text>
+              </View>
+            </ScrollView>
           </KeyboardAvoidingView>
           {avatarPickerModal}
         </SafeAreaView>
@@ -4422,16 +4723,50 @@ function LibraryContent({
         onClose={() => setContextPicker(null)}
       />
 
-      {openingPdf && <View style={[StyleSheet.absoluteFillObject, {
-        zIndex: 60, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: palette.panel
-      }]}>
-        <LoadingIndicator accessibilityLabel="Opening PDF" color={palette.accent} />
-        <Text style={[s.muted, { color: palette.text, fontWeight: '700' }]}>
-          {`${Math.round(Math.max(0, Math.min(1, pyqTransferFraction)) * 100)}%`}
-        </Text>
-        <Action label="Cancel download" shape="pill" secondary theme={prefs.theme}
-          onPress={cancelActiveTransfer} />
-      </View>}
+      <ContextPickerModal
+        visible={contextPicker === 'branch'}
+        title="Branch"
+        subtitle="Personalize subjects and recommendations for your branch."
+        options={homeBranchPickerOptions}
+        selected={prefs.branch}
+        theme={prefs.theme}
+        onSelect={(nextBranch) => {
+          onUpdatePref('branch', nextBranch);
+        }}
+        onClose={() => setContextPicker(null)}
+      />
+
+      {openingPdf && (() => {
+        const pct = Math.round(Math.max(0, Math.min(1, pyqTransferFraction)) * 100);
+        return (
+          <View style={[StyleSheet.absoluteFillObject, s.openingOverlay, { backgroundColor: palette.overlay }]}>
+            <View style={[s.openingCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+              <LoadingIndicator accessibilityLabel="Opening PDF" color={palette.accent} />
+              {openingMaterial ? (
+                <>
+                  <Text numberOfLines={2} style={[s.openingTitle, { color: palette.text }]}>
+                    {formatSimpleMaterialTitle(openingMaterial)}
+                  </Text>
+                  <Text numberOfLines={1} style={[s.openingSubtitle, { color: palette.muted }]}>
+                    {[openingMaterial.source, openingMaterial.size ? displaySize(openingMaterial.size) : '']
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Text>
+                </>
+              ) : (
+                <Text style={[s.openingTitle, { color: palette.text }]}>Opening PDF…</Text>
+              )}
+              <View style={s.openingProgressWrap}>
+                <View style={[s.openingProgressTrack, { backgroundColor: palette.cardAlt }]}>
+                  <View style={[s.openingProgressFill, { width: `${pct}%`, backgroundColor: palette.accent }]} />
+                </View>
+                <Text style={[s.openingPct, { color: palette.text }]}>{`${pct}%`}</Text>
+              </View>
+              <Action label="Cancel download" shape="pill" secondary theme={prefs.theme} onPress={cancelActiveTransfer} />
+            </View>
+          </View>
+        );
+      })()}
       {reader && (
         <View style={s.readerOverlay}>
           {reader.path === null ? (
@@ -4542,6 +4877,8 @@ const ThemeModeSwitch = React.memo(function ThemeModeSwitch({
 
 const ProfileSettingRow = React.memo(function ProfileSettingRow({
   icon,
+  tileBg,
+  badge,
   title,
   subtitle,
   divided = false,
@@ -4551,6 +4888,8 @@ const ProfileSettingRow = React.memo(function ProfileSettingRow({
   onPress
 }: {
   icon: React.ReactNode;
+  tileBg?: string;
+  badge?: string;
   title: string;
   subtitle: string;
   divided?: boolean;
@@ -4571,9 +4910,16 @@ const ProfileSettingRow = React.memo(function ProfileSettingRow({
         pressed && !disabled && { opacity: 0.78 }
       ]}
     >
-      <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>{icon}</View>
+      <View style={[s.tile, { backgroundColor: tileBg || palette.cardAlt }]}>{icon}</View>
       <View style={s.grow}>
-        <Text style={[s.setRowTitle, { color: palette.text }]}>{title}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+          <Text style={[s.setRowTitle, { color: palette.text, flexShrink: 1 }]} numberOfLines={1}>{title}</Text>
+          {badge ? (
+            <View style={[s.rowAccentBadge, { backgroundColor: palette.accent }]}>
+              <Text style={s.rowAccentBadgeText}>{badge}</Text>
+            </View>
+          ) : null}
+        </View>
         <Text style={[s.setRowCopy, { color: palette.muted }]}>{subtitle}</Text>
       </View>
       {expanded === true
@@ -5431,5 +5777,143 @@ const s = StyleSheet.create({
   },
   toastText: { flex: 1, fontSize: 13, fontWeight: '600', lineHeight: 18 },
   privateNote: { textAlign: 'center', padding: 12, fontSize: 12.5 },
-  pagination: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14, paddingVertical: 4 }
+  pagination: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14, paddingVertical: 4 },
+  relevantHeaderActions: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 },
+  relevantViewAll: { fontSize: 12.5, fontWeight: '700' },
+  customizePill: { borderWidth: 1, borderRadius: 99, paddingHorizontal: 11, paddingVertical: 6 },
+  customizePillText: { fontSize: 12, fontWeight: '700' },
+  noticeBannerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingVertical: 11,
+    paddingHorizontal: 13
+  },
+  quickToolsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10
+  },
+  quickToolCard: {
+    width: '48.5%',
+    flexGrow: 1,
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 13,
+    gap: 6
+  },
+  quickToolIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  quickToolTitle: { fontSize: 14, fontWeight: '700', marginTop: 2 },
+  quickToolSub: { fontSize: 11.5, fontWeight: '500' },
+  openingOverlay: {
+    zIndex: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24
+  },
+  openingCard: {
+    width: '100%',
+    maxWidth: 320,
+    borderWidth: 1,
+    borderRadius: 24,
+    padding: 22,
+    alignItems: 'center',
+    gap: 12,
+    shadowColor: '#000000',
+    shadowOpacity: 0.22,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 12
+  },
+  openingTitle: { fontSize: 15, fontWeight: '800', textAlign: 'center', lineHeight: 20 },
+  openingSubtitle: { fontSize: 12, fontWeight: '500', textAlign: 'center' },
+  openingProgressWrap: { width: '100%', gap: 6, alignItems: 'center' },
+  openingProgressTrack: { width: '100%', height: 6, borderRadius: 99, overflow: 'hidden' },
+  openingProgressFill: { height: '100%', borderRadius: 99 },
+  openingPct: { fontSize: 12, fontWeight: '700' },
+  avatarBadgeWrap: { position: 'relative' },
+  avatarEditBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  avatarEditBadgeText: { fontSize: 11, fontWeight: '800', lineHeight: 13 },
+  heroDisplayName: { fontSize: 18, fontWeight: '800', lineHeight: 23 },
+  heroSubRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 2 },
+  heroMiniBadge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  heroMiniBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  heroContextWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  heroContextPill: { borderWidth: 1, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 4 },
+  heroContextPillText: { fontSize: 11.5, fontWeight: '600' },
+  heroStatsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 14,
+    overflow: 'hidden'
+  },
+  heroStatCell: { flex: 1, paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center', gap: 2 },
+  heroStatDivider: { width: 1, alignSelf: 'stretch' },
+  heroStatValue: { fontSize: 16, fontWeight: '800' },
+  heroStatLabel: { fontSize: 11, fontWeight: '600' },
+  heroActionRow: { flexDirection: 'row', gap: 10 },
+  rowAccentBadge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  rowAccentBadgeText: { color: '#FFFFFF', fontSize: 9.5, fontWeight: '800', letterSpacing: 0.5 },
+  settingsFooter: { textAlign: 'center', fontSize: 11.5, fontWeight: '500', marginTop: 4, marginBottom: 6 },
+  quickMenuCard: {
+    alignSelf: 'flex-end',
+    width: '100%',
+    maxWidth: 310,
+    borderRadius: 24,
+    borderWidth: 1,
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOpacity: 0.24,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 14
+  },
+  quickMenuHeader: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 14 },
+  quickMenuCloseBtn: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  quickMenuActions: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
+  quickMenuRow: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 12, paddingHorizontal: 15 },
+  quickMenuRowText: { fontSize: 13.5, fontWeight: '600' },
+  quickMenuFooter: { padding: 14, gap: 8 },
+  quickMenuDangerBtn: {
+    borderWidth: 1,
+    borderRadius: 99,
+    paddingVertical: 11,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  quickMenuDangerText: { color: '#EF4444', fontSize: 13.5, fontWeight: '700' },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    gap: 10
+  },
+  toggleRowText: { fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  toggleTrack: { width: 40, height: 22, borderRadius: 11, padding: 2, justifyContent: 'center' },
+  toggleThumb: { width: 18, height: 18, borderRadius: 9 },
+  electiveHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  electiveClearText: { fontSize: 12, fontWeight: '700' }
 });

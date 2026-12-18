@@ -1,23 +1,42 @@
 import LoadingIndicator from '../components/LoadingIndicator';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, FlatList, Image, Platform, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
-import type { ViewToken } from 'react-native';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, Image, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withDecay,
+  withTiming
+} from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Action from '../components/Action';
 import IconButton from '../components/IconButton';
 import { ReaderFullscreenExit, ReaderHeader, ReaderToolbar } from '../components/ReaderChrome';
-import { ChatIcon, ChevronIcon, DownloadIcon, FullscreenIcon, ZoomIcon } from '../components/StudyArtwork';
+import { ChatIcon, ChevronIcon, DownloadIcon, FullscreenIcon, MoonIcon, SunIcon, ZoomIcon } from '../components/StudyArtwork';
 import { useChatGptSharing, useReaderFullscreen, useReaderKeepAwake } from '../services/reader-native';
 import { Text } from '../components/Typography';
 import { pyqPreviewUrl } from '../services/api';
 import { libraryStore } from '../services/library-store';
-import { clampReaderZoom, DEFAULT_READER_ZOOM, MAX_READER_ZOOM, MIN_READER_ZOOM } from '../services/reader-controls';
 import { setReaderRotation } from '../services/reader-orientation';
 import { getTheme } from '../services/theme';
 import type { ThemeMode, ThemePalette } from '../services/theme';
 import type { ReadableMaterial } from '../services/types';
+
+const PYQ_MIN_ZOOM = 1;
+const PYQ_MAX_ZOOM = 3.5;
+const PYQ_DOUBLE_TAP_ZOOM = 2.0;
+const PYQ_ZOOM_STEP = 0.5;
+const PAGE_GAP = 12;
+const CONTENT_PAD = 12;
+const DEFAULT_RATIO = 1.414;
+
+function clampWorklet(value: number, min: number, max: number): number {
+  'worklet';
+  return Math.max(min, Math.min(max, value));
+}
 
 export default function GuestPyqPreview({
   material, owner, theme, onClose, onRequireSignIn, onDownload, onChatGpt,
@@ -35,38 +54,87 @@ export default function GuestPyqPreview({
   notice?: string;
   onCancel?: () => void;
 }) {
-  const palette = getTheme(theme);
-  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const stableInsetsRef = useRef({ top: Math.max(insets.top, 24), bottom: Math.max(insets.bottom, 16) });
+  if (insets.top > 0) stableInsetsRef.current.top = Math.max(stableInsetsRef.current.top, insets.top);
+  if (insets.bottom > 0) stableInsetsRef.current.bottom = Math.max(stableInsetsRef.current.bottom, insets.bottom);
+  const fullscreenTopPad = Math.max(stableInsetsRef.current.top, 24);
+  const fullscreenBottomPad = Math.max(stableInsetsRef.current.bottom, 18);
+
+  const [readerTheme, setReaderTheme] = useState<ThemeMode>(theme);
+  const palette = getTheme(readerTheme);
+  const isDark = readerTheme === 'dark';
+
   const [initialPage, setInitialPage] = useState<number | null>(null);
   const [page, setPage] = useState(1);
-  const [zoom, setZoom] = useState(DEFAULT_READER_ZOOM);
-  const baseZoom = useSharedValue(DEFAULT_READER_ZOOM);
-  const pinchScale = useSharedValue(1);
+  const [zoomUi, setZoomUi] = useState(PYQ_MIN_ZOOM);
   const [fullscreen, setFullscreen] = useState(false);
+  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
+  const [ratios, setRatios] = useState<Record<number, number>>({});
+  const [canRotate, setCanRotate] = useState(false);
+
   useReaderFullscreen(fullscreen);
   useReaderKeepAwake(initialPage !== null);
   const chatGptAvailable = useChatGptSharing();
-  const [ratios, setRatios] = useState<Record<number, number>>({});
-  const [canRotate, setCanRotate] = useState(false);
-  const list = useRef<FlatList<number>>(null);
+
   const currentPage = useRef(1);
+  const restoredInitial = useRef(false);
   const loaded = useRef(new Set<number>());
   const prefetched = useRef(new Set<number>());
   const saved = useRef(Promise.resolve());
   const leaving = useRef(false);
-  const viewability = useRef({ viewAreaCoveragePercentThreshold: 50 });
+
+  const stageW = stageSize.width;
+  const stageH = stageSize.height;
   const pageCount = Math.max(1, Math.floor(material.pageCount || 1));
   const pages = useMemo(() => Array.from({ length: pageCount }, (_, index) => index + 1), [pageCount]);
-  const pageWidth = Math.max(1, width - 24) * zoom;
-  const layouts = useMemo(() => {
-    let offset = 12;
-    return pages.map(number => {
-      const length = pageWidth * (ratios[number] || 1.414);
-      const layout = { length, offset, index: number - 1 };
-      offset += length + 12;
+  const basePageWidth = Math.max(1, stageW - 24);
+
+  const { layouts, docHeight } = useMemo(() => {
+    let offset = CONTENT_PAD;
+    const items = pages.map(number => {
+      const length = basePageWidth * (ratios[number] || DEFAULT_RATIO);
+      const layout = { number, length, offset };
+      offset += length + PAGE_GAP;
       return layout;
     });
-  }, [pages, pageWidth, ratios]);
+    const total = pages.length > 0 ? offset - PAGE_GAP + CONTENT_PAD : CONTENT_PAD * 2;
+    return { layouts: items, docHeight: Math.max(1, total) };
+  }, [pages, basePageWidth, ratios]);
+
+  const layoutsRef = useRef(layouts);
+  layoutsRef.current = layouts;
+  const stageSizeRef = useRef(stageSize);
+  stageSizeRef.current = stageSize;
+
+  // UI-thread transform shared values (explicit top-left coordinate space)
+  const scale = useSharedValue(PYQ_MIN_ZOOM);
+  const tx = useSharedValue(0);
+  const ty = useSharedValue(0);
+  const stageWSV = useSharedValue(0);
+  const stageHSV = useSharedValue(0);
+  const docHeightSV = useSharedValue(1);
+
+  // Gesture scratch shared values
+  const startScale = useSharedValue(PYQ_MIN_ZOOM);
+  const startTx = useSharedValue(0);
+  const startTy = useSharedValue(0);
+  const startFocalContentX = useSharedValue(0);
+  const startFocalContentY = useSharedValue(0);
+  const lastSyncTy = useSharedValue(0);
+
+  useEffect(() => {
+    stageWSV.value = stageW;
+    stageHSV.value = stageH;
+    docHeightSV.value = docHeight;
+    if (stageW > 0 && stageH > 0) {
+      const s = scale.value;
+      const minTx = Math.min(0, stageW - stageW * s);
+      const minTy = Math.min(0, stageH - docHeight * s);
+      if (tx.value < minTx || tx.value > 0) tx.value = clampWorklet(tx.value, minTx, 0);
+      if (ty.value < minTy || ty.value > 0) ty.value = clampWorklet(ty.value, minTy, 0);
+    }
+  }, [stageW, stageH, docHeight, stageWSV, stageHSV, docHeightSV, scale, tx, ty]);
 
   useEffect(() => {
     let active = true;
@@ -102,62 +170,6 @@ export default function GuestPyqPreview({
     return () => setReaderRotation(false);
   }, [canRotate]);
 
-  useLayoutEffect(() => {
-    baseZoom.value = zoom;
-    pinchScale.value = 1;
-  }, [zoom, baseZoom, pinchScale]);
-
-  useEffect(() => {
-    if (initialPage !== null && pages.length > 0) {
-      const index = Math.max(0, Math.min(pages.length - 1, currentPage.current - 1));
-      list.current?.scrollToIndex({ index, animated: false });
-    }
-  }, [width, zoom, initialPage, pages.length]);
-
-  const commitZoom = useCallback((next: number) => {
-    setZoom(clampReaderZoom(next));
-  }, []);
-
-  const zoomGesture = useMemo(() => {
-    const pinch = Gesture.Pinch()
-      .onUpdate((event) => {
-        'worklet';
-        const next = Math.max(MIN_READER_ZOOM, Math.min(MAX_READER_ZOOM, baseZoom.value * event.scale));
-        pinchScale.value = next / Math.max(0.01, baseZoom.value);
-      })
-      .onFinalize((_, success) => {
-        'worklet';
-        if (!success) {
-          pinchScale.value = withTiming(1, { duration: 120 });
-          return;
-        }
-        const committed = Math.max(
-          MIN_READER_ZOOM,
-          Math.min(MAX_READER_ZOOM, Math.round(baseZoom.value * pinchScale.value * 100) / 100)
-        );
-        if (Math.abs(committed - baseZoom.value) < 0.01) {
-          pinchScale.value = withTiming(1, { duration: 120 });
-        } else {
-          runOnJS(commitZoom)(committed);
-        }
-      });
-
-    const doubleTap = Gesture.Tap()
-      .numberOfTaps(2)
-      .onEnd((_, success) => {
-        'worklet';
-        if (!success) return;
-        const next = baseZoom.value > 1.05 ? DEFAULT_READER_ZOOM : 1.65;
-        runOnJS(commitZoom)(next);
-      });
-
-    return Gesture.Simultaneous(pinch, doubleTap);
-  }, [baseZoom, pinchScale, commitZoom]);
-
-  const zoomStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: pinchScale.value }]
-  }));
-
   const persistPage = useCallback((number: number) => {
     if (leaving.current || !loaded.current.has(number)) return;
     saved.current = saved.current.catch(() => {}).then(async () => {
@@ -182,83 +194,341 @@ export default function GuestPyqPreview({
     return () => subscription.remove();
   }, [close, fullscreen]);
 
-  const visibleChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken<number>[] }) => {
-    const number = viewableItems[0]?.item;
-    if (!number || leaving.current) return;
-    currentPage.current = number;
-    setPage(number);
-    persistPage(number);
+  const syncVisiblePageFromOffset = useCallback((tyVal: number, sVal: number) => {
+    if (leaving.current) return;
+    const list = layoutsRef.current;
+    const h = stageSizeRef.current.height;
+    if (list.length === 0 || h <= 0) return;
+    const contentY = (-tyVal + h * 0.35) / Math.max(PYQ_MIN_ZOOM, sVal);
+    let next = list[list.length - 1].number;
+    for (let i = 0; i < list.length; i += 1) {
+      const item = list[i];
+      if (contentY < item.offset + item.length + PAGE_GAP * 0.5) {
+        next = item.number;
+        break;
+      }
+    }
+    if (next !== currentPage.current) {
+      currentPage.current = next;
+      setPage(next);
+      persistPage(next);
+    }
   }, [persistPage]);
 
-  function changePage(next: number) {
-    list.current?.scrollToIndex({ index: next - 1, animated: false });
-  }
+  const syncZoomUi = useCallback((nextScale: number) => {
+    setZoomUi(Math.round(nextScale * 100) / 100);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    setFullscreen(prev => !prev);
+  }, []);
+
+  // Restore initial page offset once both initialPage and stage layout are ready
+  useEffect(() => {
+    if (restoredInitial.current || initialPage === null || stageW <= 0 || stageH <= 0) return;
+    restoredInitial.current = true;
+    const target = layoutsRef.current[Math.max(0, Math.min(layoutsRef.current.length - 1, initialPage - 1))];
+    if (!target) return;
+    const minTy = Math.min(0, stageH - docHeight);
+    ty.value = clampWorklet(-(target.offset - CONTENT_PAD), minTy, 0);
+    lastSyncTy.value = ty.value;
+  }, [initialPage, stageW, stageH, docHeight, ty, lastSyncTy]);
+
+  const composedGesture = useMemo(() => {
+    const pinch = Gesture.Pinch()
+      .onStart((event) => {
+        'worklet';
+        cancelAnimation(scale);
+        cancelAnimation(tx);
+        cancelAnimation(ty);
+        startScale.value = scale.value;
+        startTx.value = tx.value;
+        startTy.value = ty.value;
+        startFocalContentX.value = (event.focalX - startTx.value) / Math.max(0.01, startScale.value);
+        startFocalContentY.value = (event.focalY - startTy.value) / Math.max(0.01, startScale.value);
+      })
+      .onUpdate((event) => {
+        'worklet';
+        const w = stageWSV.value;
+        const h = stageHSV.value;
+        const dh = docHeightSV.value;
+        const nextScale = clampWorklet(startScale.value * event.scale, PYQ_MIN_ZOOM, PYQ_MAX_ZOOM);
+        const rawTx = event.focalX - startFocalContentX.value * nextScale;
+        const rawTy = event.focalY - startFocalContentY.value * nextScale;
+        const minTx = Math.min(0, w - w * nextScale);
+        const minTy = Math.min(0, h - dh * nextScale);
+        scale.value = nextScale;
+        tx.value = clampWorklet(rawTx, minTx, 0);
+        ty.value = clampWorklet(rawTy, minTy, 0);
+      })
+      .onEnd(() => {
+        'worklet';
+        runOnJS(syncZoomUi)(scale.value);
+        runOnJS(syncVisiblePageFromOffset)(ty.value, scale.value);
+      });
+
+    const pan = Gesture.Pan()
+      .minPointers(1)
+      .maxPointers(1)
+      .onStart(() => {
+        'worklet';
+        cancelAnimation(tx);
+        cancelAnimation(ty);
+        startTx.value = tx.value;
+        startTy.value = ty.value;
+      })
+      .onUpdate((event) => {
+        'worklet';
+        const s = scale.value;
+        const w = stageWSV.value;
+        const h = stageHSV.value;
+        const dh = docHeightSV.value;
+        const minTx = Math.min(0, w - w * s);
+        const minTy = Math.min(0, h - dh * s);
+        if (s > 1.01) {
+          tx.value = clampWorklet(startTx.value + event.translationX, minTx, 0);
+        } else {
+          tx.value = 0;
+        }
+        ty.value = clampWorklet(startTy.value + event.translationY, minTy, 0);
+        if (Math.abs(ty.value - lastSyncTy.value) > 120) {
+          lastSyncTy.value = ty.value;
+          runOnJS(syncVisiblePageFromOffset)(ty.value, s);
+        }
+      })
+      .onEnd((event) => {
+        'worklet';
+        const s = scale.value;
+        const w = stageWSV.value;
+        const h = stageHSV.value;
+        const dh = docHeightSV.value;
+        const minTx = Math.min(0, w - w * s);
+        const minTy = Math.min(0, h - dh * s);
+        if (s > 1.01 && Math.abs(event.velocityX) > 40) {
+          tx.value = withDecay({
+            velocity: event.velocityX,
+            clamp: [minTx, 0],
+            deceleration: 0.996
+          });
+        }
+        if (Math.abs(event.velocityY) > 40) {
+          ty.value = withDecay(
+            {
+              velocity: event.velocityY,
+              clamp: [minTy, 0],
+              deceleration: 0.996
+            },
+            (finished) => {
+              'worklet';
+              if (finished) {
+                runOnJS(syncVisiblePageFromOffset)(ty.value, scale.value);
+              }
+            }
+          );
+        }
+        runOnJS(syncVisiblePageFromOffset)(ty.value, s);
+      });
+
+    const doubleTap = Gesture.Tap()
+      .numberOfTaps(2)
+      .maxDuration(250)
+      .onEnd((event, success) => {
+        'worklet';
+        if (!success) return;
+        const w = stageWSV.value;
+        const h = stageHSV.value;
+        const dh = docHeightSV.value;
+        const curScale = scale.value;
+        const targetScale = curScale > 1.05 ? PYQ_MIN_ZOOM : PYQ_DOUBLE_TAP_ZOOM;
+        const contentX = (event.x - tx.value) / Math.max(0.01, curScale);
+        const contentY = (event.y - ty.value) / Math.max(0.01, curScale);
+        const minTx = Math.min(0, w - w * targetScale);
+        const minTy = Math.min(0, h - dh * targetScale);
+        const targetTx = clampWorklet(event.x - contentX * targetScale, minTx, 0);
+        const targetTy = clampWorklet(event.y - contentY * targetScale, minTy, 0);
+        scale.value = withTiming(targetScale, { duration: 220 });
+        tx.value = withTiming(targetTx, { duration: 220 });
+        ty.value = withTiming(targetTy, { duration: 220 }, (finished) => {
+          'worklet';
+          if (finished) {
+            runOnJS(syncVisiblePageFromOffset)(ty.value, scale.value);
+          }
+        });
+        runOnJS(syncZoomUi)(targetScale);
+      });
+
+    const singleTap = Gesture.Tap()
+      .numberOfTaps(1)
+      .maxDuration(250)
+      .onEnd((_, success) => {
+        'worklet';
+        if (!success) return;
+        runOnJS(toggleFullscreen)();
+      });
+
+    return Gesture.Simultaneous(pinch, pan, Gesture.Exclusive(doubleTap, singleTap));
+  }, [
+    scale, tx, ty, stageWSV, stageHSV, docHeightSV,
+    startScale, startTx, startTy, startFocalContentX, startFocalContentY, lastSyncTy,
+    syncZoomUi, syncVisiblePageFromOffset, toggleFullscreen
+  ]);
+
+  const canvasStyle = useAnimatedStyle(() => {
+    const sVal = scale.value;
+    const w = stageWSV.value;
+    const dh = docHeightSV.value;
+    return {
+      transform: [
+        { translateX: tx.value + (sVal - 1) * (w / 2) },
+        { translateY: ty.value + (sVal - 1) * (dh / 2) },
+        { scale: sVal }
+      ]
+    };
+  });
+
+  const handleStageLayout = useCallback((event: LayoutChangeEvent) => {
+    const { width: w, height: h } = event.nativeEvent.layout;
+    if (w <= 0 || h <= 0) return;
+    setStageSize(prev => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+  }, []);
+
+  const animateZoomBy = useCallback((delta: number) => {
+    const w = stageSizeRef.current.width;
+    const h = stageSizeRef.current.height;
+    if (w <= 0 || h <= 0) return;
+    const curScale = scale.value;
+    const targetScale = Math.max(PYQ_MIN_ZOOM, Math.min(PYQ_MAX_ZOOM, Math.round((curScale + delta) * 100) / 100));
+    if (Math.abs(targetScale - curScale) < 0.001) return;
+    const cx = w / 2;
+    const cy = h / 2;
+    const contentX = (cx - tx.value) / Math.max(0.01, curScale);
+    const contentY = (cy - ty.value) / Math.max(0.01, curScale);
+    const dh = docHeightSV.value;
+    const minTx = Math.min(0, w - w * targetScale);
+    const minTy = Math.min(0, h - dh * targetScale);
+    const targetTx = Math.max(minTx, Math.min(0, cx - contentX * targetScale));
+    const targetTy = Math.max(minTy, Math.min(0, cy - contentY * targetScale));
+    scale.value = withTiming(targetScale, { duration: 220 });
+    tx.value = withTiming(targetTx, { duration: 220 });
+    ty.value = withTiming(targetTy, { duration: 220 });
+    setZoomUi(targetScale);
+  }, [scale, tx, ty, docHeightSV]);
+
+  const changePage = useCallback((next: number) => {
+    const clamped = Math.max(1, Math.min(pageCount, next));
+    const target = layoutsRef.current[clamped - 1];
+    if (!target) return;
+    const h = stageSizeRef.current.height;
+    const dh = docHeightSV.value;
+    const sVal = scale.value;
+    const minTy = Math.min(0, h - dh * sVal);
+    const targetTy = Math.max(minTy, Math.min(0, -(target.offset - CONTENT_PAD) * sVal));
+    ty.value = withTiming(targetTy, { duration: 220 });
+    lastSyncTy.value = targetTy;
+    currentPage.current = clamped;
+    setPage(clamped);
+    persistPage(clamped);
+  }, [pageCount, docHeightSV, scale, ty, lastSyncTy, persistPage]);
+
+  const handlePageLoaded = useCallback((number: number, ratio: number) => {
+    if (leaving.current) return;
+    loaded.current.add(number);
+    setCanRotate(true);
+    setRatios(previous => previous[number] === ratio ? previous : { ...previous, [number]: ratio });
+    if (currentPage.current === number) persistPage(number);
+  }, [persistPage]);
+
+  const canZoomOut = zoomUi > PYQ_MIN_ZOOM + 0.01;
+  const canZoomIn = zoomUi < PYQ_MAX_ZOOM - 0.01;
+  const minMounted = page - 2;
+  const maxMounted = page + 3;
 
   return (
     <SafeAreaView edges={fullscreen ? [] : ['top', 'bottom', 'left', 'right']} style={[s.root, { backgroundColor: palette.panel }]}>
-      <StatusBar hidden={Platform.OS === 'ios' && fullscreen} barStyle={theme === 'dark' ? 'light-content' : 'dark-content'} />
-      {!fullscreen && <ReaderHeader title={material.title} subtitle="Free preview" palette={palette} onBack={close}>
-        {material.guestAccessible ? <IconButton label="Download PDF" palette={palette} disabled={busy} onPress={onDownload}
-          icon={color => <DownloadIcon color={color} />} /> : <Action label="Sign in to export" secondary shape="pill" theme={theme} onPress={() => {
-          close();
-          onRequireSignIn();
-        }} />}
-      </ReaderHeader>}
-      {initialPage === null ? (
-        <View style={s.center}><LoadingIndicator accessibilityLabel="Loading question paper" color={palette.accent} /></View>
-      ) : (
-        <GestureDetector gesture={zoomGesture}>
-          <Animated.View style={[s.stage, zoomStyle]}>
-            <FlatList
-              ref={list}
-              data={pages}
-              keyExtractor={number => String(number)}
-              initialScrollIndex={Math.max(0, Math.min(pages.length - 1, initialPage - 1))}
-              getItemLayout={(_, index) => layouts[index]}
-              onScrollToIndexFailed={({ index }) => {
-                if (pages.length > 0) {
-                  list.current?.scrollToIndex({ index: Math.max(0, Math.min(pages.length - 1, index)), animated: false });
-                }
-              }}
-              onViewableItemsChanged={visibleChanged}
-              viewabilityConfig={viewability.current}
-              initialNumToRender={3}
-              maxToRenderPerBatch={3}
-              windowSize={7}
-              contentContainerStyle={s.preview}
-              ItemSeparatorComponent={PageGap}
-              renderItem={({ item: number }) => (
-                <PreviewPage
-                  material={material} number={number} width={pageWidth}
-                  ratio={ratios[number] || 1.414} palette={palette} theme={theme}
-                  onLoaded={ratio => {
-                    if (leaving.current) return;
-                    loaded.current.add(number);
-                    setCanRotate(true);
-                    setRatios(previous => previous[number] === ratio ? previous : { ...previous, [number]: ratio });
-                    if (currentPage.current === number) persistPage(number);
-                  }}
-                />
-              )}
-            />
-          </Animated.View>
-        </GestureDetector>
+      <StatusBar hidden={Platform.OS === 'ios' && fullscreen} barStyle={isDark ? 'light-content' : 'dark-content'} />
+      {!fullscreen && (
+        <ReaderHeader title={material.title} subtitle="Free preview" palette={palette} onBack={close}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Toggle reader dark mode"
+            onPress={() => setReaderTheme(mode => mode === 'dark' ? 'light' : 'dark')}
+            style={({ pressed }) => [s.iconBtn, { backgroundColor: palette.cardAlt }, pressed && { opacity: 0.72 }]}
+          >
+            {isDark ? <SunIcon color={palette.text} size={18} /> : <MoonIcon color={palette.text} size={18} />}
+          </Pressable>
+          {material.guestAccessible ? (
+            <IconButton label="Download PDF" palette={palette} disabled={busy} onPress={onDownload}
+              icon={color => <DownloadIcon color={color} />} />
+          ) : (
+            <Action label="Sign in to export" secondary shape="pill" theme={readerTheme} onPress={() => {
+              close();
+              onRequireSignIn();
+            }} />
+          )}
+        </ReaderHeader>
       )}
-      {!fullscreen && <ReaderToolbar palette={palette}>
-        <IconButton label="Enter fullscreen" palette={palette} onPress={() => setFullscreen(true)}
-          icon={color => <FullscreenIcon color={color} />} />
-        <IconButton label="Previous page" palette={palette} disabled={initialPage === null || page <= 1}
-          onPress={() => changePage(page - 1)} icon={color => <ChevronIcon direction="left" color={color} />} />
-        <Text accessibilityLabel={`Page ${page} of ${pageCount}`} style={{ color: palette.text }}>
-          {initialPage === null ? '–' : page} / {pageCount}
-        </Text>
-        <IconButton label="Next page" palette={palette} disabled={initialPage === null || page >= pageCount}
-          onPress={() => changePage(page + 1)} icon={color => <ChevronIcon direction="right" color={color} />} />
-        <IconButton label="Toggle page zoom" palette={palette} onPress={() => setZoom(value => value > 1.05 ? DEFAULT_READER_ZOOM : 1.65)}
-          icon={color => <ZoomIcon increase={zoom <= 1.05} color={color} />} />
-        {chatGptAvailable && material.guestAccessible && <IconButton label="Share PDF with ChatGPT" palette={palette}
-          disabled={busy} onPress={onChatGpt} icon={color => <ChatIcon color={color} />} />}
-      </ReaderToolbar>}
+
+      <View
+        style={[
+          s.stageOuter,
+          { backgroundColor: palette.panel },
+          fullscreen && { paddingTop: fullscreenTopPad, paddingBottom: fullscreenBottomPad }
+        ]}
+      >
+        <View style={s.stage} onLayout={handleStageLayout}>
+          {initialPage === null || stageW <= 0 || stageH <= 0 ? (
+            <View style={s.center}><LoadingIndicator accessibilityLabel="Loading question paper" color={palette.accent} /></View>
+          ) : (
+            <GestureDetector gesture={composedGesture}>
+              <Animated.View style={[s.canvas, { width: stageW, height: docHeight }, canvasStyle]}>
+                {layouts.map((item, idx) => {
+                  const shouldMount = item.number >= minMounted && item.number <= maxMounted;
+                  return (
+                    <View key={item.number} style={{ marginTop: idx === 0 ? CONTENT_PAD : PAGE_GAP, height: item.length, alignItems: 'center' }}>
+                      {shouldMount ? (
+                        <PreviewPage
+                          material={material}
+                          number={item.number}
+                          width={basePageWidth}
+                          height={item.length}
+                          palette={palette}
+                          theme={readerTheme}
+                          onLoaded={handlePageLoaded}
+                        />
+                      ) : (
+                        <View style={[s.placeholder, { width: basePageWidth, height: item.length, backgroundColor: palette.cardAlt }]} />
+                      )}
+                    </View>
+                  );
+                })}
+              </Animated.View>
+            </GestureDetector>
+          )}
+        </View>
+      </View>
+
+      {!fullscreen && (
+        <ReaderToolbar palette={palette}>
+          <IconButton label="Enter fullscreen" palette={palette} onPress={() => setFullscreen(true)}
+            icon={color => <FullscreenIcon color={color} />} />
+          <IconButton label="Previous page" palette={palette} disabled={initialPage === null || page <= 1}
+            onPress={() => changePage(page - 1)} icon={color => <ChevronIcon direction="left" color={color} />} />
+          <Text accessibilityLabel={`Page ${page} of ${pageCount}`} style={{ color: palette.text }}>
+            {initialPage === null ? '–' : page} / {pageCount}
+          </Text>
+          <IconButton label="Next page" palette={palette} disabled={initialPage === null || page >= pageCount}
+            onPress={() => changePage(page + 1)} icon={color => <ChevronIcon direction="right" color={color} />} />
+          <IconButton label="Zoom out" palette={palette} disabled={!canZoomOut}
+            onPress={() => animateZoomBy(-PYQ_ZOOM_STEP)} icon={color => <ZoomIcon color={color} />} />
+          <IconButton label="Zoom in" palette={palette} disabled={!canZoomIn}
+            onPress={() => animateZoomBy(PYQ_ZOOM_STEP)} icon={color => <ZoomIcon increase color={color} />} />
+          {chatGptAvailable && material.guestAccessible && (
+            <IconButton label="Share PDF with ChatGPT" palette={palette}
+              disabled={busy} onPress={onChatGpt} icon={color => <ChatIcon color={color} />} />
+          )}
+        </ReaderToolbar>
+      )}
+
       {(busy || !!notice) && (
         <View pointerEvents={busy ? 'auto' : 'none'} style={s.transferFloat}>
           <View style={[s.transferPill, { backgroundColor: palette.card, borderColor: palette.line }]}>
@@ -268,7 +538,7 @@ export default function GuestPyqPreview({
                 <Text style={[s.transferText, { color: palette.text }]}>
                   {`${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`}
                 </Text>
-                {onCancel && <Action label="Cancel" secondary shape="pill" theme={theme} onPress={onCancel} />}
+                {onCancel && <Action label="Cancel" secondary shape="pill" theme={readerTheme} onPress={onCancel} />}
               </>
             ) : (
               <Text accessibilityLiveRegion="polite" style={[s.transferText, { color: palette.bannerText }]}>
@@ -278,52 +548,79 @@ export default function GuestPyqPreview({
           </View>
         </View>
       )}
-      {fullscreen && <ReaderFullscreenExit palette={palette} onPress={() => setFullscreen(false)} />}
+
+      {fullscreen && (
+        <ReaderFullscreenExit
+          palette={palette}
+          bottomOffset={fullscreenBottomPad}
+          onPress={() => setFullscreen(false)}
+        />
+      )}
     </SafeAreaView>
   );
 }
 
-function PageGap() { return <View style={{ height: 12 }} />; }
-
-function PreviewPage({ material, number, width, ratio, palette, theme, onLoaded }: {
-  material: ReadableMaterial; number: number; width: number; ratio: number;
-  palette: ThemePalette; theme: ThemeMode; onLoaded: (ratio: number) => void;
+function PreviewPage({ material, number, width, height, palette, theme, onLoaded }: {
+  material: ReadableMaterial;
+  number: number;
+  width: number;
+  height: number;
+  palette: ThemePalette;
+  theme: ThemeMode;
+  onLoaded: (number: number, ratio: number) => void;
 }) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   return (
-    <View style={{ height: width * ratio }}>
-      {failed ? <View style={s.center}>
-        <Text style={{ color: palette.text }}>Could not load page {number}.</Text>
-        <Action label="Retry" theme={theme} onPress={() => { setFailed(false); setAttempt(value => value + 1); }} />
-      </View> : <ScrollView horizontal centerContent contentContainerStyle={s.imageRow}>
-        <Image key={attempt}
-          accessible accessibilityLabel={`Question paper page ${number} of ${material.pageCount}`}
+    <View style={{ width, height, overflow: 'hidden' }}>
+      {failed ? (
+        <View style={s.center}>
+          <Text style={{ color: palette.text }}>Could not load page {number}.</Text>
+          <Action label="Retry" theme={theme} onPress={() => { setFailed(false); setAttempt(value => value + 1); }} />
+        </View>
+      ) : (
+        <Image
+          key={attempt}
+          accessible
+          accessibilityLabel={`Question paper page ${number} of ${material.pageCount}`}
           resizeMode="contain"
           source={{ uri: pyqPreviewUrl(material._id, material.contentHash, number) }}
-          style={{ width, height: width * ratio }}
+          style={{ width, height }}
           onError={() => setFailed(true)}
           onLoad={event => {
             const image = event.nativeEvent.source;
             setReady(true);
-            onLoaded(image.width > 0 && image.height > 0 ? image.height / image.width : 1.414);
+            onLoaded(number, image.width > 0 && image.height > 0 ? image.height / image.width : DEFAULT_RATIO);
           }}
         />
-      </ScrollView>}
-      {!ready && !failed && <LoadingIndicator accessibilityLabel={`Loading question paper page ${number}`}
-        color={palette.accent} style={s.loading} />}
+      )}
+      {!ready && !failed && (
+        <LoadingIndicator
+          accessibilityLabel={`Loading question paper page ${number}`}
+          color={palette.accent}
+          style={s.loading}
+        />
+      )}
     </View>
   );
 }
 
 const s = StyleSheet.create({
   root: { flex: 1 },
+  stageOuter: { flex: 1 },
   stage: { flex: 1, overflow: 'hidden' },
-  preview: { padding: 12 },
-  imageRow: { flexGrow: 1, justifyContent: 'center' },
+  canvas: { alignItems: 'center' },
+  placeholder: { borderRadius: 2 },
   loading: { position: 'absolute', alignSelf: 'center', top: 36 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10, padding: 16 },
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   transferFloat: {
     position: 'absolute',
     bottom: 76,

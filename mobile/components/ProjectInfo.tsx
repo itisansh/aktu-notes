@@ -393,7 +393,7 @@ export default function ProjectInfo({
       clearTimeout(launchDelay.current);
       launchDelay.current = setTimeout(() => {
         show();
-      }, 280);
+      }, 1600);
     }
   }, [ready, show]);
 
@@ -448,7 +448,7 @@ export default function ProjectInfo({
           style={[
             s.toast,
             {
-              top: insets.top + 8,
+              top: insets.top + 12,
               opacity,
               transform: [...position.getTranslateTransform(), { scale }],
               backgroundColor: palette.card,
@@ -615,9 +615,9 @@ const s = StyleSheet.create({
     maxWidth: 640,
     alignSelf: 'center',
     borderWidth: 1,
-    borderRadius: 24,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
+    borderRadius: 999,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,

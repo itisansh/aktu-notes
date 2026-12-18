@@ -11,13 +11,18 @@ export interface ReadingProgressEntry {
   label: string;
 }
 
+const ONE_SHOT_TITLE_RE = /(?:^|[\s_.:()\[\]-])one[\s_-]*shot(?=$|[\s_.:()\[\]-])/i;
+
 export function getMaterialStyleBadges(
-  material: { type?: string; isOneShot?: boolean },
+  material: { type?: string; isOneShot?: boolean; title?: string },
   options: { hidePyqBadge?: boolean } = {}
 ): MaterialStyleBadge[] {
   const badges: MaterialStyleBadge[] = [];
 
-  if (material.isOneShot === true) {
+  if (
+    material.isOneShot === true ||
+    (material.isOneShot !== false && ONE_SHOT_TITLE_RE.test(String(material.title || '')))
+  ) {
     badges.push({ kind: 'one-shot', label: 'ONE SHOT' });
   }
 
@@ -31,13 +36,13 @@ export function getMaterialStyleBadges(
 }
 
 export function buildReadingProgressMap(
-  recentDocs: Array<{ material: { _id: string; pageCount?: number }; lastPage?: number }>
+  recentDocs: Array<{ material: { _id: string; pageCount?: number }; page?: number; lastPage?: number }>
 ): Map<string, ReadingProgressEntry> {
   const map = new Map<string, ReadingProgressEntry>();
 
   for (const doc of recentDocs) {
     const id = doc.material?._id;
-    const page = doc.lastPage;
+    const page = doc.page ?? doc.lastPage;
     if (!id || typeof page !== 'number' || !Number.isFinite(page) || page <= 1) {
       continue;
     }

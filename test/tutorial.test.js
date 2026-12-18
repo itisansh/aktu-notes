@@ -5,7 +5,7 @@ import { availableTutorialTargets, relativeTutorialRect, tutorialLayout, tutoria
 import { measureTutorialView, sameTutorialRect } from '../mobile/services/tutorial-measure.ts';
 
 test('walkthrough uses the current six controls and plans a Settings-only tour offline', () => {
-  assert.deepEqual(availableTutorialTargets(true), ['notifications', 'appearance', 'search', 'browse', 'tools', 'settings']);
+  assert.deepEqual(availableTutorialTargets(true), ['context', 'search', 'browse', 'tools', 'appearance', 'settings']);
   assert.deepEqual(availableTutorialTargets(false), ['settings']);
 });
 
@@ -47,15 +47,15 @@ test('whole tutorial groups scroll into view and oversized groups settle at thei
 
 test('rounded masks and focus borders share geometry and access copy describes the current rules', () => {
   const rect = { x: 8, y: 100, width: 56, height: 56 };
-  const radius = tutorialRadius('notifications', rect);
-  assert.equal(radius, 28);
+  const radius = tutorialRadius('context', rect);
+  assert.equal(radius, 26);
   const path = tutorialMaskPath({ width: 360, height: 740 }, rect, radius);
   assert.ok(path.startsWith('M0 0H360V740H0Z'));
-  assert.ok(path.includes('A28 28 0 0 1 64 128'));
-  assert.match(TUTORIAL_STEPS.browse.body, /All notes, PYQs and syllabus are completely free/);
-  assert.match(TUTORIAL_STEPS.browse.body, /Unit 1 notes and two older PYQs per subject/);
-  assert.match(TUTORIAL_STEPS.settings.body, /The whole app is free/);
-  assert.match(TUTORIAL_STEPS.settings.body, /Log in with Google or create an account/);
+  assert.ok(path.includes('A26 26 0 0 1 64 126'));
+  assert.match(TUTORIAL_STEPS.context.body, /year, semester, or branch/i);
+  assert.match(TUTORIAL_STEPS.browse.body, /Browse by educator or subject/);
+  assert.match(TUTORIAL_STEPS.settings.body, /100% free/);
+  assert.match(TUTORIAL_STEPS.settings.body, /Sign in with Google or email/);
 });
 
 test('taps advance once per measured step and Skip is the only early exit', () => {
@@ -89,9 +89,8 @@ test('tutorial overlay updates spotlight path in place without MaskedView or key
   const library = readFileSync(new URL('../mobile/screens/LibraryScreen.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(library, /headerStacked|headerUtilityRow/);
   assert.match(library, /ctxRow:\s*\{\s*flexDirection:\s*'row',\s*alignItems:\s*'center',\s*justifyContent:\s*'space-between'/);
-  assert.match(TUTORIAL_STEPS.notifications.body, /top-right corner/);
-  assert.match(TUTORIAL_STEPS.appearance.body, /next to the bell/);
-  assert.match(TUTORIAL_STEPS.tools.body, /About AKTU Notes/);
+  assert.match(TUTORIAL_STEPS.appearance.body, /Light and AMOLED Dark mode/);
+  assert.match(TUTORIAL_STEPS.tools.body, /SGPA & CGPA offline/);
 
   assert.doesNotMatch(source, /borderColor:\s*palette\.accentStrong/);
   assert.match(source, /spotFrame/);

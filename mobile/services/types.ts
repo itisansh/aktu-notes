@@ -17,7 +17,7 @@ export type Material = {
   type: 'notes' | 'handwritten' | 'pyq' | 'syllabus'; branches: string[]; semester: number; syllabusVersion: string;
   contentHash?: string; size?: number; pageCount?: number; unit?: string; examSession?: string;
   paperCode?: string; examParity?: 'Odd' | 'Even'; createdAt?: string;
-  guestAccessible?: boolean; subjectName?: string; subjectCode?: string;
+  guestAccessible?: boolean; subjectName?: string; subjectCode?: string; isOneShot?: boolean;
 };
 export type ReadableMaterial = Material & { contentHash: string; size: number; pageCount: number };
 export type LocalDocument = { material: ReadableMaterial; offline: boolean; page: number; lastRead: number; bookmarkCount: number };

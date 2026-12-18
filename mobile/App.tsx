@@ -187,6 +187,7 @@ function AccountApp({
   const [name, setName] = useState('');
   const [token, setToken] = useState('');
   const [otp, setOtp] = useState('');
+  const [focusedField, setFocusedField] = useState<'name' | 'email' | 'password' | 'confirm' | 'otp' | null>(null);
   const [message, setMessage] = useState('');
   const [messageTone, setMessageTone] = useState<'error' | 'info'>('info');
   const [resendUntilMs, setResendUntilMs] = useState<number | null>(null);
@@ -402,6 +403,7 @@ function AccountApp({
   const closeAuthModal = useCallback(() => {
     setAuthReason('');
     setAuthOpen(false);
+    setFocusedField(null);
   }, []);
 
   const change = (next: Mode) => {
@@ -411,9 +413,14 @@ function AccountApp({
     setShowPassword(false);
     setToken('');
     setOtp('');
+    setFocusedField(null);
     setMessage('');
     setMessageTone('info');
   };
+
+  useEffect(() => {
+    setFocusedField(null);
+  }, [mode, authOpen]);
 
   async function run(
     action: () => Promise<{ error?: { message?: string; code?: string; status?: number } | null; data?: unknown }>,
@@ -685,9 +692,38 @@ function AccountApp({
             ]}
           >
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-              <View style={s.sheetTop}>
-                {mode === 'login' || mode === 'signup' ? (
-                  <View style={[s.tabs, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+              {mode === 'login' || mode === 'signup' ? (
+                <>
+                  <View style={s.brandHeader}>
+                    <View style={s.brandHeaderLeft}>
+                      <BrandMark size={38} theme={prefs.theme} />
+                      <View style={s.brandHeaderCopy}>
+                        <Text style={[s.brandTitle, { color: palette.text }]}>
+                          {mode === 'login' ? 'Welcome back' : 'Create free account'}
+                        </Text>
+                        <Text style={[s.brandSub, { color: palette.muted }]} numberOfLines={1}>
+                          100% free · Unlock all units, PYQs &amp; offline PDFs
+                        </Text>
+                      </View>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Close"
+                      disabled={busy}
+                      hitSlop={8}
+                      onPress={closeAuthModal}
+                      style={({ pressed }) => [
+                        s.closeIconBtn,
+                        { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                        pressed && !busy && { opacity: 0.75 },
+                        busy && { opacity: 0.45 }
+                      ]}
+                    >
+                      <CloseIcon color={palette.muted} />
+                    </Pressable>
+                  </View>
+
+                  <View style={[s.tabs, s.tabsRow, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
                     {(['login', 'signup'] as const).map((value) => (
                       <Pressable
                         key={value}
@@ -702,7 +738,9 @@ function AccountApp({
                       </Pressable>
                     ))}
                   </View>
-                ) : (
+                </>
+              ) : (
+                <View style={s.sheetTop}>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Back"
@@ -716,24 +754,24 @@ function AccountApp({
                   >
                     <Text style={[s.backPillText, { color: palette.text }]}>← Back</Text>
                   </Pressable>
-                )}
 
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Close"
-                  disabled={busy}
-                  hitSlop={8}
-                  onPress={closeAuthModal}
-                  style={({ pressed }) => [
-                    s.closeIconBtn,
-                    { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-                    pressed && !busy && { opacity: 0.75 },
-                    busy && { opacity: 0.45 }
-                  ]}
-                >
-                  <CloseIcon color={palette.muted} />
-                </Pressable>
-              </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Close"
+                    disabled={busy}
+                    hitSlop={8}
+                    onPress={closeAuthModal}
+                    style={({ pressed }) => [
+                      s.closeIconBtn,
+                      { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                      pressed && !busy && { opacity: 0.75 },
+                      busy && { opacity: 0.45 }
+                    ]}
+                  >
+                    <CloseIcon color={palette.muted} />
+                  </Pressable>
+                </View>
+              )}
 
               {(mode === 'login' || mode === 'signup') && !!authReason && (
                 <View style={[s.reasonBanner, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
@@ -768,7 +806,10 @@ function AccountApp({
                     }
                     style={({ pressed }) => [
                       s.googleBtn,
-                      { backgroundColor: palette.card, borderColor: palette.line },
+                      {
+                        backgroundColor: prefs.theme === 'dark' ? palette.panel : palette.card,
+                        borderColor: palette.line
+                      },
                       pressed && !busy && { opacity: 0.78 },
                       busy && { opacity: 0.45 }
                     ]}
@@ -792,9 +833,19 @@ function AccountApp({
                     accessibilityLabel="Full name"
                     placeholder="Ansh Vishwakarma"
                     placeholderTextColor={palette.faint}
-                    style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+                    style={[
+                      s.input,
+                      {
+                        backgroundColor: palette.panel,
+                        borderColor: focusedField === 'name' ? palette.accent : palette.line,
+                        borderWidth: focusedField === 'name' ? 1.5 : 1,
+                        color: palette.text
+                      }
+                    ]}
                     value={name}
                     onChangeText={setName}
+                    onFocus={() => setFocusedField('name')}
+                    onBlur={() => setFocusedField((f) => (f === 'name' ? null : f))}
                     autoComplete="name"
                     returnKeyType="next"
                   />
@@ -808,18 +859,23 @@ function AccountApp({
                     accessibilityLabel="Email"
                     placeholder="you@example.com"
                     placeholderTextColor={palette.faint}
-                    style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+                    style={[
+                      s.input,
+                      {
+                        backgroundColor: palette.panel,
+                        borderColor: focusedField === 'email' ? palette.accent : palette.line,
+                        borderWidth: focusedField === 'email' ? 1.5 : 1,
+                        color: palette.text
+                      }
+                    ]}
                     value={email}
                     onChangeText={setEmail}
+                    onFocus={() => setFocusedField('email')}
+                    onBlur={() => setFocusedField((f) => (f === 'email' ? null : f))}
                     autoCapitalize="none"
                     keyboardType="email-address"
                     autoComplete="email"
                   />
-                  {mode === 'login' && (
-                    <Pressable accessibilityRole="button" disabled={busy} hitSlop={8} style={s.forgotLink} onPress={() => change('forgot')}>
-                      <Text style={[s.inlineLink, { color: palette.accentStrong }]}>Forgot password?</Text>
-                    </Pressable>
-                  )}
                 </>
               )}
 
@@ -832,9 +888,20 @@ function AccountApp({
                     accessibilityLabel={mode === 'verify' ? 'Verification code' : 'Reset code'}
                     placeholder="6-digit code"
                     placeholderTextColor={palette.faint}
-                    style={[s.input, s.otpInput, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+                    style={[
+                      s.input,
+                      s.otpInput,
+                      {
+                        backgroundColor: palette.panel,
+                        borderColor: focusedField === 'otp' ? palette.accent : palette.line,
+                        borderWidth: focusedField === 'otp' ? 1.5 : 1,
+                        color: palette.text
+                      }
+                    ]}
                     value={otp}
                     onChangeText={(value) => setOtp(value.replace(/\D/g, '').slice(0, 6))}
+                    onFocus={() => setFocusedField('otp')}
+                    onBlur={() => setFocusedField((f) => (f === 'otp' ? null : f))}
                     keyboardType="number-pad"
                     maxLength={6}
                     autoComplete="one-time-code"
@@ -845,8 +912,24 @@ function AccountApp({
 
               {mode !== 'forgot' && mode !== 'verify' && (
                 <>
-                  <Text style={[s.label, { color: palette.faint }]}>PASSWORD</Text>
-                  <View style={[s.passwordWrap, { backgroundColor: palette.panel, borderColor: palette.line }]}>
+                  <View style={s.labelRow}>
+                    <Text style={[s.label, s.labelInline, { color: palette.faint }]}>PASSWORD</Text>
+                    {mode === 'login' && (
+                      <Pressable accessibilityRole="button" disabled={busy} hitSlop={8} onPress={() => change('forgot')}>
+                        <Text style={[s.inlineLink, { color: palette.accentStrong }]}>Forgot password?</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                  <View
+                    style={[
+                      s.passwordWrap,
+                      {
+                        backgroundColor: palette.panel,
+                        borderColor: focusedField === 'password' ? palette.accent : palette.line,
+                        borderWidth: focusedField === 'password' ? 1.5 : 1
+                      }
+                    ]}
+                  >
                     <TextInput
                       accessibilityLabel="Password"
                       placeholder={mode === 'login' ? 'Your password' : '8–128 characters'}
@@ -854,6 +937,8 @@ function AccountApp({
                       style={[s.passwordInput, { color: palette.text }]}
                       value={password}
                       onChangeText={setPassword}
+                      onFocus={() => setFocusedField('password')}
+                      onBlur={() => setFocusedField((f) => (f === 'password' ? null : f))}
                       secureTextEntry={!showPassword}
                       autoCapitalize="none"
                       autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
@@ -877,9 +962,19 @@ function AccountApp({
                     accessibilityLabel="Confirm password"
                     placeholder="Repeat your new password"
                     placeholderTextColor={palette.faint}
-                    style={[s.input, { backgroundColor: palette.panel, borderColor: palette.line, color: palette.text }]}
+                    style={[
+                      s.input,
+                      {
+                        backgroundColor: palette.panel,
+                        borderColor: focusedField === 'confirm' ? palette.accent : palette.line,
+                        borderWidth: focusedField === 'confirm' ? 1.5 : 1,
+                        color: palette.text
+                      }
+                    ]}
                     value={confirm}
                     onChangeText={setConfirm}
+                    onFocus={() => setFocusedField('confirm')}
+                    onBlur={() => setFocusedField((f) => (f === 'confirm' ? null : f))}
                     secureTextEntry={!showPassword}
                     autoComplete="new-password"
                   />
@@ -957,6 +1052,12 @@ function AccountApp({
               )}
 
               {busy && <LoadingIndicator style={{ marginTop: 12 }} color={palette.accent} />}
+
+              {(mode === 'login' || mode === 'signup') && (
+                <Text style={[s.trustFooter, { color: palette.faint }]}>
+                  No ads · No subscriptions · Offline PDFs stay private on your device
+                </Text>
+              )}
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
@@ -1004,6 +1105,33 @@ const s = StyleSheet.create({
     gap: 10,
     marginBottom: 16
   },
+  brandHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 14
+  },
+  brandHeaderLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11
+  },
+  brandHeaderCopy: {
+    flex: 1,
+    gap: 2
+  },
+  brandTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    lineHeight: 23
+  },
+  brandSub: {
+    fontSize: 12,
+    fontWeight: '500',
+    lineHeight: 16
+  },
   tabs: {
     flex: 1,
     flexDirection: 'row',
@@ -1011,12 +1139,16 @@ const s = StyleSheet.create({
     borderWidth: 1,
     padding: 4
   },
+  tabsRow: {
+    flex: 0,
+    marginBottom: 16
+  },
   tab: { flex: 1, padding: 9, borderRadius: 9, alignItems: 'center' },
   selectedTab: {
     shadowColor: '#0F1115',
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
     elevation: 2
   },
   tabText: { fontWeight: '800', fontSize: 13.5 },
@@ -1058,13 +1190,24 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingVertical: 13,
-    minHeight: 48
+    minHeight: 48,
+    shadowColor: '#0F1115',
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1
   },
   orRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 14 },
   orLine: { flex: 1, height: 1 },
   orText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
-  forgotLink: { alignSelf: 'flex-end', marginTop: -4, marginBottom: 10, paddingVertical: 3 },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6
+  },
   label: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, marginBottom: 6 },
+  labelInline: { marginBottom: 0 },
   inlineLink: { fontSize: 12.5, fontWeight: '700' },
   input: {
     borderWidth: 1,
@@ -1106,6 +1249,12 @@ const s = StyleSheet.create({
   resendMuted: { fontSize: 13, fontWeight: '600' },
   resendLink: { fontSize: 13.5, fontWeight: '700' },
   providerErrWrap: { marginTop: 8, gap: 6 },
+  trustFooter: {
+    fontSize: 11.5,
+    textAlign: 'center',
+    marginTop: 12,
+    lineHeight: 16
+  },
   text: { lineHeight: 20, marginTop: 12, fontSize: 13 },
   messageBox: {
     borderWidth: 1,

@@ -34,23 +34,53 @@ test('getMaterialStyleBadges returns expected labels and honors hidePyqBadge', (
     getMaterialStyleBadges({ type: 'pyq' }, { hidePyqBadge: true }),
     []
   );
+
+  // Detects "One Shot" from title when isOneShot is omitted
+  assert.deepEqual(
+    getMaterialStyleBadges({ type: 'notes', title: 'DBMS Unit 1 One Shot Revision' }),
+    [{ kind: 'one-shot', label: 'ONE SHOT' }]
+  );
+  assert.deepEqual(
+    getMaterialStyleBadges({ type: 'handwritten', title: 'Operating Systems (One-Shot)' }),
+    [
+      { kind: 'one-shot', label: 'ONE SHOT' },
+      { kind: 'handwritten', label: 'HANDWRITTEN' }
+    ]
+  );
+  // Explicit isOneShot: false suppresses title detection
+  assert.deepEqual(
+    getMaterialStyleBadges({ type: 'notes', isOneShot: false, title: 'DBMS One Shot' }),
+    []
+  );
 });
 
-test('buildReadingProgressMap ignores lastPage <= 1, formats Page 14/40, and keeps first duplicate', () => {
+test('buildReadingProgressMap reads LocalDocument.page, falls back to lastPage, ignores <= 1, and keeps first duplicate', () => {
   const map = buildReadingProgressMap([
     { material: { _id: 'skip-0', pageCount: 20 }, lastPage: 0 },
     { material: { _id: 'skip-1', pageCount: 20 }, lastPage: 1 },
     { material: { _id: 'skip-neg', pageCount: 20 }, lastPage: -2 },
     { material: { _id: 'skip-nan', pageCount: 20 }, lastPage: Number.NaN },
+    { material: { _id: 'mat-page', pageCount: 50 }, page: 12 },
+    { material: { _id: 'mat-both', pageCount: 30 }, page: 7, lastPage: 19 },
     { material: { _id: 'mat-1', pageCount: 40 }, lastPage: 14 },
     { material: { _id: 'mat-1', pageCount: 40 }, lastPage: 30 }
   ]);
 
-  assert.equal(map.size, 1);
+  assert.equal(map.size, 3);
   assert.equal(map.has('skip-0'), false);
   assert.equal(map.has('skip-1'), false);
   assert.equal(map.has('skip-neg'), false);
   assert.equal(map.has('skip-nan'), false);
+  assert.deepEqual(map.get('mat-page'), {
+    page: 12,
+    totalPages: 50,
+    label: 'Page 12/50'
+  });
+  assert.deepEqual(map.get('mat-both'), {
+    page: 7,
+    totalPages: 30,
+    label: 'Page 7/30'
+  });
   assert.deepEqual(map.get('mat-1'), {
     page: 14,
     totalPages: 40,

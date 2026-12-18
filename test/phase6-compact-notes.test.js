@@ -45,5 +45,5 @@ test('compact Relevant rows keep their open and download actions and add a separ
  assert.match(source,/onPress=\{\(\) => onOpen\(material\)\}/);
  assert.match(source,/onPress=\{\(\) => onDownload\(material\)\}/);
  assert.match(source,/onPress=\{\(\) => onSetSaved\(material, !saved\)\}/);
- assert.match(source,/label="View all".*onPress=\{openRelevantInBrowse\}/);
+ assert.match(source,/onPress=\{openRelevantInBrowse\}[\s\S]{0,220}View all →/);
 });

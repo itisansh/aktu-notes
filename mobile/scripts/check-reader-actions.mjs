@@ -165,10 +165,11 @@ test('ChatGPT icon uses the official blossom knot and PDF opening/downloading di
   assert.match(artwork, /export function ChatIcon[\s\S]*M22\.2819 9\.8211/);
 
   const library = readFileSync(new URL('../screens/LibraryScreen.tsx', import.meta.url), 'utf8');
-  assert.match(library, /accessibilityLabel="Opening PDF"[\s\S]{0,220}Math\.round\(Math\.max\(0, Math\.min\(1, fraction\)\) \* 100\)/);
-  assert.match(library, /\{busy && !openingPdf && \([\s\S]{0,220}Math\.round\(Math\.max\(0, Math\.min\(1, fraction\)\) \* 100\)/);
+  assert.match(library, /const pct = Math\.round\(Math\.max\(0, Math\.min\(1, pyqTransferFraction\)\) \* 100\);/);
+  assert.match(library, /accessibilityLabel="Opening PDF"[\s\S]{0,1200}\{`\$\{pct\}%`\}/);
+  assert.match(library, /<TransferProgressPill theme=\{prefs\.theme\} bottomOffset=\{dockClearance \+ 10\} \/>/);
   assert.match(library, /const cancelActiveTransfer = useCallback\(\(\) => \{\s*pyqTransfer\.current\?\.abort\(\);/);
-  assert.match(library, /<GuestPyqPreview[\s\S]{0,360}busy=\{busy && !openingPdf\}[\s\S]{0,120}fraction=\{fraction\}[\s\S]{0,120}notice=\{notice\}[\s\S]{0,120}onCancel=\{cancelActiveTransfer\}/);
+  assert.match(library, /<GuestPyqPreview[\s\S]{0,420}busy=\{pyqTransferBusy && !openingPdf\}[\s\S]{0,120}fraction=\{pyqTransferFraction\}[\s\S]{0,120}notice=\{notice\}[\s\S]{0,120}onCancel=\{cancelActiveTransfer\}/);
 
   const reader = readFileSync(new URL('../screens/ReaderScreen.tsx', import.meta.url), 'utf8');
   assert.match(reader, /renderActivityIndicator=\{\(progress\) =>/);

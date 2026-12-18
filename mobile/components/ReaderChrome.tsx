@@ -27,9 +27,11 @@ export function ReaderToolbar({ palette, children }: { palette: ThemePalette; ch
   return <View style={[s.row, s.toolbar, { backgroundColor: palette.panel }]}>{children}</View>;
 }
 
-export function ReaderFullscreenExit({ palette, onPress }: { palette: ThemePalette; onPress: () => void }) {
+export function ReaderFullscreenExit({ palette, onPress, bottomOffset }: {
+  palette: ThemePalette; onPress: () => void; bottomOffset?: number;
+}) {
   const insets = useSafeAreaInsets();
-  return <View style={{ position: 'absolute', right: insets.right + 12, bottom: insets.bottom + 12 }}>
+  return <View style={[s.exitBtn, { right: insets.right + 14, bottom: Math.max(insets.bottom, bottomOffset ?? 0) + 14 }]}>
     <IconButton label="Exit fullscreen" palette={palette} onPress={onPress}
       icon={color => <FullscreenIcon active color={color} />} />
   </View>;
@@ -40,5 +42,14 @@ const s = StyleSheet.create({
   titleArea: { flex: 1, minWidth: 0 },
   title: { fontSize: 14, fontWeight: '800' },
   subtitle: { fontSize: 11, marginTop: 2 },
-  toolbar: { width: '100%', maxWidth: 660, alignSelf: 'center', justifyContent: 'center', flexWrap: 'wrap' }
+  toolbar: { width: '100%', maxWidth: 660, alignSelf: 'center', justifyContent: 'center', flexWrap: 'wrap' },
+  exitBtn: {
+    position: 'absolute',
+    borderRadius: 999,
+    elevation: 6,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.22,
+    shadowRadius: 6
+  }
 });

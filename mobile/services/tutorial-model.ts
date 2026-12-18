@@ -1,4 +1,4 @@
-export type TutorialTarget = 'notifications' | 'appearance' | 'search' | 'browse' | 'tools' | 'settings';
+export type TutorialTarget = 'context' | 'search' | 'browse' | 'tools' | 'appearance' | 'settings';
 export type TutorialRect = { x: number; y: number; width: number; height: number };
 type Insets = { top: number; right: number; bottom: number; left: number };
 
@@ -11,34 +11,34 @@ export interface TutorialBridge {
 type Step = { title: string; body: string };
 
 export const TUTORIAL_STEPS: Record<TutorialTarget, Step> = {
-  notifications: {
-    title: 'Notifications',
-    body: 'Tap the bell in the top-right corner for Official AKTU circulars and Developer app & catalogue updates.'
-  },
-  appearance: {
-    title: 'Appearance',
-    body: 'Use the light/dark switch next to the bell (or in Settings) to toggle between light and AMOLED dark mode.'
+  context: {
+    title: 'Your Year & Branch',
+    body: 'Tap these chips anytime to pick your B.Tech year, semester, or branch. Home and Browse adapt automatically.'
   },
   search: {
-    title: 'Search',
-    body: 'Find a subject by name or code, or search for notes, handwritten notes and previous-year papers.'
+    title: 'Instant Search',
+    body: 'Search by subject name, code (DBMS, BCS501), “one shot”, “handwritten”, or “PYQ” from one bar.'
   },
   browse: {
-    title: 'Browse Library',
-    body: 'All notes, PYQs and syllabus are completely free. Guest access includes syllabus, Unit 1 notes and two older PYQs per subject; sign in for full access.'
+    title: 'Notes, PYQs & Syllabus',
+    body: 'Browse by educator or subject, track reading progress on cards, and save PDFs for offline dark-mode study.'
   },
   tools: {
     title: 'AKTU Tools & Circulars',
-    body: 'Open official circulars and results, find university resources, calculate SGPA and CGPA, or view About AKTU Notes.'
+    body: 'Check live AKTU notices, OneView results, ERP portals, and calculate SGPA & CGPA offline.'
+  },
+  appearance: {
+    title: 'Theme & Notifications',
+    body: 'Switch between Light and AMOLED Dark mode or check Official AKTU & Developer updates from the top bar.'
   },
   settings: {
-    title: 'Settings',
-    body: 'The whole app is free. Log in with Google or create an account in Settings to unlock all notes, PYQs and offline downloads. Edit preferences and replay this guide anytime.'
+    title: 'Free Account & Profile',
+    body: '100% free. Sign in with Google or email in Settings to unlock all units, PYQs & offline saves—or hold Settings for quick options.'
   }
 };
 
 export function availableTutorialTargets(online: boolean): readonly TutorialTarget[] {
-  return online ? ['notifications', 'appearance', 'search', 'browse', 'tools', 'settings'] : ['settings'];
+  return online ? ['context', 'search', 'browse', 'tools', 'appearance', 'settings'] : ['settings'];
 }
 
 export function relativeTutorialRect(target: TutorialRect, frame: TutorialRect): TutorialRect | null {
@@ -60,7 +60,7 @@ export function tutorialScrollY(target: TutorialRect, viewport: TutorialRect, co
 
 export function tutorialRadius(target: TutorialTarget, rect: TutorialRect) {
   return Math.min(rect.width / 2, rect.height / 2,
-    target === 'notifications' || target === 'appearance' || target === 'settings' ? 28 : 20);
+    target === 'context' || target === 'appearance' || target === 'settings' ? 26 : 20);
 }
 
 export function tutorialMaskPath(frame: Pick<TutorialRect, 'width' | 'height'>, spot: TutorialRect, radius: number) {
