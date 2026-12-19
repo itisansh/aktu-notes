@@ -1,6 +1,5 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { withDangerousMod } = require('expo/config-plugins');
 
 const PATCHED_TARGETS = {
   8: [8, 14, 9],
@@ -45,6 +44,7 @@ function patchGradleWrapperProperties(contents) {
  * Expo config plugin that pins Android's Gradle wrapper to a GHSA-586q-8676-p43g patched release.
  */
 function withPatchedGradle(config) {
+  const { withDangerousMod } = require('expo/config-plugins');
   return withDangerousMod(config, [
     'android',
     async (modConfig) => {
