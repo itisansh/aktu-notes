@@ -1,7 +1,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PATCHED_TARGETS = {
+// GHSA-586q-8676-p43g is fixed in both 8.14.9 and 9.9.4+.
+// React Native 0.83 / Expo SDK 55 ship AGP 8.12.0 + Kotlin 2.1.20, which cannot read
+// Gradle 9.9.4's Kotlin 2.4.21 stdlib metadata (max readable: 2.2.0).
+// Pin unpatched 8.x and 9.x (< 9.9.4) to 8.14.9 so builds stay patched and compatible.
+const PATCHED_FALLBACK_VERSION = '8.14.9';
+const PATCHED_MIN_VERSIONS = {
   8: [8, 14, 9],
   9: [9, 9, 4]
 };
@@ -18,8 +23,9 @@ function isOlderVersion(current, target) {
 }
 
 /**
- * Rewrites gradle-wrapper.properties distributionUrl to the patched Gradle release
- * on the same major line (8.14.9 or 9.9.4) and strips stale distributionSha256Sum lines.
+ * Rewrites gradle-wrapper.properties distributionUrl to the GHSA-586q-8676-p43g patched
+ * Gradle 8.14.9 release when the current wrapper is an unpatched 8.x (< 8.14.9) or
+ * 9.x (< 9.9.4) release, and strips stale distributionSha256Sum lines.
  */
 function patchGradleWrapperProperties(contents) {
   const match = DIST_URL_RE.exec(contents);
@@ -29,13 +35,12 @@ function patchGradleWrapperProperties(contents) {
   const major = Number(match[2]);
   const minor = Number(match[3]);
   const patch = match[4] !== undefined ? Number(match[4]) : 0;
-  const target = PATCHED_TARGETS[major];
-  if (!target || !isOlderVersion([major, minor, patch], target)) {
+  const minPatched = PATCHED_MIN_VERSIONS[major];
+  if (!minPatched || !isOlderVersion([major, minor, patch], minPatched)) {
     return { contents, changed: false };
   }
 
-  const targetVersion = target.join('.');
-  let updated = contents.replace(DIST_URL_RE, `$1${targetVersion}$5`);
+  let updated = contents.replace(DIST_URL_RE, `$1${PATCHED_FALLBACK_VERSION}$5`);
   updated = updated.replace(SHA256_LINE_RE, '');
   return { contents: updated, changed: updated !== contents };
 }

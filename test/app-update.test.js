@@ -215,7 +215,7 @@ test('mobile v1.0.2 Play Protect cleanup removes APK dropper permissions/code an
   assert.doesNotMatch(appTsx, /downloadUpdateApk|installDownloadedApk|canInstallApk|apk-updater/);
 });
 
-test('with-patched-gradle upgrades Gradle 8.x/9.x to patched releases and strips stale distributionSha256Sum', () => {
+test('with-patched-gradle pins unpatched Gradle 8.x/9.x to 8.14.9 (Kotlin 2.1.20 compatible) and strips stale distributionSha256Sum', () => {
   const require = createRequire(import.meta.url);
   const plugin = require('../mobile/plugins/with-patched-gradle.cjs');
   const { patchGradleWrapperProperties } = plugin;
@@ -237,11 +237,14 @@ test('with-patched-gradle upgrades Gradle 8.x/9.x to patched releases and strips
   ].join('\n');
   const patched9 = patchGradleWrapperProperties(sample91);
   assert.equal(patched9.changed, true);
-  assert.match(patched9.contents, /gradle-9\.9\.4-bin\.zip/);
+  assert.match(patched9.contents, /gradle-8\.14\.9-bin\.zip/);
   assert.equal(patched9.contents.includes('distributionSha256Sum'), false);
 
   const alreadyPatched8 = 'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14.9-bin.zip\ndistributionSha256Sum=valid8149\n';
   assert.deepEqual(patchGradleWrapperProperties(alreadyPatched8), { contents: alreadyPatched8, changed: false });
+
+  const alreadyPatched9 = 'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.4-bin.zip\ndistributionSha256Sum=valid994\n';
+  assert.deepEqual(patchGradleWrapperProperties(alreadyPatched9), { contents: alreadyPatched9, changed: false });
 
   const newer9 = 'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.10-all.zip\ndistributionSha256Sum=valid910\n';
   assert.deepEqual(patchGradleWrapperProperties(newer9), { contents: newer9, changed: false });
