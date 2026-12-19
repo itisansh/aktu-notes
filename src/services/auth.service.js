@@ -174,13 +174,7 @@ export function createAuth(connection, env = process.env, sendMail) {
     session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
     advanced: {
       ipAddress: {
-        ipAddressHeaders: [
-          'cf-connecting-ip',
-          'true-client-ip',
-          'x-real-ip',
-          'x-forwarded-for',
-          'x-resolved-client-ip'
-        ],
+        ipAddressHeaders: ['x-resolved-client-ip'],
         ...(trustedProxies.length > 0 ? { trustedProxies } : {})
       }
     },

@@ -3,7 +3,7 @@ import { createWriteStream } from 'node:fs';
 import { mkdir, readdir, rename, rm, stat, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Readable } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { MAX_PDF_BYTES } from './material-files.service.js';
 import { HttpError } from '../utils/errors.js';
@@ -325,9 +325,25 @@ export function createDriveClient(env = process.env, options = {}) {
       const part = `${target}.${randomUUID()}.tmp`;
       try {
         const streamRes = await getFileStream(fileId, { signal: AbortSignal.timeout(60_000) });
-        const declared = Number(streamRes.contentLength) || 0;
-        await pruneTempCache(declared);
-        await pipeline(Readable.fromWeb(streamRes.body), createWriteStream(part));
+        const declared = Number(streamRes.contentLength);
+        const maxMiB = Math.round(MAX_PDF_BYTES / (1024 * 1024));
+        if (Number.isFinite(declared) && declared > MAX_PDF_BYTES) {
+          await streamRes.body?.cancel?.().catch(() => {});
+          throw new HttpError(413, `PDF exceeds ${maxMiB} MiB limit.`);
+        }
+        await pruneTempCache(Number.isFinite(declared) && declared > 0 ? declared : 0);
+        let writtenBytes = 0;
+        const sizeGuard = new Transform({
+          transform(chunk, _encoding, callback) {
+            writtenBytes += chunk.length;
+            if (writtenBytes > MAX_PDF_BYTES) {
+              callback(new HttpError(413, `PDF exceeds ${maxMiB} MiB limit.`));
+              return;
+            }
+            callback(null, chunk);
+          }
+        });
+        await pipeline(Readable.fromWeb(streamRes.body), sizeGuard, createWriteStream(part));
         await rename(part, target);
         return target;
       } catch (err) {

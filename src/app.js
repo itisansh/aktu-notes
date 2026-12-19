@@ -9,6 +9,7 @@ import { createHealthRouter } from './routes/health.routes.js';
 import { createCatalogueRouter } from './routes/catalogue.routes.js';
 import { createResultRouter } from './routes/result.routes.js';
 import { createAdminRouter } from './routes/admin.routes.js';
+import { createCatalogueRateLimiter } from './services/catalogue-rate-limit.service.js';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware.js';
 
 function parseTrustProxy(value) {
@@ -32,6 +33,10 @@ export function createApp(connection, auth, providers = {}, options = {}) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if ((options.env?.NODE_ENV ?? process.env.NODE_ENV) === 'production') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     next();
   });
 
@@ -39,7 +44,7 @@ export function createApp(connection, auth, providers = {}, options = {}) {
     app.use('/api', createAuthRouter(auth, providers));
   }
   app.use('/', createHealthRouter(connection, options));
-  const announcements = options.announcements || createAnnouncementService(connection);
+  const announcements = options.announcements || createAnnouncementService(connection, options.env ? { env: options.env } : undefined);
   app.locals.announcements = announcements;
   app.get('/api/announcements', async (_req, res, next) => {
     try {
@@ -56,7 +61,8 @@ export function createApp(connection, auth, providers = {}, options = {}) {
       res.json(await developerNotices.read());
     } catch (error) { next(error); }
   });
-  app.post('/api/developer-notices', express.json({ limit: '16kb' }), async (req, res, next) => {
+  const devNoticeWriteLimiter = createCatalogueRateLimiter({ windowMs: 60_000, max: 15 });
+  app.post('/api/developer-notices', devNoticeWriteLimiter, express.json({ limit: '16kb' }), async (req, res, next) => {
     try {
       res.set('Cache-Control', 'no-store');
       const authCheck = verifyDeveloperNoticeToken(req.headers.authorization, options.env);
@@ -70,7 +76,7 @@ export function createApp(connection, auth, providers = {}, options = {}) {
       return next(error);
     }
   });
-  app.delete('/api/developer-notices/:id', async (req, res, next) => {
+  app.delete('/api/developer-notices/:id', devNoticeWriteLimiter, async (req, res, next) => {
     try {
       res.set('Cache-Control', 'no-store');
       const authCheck = verifyDeveloperNoticeToken(req.headers.authorization, options.env);

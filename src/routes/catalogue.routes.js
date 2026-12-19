@@ -11,12 +11,16 @@ export function createCatalogueRouter(connection, auth, options = {}) {
   const controller = createCatalogueController(connection, options);
   const previewLimiter = createCatalogueRateLimiter({ windowMs: 60_000, max: 60 });
   const fileLimiter = createCatalogueRateLimiter({ windowMs: 60_000, max: 40 });
+  const searchLimiter = createCatalogueRateLimiter({ windowMs: 60_000, max: 60 });
+  const limitTextSearch = (req, res, next) => (
+    req.query?.q !== undefined ? searchLimiter(req, res, next) : next()
+  );
 
   router.get('/sources', controller.listSources);
   router.get('/labs', controller.listLabs);
-  router.get('/subjects', controller.listSubjects);
+  router.get('/subjects', limitTextSearch, controller.listSubjects);
   router.get('/subjects/:id', controller.getSubjectById);
-  router.get('/materials', controller.listMaterials);
+  router.get('/materials', limitTextSearch, controller.listMaterials);
   router.get('/materials/:id', controller.getMaterialById);
   router.get('/materials/:id/file', fileLimiter, optionalAuth(auth), controller.getFile);
   router.get('/materials/:id/export', fileLimiter, optionalAuth(auth), controller.exportPyq);

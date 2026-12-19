@@ -45,8 +45,23 @@ export function parseAnnouncements(html) {
   return [...items.values()].sort((a,b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, MAX_ITEMS);
 }
 
-async function fetchCirculars(fetchImpl, signal) {
-  const response = await fetchImpl(CIRCULARS_SOURCE, {
+function resolveAktuCircularUrl(raw, fallback) {
+  if (typeof raw !== 'string' || !raw.trim()) return fallback;
+  try {
+    const url = new URL(raw.trim());
+    const host = url.hostname.toLowerCase();
+    const isAktuHost = host === 'aktu.ac.in' || host.endsWith('.aktu.ac.in');
+    if (url.protocol !== 'https:' || !isAktuHost || url.username || url.password || url.port) {
+      return fallback;
+    }
+    return url.href;
+  } catch {
+    return fallback;
+  }
+}
+
+async function fetchCirculars(fetchImpl, signal, sourceUrl = CIRCULARS_SOURCE) {
+  const response = await fetchImpl(sourceUrl, {
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(45000)]) : AbortSignal.timeout(45000),
     redirect: 'error',
     headers: {
@@ -66,14 +81,16 @@ async function fetchCirculars(fetchImpl, signal) {
   return parseAnnouncements(Buffer.concat(chunks).toString('utf8'));
 }
 
-export function createAnnouncementService(connection, { fetchImpl = fetch, now = () => new Date() } = {}) {
+export function createAnnouncementService(connection, { fetchImpl = fetch, now = () => new Date(), env = process.env } = {}) {
   const collection = () => connection.db.collection('announcementFeed');
+  const sourceUrl = resolveAktuCircularUrl(env?.AKTU_CIRCULARS_SOURCE_URL, CIRCULARS_SOURCE);
+  const pageUrl = resolveAktuCircularUrl(env?.AKTU_CIRCULARS_PAGE_URL, CIRCULARS_PAGE);
   let pending;
   const refresh = (signal) => {
     if (pending) return pending;
     pending = (async () => {
       try {
-        const incoming = await fetchCirculars(fetchImpl, signal);
+        const incoming = await fetchCirculars(fetchImpl, signal, sourceUrl);
         const previous = await collection().findOne({ _id: 'aktu' });
         const merged = new Map((previous?.items || []).map(item => [item.id, item]));
         for (const item of incoming) merged.set(item.id, item);
@@ -92,7 +109,7 @@ export function createAnnouncementService(connection, { fetchImpl = fetch, now =
     refresh,
     async read() {
       const snapshot = await collection().findOne({ _id: 'aktu' });
-      return { items: snapshot?.items || [], lastUpdated: snapshot?.lastUpdated || null, stale: !snapshot?.sourceAvailable || !snapshot?.lastUpdated || now().getTime() - Date.parse(snapshot.lastUpdated) > ANNOUNCEMENT_INTERVAL_MS * 2, source: CIRCULARS_PAGE };
+      return { items: snapshot?.items || [], lastUpdated: snapshot?.lastUpdated || null, stale: !snapshot?.sourceAvailable || !snapshot?.lastUpdated || now().getTime() - Date.parse(snapshot.lastUpdated) > ANNOUNCEMENT_INTERVAL_MS * 2, source: pageUrl };
     }
   };
 }

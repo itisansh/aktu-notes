@@ -247,7 +247,11 @@ function matchesSubjectEntry(item, { rawName, rawCode, trimmed }) {
 
 const DISCONTINUED_LEGACY_CODE_RE = /^(?:KOT05\d|KOT601|KCS072|KOE031|KOE036|KOE041|KOE046)$/i;
 
-function defaultSyllabusVersionForSemester(semester, fallback = '2024-25') {
+function defaultSyllabusVersionForSemester(semester, fallback = '2024-25', yearMeta = undefined) {
+  const dynamicVersion = yearMeta?.[Math.ceil(semester / 2)]?.syllabusVersion;
+  if (typeof dynamicVersion === 'string' && dynamicVersion.trim()) {
+    return dynamicVersion.trim();
+  }
   if (semester === 1 || semester === 2) return '2026-27';
   if (semester === 3 || semester === 4) return '2023-24';
   if (semester === 5 || semester === 6) return '2024-25';
@@ -351,7 +355,7 @@ export function parseSubjectFolderSegment(segment, subjects, semester, defaults 
     : String(
         lookup?.syllabusVersion ||
         extraMeta.syllabusVersion ||
-        defaultSyllabusVersionForSemester(resolvedSemester, defaults.syllabusVersion || '2024-25')
+        defaultSyllabusVersionForSemester(resolvedSemester, defaults.syllabusVersion || '2024-25', defaults.yearMeta)
       ).trim().slice(0, 200);
 
   return {
@@ -704,7 +708,8 @@ export function parseDrivePath(drivePath, catalog = loadCurriculumCatalog()) {
   const { subject, isDiscontinuedLegacy, unitTitles } = parseSubjectFolderSegment(subjectSegment, subjects, semester, {
     programme,
     branch,
-    explicitBranch
+    explicitBranch,
+    yearMeta
   });
   if (year !== null) {
     const expectedMin = (year - 1) * 2 + 1;

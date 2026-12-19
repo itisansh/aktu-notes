@@ -78,6 +78,9 @@ test('compareSemver and validApkDownloadUrl handle ordering and unsafe URLs', ()
   assert.equal(validApkDownloadUrl('http://example.com/a.apk'), null);
   assert.equal(validApkDownloadUrl('javascript:alert(1)'), null);
   assert.equal(validApkDownloadUrl('https://user:pass@example.com/a.apk'), null);
+  assert.equal(validApkDownloadUrl('https://evil.example/app.apk'), null);
+  assert.equal(validApkDownloadUrl('https://github.com/otheruser/repo/releases/download/v1.0.2/app.apk'), null);
+  assert.equal(validApkDownloadUrl('http://aktunotes.itsansh.xyz/app.apk'), null);
   assert.equal(validApkDownloadUrl('https://github.com/itisansh/aktu-notes/releases/latest'), 'https://github.com/itisansh/aktu-notes/releases/latest');
 
   const longNotes = 'A'.repeat(420);

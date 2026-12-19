@@ -1,7 +1,10 @@
 import express, { Router } from 'express';
 import { createDriveClient, isDriveConfigured } from '../services/gdrive.service.js';
 import { getDriveSyncStatus, syncDriveLibrary } from '../services/drive-sync.service.js';
+import { createCatalogueRateLimiter } from '../services/catalogue-rate-limit.service.js';
 import { verifyBearerToken } from '../utils/bearerAuth.js';
+
+const DRIVE_FOLDER_ID_RE = /^[A-Za-z0-9_-]{10,128}$/;
 
 /**
  * Timing-safe Bearer token verification for admin Google Drive sync routes.
@@ -27,6 +30,7 @@ function parseBool(value) {
 export function createAdminRouter(connection, options = {}) {
   const router = Router();
   const env = options.env || process.env;
+  const adminLimiter = createCatalogueRateLimiter({ windowMs: 60_000, max: 20 });
   let activeSync = null;
 
   const requireSyncAuth = (req, res, next) => {
@@ -38,7 +42,7 @@ export function createAdminRouter(connection, options = {}) {
 
   router.use(express.json({ limit: '16kb' }));
 
-  router.get('/drive-sync/status', requireSyncAuth, async (_req, res, next) => {
+  router.get('/drive-sync/status', adminLimiter, requireSyncAuth, async (_req, res, next) => {
     try {
       const status = await getDriveSyncStatus(connection);
       res.json({
@@ -51,7 +55,7 @@ export function createAdminRouter(connection, options = {}) {
     }
   });
 
-  router.post('/drive-sync', requireSyncAuth, async (req, res, next) => {
+  router.post('/drive-sync', adminLimiter, requireSyncAuth, async (req, res, next) => {
     if (activeSync) {
       return res.status(409).json({ error: 'A Google Drive sync is already in progress.' });
     }
@@ -63,7 +67,19 @@ export function createAdminRouter(connection, options = {}) {
     const dryRun = parseBool(req.query.dryRun ?? req.body?.dryRun);
     const prune = parseBool(req.query.prune ?? req.body?.prune);
     const folderIdRaw = req.query.folderId ?? req.body?.folderId;
-    const folderId = typeof folderIdRaw === 'string' && folderIdRaw.trim() ? folderIdRaw.trim() : undefined;
+    let folderId;
+    if (folderIdRaw !== undefined && folderIdRaw !== null && folderIdRaw !== '') {
+      if (typeof folderIdRaw !== 'string') {
+        return res.status(400).json({ error: 'Invalid folderId format.' });
+      }
+      const trimmedFolderId = folderIdRaw.trim();
+      if (trimmedFolderId) {
+        if (!DRIVE_FOLDER_ID_RE.test(trimmedFolderId)) {
+          return res.status(400).json({ error: 'Invalid folderId format.' });
+        }
+        folderId = trimmedFolderId;
+      }
+    }
     const rawLimit = req.query.limit ?? req.body?.limit;
     const limit = rawLimit !== undefined && rawLimit !== '' ? Number(rawLimit) : 50;
 

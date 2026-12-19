@@ -47,6 +47,15 @@ export function validApkDownloadUrl(value: unknown): string | null {
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null;
+    const hostname = parsed.hostname.toLowerCase();
+    const pathname = parsed.pathname.toLowerCase();
+    const trustedHost =
+      hostname === 'aktunotes.itsansh.xyz' ||
+      hostname.endsWith('.aktunotes.itsansh.xyz') ||
+      (hostname === 'github.com' && pathname.startsWith('/itisansh/aktu-notes/')) ||
+      hostname === 'objects.githubusercontent.com' ||
+      hostname === 'release-assets.githubusercontent.com';
+    if (!trustedHost) return null;
     return parsed.toString();
   } catch {
     return null;

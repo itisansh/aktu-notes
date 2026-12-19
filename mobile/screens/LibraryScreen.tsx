@@ -147,6 +147,8 @@ import type { AvatarId } from '../services/avatars';
 import { findSyllabusSubject, getElectiveSubjects, matchesSelectedElectives } from '../services/syllabus-catalog';
 import type { PreferredMaterialType, UserPreferences } from '../services/preferences';
 import type { AppUpdateState } from '../services/app-update';
+import { CONTACT_EMAIL, getAppVersion } from '../services/app-constants';
+import { OFFICIAL_SYLLABUS_URL } from '../services/resources';
 import { getTheme, YEAR_LABELS, YEAR_SEMESTER_RANGE, yearSemesters } from '../services/theme';
 import type { AcademicYear, ThemePalette } from '../services/theme';
 
@@ -182,6 +184,35 @@ function renderSectionBadgeIcon(key: MaterialSection, color: string) {
   if (key === 'pyq') return <PyqPapersIcon color={color} size={18} />;
   if (key === 'handwritten') return <PenToolIcon color={color} size={18} />;
   return <SyllabusIcon color={color} size={18} />;
+}
+
+function devNoticeTagColors(tag: DeveloperNotice['tag'], isDark: boolean) {
+  if (tag === 'Alert') {
+    return {
+      bg: isDark ? 'rgba(248, 113, 113, 0.16)' : 'rgba(220, 38, 38, 0.10)',
+      border: isDark ? 'rgba(248, 113, 113, 0.30)' : 'rgba(220, 38, 38, 0.22)',
+      text: isDark ? '#F87171' : '#DC2626'
+    };
+  }
+  if (tag === 'Fix') {
+    return {
+      bg: isDark ? 'rgba(74, 222, 128, 0.15)' : 'rgba(22, 163, 74, 0.10)',
+      border: isDark ? 'rgba(74, 222, 128, 0.28)' : 'rgba(22, 163, 74, 0.22)',
+      text: isDark ? '#4ADE80' : '#16A34A'
+    };
+  }
+  if (tag === 'Notes') {
+    return {
+      bg: isDark ? 'rgba(251, 191, 36, 0.14)' : 'rgba(217, 119, 6, 0.11)',
+      border: isDark ? 'rgba(251, 191, 36, 0.28)' : 'rgba(217, 119, 6, 0.22)',
+      text: isDark ? '#FBBF24' : '#D97706'
+    };
+  }
+  return {
+    bg: isDark ? 'rgba(96, 165, 250, 0.16)' : 'rgba(37, 99, 235, 0.10)',
+    border: isDark ? 'rgba(96, 165, 250, 0.30)' : 'rgba(37, 99, 235, 0.22)',
+    text: isDark ? '#60A5FA' : '#2563EB'
+  };
 }
 
 type LibraryScreenProps = {
@@ -2014,7 +2045,7 @@ function LibraryContent({
       <ResourceWebViewScreen
         theme={prefs.theme}
         title={subject ? `${subject.name} — Syllabus` : 'AKTU Official Syllabus'}
-        url="https://aktu.ac.in/syllabus.html"
+        url={OFFICIAL_SYLLABUS_URL}
         note="Official AKTU syllabus page"
         onClose={() => setShowSubjectSyllabus(false)}
       />
@@ -2612,49 +2643,65 @@ function LibraryContent({
 
       {renderUniversalSearchBar('dashboard')}
 
-      {devNoticeState.latest && devNoticeState.unreadCount > 0 && !devPillDismissed && (
-        <View
-          style={[
-            s.devMiniPill,
-            {
-              backgroundColor: palette.card,
-              borderColor: palette.mode === 'dark' ? palette.line : palette.lineSoft
-            }
-          ]}
-        >
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => openDevNoticesRef.current?.()}
-            style={({ pressed }) => [
-              s.devMiniTap,
-              pressed && { opacity: 0.84, transform: [{ scale: 0.985 }] }
+      {devNoticeState.latest && devNoticeState.unreadCount > 0 && !devPillDismissed && (() => {
+        const tagTone = devNoticeTagColors(devNoticeState.latest.tag, palette.mode === 'dark');
+        return (
+          <View
+            style={[
+              s.devMiniPill,
+              {
+                backgroundColor: palette.card,
+                borderColor: palette.mode === 'dark' ? palette.line : palette.lineSoft
+              }
             ]}
           >
-            <View style={s.devMiniDot} />
-            <View style={s.grow}>
-              <Text numberOfLines={1} style={[s.devMiniTitle, { color: palette.text }]}>
-                {devNoticeState.latest.title}
-              </Text>
-              <Text numberOfLines={1} style={[s.devMiniSub, { color: palette.muted }]}>
-                {devNoticeState.latest.body}
-              </Text>
-            </View>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss developer notice"
-            hitSlop={8}
-            onPress={() => setDevPillDismissed(true)}
-            style={({ pressed }) => [
-              s.devMiniClose,
-              { backgroundColor: palette.cardAlt },
-              pressed && { opacity: 0.72, transform: [{ scale: 0.9 }] }
-            ]}
-          >
-            <CloseIcon color={palette.faint} size={14} />
-          </Pressable>
-        </View>
-      )}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openDevNoticesRef.current?.()}
+              style={({ pressed }) => [
+                s.devMiniTap,
+                pressed && { opacity: 0.84, transform: [{ scale: 0.985 }] }
+              ]}
+            >
+              <View style={s.devMiniDot} />
+              <View style={s.grow}>
+                <View style={s.devMiniTitleRow}>
+                  <Text numberOfLines={1} style={[s.devMiniTitle, { color: palette.text, flexShrink: 1 }]}>
+                    {devNoticeState.latest.title}
+                  </Text>
+                  <View
+                    style={[
+                      s.devMiniTagPill,
+                      { backgroundColor: tagTone.bg, borderColor: tagTone.border }
+                    ]}
+                  >
+                    <Text style={[s.devMiniTagText, { color: tagTone.text }]}>
+                      {devNoticeState.latest.tag.toUpperCase()}
+                    </Text>
+                  </View>
+                </View>
+                <Text numberOfLines={1} style={[s.devMiniSub, { color: palette.muted }]}>
+                  {devNoticeState.latest.body}
+                </Text>
+              </View>
+              <ChevronRightIcon color={palette.faint} size={15} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss developer notice"
+              hitSlop={8}
+              onPress={() => setDevPillDismissed(true)}
+              style={({ pressed }) => [
+                s.devMiniClose,
+                { backgroundColor: palette.cardAlt },
+                pressed && { opacity: 0.72, transform: [{ scale: 0.9 }] }
+              ]}
+            >
+              <CloseIcon color={palette.faint} size={14} />
+            </Pressable>
+          </View>
+        );
+      })()}
 
       {renderContinueReadingSection(recent)}
 
@@ -2976,21 +3023,64 @@ function LibraryContent({
 
       {appUpdate && onOpenUpdate && onDismissUpdate && (
         <View style={[s.updateBanner, { backgroundColor: palette.card, borderColor: palette.bannerBorder }]}>
-          <View style={s.grow}>
-            <Text style={[s.updateTitle, { color: palette.text }]}>
-              {`Update available · v${appUpdate.latestVersion}`}
-            </Text>
-            <Text style={[s.updateBody, { color: palette.muted }]} numberOfLines={3}>
-              {appUpdate.releaseNotes || 'A newer version of AKTU Notes is ready to download in your browser.'}
-            </Text>
+          <View style={s.updateTopRow}>
+            <View
+              style={[
+                s.updateIconBadge,
+                {
+                  backgroundColor: palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)'
+                }
+              ]}
+            >
+              <RefreshIcon color={palette.mode === 'dark' ? '#60A5FA' : '#2563EB'} size={17} />
+            </View>
+            <View style={s.updateHeadingWrap}>
+              <Text style={[s.updateTitle, { color: palette.text }]}>Update available</Text>
+              <View
+                style={[
+                  s.updateVersionPill,
+                  {
+                    backgroundColor: palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.14)' : 'rgba(37, 99, 235, 0.08)',
+                    borderColor: palette.mode === 'dark' ? 'rgba(96, 165, 250, 0.28)' : 'rgba(37, 99, 235, 0.20)'
+                  }
+                ]}
+              >
+                <Text
+                  style={[
+                    s.updateVersionText,
+                    { color: palette.mode === 'dark' ? '#60A5FA' : '#2563EB' }
+                  ]}
+                >
+                  {`v${getAppVersion(appVersion)} → v${appUpdate.latestVersion}`}
+                </Text>
+              </View>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss update notice"
+              hitSlop={8}
+              onPress={onDismissUpdate}
+              style={({ pressed }) => [
+                s.updateCloseBtn,
+                { backgroundColor: palette.cardAlt },
+                pressed && { opacity: 0.72, transform: [{ scale: 0.9 }] }
+              ]}
+            >
+              <CloseIcon color={palette.faint} size={14} />
+            </Pressable>
           </View>
+          <Text style={[s.updateBody, { color: palette.muted }]} numberOfLines={3}>
+            {appUpdate.releaseNotes || 'A newer version of AKTU Notes is ready to download in your browser.'}
+          </Text>
           <View style={s.updateActions}>
-            <Action label="Update" theme={prefs.theme} onPress={onOpenUpdate} />
-            <Action label="Later" secondary theme={prefs.theme} onPress={onDismissUpdate} />
+            <Action label="Download in browser ↗" shape="pill" theme={prefs.theme} onPress={onOpenUpdate} />
+            <Action label="Later" secondary shape="pill" theme={prefs.theme} onPress={onDismissUpdate} />
           </View>
         </View>
       )}
   </>);
+
+  const totalUnreadNotices = officialUnreadCount + devNoticeState.unreadCount;
 
   const activeFilterCount =
     (browse.branch ? 1 : 0) +
@@ -3027,7 +3117,7 @@ function LibraryContent({
         });
       }
     }
-    if (browseStep === 'subjects' && browseYear === '4') {
+    if (browseStep === 'subjects' && (browseYear === '3' || browseYear === '4')) {
       for (const branchItem of FOURTH_YEAR_BRANCH_FILTERS) {
         const active = (browse.branch || undefined) === branchItem.value;
         filterRailChips.push({
@@ -3444,12 +3534,18 @@ function LibraryContent({
               tileBg={palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)'}
               title="Notifications &amp; Circulars"
               subtitle={
-                devNoticeState.unreadCount > 0
-                  ? `${devNoticeState.unreadCount} unread developer ${devNoticeState.unreadCount === 1 ? 'update' : 'updates'}`
+                totalUnreadNotices > 0
+                  ? `${totalUnreadNotices} unread (${[officialUnreadCount ? `${officialUnreadCount} AKTU` : '', devNoticeState.unreadCount ? `${devNoticeState.unreadCount} app` : ''].filter(Boolean).join(' · ')})`
                   : 'Official AKTU notices & developer updates'
               }
               palette={palette}
-              onPress={() => openAnnouncementsRef.current?.()}
+              onPress={() => {
+                if (devNoticeState.unreadCount > 0 && officialUnreadCount === 0) {
+                  openDevNoticesRef.current?.();
+                } else {
+                  openAnnouncementsRef.current?.();
+                }
+              }}
             />
           </View>
 
@@ -3501,10 +3597,10 @@ function LibraryContent({
                 }
                 subtitle={
                   settingsAppUpdate
-                    ? settingsAppUpdate.releaseNotes || `Installed: v${appVersion || '1.0.2'} · Tap to download in browser`
+                    ? settingsAppUpdate.releaseNotes || `Installed: v${getAppVersion(appVersion)} · Tap to download in browser`
                     : checkingUpdate
                       ? 'Checking server for a newer release…'
-                      : `Installed: v${appVersion || '1.0.2'} · Tap to check for new APK releases`
+                      : `Installed: v${getAppVersion(appVersion)} · Tap to check for new APK releases`
                 }
                 palette={palette}
                 onPress={() => {
@@ -3575,7 +3671,7 @@ function LibraryContent({
               divided
               icon={<ShieldCheckIcon color={palette.text} size={18} />}
               title="DMCA &amp; Copyright policy"
-              subtitle="Content-removal requests via hnkhbno@gmail.com."
+              subtitle={`Content-removal requests via ${CONTACT_EMAIL}.`}
               palette={palette}
               onPress={() => openInfo('dmca')}
             />
@@ -3592,7 +3688,7 @@ function LibraryContent({
             )}
           </View>
           <Text style={[s.settingsFooter, { color: palette.faint }]}>
-            {`AKTU Notes v${appVersion || '1.0.2'} · Free open-source student project`}
+            {`AKTU Notes v${getAppVersion(appVersion)} · Free open-source student project`}
           </Text>
           </Animated.ScrollView>
           </View>
@@ -4291,11 +4387,13 @@ function LibraryContent({
         onApply={(next: FilterDraftValues) => {
           setBrowse((prev) => {
             const nextSection = (next.category || null) as MaterialSection | null;
+            const nextBranch =
+              next.browseYear === '3' || next.browseYear === '4' ? prev.branch : undefined;
             if (next.category === 'syllabus') {
               return {
                 ...prev,
                 browseYear: next.browseYear,
-                branch: next.browseYear === '4' ? prev.branch : undefined,
+                branch: nextBranch,
                 semester: next.semester,
                 section: 'syllabus',
                 step: 'materials',
@@ -4303,9 +4401,14 @@ function LibraryContent({
                 selectedSource: null
               };
             }
+            const leavingSyllabusMaterials =
+              prev.step === 'materials' && !prev.subject && next.category !== 'syllabus';
             if (next.category === 'pyq') {
-              const nextStep =
-                prev.step === 'sources'
+              const nextStep = leavingSyllabusMaterials
+                ? next.browseYear && next.browseYear !== 'all'
+                  ? 'subjects'
+                  : 'years'
+                : prev.step === 'sources'
                   ? next.browseYear && next.browseYear !== 'all'
                     ? 'subjects'
                     : 'years'
@@ -4315,19 +4418,27 @@ function LibraryContent({
               return {
                 ...prev,
                 browseYear: next.browseYear,
-                branch: next.browseYear === '4' ? prev.branch : undefined,
+                branch: nextBranch,
                 semester: next.semester,
                 section: 'pyq',
                 step: nextStep,
                 selectedSource: null
               };
             }
+            const nextStep = leavingSyllabusMaterials
+              ? next.selectedSource
+                ? 'subjects'
+                : next.browseYear && next.browseYear !== 'all'
+                  ? 'subjects'
+                  : 'sources'
+              : prev.step;
             return {
               ...prev,
               browseYear: next.browseYear,
-              branch: next.browseYear === '4' ? prev.branch : undefined,
+              branch: nextBranch,
               semester: next.semester,
               section: nextSection,
+              step: nextStep,
               selectedSource: next.selectedSource
             };
           });
@@ -5494,12 +5605,46 @@ const s = StyleSheet.create({
     marginBottom: 8,
     borderWidth: 1,
     borderRadius: 16,
-    padding: 13,
+    padding: 14,
     gap: 10
   },
-  updateTitle: { fontSize: 14, fontWeight: '800' },
-  updateBody: { fontSize: 12.5, fontWeight: '600', marginTop: 2, lineHeight: 18 },
-  updateActions: { flexDirection: 'row', gap: 8 },
+  updateTopRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  updateIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  updateHeadingWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    minWidth: 0
+  },
+  updateTitle: { fontSize: 14.5, fontWeight: '800' },
+  updateVersionPill: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5
+  },
+  updateVersionText: {
+    fontSize: 11,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums']
+  },
+  updateCloseBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  updateBody: { fontSize: 12.5, fontWeight: '500', lineHeight: 18 },
+  updateActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   ctxRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   ctxChipsGroup: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, flexShrink: 1 },
   ctxChip: {
@@ -5541,7 +5686,16 @@ const s = StyleSheet.create({
   },
   devMiniTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
   devMiniDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#EF4444' },
+  devMiniTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
   devMiniTitle: { fontSize: 13, fontWeight: '700' },
+  devMiniTagPill: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    flexShrink: 0
+  },
+  devMiniTagText: { fontSize: 9.5, fontWeight: '800', letterSpacing: 0.4 },
   devMiniSub: { fontSize: 11.5, fontWeight: '400', marginTop: 1 },
   devMiniClose: {
     width: 28,

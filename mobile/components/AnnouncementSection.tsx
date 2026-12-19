@@ -205,8 +205,26 @@ export function useAnnouncementSection({
         {loading && !feed && <LoadingIndicator color={palette.accentStrong} />}
         {list()}
       </ScrollView>
-      {!!error && <Text style={{ color: palette.muted }}>{error}</Text>}
-      <View style={[s.row, s.footerBar, { borderTopColor: palette.lineSoft }]}><Action label="Refresh" disabled={!online || loading} secondary theme={theme} onPress={() => setRevision(value => value + 1)} /><Action label="Official circulars ↗" secondary theme={theme} onPress={() => void open(OFFICIAL_CIRCULARS_URL)} /></View>
+      {!!error && (
+        <View style={s.errorRow}>
+          <Text style={[s.meta, { color: palette.muted, flex: 1 }]}>{error}</Text>
+          <Action
+            label="Retry"
+            disabled={!online || loading}
+            secondary
+            theme={theme}
+            onPress={() => setRevision(value => value + 1)}
+          />
+        </View>
+      )}
+      <View style={[s.footerBar, { borderTopColor: palette.lineSoft }]}>
+        <Action
+          label="Open official aktu.ac.in circulars ↗"
+          secondary
+          theme={theme}
+          onPress={() => void open(OFFICIAL_CIRCULARS_URL)}
+        />
+      </View>
     </>
   ) : null };
 }
@@ -216,7 +234,7 @@ const s = StyleSheet.create({
   statusHost: { fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
   list: { gap: 10, paddingBottom: 12 },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  errorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   footerBar: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, paddingBottom: 4 },
   cardMetaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   categoryPill: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },

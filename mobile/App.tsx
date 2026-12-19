@@ -36,6 +36,7 @@ import {
 import type { AuthMode } from './services/account-recovery';
 import { fetchAppUpdate, validApkDownloadUrl } from './services/app-update';
 import type { AppUpdateState } from './services/app-update';
+import { getAppVersion } from './services/app-constants';
 import { downloads } from './services/downloads';
 import { DEFAULT_PREFERENCES, loadOnboardingSeen, loadPreferences, saveOnboardingSeen, savePreference } from './services/preferences';
 import type { UserPreferences } from './services/preferences';
@@ -205,7 +206,7 @@ function AccountApp({
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const lastUpdateCheckAtRef = useRef(0);
   const lastVersionSeenRef = useRef<string | null>(null);
-  const currentAppVersion = Constants.expoConfig?.version ?? '1.0.2';
+  const currentAppVersion = getAppVersion(Constants.expoConfig?.version);
   const appUpdateRef = useRef(appUpdate);
   appUpdateRef.current = appUpdate;
   const { data: session } = authClient.useSession();
@@ -404,6 +405,10 @@ function AccountApp({
     setAuthReason('');
     setAuthOpen(false);
     setFocusedField(null);
+    setPassword('');
+    setConfirm('');
+    setOtp('');
+    setToken('');
   }, []);
 
   const change = (next: Mode) => {
@@ -1066,17 +1071,38 @@ function AccountApp({
       <Modal visible={appUpdate.status === 'required'} transparent animationType="fade" onRequestClose={() => {}}>
         <View style={[s.overlay, { backgroundColor: palette.overlay, justifyContent: 'center', padding: 20 }]}>
           <View style={[s.updateModal, { backgroundColor: palette.card, borderColor: palette.line }]}>
-            <BrandMark size={48} theme={prefs.theme} />
-            <Text style={[s.title, { color: palette.text, marginTop: 12, marginBottom: 6 }]}>
-              Update required · v{appUpdate.status === 'required' ? appUpdate.latestVersion : ''}
+            <View style={s.updateTopRow}>
+              <BrandMark size={44} theme={prefs.theme} />
+              <View style={s.updateBadges}>
+                <View style={[s.updateBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+                  <Text style={[s.updateBadgeText, { color: palette.bannerText }]}>REQUIRED UPDATE</Text>
+                </View>
+                <View style={[s.updateVersionPill, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+                  <Text style={[s.updateVersionText, { color: palette.text }]}>
+                    v{currentAppVersion} → v{appUpdate.status === 'required' ? appUpdate.latestVersion : currentAppVersion}
+                  </Text>
+                </View>
+              </View>
+            </View>
+            <Text accessibilityRole="header" style={[s.updateTitle, { color: palette.text }]}>
+              Update required to continue
             </Text>
-            <Text style={[s.text, { color: palette.muted, marginTop: 0, marginBottom: 14 }]}>
-              {appUpdate.status === 'required' && appUpdate.releaseNotes
-                ? appUpdate.releaseNotes
-                : 'A newer version of AKTU Notes is required to keep using the app safely.'}
-            </Text>
-            <View style={{ gap: 8 }}>
-              {button('Download update in browser', startAppUpdate)}
+            <View style={[s.updateNotesCard, { backgroundColor: palette.panel, borderColor: palette.lineSoft }]}>
+              <Text style={[s.updateNotesLabel, { color: palette.faint }]}>WHAT&apos;S NEW</Text>
+              <Text style={[s.updateNotesText, { color: palette.muted }]}>
+                {appUpdate.status === 'required' && appUpdate.releaseNotes
+                  ? appUpdate.releaseNotes
+                  : 'A newer version of AKTU Notes is required to keep using the app safely.'}
+              </Text>
+            </View>
+            <View style={s.updateActions}>
+              {button(
+                `Download v${appUpdate.status === 'required' ? appUpdate.latestVersion : currentAppVersion} in browser`,
+                startAppUpdate
+              )}
+              <Text style={[s.updateSafetyNote, { color: palette.faint }]}>
+                Opens your browser safely · Your bookmarks &amp; preferences stay intact
+              </Text>
             </View>
           </View>
         </View>
@@ -1271,5 +1297,70 @@ const s = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 1,
     padding: 22
+  },
+  updateTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14
+  },
+  updateBadges: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6
+  },
+  updateBadge: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 4
+  },
+  updateBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.7
+  },
+  updateVersionPill: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 4
+  },
+  updateVersionText: {
+    fontSize: 11,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums']
+  },
+  updateTitle: {
+    fontSize: 21,
+    lineHeight: 26,
+    fontWeight: '800',
+    marginBottom: 12
+  },
+  updateNotesCard: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+    gap: 5,
+    marginBottom: 16
+  },
+  updateNotesLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8
+  },
+  updateNotesText: {
+    fontSize: 13.5,
+    lineHeight: 20
+  },
+  updateActions: {
+    gap: 10
+  },
+  updateSafetyNote: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    textAlign: 'center'
   }
 });

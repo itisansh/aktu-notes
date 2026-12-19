@@ -1,6 +1,7 @@
 import LoadingIndicator from './LoadingIndicator';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import Action from './Action';
 import { Text } from './Typography';
 import {
@@ -170,7 +171,13 @@ export function useDeveloperNotifications({
 
   return { unreadCount: unreadItems.length, content: expanded ? (
     <>
-      <Text style={[s.meta, { color: palette.muted }]}>Direct updates from Ansh &amp; Aditya</Text>
+      <View style={[s.statusStrip, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+        <View style={[s.statusDot, { backgroundColor: palette.accent }]} />
+        <Text style={[s.statusHost, { color: palette.bannerText }]}>AKTU Notes</Text>
+        <Text style={[s.meta, { color: palette.muted, flex: 1 }]} numberOfLines={1}>
+          {feed?.stale ? 'Cached · Pull down to refresh' : 'Direct updates · Pull down to refresh'}
+        </Text>
+      </View>
       <View style={s.filterRow}>
         {(['All', 'Update', 'Notes', 'Fix', 'Alert'] as const).map((value) => {
           const active = tagFilter === value;
@@ -179,7 +186,10 @@ export function useDeveloperNotifications({
               key={value}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              onPress={() => setTagFilter(value)}
+              onPress={() => {
+                void Haptics.selectionAsync().catch(() => {});
+                setTagFilter(value);
+              }}
               style={[
                 s.filter,
                 {
@@ -247,19 +257,27 @@ export function useDeveloperNotifications({
         )}
       </ScrollView>
 
-      <View style={[s.footerRow, { borderTopColor: palette.lineSoft }]}>
-        <Action
-          label="Refresh"
-          secondary
-          disabled={!online || loading}
-          theme={theme}
-          onPress={() => setRevision((v) => v + 1)}
-        />
-      </View>
+      {!!error && !loading && (
+        <View style={[s.retryRow, { borderTopColor: palette.lineSoft }]}>
+          {items.length > 0 && (
+            <Text style={[s.meta, { color: palette.muted, flex: 1 }]}>{error}</Text>
+          )}
+          <Action
+            label="Retry"
+            secondary
+            disabled={!online || loading}
+            theme={theme}
+            onPress={() => setRevision((v) => v + 1)}
+          />
+        </View>
+      )}
     </>
   ) : null };
 }
 const s = StyleSheet.create({
+  statusStrip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  statusHost: { fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
   meta: { fontSize: 11.5, fontWeight: '500' },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   filter: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7 },
@@ -279,9 +297,11 @@ const s = StyleSheet.create({
     paddingVertical: 7
   },
   linkText: { fontSize: 12.5, fontWeight: '700' },
-  footerRow: {
+  retryRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'flex-end',
+    gap: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 10,
     paddingBottom: 4

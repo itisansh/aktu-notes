@@ -5,6 +5,14 @@ import { Text } from './Typography';
 import { BackIcon, CloseIcon } from './StudyArtwork';
 import { BrandMark } from './BrandMark';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  CONTACT_EMAIL,
+  GITHUB_LATEST_RELEASE_URL,
+  GITHUB_RELEASES_URL,
+  GITHUB_REPO_URL,
+  OFFICIAL_WEBSITE_URL,
+  getAppVersion
+} from '../services/app-constants';
 import { shouldShowCreatorToast } from '../services/preferences-model';
 import { getTheme } from '../services/theme';
 import type { ThemeMode, ThemePalette } from '../services/theme';
@@ -13,10 +21,10 @@ export type ProjectInfoPage = 'about' | 'privacy' | 'dmca' | 'safety' | 'play-pr
 type Page = ProjectInfoPage;
 
 const SAFETY_LINKS = [
-  { label: 'Official website (aktunotes.itsansh.xyz) ↗', url: 'https://aktunotes.itsansh.xyz' },
-  { label: 'Latest release checksums & VirusTotal report ↗', url: 'https://github.com/itisansh/aktu-notes/releases/latest' },
-  { label: 'All GitHub Releases & SHA-256 checksums ↗', url: 'https://github.com/itisansh/aktu-notes/releases' },
-  { label: 'Inspect source code on GitHub ↗', url: 'https://github.com/itisansh/aktu-notes' }
+  { label: `Official website (${OFFICIAL_WEBSITE_URL.replace(/^https:\/\//, '')}) ↗`, url: OFFICIAL_WEBSITE_URL },
+  { label: 'Latest release checksums & VirusTotal report ↗', url: GITHUB_LATEST_RELEASE_URL },
+  { label: 'All GitHub Releases & SHA-256 checksums ↗', url: GITHUB_RELEASES_URL },
+  { label: 'Inspect source code on GitHub ↗', url: GITHUB_REPO_URL }
 ] as const;
 
 const CREATOR_LINKS = [
@@ -88,7 +96,7 @@ export function ProjectLinks({ theme = 'light' }: { theme?: ThemeMode }) {
 const about = [
   [
     'Who made this app?',
-    'Ansh Kumar Vishwakarma and Aditya Kumar Chaubey. We are two third-year B.Tech students collaborating to make studying a little easier for our fellow students.'
+    'Ansh Kumar Vishwakarma and Aditya Kumar Chaubey. We are B.Tech CSE students collaborating to make studying a little easier for our fellow students.'
   ],
   [
     'Why did we make it?',
@@ -127,7 +135,7 @@ const privacy = [
   ],
   [
     'Storage and retention',
-    'The backend uses MongoDB for account and catalogue records; PDF files are stored separately in Google Drive / cloud document storage and streamed through the backend. Account records remain on the server unless removed. Sessions and verification records have expiry rules. To request account deletion or ask about your data, email hnkhbno@gmail.com from your account email address. There is currently no in-app account-deletion control.'
+    `The backend uses MongoDB for account and catalogue records; PDF files are stored separately in Google Drive / cloud document storage and streamed through the backend. Account records remain on the server unless removed. Sessions and verification records have expiry rules. To request account deletion or ask about your data, email ${CONTACT_EMAIL} from your account email address. There is currently no in-app account-deletion control.`
   ],
   [
     'Study materials and ownership',
@@ -135,7 +143,7 @@ const privacy = [
   ],
   [
     'Questions and corrections',
-    'For privacy questions, account-deletion requests, or corrections and removal of study material, email hnkhbno@gmail.com. For material concerns, include the title, your relationship to the rights holder, and the requested correction or removal.'
+    `For privacy questions, account-deletion requests, or corrections and removal of study material, email ${CONTACT_EMAIL}. For material concerns, include the title, your relationship to the rights holder, and the requested correction or removal.`
   ],
   [
     'Future changes',
@@ -150,11 +158,11 @@ const dmca = [
   ],
   [
     'Submit a DMCA / content removal request',
-    'If you are a copyright owner or authorized agent and believe any material indexed in this app infringes your copyright, email hnkhbno@gmail.com with the subject "DMCA Takedown Request" and include: (1) details of the copyrighted work, (2) the exact title, subject code, and educator listing in AKTU Notes, (3) proof of ownership or authorization, and (4) your contact email and a good-faith statement.'
+    `If you are a copyright owner or authorized agent and believe any material indexed in this app infringes your copyright, email ${CONTACT_EMAIL} with the subject "DMCA Takedown Request" and include: (1) details of the copyrighted work, (2) the exact title, subject code, and educator listing in AKTU Notes, (3) proof of ownership or authorization, and (4) your contact email and a good-faith statement.`
   ],
   [
     'Review & note-preservation policy',
-    'Every verified notice sent to hnkhbno@gmail.com is reviewed promptly. Standard educational study listings, official public AKTU syllabi/circulars, and attributed student references remain available unless a valid, verified takedown request from the rightful copyright holder requires removal or attribution updates.'
+    `Every verified notice sent to ${CONTACT_EMAIL} is reviewed promptly. Standard educational study listings, official public AKTU syllabi/circulars, and attributed student references remain available unless a valid, verified takedown request from the rightful copyright holder requires removal or attribution updates.`
   ]
 ] as const;
 
@@ -184,7 +192,7 @@ const playProtect = [
   ],
   [
     'How to install safely',
-    'When Android shows the Play Protect prompt during installation from our official website or GitHub Releases, tap "More details" and then "Install anyway". Only install APKs downloaded from aktunotes.itsansh.xyz or github.com/itisansh/aktu-notes/releases.'
+    `When Android shows the Play Protect prompt during installation from our official website or GitHub Releases, tap "More details" and then "Install anyway". Only install APKs downloaded from ${OFFICIAL_WEBSITE_URL.replace(/^https:\/\//, '')} or ${GITHUB_RELEASES_URL.replace(/^https:\/\//, '')}.`
   ],
   [
     'How to run a Play Protect scan yourself',
@@ -220,7 +228,7 @@ const PAGE_META: Record<Page, { title: string; subtitle: string; sections: reado
   },
   dmca: {
     title: 'DMCA & Copyright',
-    subtitle: 'Report copyright concerns to hnkhbno@gmail.com.',
+    subtitle: `Report copyright concerns to ${CONTACT_EMAIL}.`,
     sections: dmca
   },
   safety: {
@@ -534,7 +542,7 @@ export default function ProjectInfo({
               <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
                 <Text style={[s.heading, { color: palette.text }]}>Installed app certificate info</Text>
                 <Text style={[s.copy, { color: palette.muted }]}>
-                  App: {Constants.expoConfig?.name || 'AKTU Notes'} · v{Constants.expoConfig?.version || '1.0.2'}{'\n'}
+                  App: {Constants.expoConfig?.name || 'AKTU Notes'} · v{getAppVersion(Constants.expoConfig?.version)}{'\n'}
                   Package ID: {Constants.expoConfig?.android?.package || 'xyz.itsansh.aktunotes'}{'\n'}
                   Sensitive Permissions: 0 (Storage, Camera, Mic, Contacts & Location blocked){'\n'}
                   Network Policy: HTTPS-only (cleartext traffic disabled)
@@ -551,13 +559,13 @@ export default function ProjectInfo({
               <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
                 <Text style={[s.heading, { color: palette.text }]}>Contact DMCA team</Text>
                 <Text style={[s.copy, { color: palette.muted }]}>
-                  Send verified copyright notices or content-removal requests directly to hnkhbno@gmail.com.
+                  Send verified copyright notices or content-removal requests directly to {CONTACT_EMAIL}.
                 </Text>
                 <Pressable
                   accessibilityRole="link"
                   onPress={() =>
                     void Linking.openURL(
-                      'mailto:hnkhbno@gmail.com?subject=DMCA%20Takedown%20Request%20-%20AKTU%20Notes'
+                      `mailto:${encodeURIComponent(CONTACT_EMAIL)}?subject=DMCA%20Takedown%20Request%20-%20AKTU%20Notes`
                     ).catch(() => {})
                   }
                   style={({ pressed }) => [
@@ -566,7 +574,7 @@ export default function ProjectInfo({
                     pressed && { opacity: 0.78 }
                   ]}
                 >
-                  <Text style={[s.safetyBtnText, { color: palette.text }]}>Email hnkhbno@gmail.com ↗</Text>
+                  <Text style={[s.safetyBtnText, { color: palette.text }]}>Email {CONTACT_EMAIL} ↗</Text>
                 </Pressable>
               </View>
             )}

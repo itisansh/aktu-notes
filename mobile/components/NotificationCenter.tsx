@@ -90,7 +90,12 @@ export default function NotificationCenter({
                     ]
                   ]}
                 >
-                  <Text style={{ color: selected ? palette.text : palette.muted, fontWeight: '700' }}>
+                  <Text
+                    style={[
+                      { color: selected ? palette.text : palette.muted, fontWeight: '700' },
+                      count > 0 && s.tabularNums
+                    ]}
+                  >
                     {name}{count > 0 ? ` · ${count}` : ''}
                   </Text>
                 </Pressable>
@@ -118,5 +123,6 @@ const s = StyleSheet.create({
   heading: { fontSize: 18, fontWeight: '800', flexShrink: 1 },
   tab: { flex: 1, minHeight: 40, borderRadius: 10, justifyContent: 'center', alignItems: 'center', padding: 8 },
   tabActive: { elevation: 2, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
+  tabularNums: { fontVariant: ['tabular-nums'] },
   dot: { position: 'absolute', top: -2, right: -4, width: 10, height: 10, borderRadius: 5, borderWidth: 2 }
 });

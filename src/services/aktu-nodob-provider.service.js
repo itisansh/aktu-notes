@@ -19,6 +19,43 @@ export class ResultProviderError extends Error {
   }
 }
 
+function isBlockedPrivateHostname(hostname) {
+  const host = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return true;
+  if (
+    host === 'localhost' ||
+    host === 'localhost.' ||
+    host.endsWith('.local') ||
+    host.endsWith('.local.') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.internal.')
+  ) {
+    return true;
+  }
+  if (/^(?:127|10|0)\./.test(host) || /^169\.254\./.test(host) || /^192\.168\./.test(host)) {
+    return true;
+  }
+  const match172 = /^172\.(\d{1,3})\./.exec(host);
+  if (match172) {
+    const second = Number(match172[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  if (
+    host === '::1' ||
+    host === '::' ||
+    /^(?:0*:){7}0*1$/.test(host) ||
+    /^fe[89ab][0-9a-f]{0,2}:/i.test(host) ||
+    /^f[cd][0-9a-f]{0,2}:/i.test(host)
+  ) {
+    return true;
+  }
+  if (host.startsWith('::ffff:')) {
+    const mapped = host.slice(7);
+    return mapped.includes('.') ? isBlockedPrivateHostname(mapped) : true;
+  }
+  return false;
+}
+
 /**
  * Validates and parses the configured RESULT_NODOB_PROVIDER_URL.
  */
@@ -36,6 +73,9 @@ export function resolveProviderConfig(env = process.env) {
   const isProd = env.NODE_ENV === 'production';
   const allowedProtocol = parsed.protocol === 'https:' || (!isProd && parsed.protocol === 'http:');
   if (!allowedProtocol) {
+    return { configured: false, url: null, method: 'POST', timeoutMs: DEFAULT_PROVIDER_TIMEOUT_MS };
+  }
+  if (isProd && isBlockedPrivateHostname(parsed.hostname)) {
     return { configured: false, url: null, method: 'POST', timeoutMs: DEFAULT_PROVIDER_TIMEOUT_MS };
   }
 
@@ -111,6 +151,7 @@ export function createAktuNoDobProvider(options = {}) {
       const requestInit = {
         method: config.method,
         signal: controller.signal,
+        redirect: 'error',
         headers: {
           Accept: 'application/json',
           ...(config.method === 'POST' ? { 'Content-Type': 'application/json' } : {})

@@ -73,7 +73,7 @@ class ReaderNativeModule : Module() {
     var applied = false
     if (isPdfViewerView(view)) {
       applied = runCatching {
-        val method = view.javaClass.getMethod("setNightMode", Boolean::class.javaPrimitiveType)
+        val method = view.javaClass.getMethod("setNightMode", java.lang.Boolean.TYPE)
         method.invoke(view, enabled)
         runCatching { view.javaClass.getMethod("loadPages").invoke(view) }
         view.invalidate()
@@ -125,7 +125,12 @@ class ReaderNativeModule : Module() {
       val activity = requireNotNull(appContext.currentActivity)
       val root = File(context.cacheDir, "aktu-pyq-exports").canonicalFile
       val file = File(path).canonicalFile
-      require(file.path.startsWith(root.path + File.separator) && file.isFile && file.extension == "pdf") {
+      require(
+        file.path.startsWith(root.path + File.separator) &&
+          file.isFile &&
+          file.extension == "pdf" &&
+          file.length() in 1L..(25L * 1024L * 1024L)
+      ) {
         "Question paper unavailable"
       }
       val intent = chatGptIntent()

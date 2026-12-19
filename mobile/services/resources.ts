@@ -30,12 +30,13 @@ interface ResourceSectionGroup {
  * opened initially by ResourceWebViewScreen.
  */
 export const OFFICIAL_RESULT_URL = 'https://oneview.aktu.ac.in/WebPages/AKTU/OneView.aspx';
+export const OFFICIAL_SYLLABUS_URL = 'https://aktu.ac.in/syllabus.html';
 
 export const ALLOWED_RESOURCE_URL_LIST = [
   OFFICIAL_RESULT_URL,
   'https://erp.aktu.ac.in',
   'https://aktu.ac.in',
-  'https://aktu.ac.in/syllabus.html',
+  OFFICIAL_SYLLABUS_URL,
   'https://aktu.ac.in/circulars.html',
   'https://aktu.ac.in/old-question-paper.html',
   'https://ndl.iitkgp.ac.in',

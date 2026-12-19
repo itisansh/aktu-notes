@@ -180,8 +180,7 @@ test('email password minimum length, expo/email-otp plugins, rate limits, and pr
   assert.equal(auth.options.rateLimit.max, 120);
   assert.equal(auth.options.rateLimit.customRules['/sign-up/*'].max, 20);
   assert.equal(auth.options.rateLimit.customRules['/sign-in/*'].max, 20);
-  assert.ok(auth.options.advanced.ipAddress.ipAddressHeaders.includes('x-forwarded-for'));
-  assert.ok(auth.options.advanced.ipAddress.ipAddressHeaders.includes('x-resolved-client-ip'));
+  assert.deepEqual(auth.options.advanced.ipAddress.ipAddressHeaders, ['x-resolved-client-ip']);
 });
 
 test('Express forwards resolved client IP from X-Forwarded-For and prevents header spoofing', async () => {

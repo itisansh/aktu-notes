@@ -1,5 +1,6 @@
 // Canonical AKTU B.Tech CSE 1st-4th year syllabus catalog (generated from src/data/curriculum/*.json).
 import {
+  GENERATED_EXTRA_STATIC_SUBJECTS,
   GENERATED_SYLLABUS_SUBJECTS,
   type GeneratedSyllabusSubjectEntry
 } from './generated-curriculum.ts';
@@ -90,8 +91,19 @@ export function resolveCanonicalSubjectName(rawLabel: string, semester?: number)
   return trimmed;
 }
 
-const ELECTIVE_CODE_RE = /^(?:BCS|BCAM|KCS|BOE|KOE)0\d+$/i;
-const ALL_ELECTIVE_SUBJECTS = SYLLABUS_SUBJECTS.filter((entry) => ELECTIVE_CODE_RE.test(entry.code));
+const ELECTIVE_CODE_RE = /^(?:(?:BCS|BCAI|BCAM|BCDS|BAI|KCS)0\d+|(?:BOE|KOE)(?:0\d+|[34]\d+[A-Z]?))$/i;
+const ALL_ELECTIVE_SUBJECTS: SyllabusSubjectEntry[] = (() => {
+  const seen = new Set<string>();
+  const out: SyllabusSubjectEntry[] = [];
+  for (const entry of [...SYLLABUS_SUBJECTS, ...GENERATED_EXTRA_STATIC_SUBJECTS]) {
+    if (!ELECTIVE_CODE_RE.test(entry.code)) continue;
+    const key = `${normalizeCode(entry.code)}:${entry.semester}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(entry);
+  }
+  return out;
+})();
 const ALIAS_REGEX_CACHE = new Map<string, RegExp>();
 
 /**
@@ -101,6 +113,7 @@ export function getElectiveSubjects(year?: string, semester?: number | null): Sy
   if (semester && Number.isInteger(semester)) {
     return ALL_ELECTIVE_SUBJECTS.filter((entry) => entry.semester === semester);
   }
+  if (year === '2') return ALL_ELECTIVE_SUBJECTS.filter((entry) => entry.semester === 3 || entry.semester === 4);
   if (year === '3') return ALL_ELECTIVE_SUBJECTS.filter((entry) => entry.semester === 5 || entry.semester === 6);
   if (year === '4') return ALL_ELECTIVE_SUBJECTS.filter((entry) => entry.semester === 7 || entry.semester === 8);
   return ALL_ELECTIVE_SUBJECTS;
@@ -117,7 +130,12 @@ export function matchesSelectedElectives(
   if (!electiveCodes.length) return false;
   const lowerTitle = String(title || '').toLowerCase();
   for (const code of electiveCodes) {
-    const entry = findSyllabusSubject(code, semester) || findSyllabusSubject(code);
+    const normalizedCode = normalizeCode(code);
+    const entry =
+      findSyllabusSubject(code, semester) ||
+      findSyllabusSubject(code) ||
+      ALL_ELECTIVE_SUBJECTS.find((e) => e.semester === semester && normalizeCode(e.code) === normalizedCode) ||
+      ALL_ELECTIVE_SUBJECTS.find((e) => normalizeCode(e.code) === normalizedCode);
     if (!entry) continue;
     if (lowerTitle.includes(entry.code.toLowerCase())) return true;
     if (lowerTitle.includes(entry.name.toLowerCase())) return true;

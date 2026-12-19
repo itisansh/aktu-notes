@@ -315,6 +315,11 @@ export default function ResourceWebViewScreen({
               key={`${url}:${reloadKey}`}
               source={{ uri: url.trim() }}
               style={s.webView}
+              originWhitelist={['https://*']}
+              allowFileAccess={false}
+              allowFileAccessFromFileURLs={false}
+              allowUniversalAccessFromFileURLs={false}
+              javaScriptCanOpenWindowsAutomatically={false}
               javaScriptEnabled={true}
               domStorageEnabled={true}
               sharedCookiesEnabled={true}

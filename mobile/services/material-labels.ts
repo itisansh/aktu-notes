@@ -464,7 +464,7 @@ export type SimpleMaterialTitleOptions = {
  */
 export function formatSimpleMaterialTitle(
   material: Pick<Material, 'title' | 'source' | 'type' | 'unit' | 'examSession'> &
-    Partial<Pick<Material, 'semester' | 'paperCode' | 'examParity' | 'subjectName' | 'subjectCode'>>,
+    Partial<Pick<Material, 'semester' | 'paperCode' | 'examParity' | 'subjectName' | 'subjectCode' | 'branches'>>,
   subjectNameOrOptions?: string | SimpleMaterialTitleOptions,
   maybeOptions?: SimpleMaterialTitleOptions
 ): string {
@@ -492,7 +492,21 @@ export function formatSimpleMaterialTitle(
       4: '4th Year'
     };
     if (yearNum && yearLabels[yearNum]) {
-      return `${yearLabels[yearNum]} — B.Tech CSE Syllabus`;
+      const branches = Array.isArray(material.branches)
+        ? material.branches.map((b) => String(b || '').trim().toUpperCase()).filter(Boolean)
+        : null;
+      const title = String(material.title || '');
+      const branchLabel =
+        branches === null
+          ? 'CSE'
+          : branches.length === 1
+            ? branches[0]
+            : /\b(?:cse|cs)\b/i.test(title)
+              ? 'CSE'
+              : '';
+      return branchLabel
+        ? `${yearLabels[yearNum]} — B.Tech ${branchLabel} Syllabus`
+        : `${yearLabels[yearNum]} — B.Tech Syllabus`;
     }
     return extractSubjectName(material) || 'AKTU Syllabus';
   }
