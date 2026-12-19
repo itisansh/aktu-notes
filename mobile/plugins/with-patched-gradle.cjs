@@ -45,12 +45,46 @@ function patchGradleWrapperProperties(contents) {
   return { contents: updated, changed: updated !== contents };
 }
 
+const JETBRAINS_ANNOTATIONS_FIX_MARKER = '// aktu-notes: force compatible org.jetbrains:annotations across consistent resolution';
+const JETBRAINS_ANNOTATIONS_FIX_BLOCK = [
+  '',
+  JETBRAINS_ANNOTATIONS_FIX_MARKER,
+  'subprojects {',
+  '  configurations.configureEach {',
+  '    resolutionStrategy.force "org.jetbrains:annotations:23.0.0"',
+  '  }',
+  '}',
+  ''
+].join('\n');
+
 /**
- * Expo config plugin that pins Android's Gradle wrapper to a GHSA-586q-8676-p43g patched release.
+ * Ensures Gradle subprojects resolve org.jetbrains:annotations consistently to 23.0.0
+ * (fixes Expo SDK 55 releaseCompileClasspath conflict with {strictly 13.0} on Gradle 8.14.9).
+ */
+function patchRootBuildGradle(contents) {
+  if (contents.includes(JETBRAINS_ANNOTATIONS_FIX_MARKER) || contents.includes('org.jetbrains:annotations:23.0.0')) {
+    return { contents, changed: false };
+  }
+  const trimmed = contents.endsWith('\n') ? contents : `${contents}\n`;
+  return { contents: `${trimmed}${JETBRAINS_ANNOTATIONS_FIX_BLOCK}`, changed: true };
+}
+
+/**
+ * Expo config plugin that pins Android's Gradle wrapper to a GHSA-586q-8676-p43g patched
+ * release compatible with Expo SDK 55 / Kotlin 2.1.20, and aligns org.jetbrains:annotations.
  */
 function withPatchedGradle(config) {
-  const { withDangerousMod } = require('expo/config-plugins');
-  return withDangerousMod(config, [
+  const { withDangerousMod, withProjectBuildGradle } = require('expo/config-plugins');
+  const next = withProjectBuildGradle(config, (modConfig) => {
+    if (modConfig.modResults && modConfig.modResults.language === 'groovy') {
+      const result = patchRootBuildGradle(modConfig.modResults.contents);
+      if (result.changed) {
+        modConfig.modResults.contents = result.contents;
+      }
+    }
+    return modConfig;
+  });
+  return withDangerousMod(next, [
     'android',
     async (modConfig) => {
       const wrapperPath = path.join(
@@ -72,4 +106,5 @@ function withPatchedGradle(config) {
 }
 
 withPatchedGradle.patchGradleWrapperProperties = patchGradleWrapperProperties;
+withPatchedGradle.patchRootBuildGradle = patchRootBuildGradle;
 module.exports = withPatchedGradle;

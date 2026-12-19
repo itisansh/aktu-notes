@@ -248,4 +248,11 @@ test('with-patched-gradle pins unpatched Gradle 8.x/9.x to 8.14.9 (Kotlin 2.1.20
 
   const newer9 = 'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.10-all.zip\ndistributionSha256Sum=valid910\n';
   assert.deepEqual(patchGradleWrapperProperties(newer9), { contents: newer9, changed: false });
+
+  const { patchRootBuildGradle } = plugin;
+  const sampleGradle = 'allprojects {\n  repositories {\n    google()\n  }\n}\n';
+  const patchedGradle = patchRootBuildGradle(sampleGradle);
+  assert.equal(patchedGradle.changed, true);
+  assert.match(patchedGradle.contents, /resolutionStrategy\.force "org\.jetbrains:annotations:23\.0\.0"/);
+  assert.deepEqual(patchRootBuildGradle(patchedGradle.contents), { contents: patchedGradle.contents, changed: false });
 });
