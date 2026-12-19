@@ -75,7 +75,7 @@ export default function CompactFilterHeader({
         >
           <FilterSlidersIcon color={activeFilterCount > 0 ? palette.inkText : palette.text} size={17} />
           {activeFilterCount > 0 && (
-            <View style={[s.badge, { backgroundColor: palette.accent, borderColor: palette.panel }]}>
+            <View style={[s.badge, { backgroundColor: palette.mode === 'dark' ? '#B6401A' : palette.accent, borderColor: palette.panel }]}>
               <Text style={s.badgeText}>{activeFilterCount > 9 ? '9+' : activeFilterCount}</Text>
             </View>
           )}
@@ -209,7 +209,7 @@ const s = StyleSheet.create({
   filterBtn: {
     width: 48,
     height: 48,
-    borderRadius: 14,
+    borderRadius: 22,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

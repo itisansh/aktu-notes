@@ -238,7 +238,7 @@ const s = StyleSheet.create({
   iconBox: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -275,7 +275,7 @@ const s = StyleSheet.create({
   },
   browserPill: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 7
   },

@@ -134,6 +134,7 @@ import type { DeveloperNotice } from '../services/developer-notices-model';
 import type { LocalDocument, Material, ReadableMaterial, SourceSummary, Subject } from '../services/types';
 import {
   BRANCH_OPTIONS,
+  DEFAULT_PREFERENCES,
   formatBranchLabel,
   FOURTH_YEAR_BRANCH_FILTERS,
   loadAccountAvatar,
@@ -142,6 +143,7 @@ import {
   saveAccountAvatar,
   saveElectives
 } from '../services/preferences';
+import { readingLayout } from '../components/reading-layout';
 import { AVATARS } from '../services/avatars';
 import type { AvatarId } from '../services/avatars';
 import { findSyllabusSubject, getElectiveSubjects, matchesSelectedElectives } from '../services/syllabus-catalog';
@@ -205,7 +207,7 @@ function devNoticeTagColors(tag: DeveloperNotice['tag'], isDark: boolean) {
     return {
       bg: isDark ? 'rgba(251, 191, 36, 0.14)' : 'rgba(217, 119, 6, 0.11)',
       border: isDark ? 'rgba(251, 191, 36, 0.28)' : 'rgba(217, 119, 6, 0.22)',
-      text: isDark ? '#FBBF24' : '#D97706'
+      text: isDark ? '#FFAD82' : '#D97706'
     };
   }
   return {
@@ -304,7 +306,8 @@ function LibraryContent({
 }: LibraryScreenProps & { guestOwner?: string }) {
   const palette = getTheme(prefs.theme);
   const insets = useSafeAreaInsets();
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, fontScale } = useWindowDimensions();
+  const stackCards = screenWidth < 340 * fontScale;
   const dockClearance = useDockClearance();
   const openInfo = useProjectInfo();
   const [tab, setTab] = useState<TabKey>(online ? 'home' : 'downloads');
@@ -377,6 +380,8 @@ function LibraryContent({
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [customizeFeedOpen, setCustomizeFeedOpen] = useState(false);
   const [materialSort, setMaterialSort] = useState<MaterialDisplaySort>('default');
+  const lastStudyYear = useRef<AcademicYear>(prefs.year || DEFAULT_PREFERENCES.year || '3');
+  const [resumeWidth, setResumeWidth] = useState(0);
   const [resumeIndex, setResumeIndex] = useState(0);
   const [officialUnreadCount, setOfficialUnreadCount] = useState(0);
   const [showResources, setShowResources] = useState(false);
@@ -2415,15 +2420,13 @@ function LibraryContent({
     const visible = items.filter((item) => item.lastRead > 0).slice(0, 5);
     if (visible.length === 0) return null;
     const isMulti = visible.length > 1;
-    const cardWidth = isMulti
-      ? Math.max(240, Math.min(320, screenWidth - 56))
-      : Math.max(240, screenWidth - 40);
-    const snapInterval = cardWidth + 12;
+    const viewport = resumeWidth || Math.max(1, screenWidth - 40);
+    const { cardWidth, snapInterval, gap, tail } = readingLayout(viewport, visible.length);
     const clampedIndex = Math.max(0, Math.min(visible.length - 1, resumeIndex));
     return (
       <>
         <View style={s.resumeHeaderRow}>
-          <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>Continue Reading</Text>
+          <Text style={[s.heading, { color: palette.text, marginTop: 0, flexShrink: 1 }]}>Continue Reading</Text>
           {isMulti && (
             <View style={[s.resumeCountPill, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
               <Text style={[s.resumeCountText, { color: palette.muted }]}>
@@ -2433,7 +2436,11 @@ function LibraryContent({
           )}
         </View>
         <FlatList
+          key={snapInterval}
           horizontal
+          onLayout={({ nativeEvent }) => setResumeWidth(nativeEvent.layout.width)}
+          initialScrollIndex={clampedIndex}
+          getItemLayout={(_, index) => ({ length: cardWidth, offset: index * snapInterval, index })}
           data={visible}
           keyExtractor={(item) => `${item.material._id}:${item.material.contentHash}`}
           scrollEnabled={isMulti}
@@ -2441,8 +2448,9 @@ function LibraryContent({
           snapToInterval={snapInterval}
           snapToAlignment="start"
           decelerationRate="fast"
-          contentContainerStyle={{ paddingRight: isMulti ? 12 : 0 }}
-          onMomentumScrollEnd={(e) => {
+          contentContainerStyle={{ paddingRight: tail }}
+          scrollEventThrottle={64}
+          onScroll={(e) => {
             const offsetX = e.nativeEvent.contentOffset.x;
             const idx = Math.max(0, Math.min(visible.length - 1, Math.round(offsetX / snapInterval)));
             setResumeIndex(idx);
@@ -2461,9 +2469,9 @@ function LibraryContent({
                   s.resume,
                   {
                     width: cardWidth,
-                    marginRight: idx < visible.length - 1 ? 12 : 0,
-                    backgroundColor: cardBg,
-                    borderColor: palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.14)' : cardBg
+                    marginRight: idx < visible.length - 1 ? gap : 0,
+                    backgroundColor: palette.mode === 'dark' ? cardBg : '#292622',
+                    borderColor: 'rgba(255, 255, 255, 0.12)'
                   }
                 ]}
               >
@@ -2530,7 +2538,7 @@ function LibraryContent({
               style={({ pressed }) => [s.offlineGroupRow, pressed && { opacity: 0.78 }]}
             >
               <View style={[s.offlineGroupBadge, { backgroundColor: palette.mode === 'dark' ? 'rgba(168, 85, 247, 0.18)' : 'rgba(124, 58, 237, 0.10)' }]}>
-                <CalculatorIcon color={palette.mode === 'dark' ? '#C084FC' : '#7C3AED'} size={18} />
+                <CalculatorIcon color={palette.purple} size={18} />
               </View>
               <View style={s.grow}>
                 <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
@@ -2550,8 +2558,8 @@ function LibraryContent({
               onPress={() => openInfo('about')}
               style={({ pressed }) => [s.offlineGroupRow, pressed && { opacity: 0.78 }]}
             >
-              <View style={[s.offlineGroupBadge, { backgroundColor: palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)' }]}>
-                <InfoCircleIcon color={palette.mode === 'dark' ? '#60A5FA' : '#2563EB'} size={18} />
+              <View style={[s.offlineGroupBadge, { backgroundColor: palette.blue + '18' }]}>
+                <InfoCircleIcon color={palette.blue} size={18} />
               </View>
               <View style={s.grow}>
                 <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
@@ -2716,8 +2724,6 @@ function LibraryContent({
         );
       })()}
 
-      {renderContinueReadingSection(recent)}
-
       <View ref={browseCardRef} collapsable={false} style={{ gap: 10 }}>
       <View style={s.sectionHeaderRow}>
         <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>Browse Library</Text>
@@ -2729,8 +2735,7 @@ function LibraryContent({
         {(['notes', 'pyq', 'handwritten', 'syllabus'] as const).map((key) => {
           const meta = SECTION_META[key];
           const accentFg = palette[meta.colorKey];
-          const iconBg = palette.mode === 'dark' ? palette.cardAlt : accentFg;
-          const iconFg = palette.mode === 'dark' ? accentFg : '#FFFFFF';
+          const iconBg = accentFg + (palette.mode === 'dark' ? '26' : '18');
           return (
             <Pressable
               key={key}
@@ -2741,42 +2746,20 @@ function LibraryContent({
               }}
               style={({ pressed }) => [
                 s.entry,
-                palette.mode === 'dark'
-                  ? {
-                      backgroundColor: palette.card,
-                      borderColor: 'rgba(255, 255, 255, 0.10)',
-                      borderTopColor: 'rgba(255, 255, 255, 0.18)',
-                      borderBottomColor: 'rgba(0, 0, 0, 0.72)',
-                      shadowColor: '#000000',
-                      shadowOffset: { width: 0, height: 6 },
-                      shadowOpacity: 0.45,
-                      shadowRadius: 12,
-                      elevation: 4
-                    }
-                  : {
-                      backgroundColor: palette.card,
-                      borderColor: 'rgba(15, 17, 21, 0.08)',
-                      borderTopColor: 'rgba(255, 255, 255, 0.95)',
-                      borderBottomColor: 'rgba(15, 17, 21, 0.14)',
-                      shadowColor: '#0F1115',
-                      shadowOffset: { width: 0, height: 5 },
-                      shadowOpacity: 0.08,
-                      shadowRadius: 12,
-                      elevation: 3
-                    },
-                pressed && { opacity: 0.92, transform: [{ translateY: 2 }, { scale: 0.985 }] }
+                stackCards && s.fullCard,
+                { backgroundColor: pressed ? palette.cardAlt : palette.card, borderColor: palette.lineSoft }
               ]}
             >
               <View style={s.entryHead}>
                 <View style={[s.entryIconBox, { backgroundColor: iconBg }]}>
-                  {renderSectionBadgeIcon(key, iconFg)}
+                  {renderSectionBadgeIcon(key, accentFg)}
                 </View>
-                <ChevronRightIcon color={key === 'pyq' ? palette.greenInk : palette.accentStrong} size={15} />
+                <ChevronRightIcon color={palette.muted} size={15} />
               </View>
-              <Text style={[s.cardTitle, { color: palette.text }]} numberOfLines={1}>
+              <Text style={[s.cardTitle, { color: palette.text }]}>
                 {meta.title}
               </Text>
-              <Text style={[s.entryCopy, { color: palette.muted }]} numberOfLines={2}>
+              <Text style={[s.entryCopy, { color: palette.muted }]}>
                 {meta.copy}
               </Text>
             </Pressable>
@@ -2785,8 +2768,10 @@ function LibraryContent({
       </View>
       </View>
 
-      <View style={s.sectionHeaderRow}>
-        <View style={s.grow}>
+      {renderContinueReadingSection(recent)}
+
+      <View style={[s.sectionHeaderRow, stackCards && s.stackedHeader]}>
+        <View style={stackCards ? undefined : s.grow}>
           <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>Relevant for You</Text>
           <Text numberOfLines={1} style={[s.relevantSummary, { color: palette.muted }]}>{profileSummary}</Text>
         </View>
@@ -2830,129 +2815,56 @@ function LibraryContent({
       )}
 
       <View ref={toolsCardRef} collapsable={false} style={{ gap: 10 }}>
-      <View style={{ alignSelf: 'flex-start' }}>
         <Text style={[s.heading, { color: palette.text, marginTop: 0 }]}>AKTU Tools &amp; Circulars</Text>
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => { collapse(); openAnnouncementsRef.current?.(); }}
-        style={({ pressed }) => [
-          s.noticeBannerRow,
-          { backgroundColor: palette.card, borderColor: palette.lineSoft },
-          pressed && { opacity: 0.86 }
-        ]}
-      >
-        <View style={[s.compactToolBadge, { backgroundColor: palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)', borderColor: 'transparent' }]}>
-          <BellIcon color={palette.mode === 'dark' ? '#60A5FA' : '#2563EB'} size={17} />
-          {officialUnreadCount > 0 && <View style={[s.badgeDot, { borderColor: palette.card }]} />}
+        <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+          {[
+            {
+              title: 'Official AKTU Announcements',
+              detail: latestNotice ? `${latestNotice.publishedAt} · ${latestNotice.title}` : 'Exam, result and circular notices',
+              Icon: BellIcon, color: palette.accentStrong, unread: officialUnreadCount > 0,
+              open: () => openAnnouncementsRef.current?.()
+            },
+            {
+              title: 'Check Result', detail: 'AKTU OneView portal',
+              Icon: ResultChartIcon, color: palette.blue, open: () => setShowResults(true)
+            },
+            {
+              title: 'SGPA Calc', detail: 'SGPA and CGPA offline',
+              Icon: CalculatorIcon, color: palette.purple, open: () => setShowCalculator(true)
+            },
+            {
+              title: 'AKTU Tools', detail: 'ERP, admit card and fees',
+              Icon: BookOpenIcon, color: palette.accentStrong, open: () => setShowResources(true)
+            },
+            {
+              title: 'Dev Updates', detail: devNoticeState.latest?.tag || 'Releases and alerts',
+              Icon: BellIcon, color: palette.greenInk, unread: devNoticeState.unreadCount > 0,
+              open: () => openDevNoticesRef.current?.()
+            }
+          ].map(({ title, detail, Icon, color, unread, open }, index) => (
+            <Pressable
+              key={title}
+              accessibilityRole="button"
+              accessibilityLabel={`${title}${unread ? ', unread' : ''}. ${detail}`}
+              onPress={() => { collapse(); open(); }}
+              style={({ pressed }) => [
+                s.toolRow,
+                index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: palette.lineSoft },
+                pressed && { backgroundColor: palette.cardAlt }
+              ]}
+            >
+              <View style={[s.compactToolBadge, { backgroundColor: color + '19' }]}>
+                <Icon color={color} size={18} />
+                {unread && <View style={[s.badgeDot, { borderColor: palette.card }]} />}
+              </View>
+              <View style={s.grow}>
+                <Text style={[s.compactToolTitle, { color: palette.text }]}>{title}</Text>
+                <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={2}>{detail}</Text>
+              </View>
+              <ChevronRightIcon color={palette.muted} size={16} />
+            </Pressable>
+          ))}
         </View>
-        <View style={s.grow}>
-          <Text style={[s.compactToolTitle, { color: palette.text }]} numberOfLines={1}>
-            Official AKTU Announcements
-          </Text>
-          <Text style={[s.compactToolSub, { color: palette.muted }]} numberOfLines={1}>
-            {latestNotice
-              ? `${latestNotice.publishedAt} · ${latestNotice.title}`
-              : 'Live exam, result & circular notices (aktu.ac.in)'}
-          </Text>
-        </View>
-        <ChevronRightIcon color={palette.faint} size={16} />
-      </Pressable>
-
-      <View style={s.quickToolsGrid}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => { collapse(); setShowResults(true); }}
-          style={({ pressed }) => [
-            s.quickToolCard,
-            { backgroundColor: palette.card, borderColor: palette.lineSoft },
-            pressed && { opacity: 0.86 }
-          ]}
-        >
-          <View style={s.entryHead}>
-            <View style={[s.quickToolIconBox, { backgroundColor: palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)' }]}>
-              <ResultChartIcon color={palette.mode === 'dark' ? '#60A5FA' : '#2563EB'} size={18} />
-            </View>
-            <ChevronRightIcon color={palette.faint} size={14} />
-          </View>
-          <Text style={[s.quickToolTitle, { color: palette.text }]} numberOfLines={1}>
-            Check Result
-          </Text>
-          <Text style={[s.quickToolSub, { color: palette.muted }]} numberOfLines={1}>
-            AKTU OneView portal
-          </Text>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => { collapse(); setShowCalculator(true); }}
-          style={({ pressed }) => [
-            s.quickToolCard,
-            { backgroundColor: palette.card, borderColor: palette.lineSoft },
-            pressed && { opacity: 0.86 }
-          ]}
-        >
-          <View style={s.entryHead}>
-            <View style={[s.quickToolIconBox, { backgroundColor: palette.mode === 'dark' ? 'rgba(168, 85, 247, 0.18)' : 'rgba(124, 58, 237, 0.10)' }]}>
-              <CalculatorIcon color={palette.mode === 'dark' ? '#C084FC' : '#7C3AED'} size={18} />
-            </View>
-            <ChevronRightIcon color={palette.faint} size={14} />
-          </View>
-          <Text style={[s.quickToolTitle, { color: palette.text }]} numberOfLines={1}>
-            SGPA Calc
-          </Text>
-          <Text style={[s.quickToolSub, { color: palette.muted }]} numberOfLines={1}>
-            SGPA &amp; CGPA offline
-          </Text>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => { collapse(); setShowResources(true); }}
-          style={({ pressed }) => [
-            s.quickToolCard,
-            { backgroundColor: palette.card, borderColor: palette.lineSoft },
-            pressed && { opacity: 0.86 }
-          ]}
-        >
-          <View style={s.entryHead}>
-            <View style={[s.quickToolIconBox, { backgroundColor: palette.mode === 'dark' ? 'rgba(245, 158, 11, 0.18)' : 'rgba(217, 119, 6, 0.11)' }]}>
-              <BookOpenIcon color={palette.mode === 'dark' ? '#FBBF24' : '#D97706'} size={18} />
-            </View>
-            <ChevronRightIcon color={palette.faint} size={14} />
-          </View>
-          <Text style={[s.quickToolTitle, { color: palette.text }]} numberOfLines={1}>
-            AKTU Tools
-          </Text>
-          <Text style={[s.quickToolSub, { color: palette.muted }]} numberOfLines={1}>
-            ERP, Admit Card, Fees
-          </Text>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => { collapse(); openDevNoticesRef.current?.(); }}
-          style={({ pressed }) => [
-            s.quickToolCard,
-            { backgroundColor: palette.card, borderColor: palette.lineSoft },
-            pressed && { opacity: 0.86 }
-          ]}
-        >
-          <View style={s.entryHead}>
-            <View style={[s.quickToolIconBox, { position: 'relative', backgroundColor: palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.16)' : 'rgba(22, 163, 74, 0.10)' }]}>
-              <BellIcon color={palette.mode === 'dark' ? '#4ADE80' : '#16A34A'} size={18} />
-              {devNoticeState.unreadCount > 0 && <View style={[s.badgeDot, { borderColor: palette.card }]} />}
-            </View>
-            <ChevronRightIcon color={palette.faint} size={14} />
-          </View>
-          <Text style={[s.quickToolTitle, { color: palette.text }]} numberOfLines={1}>
-            Dev Updates
-          </Text>
-          <Text style={[s.quickToolSub, { color: palette.muted }]} numberOfLines={1}>
-            {devNoticeState.latest ? devNoticeState.latest.tag : 'Releases & alerts'}
-          </Text>
-        </Pressable>
-      </View>
       </View>
 
       <View>
@@ -3060,35 +2972,18 @@ function LibraryContent({
       )}
 
       {appUpdate && onOpenUpdate && onDismissUpdate && (
-        <View
-          style={[
-            s.updateBanner,
-            {
-              backgroundColor: palette.card,
-              borderColor: palette.bannerBorder,
-              borderTopColor: palette.mode === 'dark' ? 'rgba(96, 165, 250, 0.36)' : 'rgba(255, 255, 255, 0.95)',
-              borderBottomColor: palette.mode === 'dark' ? 'rgba(37, 99, 235, 0.42)' : 'rgba(37, 99, 235, 0.24)',
-              shadowColor: '#0F1115',
-              shadowOffset: { width: 0, height: 6 },
-              shadowOpacity: palette.mode === 'dark' ? 0.35 : 0.10,
-              shadowRadius: 14,
-              elevation: 5
-            }
-          ]}
-        >
+        <View style={[s.updateBanner, { backgroundColor: palette.card, borderColor: palette.bannerBorder }]}>
           <View style={s.updateTopRow}>
             <View
               style={[
                 s.updateIconBadge,
                 {
-                  backgroundColor: palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)',
-                  borderColor: palette.mode === 'dark' ? 'rgba(96, 165, 250, 0.28)' : 'rgba(37, 99, 235, 0.18)',
-                  borderTopColor: palette.mode === 'dark' ? 'rgba(147, 197, 253, 0.36)' : 'rgba(255, 255, 255, 0.85)',
-                  borderBottomColor: palette.mode === 'dark' ? 'rgba(37, 99, 235, 0.50)' : 'rgba(37, 99, 235, 0.30)'
+                  backgroundColor: palette.blue + '18',
+                  borderColor: palette.mode === 'dark' ? 'rgba(96, 165, 250, 0.28)' : 'rgba(37, 99, 235, 0.18)'
                 }
               ]}
             >
-              <RefreshIcon color={palette.mode === 'dark' ? '#60A5FA' : '#2563EB'} size={17} />
+              <RefreshIcon color={palette.blue} size={17} />
             </View>
             <View style={s.updateHeadingWrap}>
               <Text style={[s.updateTitle, { color: palette.text }]}>Update available</Text>
@@ -3104,7 +2999,7 @@ function LibraryContent({
                 <Text
                   style={[
                     s.updateVersionText,
-                    { color: palette.mode === 'dark' ? '#60A5FA' : '#2563EB' }
+                    { color: palette.blue }
                   ]}
                 >
                   {`v${getAppVersion(appVersion)} → v${appUpdate.latestVersion}`}
@@ -3416,7 +3311,7 @@ function LibraryContent({
 
       {tab === 'downloads' && (
         <View style={s.libTabsWrap}>
-          <View style={s.pillTabs}>
+          <View style={[s.pillTabs, { backgroundColor: palette.cardAlt }]}>
             {(['saved', 'downloaded'] as const).map((key) => {
               const active = libTab === key;
               return (
@@ -3428,12 +3323,12 @@ function LibraryContent({
                   style={[
                     s.pillTab,
                     {
-                      backgroundColor: active ? palette.ink : palette.card,
-                      borderColor: active ? palette.ink : palette.lineSoft
+                      backgroundColor: active ? palette.card : 'transparent',
+                      borderColor: active ? palette.lineSoft : 'transparent'
                     }
                   ]}
                 >
-                  <Text style={[s.pillTabText, { color: active ? palette.inkText : palette.muted }]}>
+                  <Text style={[s.pillTabText, { color: active ? palette.accentStrong : palette.muted }]}>
                     {key === 'saved' ? `Saved (${savedDocs.length})` : `Downloaded (${local.length})`}
                   </Text>
                 </Pressable>
@@ -3466,7 +3361,7 @@ function LibraryContent({
               >
                 <AccountAvatar id={vectorAvatar} photo={avatarPhoto} initial={avatarInitial} size={60} background={palette.ink} color={palette.inkText} />
                 <View style={[s.avatarEditBadge, { backgroundColor: palette.ink, borderColor: palette.card }]}>
-                  <Text style={[s.avatarEditBadgeText, { color: palette.inkText }]}>✎</Text>
+                  <PenToolIcon color={palette.inkText} size={12} />
                 </View>
               </Pressable>
               <View style={s.grow}>
@@ -3478,8 +3373,8 @@ function LibraryContent({
                     {owner ? accountEmail : 'Guest mode'}
                   </Text>
                   {!owner && (
-                    <View style={[s.heroMiniBadge, { backgroundColor: palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)' }]}>
-                      <Text style={[s.heroMiniBadgeText, { color: palette.mode === 'dark' ? '#60A5FA' : '#2563EB' }]}>FREE</Text>
+                    <View style={[s.heroMiniBadge, { backgroundColor: palette.blue + '18' }]}>
+                      <Text style={[s.heroMiniBadgeText, { color: palette.blue }]}>FREE</Text>
                     </View>
                   )}
                 </View>
@@ -3586,8 +3481,8 @@ function LibraryContent({
 
             <ProfileSettingRow
               divided
-              icon={<BellIcon color={palette.mode === 'dark' ? '#60A5FA' : '#2563EB'} size={18} />}
-              tileBg={palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)'}
+              icon={<BellIcon color={palette.blue} size={18} />}
+              tileBg={palette.blue + '18'}
               title="Notifications &amp; Circulars"
               subtitle={
                 totalUnreadNotices > 0
@@ -3610,8 +3505,8 @@ function LibraryContent({
             {owner && onChangePassword && (
               <ProfileSettingRow
                 disabled={busy}
-                icon={<LockIcon color={palette.mode === 'dark' ? '#60A5FA' : '#2563EB'} size={18} />}
-                tileBg={palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)'}
+                icon={<LockIcon color={palette.blue} size={18} />}
+                tileBg={palette.blue + '18'}
                 title="Change / Reset password"
                 subtitle={`Send a 6-digit verification code to ${accountEmail || 'your email'}.`}
                 palette={palette}
@@ -3643,8 +3538,8 @@ function LibraryContent({
             {(onOpenUpdate || onCheckForUpdates) && (
               <ProfileSettingRow
                 disabled={busy || checkingUpdate}
-                icon={<RefreshIcon color={palette.mode === 'dark' ? '#60A5FA' : '#2563EB'} size={18} />}
-                tileBg={palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)'}
+                icon={<RefreshIcon color={palette.blue} size={18} />}
+                tileBg={palette.blue + '18'}
                 badge={settingsAppUpdate ? 'NEW' : undefined}
                 title={
                   settingsAppUpdate
@@ -3708,7 +3603,7 @@ function LibraryContent({
             )}
             <ProfileSettingRow
               divided
-              icon={<InfoCircleIcon color={palette.mode === 'dark' ? '#C084FC' : '#7C3AED'} size={18} />}
+              icon={<InfoCircleIcon color={palette.purple} size={18} />}
               tileBg={palette.mode === 'dark' ? 'rgba(168, 85, 247, 0.16)' : 'rgba(124, 58, 237, 0.10)'}
               title="About us &amp; contributors"
               subtitle="Ansh &amp; Aditya · Thanks: Anshika Bajpai (free notes) &amp; Mohd. Aamir (testing)."
@@ -3734,7 +3629,7 @@ function LibraryContent({
             {onOpenTutorial && (
               <ProfileSettingRow
                 divided
-                icon={<InfoCircleIcon color={palette.mode === 'dark' ? '#FBBF24' : '#D97706'} size={18} />}
+                icon={<InfoCircleIcon color={palette.accentStrong} size={18} />}
                 tileBg={palette.mode === 'dark' ? 'rgba(245, 158, 11, 0.16)' : 'rgba(217, 119, 6, 0.10)'}
                 title="App walkthrough &amp; guide"
                 subtitle="Replay the tour of notes, tools &amp; notifications."
@@ -4337,7 +4232,7 @@ function LibraryContent({
                 style={({ pressed }) => [s.quickMenuRow, pressed && { opacity: 0.72 }]}
               >
                 {prefs.theme === 'dark'
-                  ? <SunIcon color="#FBBF24" size={17} />
+                  ? <SunIcon color="#FFAD82" size={17} />
                   : <MoonIcon color="#7C3AED" size={17} />}
                 <Text style={[s.quickMenuRowText, { color: palette.text }]}>
                   {`Switch to ${prefs.theme === 'dark' ? 'Light' : 'AMOLED Dark'} mode`}
@@ -4560,7 +4455,7 @@ function LibraryContent({
                   <View style={s.avatarBadgeWrap}>
                     <AccountAvatar id={vectorAvatar} photo={avatarPhoto} initial={avatarInitial} size={62} background={palette.ink} color={palette.inkText} />
                     <View style={[s.avatarEditBadge, { backgroundColor: palette.ink, borderColor: palette.card }]}>
-                      <Text style={[s.avatarEditBadgeText, { color: palette.inkText }]}>✎</Text>
+                      <PenToolIcon color={palette.inkText} size={12} />
                     </View>
                   </View>
                   <View style={s.grow}>
@@ -4652,14 +4547,12 @@ function LibraryContent({
                     accessibilityRole="switch"
                     accessibilityState={{ checked: prefs.year === '' }}
                     onPress={() => {
-                      if (prefs.year === '') {
-                        onUpdatePref('year', '1');
-                        setBrowse((prev) => ({ ...prev, browseYear: '1', semester: null }));
-                      } else {
-                        onUpdatePref('year', '');
-                        onUpdatePref('semester', null);
-                        setBrowse((prev) => ({ ...prev, browseYear: null, semester: null }));
-                      }
+                      if (prefs.year) lastStudyYear.current = prefs.year;
+                      const nextYear = prefs.year ? '' : lastStudyYear.current;
+                      onUpdatePref('year', nextYear);
+                      if (nextYear) pruneElectivesForYear(nextYear);
+                      onUpdatePref('semester', null);
+                      setBrowse((prev) => ({ ...prev, browseYear: nextYear || null, semester: null }));
                     }}
                     style={[
                       s.toggleRow,
@@ -4811,14 +4704,14 @@ function LibraryContent({
                   accessibilityRole="button"
                   onPress={() => {
                     void Haptics.selectionAsync().catch(() => {});
-                    onUpdatePref('year', '3');
+                    onUpdatePref('year', DEFAULT_PREFERENCES.year);
                     onUpdatePref('semester', null);
-                    onUpdatePref('branch', 'CSE');
+                    onUpdatePref('branch', DEFAULT_PREFERENCES.branch);
                     onUpdatePref('preferredSource', '');
                     onUpdatePref('preferredType', 'all');
                     setElectives([]);
                     void saveElectives([]);
-                    setBrowse((prev) => ({ ...prev, browseYear: '3', semester: null }));
+                    setBrowse((prev) => ({ ...prev, browseYear: DEFAULT_PREFERENCES.year || null, semester: null }));
                   }}
                   style={({ pressed }) => [
                     s.resetPrefsBtn,
@@ -5552,24 +5445,14 @@ const MaterialCard = React.memo(function MaterialCard({
               ) : null}
             </Text>
             {badges.map((badge) => {
-              const styleColors =
-                badge.kind === 'one-shot'
-                  ? palette.mode === 'dark'
-                    ? { bg: 'rgba(251, 191, 36, 0.14)', border: 'rgba(251, 191, 36, 0.35)', text: '#FBBF24' }
-                    : { bg: 'rgba(217, 119, 6, 0.11)', border: 'rgba(217, 119, 6, 0.28)', text: '#D97706' }
-                  : badge.kind === 'handwritten'
-                    ? palette.mode === 'dark'
-                      ? { bg: 'rgba(96, 165, 250, 0.14)', border: 'rgba(96, 165, 250, 0.35)', text: '#60A5FA' }
-                      : { bg: 'rgba(37, 99, 235, 0.1)', border: 'rgba(37, 99, 235, 0.26)', text: '#2563EB' }
-                    : palette.mode === 'dark'
-                      ? { bg: 'rgba(74, 222, 128, 0.14)', border: 'rgba(74, 222, 128, 0.32)', text: palette.greenInk }
-                      : { bg: 'rgba(22, 163, 74, 0.1)', border: 'rgba(22, 163, 74, 0.28)', text: palette.greenInk };
+              const tone = badge.kind === 'one-shot' ? palette.accentStrong
+                : badge.kind === 'handwritten' ? palette.blue : palette.greenInk;
               return (
                 <View
                   key={badge.kind}
-                  style={[s.styleBadgePill, { backgroundColor: styleColors.bg, borderColor: styleColors.border }]}
+                  style={[s.styleBadgePill, { backgroundColor: tone + '14', borderColor: tone + '38' }]}
                 >
-                  <Text style={[s.styleBadgeText, { color: styleColors.text }]}>{badge.label}</Text>
+                  <Text style={[s.styleBadgeText, { color: tone }]}>{badge.label}</Text>
                 </View>
               );
             })}
@@ -5596,66 +5479,68 @@ const MaterialCard = React.memo(function MaterialCard({
         </View>
       </Pressable>
 
-      {showRemove ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Remove ${material.title} from downloads`}
-          disabled={busy || saving}
-          hitSlop={compact ? 6 : undefined}
-          onPress={() => onRemove(readableMaterial(material))}
-          style={({ pressed }) => [
-            compact ? s.materialIconBtnCompact : s.materialIconBtn,
-            { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-            (busy || saving) && { opacity: 0.45 },
-            pressed && !busy && !saving && { opacity: 0.72 }
-          ]}
-        >
-          <TrashIcon color={palette.danger} size={compact ? 16 : 18} />
-        </Pressable>
-      ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={isPyq
-            ? `${owner || freeForGuest ? 'Download' : 'Sign in to download'} ${displayTitle} as a PDF`
-            : downloaded ? `${material.title} downloaded` : saving ? `Downloading ${material.title}` : `Download ${material.title} for offline reading`}
-          disabled={saving || downloaded || !online}
-          hitSlop={compact ? 6 : undefined}
-          onPress={() => onDownload(material)}
-          style={({ pressed }) => [
-            compact ? s.materialIconBtnCompact : s.materialIconBtn,
-            downloaded
-              ? { backgroundColor: 'rgba(22, 163, 74, 0.12)', borderColor: 'rgba(22, 163, 74, 0.32)' }
-              : { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-            !downloaded && !online && { opacity: 0.42 },
-            pressed && !saving && !downloaded && online && { opacity: 0.72 }
-          ]}
-        >
-          {saving ? (
-            <LoadingIndicator color={palette.accent} size={compact ? 15 : 17} accessibilityLabel="Downloading" />
-          ) : downloaded ? (
-            <DownloadedIcon color={palette.greenInk} size={compact ? 17 : 20} />
-          ) : (
-            <DownloadIcon color={palette.text} size={compact ? 17 : 20} />
-          )}
-        </Pressable>
-      )}
-      {isPyq && (
+      <View style={s.materialActions}>
+        {showRemove ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${material.title} from downloads`}
+            disabled={busy || saving}
+            hitSlop={compact ? 6 : undefined}
+            onPress={() => onRemove(readableMaterial(material))}
+            style={({ pressed }) => [
+              compact ? s.materialIconBtnCompact : s.materialIconBtn,
+              { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+              (busy || saving) && { opacity: 0.45 },
+              pressed && !busy && !saving && { opacity: 0.72 }
+            ]}
+          >
+            <TrashIcon color={palette.danger} size={compact ? 16 : 18} />
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isPyq
+              ? `${owner || freeForGuest ? 'Download' : 'Sign in to download'} ${displayTitle} as a PDF`
+              : downloaded ? `${material.title} downloaded` : saving ? `Downloading ${material.title}` : `Download ${material.title} for offline reading`}
+            disabled={saving || downloaded || !online}
+            hitSlop={compact ? 6 : undefined}
+            onPress={() => onDownload(material)}
+            style={({ pressed }) => [
+              compact ? s.materialIconBtnCompact : s.materialIconBtn,
+              downloaded
+                ? { backgroundColor: 'rgba(22, 163, 74, 0.12)', borderColor: 'rgba(22, 163, 74, 0.32)' }
+                : { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+              !downloaded && !online && { opacity: 0.42 },
+              pressed && !saving && !downloaded && online && { opacity: 0.72 }
+            ]}
+          >
+            {saving ? (
+              <LoadingIndicator color={palette.accent} size={compact ? 15 : 17} accessibilityLabel="Downloading" />
+            ) : downloaded ? (
+              <DownloadedIcon color={palette.greenInk} size={compact ? 17 : 20} />
+            ) : (
+              <DownloadIcon color={palette.text} size={compact ? 17 : 20} />
+            )}
+          </Pressable>
+        )}
+        {isPyq && (
+          <IconButton
+            label={`${owner || freeForGuest ? 'Share' : 'Sign in to share'} ${displayTitle} as a PDF`}
+            palette={palette}
+            disabled={saving || !online}
+            onPress={() => onShare(material)}
+            icon={color => <ShareIcon color={color} size={18} />}
+          />
+        )}
         <IconButton
-          label={`${owner || freeForGuest ? 'Share' : 'Sign in to share'} ${displayTitle} as a PDF`}
+          label={saved ? `Remove ${displayTitle} from Saved` : `Save ${displayTitle}`}
           palette={palette}
-          disabled={saving || !online}
-          onPress={() => onShare(material)}
-          icon={color => <ShareIcon color={color} size={18} />}
+          disabled={busy}
+          selected={saved}
+          onPress={() => onSetSaved(material, !saved)}
+          icon={color => <BookmarkIcon color={color} filled={saved} size={18} />}
         />
-      )}
-      <IconButton
-        label={saved ? `Remove ${displayTitle} from Saved` : `Save ${displayTitle}`}
-        palette={palette}
-        disabled={busy}
-        selected={saved}
-        onPress={() => onSetSaved(material, !saved)}
-        icon={color => <BookmarkIcon color={color} filled={saved} size={18} />}
-      />
+      </View>
     </View>
   );
 });
@@ -5733,7 +5618,6 @@ const s = StyleSheet.create({
     marginTop: 4,
     marginBottom: 8,
     borderWidth: 1,
-    borderBottomWidth: 3.5,
     borderRadius: 16,
     padding: 14,
     gap: 10
@@ -5744,7 +5628,6 @@ const s = StyleSheet.create({
     height: 34,
     borderRadius: 10,
     borderWidth: 1,
-    borderBottomWidth: 2.5,
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -5783,7 +5666,9 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 999,
     paddingHorizontal: 11,
-    paddingVertical: 6
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingVertical: 7
   },
   ctxChipInner: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   ctxChipText: { fontSize: 12, fontWeight: '700' },
@@ -5793,7 +5678,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 16,
     paddingHorizontal: 15,
-    height: 48,
+    minHeight: 48,
     gap: 10
   },
   homeSearchInput: { flex: 1, fontSize: 14.5, fontWeight: '500' },
@@ -5848,25 +5733,25 @@ const s = StyleSheet.create({
   hitMeta: { fontSize: 12, fontWeight: '600', marginTop: 2 },
   thumbBadge: {
     width: 44,
-    height: 50,
-    borderRadius: 10,
+    minHeight: 46,
+    borderRadius: 13,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4
   },
   thumbText: { fontSize: 10.5, fontWeight: '800', textAlign: 'center' },
-  freePill: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
+  freePill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3 },
   freePillText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
-  styleBadgePill: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  styleBadgePill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 2 },
   styleBadgeText: { fontSize: 9.5, fontWeight: '800', letterSpacing: 0.5 },
-  shortBadge: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  shortBadge: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 2 },
   shortBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
   subjectCard: {
     borderWidth: 1,
-    borderRadius: 15,
-    paddingVertical: 10,
-    paddingHorizontal: 12
+    borderRadius: 18,
+    paddingVertical: 13,
+    paddingHorizontal: 14
   },
   subjectRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   subjectSemBadge: {
@@ -5899,22 +5784,22 @@ const s = StyleSheet.create({
   chipText: { fontSize: 12.5, fontWeight: '700' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 4 },
   libTabsWrap: { paddingHorizontal: 20, paddingVertical: 6 },
-  pillTabs: { flexDirection: 'row', gap: 8 },
-  pillTab: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
-  pillTabText: { fontSize: 13, fontWeight: '700' },
+  pillTabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 22 },
+  pillTab: { flex: 1, borderWidth: 1, borderRadius: 18, paddingHorizontal: 6, minHeight: 40, paddingVertical: 8, justifyContent: 'center' },
+  pillTabText: { textAlign: 'center', fontSize: 13, fontWeight: '700' },
   scrollSurface: { flex: 1 },
   list: { paddingHorizontal: 20, paddingTop: 6, gap: 12 },
   fillList: { flexGrow: 1 },
   listFooter: { marginTop: 'auto' },
-  profileBody: { padding: 20, paddingBottom: 116, gap: 16 },
-  dashboard: { gap: 12 },
+  profileBody: { padding: 18, paddingBottom: 116, gap: 14 },
+  dashboard: { gap: 16 },
+  fullCard: { flexBasis: '100%' },
   entries: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   entry: {
     flexGrow: 1,
     flexBasis: '46%',
     minHeight: 116,
     borderWidth: 1,
-    borderBottomWidth: 3.5,
     borderRadius: 16,
     padding: 13,
     gap: 5
@@ -5928,9 +5813,7 @@ const s = StyleSheet.create({
   entryIconBox: {
     width: 34,
     height: 34,
-    borderRadius: 10,
-    borderBottomWidth: 2.5,
-    borderBottomColor: 'rgba(0, 0, 0, 0.22)',
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -5941,25 +5824,25 @@ const s = StyleSheet.create({
   resumeCountPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
   resumeCountText: { fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'] },
   resume: {
-    minHeight: 138,
-    borderRadius: 16,
+    minHeight: 144,
+    borderRadius: 20,
     borderWidth: 1,
     padding: 14,
     justifyContent: 'space-between',
     gap: 6,
     overflow: 'hidden'
   },
-  resumeTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  resumeTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   resumeTopRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   resumeDismissBtn: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: 'rgba(10, 10, 12, 0.45)',
     alignItems: 'center',
     justifyContent: 'center'
   },
-  resumeTag: { color: '#FBBF24', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 },
+  resumeTag: { color: '#FFAD82', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 },
   resumeBadge: {
     backgroundColor: 'rgba(10, 10, 12, 0.65)',
     borderRadius: 7,
@@ -5986,14 +5869,13 @@ const s = StyleSheet.create({
   offlineInsetDivider: { height: StyleSheet.hairlineWidth, marginLeft: 64 },
   setRowDivider: { height: StyleSheet.hairlineWidth, marginLeft: 68 },
   resumeBarTrack: { height: 4, borderRadius: 99, backgroundColor: 'rgba(255, 255, 255, 0.22)', overflow: 'hidden' },
-  resumeBarFill: { height: '100%', backgroundColor: '#FFFFFF', borderRadius: 99 },
+  resumeBarFill: { height: '100%', backgroundColor: '#FFAD82', borderRadius: 99 },
   card: { borderWidth: 1, borderRadius: 20, padding: 17, gap: 10 },
   compactToolBadge: {
     position: 'relative',
     width: 38,
     height: 38,
-    borderRadius: 11,
-    borderWidth: 1,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -6011,13 +5893,15 @@ const s = StyleSheet.create({
   compactToolSub: { fontSize: 12, fontWeight: '400', marginTop: 1 },
   relevantList: { gap: 10 },
   compactList: { gap: 10 },
-  relevantRow: { paddingVertical: 8, paddingHorizontal: 11, borderRadius: 13 },
+  relevantRow: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 16 },
   relevantTitle: { fontSize: 13, lineHeight: 17.5 },
   relevantMetaText: { fontSize: 11 },
   relevantSummary: { fontSize: 11, lineHeight: 16 },
   relevantEmpty: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', borderWidth: 1, borderRadius: 12, padding: 10, gap: 8 },
+  materialActions: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto', gap: 8 },
   materialRowCard: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     borderWidth: 1,
     borderRadius: 18,
@@ -6026,7 +5910,9 @@ const s = StyleSheet.create({
     gap: 10
   },
   materialTapArea: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 188,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -6044,7 +5930,7 @@ const s = StyleSheet.create({
   materialIconBtn: {
     width: 44,
     height: 44,
-    borderRadius: 13,
+    borderRadius: 22,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'
@@ -6052,7 +5938,7 @@ const s = StyleSheet.create({
   materialIconBtnCompact: {
     width: 36,
     height: 36,
-    borderRadius: 10,
+    borderRadius: 18,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'
@@ -6090,12 +5976,13 @@ const s = StyleSheet.create({
   emptyActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   flowList: { gap: 9, paddingBottom: 6 },
   educatorHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
+  stackedHeader: { flexDirection: 'column', alignItems: 'flex-start' },
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   formCard: { borderWidth: 1, borderRadius: 24, padding: 20, gap: 15 },
   formField: { gap: 7 },
   groupCard: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
-  themeSwitch: { flexDirection: 'row', alignItems: 'center', height: 38, borderWidth: 1, borderRadius: 11, padding: 3, gap: 3 },
-  themeSwitchBtn: { borderRadius: 8, width: 32, height: 30, alignItems: 'center', justifyContent: 'center' },
+  themeSwitch: { flexDirection: 'row', alignItems: 'center', height: 38, borderWidth: 1, borderRadius: 999, padding: 3, gap: 3 },
+  themeSwitchBtn: { borderRadius: 999, width: 32, height: 30, alignItems: 'center', justifyContent: 'center' },
   avatarPicker: { borderWidth: 1, borderRadius: 22, padding: 18, gap: 14, maxHeight: '88%' },
   avatarPickerHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatarPickerTitle: { fontSize: 17, fontWeight: '800' },
@@ -6112,7 +5999,7 @@ const s = StyleSheet.create({
   avatarInitial: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   profileSectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.9, paddingHorizontal: 6, marginTop: 4 },
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 16 },
-  tile: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   setRowTitle: { fontSize: 15, fontWeight: '600' },
   setRowCopy: { fontSize: 12.5, fontWeight: '400', lineHeight: 17.5, marginTop: 2 },
   inspectWrap: { flex: 1, justifyContent: 'center', paddingHorizontal: 22 },
@@ -6157,37 +6044,13 @@ const s = StyleSheet.create({
   relevantViewAll: { fontSize: 12.5, fontWeight: '700' },
   customizePill: { borderWidth: 1, borderRadius: 99, paddingHorizontal: 11, paddingVertical: 6 },
   customizePillText: { fontSize: 12, fontWeight: '700' },
-  noticeBannerRow: {
+  toolRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingVertical: 11,
-    paddingHorizontal: 13
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14
   },
-  quickToolsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10
-  },
-  quickToolCard: {
-    flexBasis: '46%',
-    flexGrow: 1,
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 13,
-    gap: 6
-  },
-  quickToolIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  quickToolTitle: { fontSize: 14, fontWeight: '700', marginTop: 2 },
-  quickToolSub: { fontSize: 11.5, fontWeight: '500' },
   openingOverlay: {
     zIndex: 60,
     alignItems: 'center',
@@ -6226,13 +6089,12 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  avatarEditBadgeText: { fontSize: 11, fontWeight: '800', lineHeight: 13 },
   heroDisplayName: { fontSize: 18, fontWeight: '800', lineHeight: 23 },
   heroSubRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 2 },
   heroMiniBadge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   heroMiniBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
   heroContextWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  heroContextPill: { borderWidth: 1, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 4 },
+  heroContextPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
   heroContextPillText: { fontSize: 11.5, fontWeight: '600' },
   heroStatsRow: {
     flexDirection: 'row',

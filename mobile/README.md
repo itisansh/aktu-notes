@@ -1,6 +1,6 @@
 # Mobile app
 
-Expo SDK 55 app (`1.0.2`, Android `versionCode: 3`). Use Node 24, `npm ci`, and a local `.env` copied from `.env.example`. It contains only `EXPO_PUBLIC_API_URL`, pointing to a reachable backend. Keep all MongoDB, Resend, Google Drive and Google client secrets on the backend.
+Expo SDK 55 app (`1.0.3`, Android `versionCode: 4`). Use Node 24, `npm ci`, and a local `.env` copied from `.env.example`. It contains only `EXPO_PUBLIC_API_URL`, pointing to a reachable backend. Keep all MongoDB, Resend, Google Drive and Google client secrets on the backend.
 
 ## Run on a device
 

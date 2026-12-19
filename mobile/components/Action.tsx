@@ -57,7 +57,7 @@ const s = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 15,
     paddingVertical: 11,
-    borderRadius: 12,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center'
   },

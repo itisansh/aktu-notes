@@ -66,6 +66,7 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
   const selectedIndex = useSharedValue(activeIndex);
   const pointerId = useSharedValue(-1);
   const releasedIndex = useSharedValue(-1);
+  const pressOrigin = useSharedValue<number | null>(null);
   const lastScrubIndex = useSharedValue(-1);
   const profileHold = useSharedValue(0);
   const profileHeld = useSharedValue(false);
@@ -191,6 +192,7 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
         runOnJS(pauseProfileTap)();
         releasedIndex.value = -1;
         const index = tabIndexFromX(touch.x, count, getWidth());
+        pressOrigin.value = touch.x;
         lastScrubIndex.value = index;
         profileHeld.value = false;
         cancelAnimation(profileHold);
@@ -216,6 +218,9 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
           manager.fail();
           return;
         }
+        // Keep the selection centered during slight finger movements.
+        if (pressOrigin.value !== null && Math.abs(touch.x - pressOrigin.value) < 8) return;
+        pressOrigin.value = null;
         const hoveredIndex = tabIndexFromX(touch.x, count, getWidth());
         if (hoveredIndex !== profileIndex) cancelAnimation(profileHold);
         if (hoveredIndex !== lastScrubIndex.value) {
@@ -233,7 +238,7 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
           manager.fail();
           return;
         }
-        releasedIndex.value = tabIndexFromX(touch.x, count, getWidth());
+        releasedIndex.value = tabIndexFromX(pressOrigin.value ?? touch.x, count, getWidth());
         manager.end();
       })
       .onTouchesCancelled((_, manager) => {
@@ -261,7 +266,7 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
         }
         if (!success) runOnJS(cancelProfileTap)();
       });
-  }, [count, collapseProgress, fullBarWidth, indicatorPos, targetPos, pressProgress, selectedIndex, pointerId, releasedIndex, lastScrubIndex, triggerHaptic, triggerScrubHaptic, triggerSelection, profileHold, profileHeld, profileIndex, hasProfileMenu, triggerProfileMenu, pauseProfileTap, cancelProfileTap]);
+  }, [count, collapseProgress, fullBarWidth, indicatorPos, targetPos, pressProgress, selectedIndex, pointerId, releasedIndex, pressOrigin, lastScrubIndex, triggerHaptic, triggerScrubHaptic, triggerSelection, profileHold, profileHeld, profileIndex, hasProfileMenu, triggerProfileMenu, pauseProfileTap, cancelProfileTap]);
 
   const shellStyle = useAnimatedStyle(() => {
     const w = computeShellWidth(fullBarWidth.value, collapseProgress.value, COLLAPSE_WIDTH_RATIO);
@@ -312,7 +317,6 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
             expandedSlotWidth={expandedSlotWidth}
             collapsedSlotWidth={collapsedSlotWidth}
             indicatorPos={indicatorPos}
-            targetPos={targetPos}
             pressProgress={pressProgress}
             collapseProgress={collapseProgress}
             theme={theme}
@@ -357,9 +361,9 @@ const styles = StyleSheet.create({
   shell: {
     shadowColor: '#0F1115',
     shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.16,
+    shadowOpacity: 0.11,
     shadowRadius: 24,
-    elevation: 12,
+    elevation: 8,
     overflow: 'visible'
   },
   glassClip: {
@@ -374,10 +378,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.96)'
   },
   darkIosOverlay: {
-    backgroundColor: 'rgba(28, 28, 30, 0.88)'
+    backgroundColor: 'rgba(25, 25, 25, 0.88)'
   },
   darkAndroidFallback: {
-    backgroundColor: 'rgba(28, 28, 30, 0.94)'
+    backgroundColor: 'rgba(25, 25, 25, 0.94)'
   },
   strokeRing: {
     ...StyleSheet.absoluteFillObject,

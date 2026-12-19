@@ -113,9 +113,9 @@ export function getElectiveSubjects(year?: string, semester?: number | null): Sy
   if (semester && Number.isInteger(semester)) {
     return ALL_ELECTIVE_SUBJECTS.filter((entry) => entry.semester === semester);
   }
-  if (year === '2') return ALL_ELECTIVE_SUBJECTS.filter((entry) => entry.semester === 3 || entry.semester === 4);
-  if (year === '3') return ALL_ELECTIVE_SUBJECTS.filter((entry) => entry.semester === 5 || entry.semester === 6);
-  if (year === '4') return ALL_ELECTIVE_SUBJECTS.filter((entry) => entry.semester === 7 || entry.semester === 8);
+  if (year && /^[1-4]$/.test(year)) {
+    return ALL_ELECTIVE_SUBJECTS.filter((entry) => Math.ceil(entry.semester / 2) === Number(year));
+  }
   return ALL_ELECTIVE_SUBJECTS;
 }
 

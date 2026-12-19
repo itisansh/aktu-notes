@@ -11,7 +11,7 @@ export function ReaderHeader({ title, subtitle, palette, onBack, disabled, child
   disabled?: boolean; children?: React.ReactNode;
 }) {
   return (
-    <View style={[s.row, { backgroundColor: palette.panel }]}>
+    <View style={[s.row, { backgroundColor: palette.card, borderBottomWidth: 1, borderColor: palette.lineSoft }]}>
       <IconButton label="Back" palette={palette} disabled={disabled} onPress={onBack}
         icon={color => <BackIcon color={color} />} />
       <View style={s.titleArea}>
@@ -24,7 +24,7 @@ export function ReaderHeader({ title, subtitle, palette, onBack, disabled, child
 }
 
 export function ReaderToolbar({ palette, children }: { palette: ThemePalette; children: React.ReactNode }) {
-  return <View style={[s.row, s.toolbar, { backgroundColor: palette.panel }]}>{children}</View>;
+  return <View style={[s.row, s.toolbar, { backgroundColor: palette.card, borderTopWidth: 1, borderColor: palette.lineSoft }]}>{children}</View>;
 }
 
 export function ReaderFullscreenExit({ palette, onPress, bottomOffset }: {

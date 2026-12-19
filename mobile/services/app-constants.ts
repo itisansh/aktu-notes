@@ -1,4 +1,4 @@
-export const APP_VERSION_FALLBACK = '1.0.2';
+export const APP_VERSION_FALLBACK = '1.0.3';
 
 export function getAppVersion(raw?: string | null): string {
   return (raw && raw.trim()) || APP_VERSION_FALLBACK;

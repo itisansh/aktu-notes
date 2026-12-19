@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
+import { readingLayout } from '../components/reading-layout.ts';
 import { computeShellWidth, tabIndexFromX, tabPositionFromX } from '../components/glass-tab-bar/tab-layout.ts';
 
 const mobileRequire = createRequire(new URL('../package.json', import.meta.url));
@@ -31,6 +32,17 @@ function checkHookOrder(text) {
 
 test('library hooks run before reader/results screen returns', () => {
   checkHookOrder(readFileSync(new URL('../screens/LibraryScreen.tsx', import.meta.url), 'utf8'));
+});
+
+test('Continue Reading can snap to the final document on narrow and wide screens', () => {
+  for (const resumeWidth of [220, 360, 768, 1024]) {
+    for (const count of [1, 2, 5]) {
+      const { cardWidth, snapInterval, gap, tail } = readingLayout(resumeWidth, count);
+      assert.ok(cardWidth > 0 && cardWidth <= resumeWidth);
+      const maxOffset = count * cardWidth + (count - 1) * gap + tail - resumeWidth;
+      assert.equal(maxOffset, (count - 1) * snapInterval);
+    }
+  }
 });
 
 test('guard detects the hook-order crash present in the older APK', () => {
@@ -102,7 +114,7 @@ test('tab preview lifts on finger-down and selects once on a valid release', () 
       count: 4, fullBarWidth: ref(360), collapseProgress: ref(collapseProgress),
       computeShellWidth, tabIndexFromX, tabPositionFromX, indicatorPos, targetPos: ref(1),
       pressProgress, selectedIndex: ref(1), pointerId: ref(-1), releasedIndex: ref(-1),
-      lastScrubIndex: ref(-1),
+      pressOrigin: ref(null), lastScrubIndex: ref(-1),
       PRESS_SPRING: {}, INDICATOR_SPRING: {}, withSpring: value => value, runOnJS: fn => fn,
       profileHold: ref(0), profileHeld: ref(false), profileIndex: 3, hasProfileMenu: false,
       cancelAnimation() {}, withDelay: (_, animation) => animation, withTiming: value => value,
@@ -116,6 +128,8 @@ test('tab preview lifts on finger-down and selects once on a valid release', () 
     assert.equal(pressProgress.value, 1);
     assert.equal(indicatorPos.value, 0);
     assert.deepEqual(selected, []);
+    events.onTouchesMove(touch(.15), manager);
+    assert.equal(indicatorPos.value, 0, "small finger movements should keep the highlight centered");
     events.onTouchesMove(touch(.86), manager);
     events.onTouchesUp(touch(.86), manager);
     events.onFinalize({}, true);

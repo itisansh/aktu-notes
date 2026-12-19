@@ -1161,7 +1161,7 @@ const s = StyleSheet.create({
   tabs: {
     flex: 1,
     flexDirection: 'row',
-    borderRadius: 12,
+    borderRadius: 999,
     borderWidth: 1,
     padding: 4
   },
@@ -1169,7 +1169,7 @@ const s = StyleSheet.create({
     flex: 0,
     marginBottom: 16
   },
-  tab: { flex: 1, padding: 9, borderRadius: 9, alignItems: 'center' },
+  tab: { flex: 1, padding: 9, borderRadius: 999, alignItems: 'center' },
   selectedTab: {
     shadowColor: '#0F1115',
     shadowOpacity: 0.1,
@@ -1180,7 +1180,7 @@ const s = StyleSheet.create({
   tabText: { fontWeight: '800', fontSize: 13.5 },
   backPill: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 8
   },
@@ -1214,7 +1214,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 999,
     paddingVertical: 13,
     minHeight: 48,
     shadowColor: '#0F1115',
@@ -1237,7 +1237,7 @@ const s = StyleSheet.create({
   inlineLink: { fontSize: 12.5, fontWeight: '700' },
   input: {
     borderWidth: 1,
-    borderRadius: 11,
+    borderRadius: 15,
     paddingHorizontal: 13,
     paddingVertical: 11,
     marginBottom: 12,
@@ -1252,7 +1252,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 11,
+    borderRadius: 15,
     marginBottom: 12
   },
   passwordInput: {
@@ -1263,7 +1263,7 @@ const s = StyleSheet.create({
   },
   eyeBtn: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   button: {
-    borderRadius: 12,
+    borderRadius: 999,
     padding: 14,
     marginTop: 4,
     minHeight: 46,

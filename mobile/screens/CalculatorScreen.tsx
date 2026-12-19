@@ -783,7 +783,7 @@ const s = StyleSheet.create({
     paddingVertical: 4
   },
   scaleChipText: { fontSize: 11.5, fontWeight: '700' },
-  card: { borderWidth: 1, borderRadius: 22, padding: 18, gap: 12 },
+  card: { borderWidth: 1, borderRadius: 18, padding: 16, gap: 14 },
   cardHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -157,6 +157,14 @@ test('backend catalogue listMaterials sorts PYQs latest-first and Notes Unit 1 t
   }
 });
 
+test('year-only elective filters never include other academic years', () => {
+  const all = getElectiveSubjects();
+  for (const year of [1, 2, 3, 4]) {
+    assert.deepEqual(getElectiveSubjects(String(year)), all.filter(({ semester }) =>
+      semester === year * 2 - 1 || semester === year * 2));
+  }
+});
+
 test('getElectiveSubjects and matchesSelectedElectives resolve Year 3/4 electives cleanly', () => {
   const y3Electives = getElectiveSubjects('3', null);
   assert.ok(y3Electives.some((s) => s.code === 'BCS055'));

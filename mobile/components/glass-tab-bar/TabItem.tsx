@@ -5,7 +5,7 @@ import AccountAvatar from '../AccountAvatar';
 import type { AvatarId } from '../../services/avatars';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
-import type { ThemeMode } from '../../services/theme';
+import { getTheme, type ThemeMode } from '../../services/theme';
 
 export type BuiltinTabIcon = 'home' | 'search' | 'library' | 'profile';
 
@@ -86,11 +86,11 @@ export const TabItem = React.memo(function TabItem({
 
     const collapseIconScale = interpolate(collapseProgress.value, [0, 1], [1, 0.88], Extrapolation.CLAMP);
     const activeLens = 1 + proximity * 0.06;
-    const travelLens = 1 + proximity * 0.08 * travelling;
-    const holdLens = 1 + proximity * 0.2 * pressProgress.value;
+    const travelLens = 1 + proximity * 0.03 * travelling;
+    const holdLens = 1 + proximity * 0.07 * pressProgress.value;
 
     return {
-      opacity: interpolate(proximity + pressProgress.value * proximity, [0, 1], [0.68, 1], Extrapolation.CLAMP),
+      opacity: interpolate(proximity + pressProgress.value * proximity, [0, 1], [0.9, 1], Extrapolation.CLAMP),
       transform: [{ scale: collapseIconScale * activeLens * travelLens * holdLens }]
     };
   });
@@ -103,13 +103,10 @@ export const TabItem = React.memo(function TabItem({
     return { opacity, maxHeight, marginTop, transform: [{ translateY }] };
   });
 
-  const iconColor = active
-    ? (isDark ? '#F2F2F7' : '#0F1115')
-    : (isDark ? '#98989D' : '#5B6470');
-  const labelColor = active
-    ? (isDark ? '#F2F2F7' : '#0F1115')
-    : (isDark ? '#98989D' : '#5B6470');
-  const cutoutColor = isDark ? '#1C1C1E' : '#E8EAED';
+  const palette = getTheme(theme);
+  const iconColor = active ? palette.accentStrong : palette.muted;
+  const labelColor = active ? palette.text : palette.muted;
+  const cutoutColor = active ? palette.cardAlt : palette.card;
 
   return (
     <View
@@ -140,13 +137,13 @@ export const TabItem = React.memo(function TabItem({
           <View
             style={[
               styles.avatarCircle,
-              { backgroundColor: isDark ? '#2C2C2E' : '#0F1115' },
+              { backgroundColor: isDark ? palette.cardAlt : palette.ink },
               active && (isDark ? styles.avatarActiveDark : styles.avatarActiveLight)
             ]}
           >
             <AccountAvatar id={item.avatarId} photo={item.avatarPhoto} size={20}
               initial={(item.avatarText || item.label[0] || 'A').toUpperCase()}
-              background={isDark ? '#2C2C2E' : '#0F1115'} color="#FFFFFF" />
+              background={isDark ? palette.cardAlt : palette.ink} color="#FFFFFF" />
           </View>
         ) : (
           <TabVector name={item.icon} color={iconColor} active={active} cutout={cutoutColor} />

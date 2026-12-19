@@ -181,10 +181,10 @@ test('fetchAppUpdate classifies optional, required, up-to-date, and times out sa
   assert.equal(signal.aborted, true);
 });
 
-test('mobile v1.0.2 Play Protect cleanup removes APK dropper permissions/code and opens updates in browser', () => {
+test('mobile v1.0.3 Play Protect cleanup removes APK dropper permissions/code and opens updates in browser', () => {
   const appJson = JSON.parse(readFileSync(new URL('../mobile/app.json', import.meta.url), 'utf8'));
-  assert.equal(appJson.expo.version, '1.0.2');
-  assert.equal(appJson.expo.android.versionCode, 3);
+  assert.equal(appJson.expo.version, '1.0.3');
+  assert.equal(appJson.expo.android.versionCode, 4);
   assert.ok(appJson.expo.android.blockedPermissions.includes('android.permission.REQUEST_INSTALL_PACKAGES'));
   assert.ok(appJson.expo.android.blockedPermissions.includes('android.permission.MODIFY_AUDIO_SETTINGS'));
   assert.equal((appJson.expo.android.permissions || []).includes('android.permission.MODIFY_AUDIO_SETTINGS'), false);
