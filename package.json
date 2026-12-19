@@ -16,6 +16,7 @@
     "setup:catalogue": "node --env-file-if-exists=.env src/scripts/setup-catalogue.js",
     "check:catalogue": "node --env-file-if-exists=.env src/scripts/check-catalogue.js",
     "check:curriculum-sync": "node scripts/generate-mobile-curriculum.mjs --check",
+    "check:all": "npm test && npm run check:curriculum-sync && npm --prefix mobile run check:strict && npm --prefix mobile run check:hooks && npm --prefix mobile run check:announcements && node --test mobile/scripts/check-profile.mjs mobile/scripts/check-reader.mjs mobile/scripts/check-reader-actions.mjs",
     "start": "node --env-file-if-exists=.env server.js",
     "start:render": "node server.js",
     "dev": "node --env-file-if-exists=.env --watch server.js",

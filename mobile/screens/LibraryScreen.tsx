@@ -57,7 +57,6 @@ import {
   CloseIcon,
   DownloadedIcon,
   DownloadIcon,
-  FilterSlidersIcon,
   InfoCircleIcon,
   LockIcon,
   MoonIcon,
@@ -75,7 +74,6 @@ import {
   VerifiedBadgeIcon
 } from '../components/StudyArtwork';
 import { GlassTabBar, TabBarProvider, useScrollViewport, useTabBarScroll } from '../components/glass-tab-bar';
-import { EXPANDED_HEIGHT } from '../components/glass-tab-bar/tab-layout';
 import type { GlassTabConfig } from '../components/glass-tab-bar';
 import ReaderScreen from './ReaderScreen';
 import GuestPyqPreview from './GuestPyqPreview';
@@ -308,6 +306,7 @@ function LibraryContent({
     matchedMaterials: []
   });
   const [recent, setRecent] = useState<LocalDocument[]>([]);
+  const [progressDocs, setProgressDocs] = useState<Array<{ material: ReadableMaterial; page: number }>>([]);
   const [local, setLocal] = useState<LocalDocument[]>([]);
   const [savedDocs, setSavedDocs] = useState<LocalDocument[]>([]);
   const [busy, setBusy] = useState(false);
@@ -374,7 +373,6 @@ function LibraryContent({
   const labInFlight = useRef<{ year: AcademicYear | ''; semester: number | null; revision: number; promise: Promise<Material[]> } | null>(null);
   const openAnnouncementsRef = useRef<(() => void) | null>(null);
   const openDevNoticesRef = useRef<(() => void) | null>(null);
-  const lastEducatorRef = useRef<string | null>(null);
   const lastHandledRevision = useRef(0);
   const lastDashboardRevision = useRef(0);
   const lastBrowseTapRef = useRef(0);
@@ -384,8 +382,6 @@ function LibraryContent({
   const dashboardContentRef = useRef<View | null>(null);
   const contextChipsRef = useRef<View | null>(null);
   const headerUtilityRef = useRef<View | null>(null);
-  const notificationsRef = useRef<View | null>(null);
-  const themeSwitchRef = useRef<View | null>(null);
   const searchBarRef = useRef<View | null>(null);
   const browseCardRef = useRef<View | null>(null);
   const toolsCardRef = useRef<View | null>(null);
@@ -633,17 +629,25 @@ function LibraryContent({
   }, [notice]);
 
   const refresh = useCallback(async () => {
-    const [downloaded, saved, history] = owner
+    const store = await libraryStore();
+    const [downloaded, saved, history, progress] = owner
       ? await Promise.all([
           (await downloads()).list(owner),
-          (await libraryStore()).list(owner, 'saved'),
-          (await libraryStore()).list(owner)
+          store.list(owner, 'saved'),
+          store.list(readerOwner, 'recent'),
+          store.listReadingProgress(readerOwner)
         ])
-      : [[], [], await (await libraryStore()).list(readerOwner)];
+      : [
+          [],
+          [],
+          await store.list(readerOwner, 'recent'),
+          await store.listReadingProgress(readerOwner)
+        ];
     if (alive.current) {
       setLocal(downloaded);
       setSavedDocs(saved);
-      setRecent(history.filter((item) => item.lastRead > 0).slice(0, 6));
+      setRecent(history.slice(0, 6));
+      setProgressDocs(progress);
     }
   }, [owner, readerOwner]);
   useEffect(() => {
@@ -819,7 +823,7 @@ function LibraryContent({
     let active = true;
     let networkResolved = false;
     let hydratedSwr = false;
-    const relevantSwrKey = `relevant:${prefs.branch}:${prefs.year}:${prefs.semester}`;
+    const relevantSwrKey = `relevant:${prefs.branch}:${prefs.year}:${prefs.semester ?? 'all'}:${prefs.preferredSource || 'all'}:${prefs.preferredType}:${electives.join(',')}`;
     setRelevantLoading(true);
     setRelevantError(false);
     void readCatalogueSwr<Material[]>(relevantSwrKey).then((swrItems) => {
@@ -1189,9 +1193,6 @@ function LibraryContent({
 
   useEffect(() => {
     setFilterSheetOpen(false);
-    if (isDashboard || browseStep === 'sources') {
-      lastEducatorRef.current = null;
-    }
   }, [tab, browseStep, section, subject?._id, isDashboard]);
 
   useEffect(() => {
@@ -1550,8 +1551,8 @@ function LibraryContent({
     [savedDocs]
   );
   const readingProgressById = useMemo(
-    () => buildReadingProgressMap(recent),
-    [recent]
+    () => buildReadingProgressMap(progressDocs),
+    [progressDocs]
   );
   const offlineRecent = useMemo(
     () => (online ? recent : recent.filter((item) => storedKeys.has(`${item.material._id}:${item.material.contentHash}`))),
@@ -1879,7 +1880,6 @@ function LibraryContent({
   const firstName = owner
     ? prefs.displayName.trim().split(' ')[0] || accountName.trim().split(' ')[0] || 'Student'
     : prefs.displayName.trim().split(' ')[0] || 'Guest';
-  const activeSems = !browseYear || browseYear === 'all' ? [1, 2, 3, 4, 5, 6, 7, 8] : yearSemesters(browseYear);
   const profileSems = prefs.year ? yearSemesters(prefs.year) : [1, 2, 3, 4, 5, 6, 7, 8];
 
   const educatorOptions: DropdownOption[] = useMemo(() => {
@@ -1896,26 +1896,6 @@ function LibraryContent({
     ];
   }, [section, sourcesBySection, activeEducatorYear, activeEducatorYearKey]);
 
-  const yearOptions: DropdownOption[] = useMemo(
-    () => [
-      { value: 'all', label: 'All years' },
-      ...(['1', '2', '3', '4'] as const).map((yr) => ({
-        value: yr,
-        label: `${YEAR_LABELS[yr]}${yr === prefs.year ? ' · yours' : ''}`,
-        subtitle: YEAR_SEMESTER_RANGE[yr]
-      }))
-    ],
-    [prefs.year]
-  );
-
-  const semesterOptions: DropdownOption[] = useMemo(
-    () => [
-      { value: '', label: 'All semesters' },
-      ...activeSems.map((value) => ({ value: String(value), label: `Semester ${value}` }))
-    ],
-    [activeSems]
-  );
-
   const typeOptions: DropdownOption[] = useMemo(
     () => [
       { value: '', label: 'All types' },
@@ -1925,6 +1905,14 @@ function LibraryContent({
       { value: 'syllabus', label: 'Syllabus' }
     ],
     []
+  );
+
+  const profileTypeOptions: DropdownOption[] = useMemo(
+    () =>
+      typeOptions.map((opt) =>
+        opt.value === '' ? { ...opt, value: 'all', label: 'All study materials' } : opt
+      ),
+    [typeOptions]
   );
 
   const profileEducatorOptions: DropdownOption[] = useMemo(() => {
@@ -2959,26 +2947,22 @@ function LibraryContent({
         </View>
         <View ref={headerUtilityRef} collapsable={false} style={s.headerUtilityInline}>
           {isDashboard && (
-            <View ref={themeSwitchRef} collapsable={false}>
-              <ThemeModeSwitch
-                theme={prefs.theme}
-                palette={palette}
-                bg={palette.card}
-                onChange={(mode) => onUpdatePref('theme', mode)}
-              />
-            </View>
-          )}
-          <View ref={notificationsRef} collapsable={false}>
-            <NotificationCenter
+            <ThemeModeSwitch
               theme={prefs.theme}
-              online={online}
-              openOfficial={openAnnouncementsRef}
-              openDeveloper={openDevNoticesRef}
-              onLatestItem={setLatestNotice}
-              onLatestChange={handleDevLatestChange}
-              onOfficialUnreadChange={handleOfficialUnreadChange}
+              palette={palette}
+              bg={palette.card}
+              onChange={(mode) => onUpdatePref('theme', mode)}
             />
-          </View>
+          )}
+          <NotificationCenter
+            theme={prefs.theme}
+            online={online}
+            openOfficial={openAnnouncementsRef}
+            openDeveloper={openDevNoticesRef}
+            onLatestItem={setLatestNotice}
+            onLatestChange={handleDevLatestChange}
+            onOfficialUnreadChange={handleOfficialUnreadChange}
+          />
         </View>
       </View>
 
@@ -3950,35 +3934,13 @@ function LibraryContent({
                     <Text style={[s.heading, { color: palette.text }]}>Matching Subjects</Text>
                   )}
                 </View>
-              ) : !isDashboard && isBrowseTab && materialsView ? (
+              ) : !isDashboard && isBrowseTab && materialsView && showMaterialStyleFilter ? (
                 <View style={s.flowList}>
-                  {showMaterialStyleFilter && (
-                    <Text style={[s.muted, { color: palette.muted }]}>
-                      {notesStyle === 'all'
-                        ? 'Showing all available files.'
-                        : 'Tap the selected filter again to show all files.'}
-                    </Text>
-                  )}
-                  {showMaterialStyleFilter && (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                      <View style={s.chipRow}>
-                        {(
-                          [
-                            ['handwritten', 'Handwritten'],
-                            ['one-shot', 'One Shot']
-                          ] as const
-                        ).map(([key, label]) => (
-                          <Chip
-                            key={key}
-                            label={label}
-                            active={notesStyle === key}
-                            palette={palette}
-                            onPress={() => { setPage(1); setNotesStyle(previous => previous === key ? 'all' : key); }}
-                          />
-                        ))}
-                      </View>
-                    </ScrollView>
-                  )}
+                  <Text style={[s.muted, { color: palette.muted }]}>
+                    {notesStyle === 'all'
+                      ? 'Showing all available files.'
+                      : 'Tap the selected filter again to show all files.'}
+                  </Text>
                 </View>
               ) : null}
               </>}
@@ -4327,17 +4289,48 @@ function LibraryContent({
         showSort={materialsView}
         educatorOptions={educatorOptions}
         onApply={(next: FilterDraftValues) => {
-          setBrowse((prev) => ({
-            ...prev,
-            browseYear: next.browseYear,
-            branch: next.browseYear === '4' ? prev.branch : undefined,
-            semester: next.semester,
-            section: (next.category || null) as MaterialSection | null,
-            selectedSource:
-              next.category === 'pyq' || next.category === 'syllabus'
-                ? null
-                : next.selectedSource
-          }));
+          setBrowse((prev) => {
+            const nextSection = (next.category || null) as MaterialSection | null;
+            if (next.category === 'syllabus') {
+              return {
+                ...prev,
+                browseYear: next.browseYear,
+                branch: next.browseYear === '4' ? prev.branch : undefined,
+                semester: next.semester,
+                section: 'syllabus',
+                step: 'materials',
+                subject: null,
+                selectedSource: null
+              };
+            }
+            if (next.category === 'pyq') {
+              const nextStep =
+                prev.step === 'sources'
+                  ? next.browseYear && next.browseYear !== 'all'
+                    ? 'subjects'
+                    : 'years'
+                  : prev.step === 'subject-sources'
+                    ? 'materials'
+                    : prev.step;
+              return {
+                ...prev,
+                browseYear: next.browseYear,
+                branch: next.browseYear === '4' ? prev.branch : undefined,
+                semester: next.semester,
+                section: 'pyq',
+                step: nextStep,
+                selectedSource: null
+              };
+            }
+            return {
+              ...prev,
+              browseYear: next.browseYear,
+              branch: next.browseYear === '4' ? prev.branch : undefined,
+              semester: next.semester,
+              section: nextSection,
+              selectedSource: next.selectedSource
+            };
+          });
           setNotesStyle(next.noteStyle);
           setMaterialSort(next.sort);
           setPage(1);
@@ -4355,9 +4348,9 @@ function LibraryContent({
         theme={prefs.theme}
         prefs={prefs}
         branchOptions={BRANCH_OPTIONS}
-        semesterOptions={semesterOptions}
-        educatorOptions={educatorOptions}
-        typeOptions={typeOptions}
+        semesterOptions={profileSemesterOptions}
+        educatorOptions={profileEducatorOptions}
+        typeOptions={profileTypeOptions}
         availableElectives={availableElectives}
         electives={electives}
         onUpdatePref={onUpdatePref}
@@ -4536,9 +4529,7 @@ function LibraryContent({
                   <DropdownField
                     label="Preferred Study Focus"
                     value={prefs.preferredType}
-                    options={typeOptions.map((opt) =>
-                      opt.value === '' ? { ...opt, value: 'all', label: 'All study materials' } : opt
-                    )}
+                    options={profileTypeOptions}
                     palette={palette}
                     onSelect={(value) => onUpdatePref('preferredType', (value || 'all') as PreferredMaterialType)}
                   />
@@ -5559,31 +5550,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  filtersHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 2
-  },
-  filterActionGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-    flexShrink: 1
-  },
-  filterActionPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 9
-  },
-  filterActionText: { fontSize: 13, fontWeight: '700' },
   hitRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -5733,16 +5699,6 @@ const s = StyleSheet.create({
   resumeBarTrack: { height: 4, borderRadius: 99, backgroundColor: 'rgba(255, 255, 255, 0.22)', overflow: 'hidden' },
   resumeBarFill: { height: '100%', backgroundColor: '#FFFFFF', borderRadius: 99 },
   card: { borderWidth: 1, borderRadius: 20, padding: 17, gap: 10 },
-  compactToolsList: { gap: 11 },
-  compactToolCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderWidth: 1,
-    borderRadius: 18,
-    paddingVertical: 12,
-    paddingHorizontal: 14
-  },
   compactToolBadge: {
     position: 'relative',
     width: 38,
@@ -5845,17 +5801,9 @@ const s = StyleSheet.create({
   emptyActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   flowList: { gap: 9, paddingBottom: 6 },
   educatorHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
-  filterGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   formCard: { borderWidth: 1, borderRadius: 24, padding: 20, gap: 15 },
   formField: { gap: 7 },
-  askYearPill: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    alignItems: 'center'
-  },
   groupCard: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
   themeSwitch: { flexDirection: 'row', alignItems: 'center', height: 38, borderWidth: 1, borderRadius: 11, padding: 3, gap: 3 },
   themeSwitchBtn: { borderRadius: 8, width: 32, height: 30, alignItems: 'center', justifyContent: 'center' },
@@ -5890,7 +5838,6 @@ const s = StyleSheet.create({
     justifyContent: 'center'
   },
   sourceDotText: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
-  status: { padding: 12, gap: 8, alignItems: 'center' },
   toastWrap: {
     position: 'absolute',
     left: 20,

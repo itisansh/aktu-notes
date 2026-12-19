@@ -235,7 +235,7 @@ function tutorialNavigation(index, count, action, ready, locked) {
   const all = [...notes, ...papers, ...syllabi];
   const state = { tab:'home', route:'home', mode:'notes', flow:'sources', educator:'', subject:'', page:1, compact:false, dark:false, account:false, avatar:'initials', allSaved:new Set(), offline:new Set(), recent:[], library:'saved', overlay:'', notice:'Official', read:null, readPage:1, wide:false, fullscreen:false, avatarReturn:'', filter:false, search:'', tour:null };
   const tourTargets = availableTutorialTargets(true);
-  const tourSteps = tourTargets.map(id => [{notifications:'.header [data-action=notice]',appearance:'.header [data-action=theme]',search:'[data-search]',browse:'[data-tour=browse]',tools:'[data-tour=tools]',settings:'.dock [data-value=settings]'}[id],TUTORIAL_STEPS[id].title,TUTORIAL_STEPS[id].body]);
+  const tourSteps = tourTargets.map(id => [{context:'[data-tour=context]',appearance:'.header [data-action=theme]',search:'[data-search]',browse:'[data-tour=browse]',tools:'[data-tour=tools]',settings:'.dock [data-value=settings]'}[id],TUTORIAL_STEPS[id].title,TUTORIAL_STEPS[id].body]);
   const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#' + name + '"/></svg>';
   const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const circle = (iconName,label,action,value='',disabled=false,selected=false) => '<button class="circle' + (selected?' selected':'') + '" aria-label="' + escape(label) + '" data-action="' + action + '" data-value="' + escape(value) + '"' + (disabled?' disabled':'') + '>' + icon(iconName) + '</button>';
@@ -266,7 +266,7 @@ function tutorialNavigation(index, count, action, ready, locked) {
   }
   const search = () => '<form class="row" data-search><input type="search" class="search" aria-label="Search notes" placeholder="Search subjects, notes, PYQs…" value="' + escape(state.search) + '">' + circle('search','Search','search') + '</form>';
   function home() {
-    return '<div class="row context">' + pill('3rd Year','nav','settings',true) + pill('Sem 5–6 · CSE','nav','settings') + (state.account?'':pill('Guest · Log in','signin')) + '</div>' +
+    return '<div class="row context" data-tour="context">' + pill('3rd Year','nav','settings',true) + pill('Sem 5–6 · CSE','nav','settings') + (state.account?'':pill('Guest · Log in','signin')) + '</div>' +
       search() + '<section class="tour-group" data-tour="browse"><h2>Browse Library</h2><div class="grid">' + categories.map(([id,title,glyph]) => '<button class="card tile" data-action="category" data-value="' + id + '">' + icon(glyph) + label(title,id === 'syllabus'?'Years 1–4':id === 'pyq'?'Previous-year papers':id === 'handwritten'?'Handwritten study notes':'By subject or educator') + '</button>').join('') + '</div></section>' +
       (state.recent.length ? '<h2>Continue Reading</h2><div class="card-list">' + state.recent.map(item => row('book',find(item.id).title,'Page ' + item.page,'read',item.id)).join('') + '</div>' : '') +
       '<h2>Relevant for You</h2>' + fileRow(notes[0]) + pill('View all','flow','materials') +

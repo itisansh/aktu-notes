@@ -523,7 +523,7 @@ export default function GuestPyqPreview({
             icon={color => <FullscreenIcon color={color} />} />
           <IconButton label="Previous page" palette={palette} disabled={initialPage === null || page <= 1}
             onPress={() => changePage(page - 1)} icon={color => <ChevronIcon direction="left" color={color} />} />
-          <Text accessibilityLabel={`Page ${page} of ${pageCount}`} style={{ color: palette.text }}>
+          <Text accessibilityLabel={`Page ${page} of ${pageCount}`} style={{ color: palette.text, fontVariant: ['tabular-nums'] }}>
             {initialPage === null ? '–' : page} / {pageCount}
           </Text>
           <IconButton label="Next page" palette={palette} disabled={initialPage === null || page >= pageCount}
@@ -545,7 +545,7 @@ export default function GuestPyqPreview({
             {busy ? (
               <>
                 <LoadingIndicator size="small" color={palette.accent} />
-                <Text style={[s.transferText, { color: palette.text }]}>
+                <Text style={[s.transferText, { color: palette.text, fontVariant: ['tabular-nums'] }]}>
                   {`${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`}
                 </Text>
                 {onCancel && <Action label="Cancel" secondary shape="pill" theme={readerTheme} onPress={onCancel} />}

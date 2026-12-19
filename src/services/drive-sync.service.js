@@ -97,20 +97,17 @@ function buildUpdateQuery(materialSet) {
 export async function getDriveSyncStatus(connection) {
   const Material = getMaterialModel(connection);
   const Subject = getSubjectModel(connection);
-  const [totalSubjects, grouped, latestDriveDoc] = await Promise.all([
+  const [totalSubjects, grouped] = await Promise.all([
     Subject.countDocuments({}),
     Material.aggregate([
       {
         $group: {
           _id: { status: '$status', storageProvider: '$storageProvider' },
-          count: { $sum: 1 }
+          count: { $sum: 1 },
+          latestDriveModifiedAt: { $max: '$driveModifiedTime' }
         }
       }
-    ]),
-    Material.findOne({ driveModifiedTime: { $ne: null } })
-      .sort({ driveModifiedTime: -1 })
-      .select({ driveModifiedTime: 1 })
-      .lean()
+    ])
   ]);
 
   let total = 0;
@@ -119,6 +116,7 @@ export async function getDriveSyncStatus(connection) {
   let draft = 0;
   let gdrive = 0;
   let local = 0;
+  let latestDriveModifiedTs = -Infinity;
 
   for (const row of grouped) {
     const count = Number(row?.count) || 0;
@@ -130,13 +128,17 @@ export async function getDriveSyncStatus(connection) {
     else draft += count;
     if (storageProvider === 'gdrive') gdrive += count;
     else local += count;
+    if (row?.latestDriveModifiedAt) {
+      const ts = new Date(row.latestDriveModifiedAt).getTime();
+      if (!Number.isNaN(ts) && ts > latestDriveModifiedTs) {
+        latestDriveModifiedTs = ts;
+      }
+    }
   }
 
-  let latestDriveModifiedAt = null;
-  if (latestDriveDoc?.driveModifiedTime) {
-    const ts = new Date(latestDriveDoc.driveModifiedTime).getTime();
-    if (!Number.isNaN(ts)) latestDriveModifiedAt = new Date(ts).toISOString();
-  }
+  const latestDriveModifiedAt = Number.isFinite(latestDriveModifiedTs)
+    ? new Date(latestDriveModifiedTs).toISOString()
+    : null;
 
   return {
     subjects: totalSubjects,

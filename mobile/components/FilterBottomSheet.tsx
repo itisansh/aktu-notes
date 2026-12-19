@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Action from './Action';
 import { CloseIcon } from './StudyArtwork';
-import { Text } from './Typography';
+import { Text, TextInput } from './Typography';
 import { MATERIAL_SORT_OPTIONS } from '../services/material-sorting';
 import type { MaterialDisplaySort } from '../services/material-sorting';
 import type { AcademicYear, ThemeMode } from '../services/theme';
@@ -345,7 +345,7 @@ export default function FilterBottomSheet({
             )}
 
             {/* Educator */}
-            {showEducator && educatorOptions.length > 0 && (
+            {showEducator && draft.category !== 'pyq' && draft.category !== 'syllabus' && educatorOptions.length > 0 && (
               <View style={s.section}>
                 <Text style={[s.kicker, { color: palette.faint }]}>EDUCATOR</Text>
                 {educatorOptions.length > 6 && (

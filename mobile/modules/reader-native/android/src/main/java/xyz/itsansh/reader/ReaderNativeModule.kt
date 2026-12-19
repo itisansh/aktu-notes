@@ -14,7 +14,6 @@ import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
-import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 
 class ReaderNativeModule : Module() {
@@ -39,13 +38,6 @@ class ReaderNativeModule : Module() {
       val field = clazz.getDeclaredField(fieldName)
       if (!Modifier.isStatic(field.modifiers)) return@runCatching false
       field.isAccessible = true
-      if (Modifier.isFinal(field.modifiers)) {
-        runCatching {
-          val modifiersField = Field::class.java.getDeclaredField("modifiers")
-          modifiersField.isAccessible = true
-          modifiersField.setInt(field, field.modifiers and Modifier.FINAL.inv())
-        }
-      }
       when (field.type) {
         Int::class.javaPrimitiveType -> field.setInt(null, value)
         Int::class.javaObjectType -> field.set(null, value)
@@ -83,6 +75,7 @@ class ReaderNativeModule : Module() {
       applied = runCatching {
         val method = view.javaClass.getMethod("setNightMode", Boolean::class.javaPrimitiveType)
         method.invoke(view, enabled)
+        runCatching { view.javaClass.getMethod("loadPages").invoke(view) }
         view.invalidate()
         true
       }.getOrDefault(false)

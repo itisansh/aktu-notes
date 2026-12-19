@@ -28,6 +28,12 @@ export function createApp(connection, auth, providers = {}, options = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', parseTrustProxy(options.env?.TRUST_PROXY ?? process.env.TRUST_PROXY));
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Frame-Options', 'DENY');
+    next();
+  });
 
   if (auth) {
     app.use('/api', createAuthRouter(auth, providers));

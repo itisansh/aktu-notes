@@ -25,6 +25,7 @@ Application routes return JSON errors with the following status codes:
 | `401` | Missing or expired session (`{ "error": "Sign in required" }`) |
 | `404` | Route or published resource not found (`{ "error": "Not found" }` or `{ "error": "PDF unavailable" }`) |
 | `413` | Request payload too large (`{ "error": "Request is too large" }`) |
+| `429` | Per-IP rate limit exceeded on `/api/materials/:id/file`, `/export`, `/preview` (includes `Retry-After` header), or `/api/auth/*` |
 | `500` | Unexpected internal error (`{ "error": "Unable to complete request" }`) |
 | `503` | Database unavailable on `/health` |
 
@@ -147,6 +148,8 @@ All `/api/auth/*` endpoints are handled by Better Auth with database-backed rate
 
 ## Catalogue & Study Materials
 
+Public read-only catalogue JSON endpoints (`GET /api/sources`, `GET /api/labs`, `GET /api/subjects`, `GET /api/subjects/:id`, `GET /api/materials`, `GET /api/materials/:id`) return `Cache-Control: public, max-age=60, stale-while-revalidate=120`. File streaming, export, and preview endpoints remain `Cache-Control: no-store`.
+
 ### `GET /api/sources`
 Lists published educators/sources with overall and per-year (`1`–`4`) material and subject counts. Unknown query keys return `400`.
 
@@ -226,8 +229,8 @@ Lists **published** study materials only (`draft` and `archived` items are alway
 Supports all `GET /api/subjects` parameters plus:
 | Param | Type / Constraints | Description |
 | --- | --- | --- |
-| `q` | string (1–120 chars) | Weighted full-text search across `title` (weight `10`), `source` (weight `5`), and private `searchText` (weight `3`). Explicit `one-shot` keywords filter by `isOneShot: true` (plus `$text` on any remaining terms) to avoid hyphen negation or false positives on `"one"`. Exact `handwritten` matches `type: 'handwritten'` or titles containing `handwritten`. |
-| `noteStyle` | `one-shot` \| `handwritten` | Optional note-style filter applied before pagination (`one-shot` filters by `isOneShot: true`; `handwritten` matches `type: 'handwritten'` or titles containing `handwritten`); omit it to include all styles |
+| `q` | string (1–120 chars) | Weighted full-text search across `title` (weight `10`), `source` (weight `5`), and private `searchText` (weight `3`). Explicit `one-shot` keywords filter by `isOneShot: true` (plus `$text` on any remaining terms) to avoid hyphen negation or false positives on `"one"`. Exact `handwritten` queries `{ type: 'handwritten' }` directly via index (no regex fallback). |
+| `noteStyle` | `one-shot` \| `handwritten` | Optional note-style filter applied before pagination (`one-shot` filters by `isOneShot: true`; `handwritten` queries `{ type: 'handwritten' }` directly via index with no regex fallback); omit it to include all styles |
 | `subjectId` | 24-hex ObjectId | Filter materials belonging to a subject |
 | `type` | `notes` \| `handwritten` \| `pyq` \| `syllabus` | Filter by material category |
 | `source` | string (1–200 chars) | Filter by exact educator/source name |
@@ -285,13 +288,14 @@ Streams a published file from Google Drive (`STORAGE_MODE=gdrive`) or the config
 - `401` if not signed in and the material is not guest-accessible
 - `400` if `:id` is invalid
 - `404` (`{ "error": "PDF unavailable" }`) if unpublished or missing from storage
+- `429` if the per-IP rate limit is exceeded (`40` requests / `60s` per IP; includes `Retry-After`)
 - `503` if a Drive-backed material is requested while Google Drive is not configured
 
 ### `GET /api/materials/:id/preview/:version/:page`
-Returns one rendered PNG page of a published PYQ. Guests can read the server-selected papers with `guestAccessible: true`. Other papers require sign-in and return `401` to guests. Responses use `Cache-Control: no-store`. Use the material's `contentHash` as `:version` and a one-based page number within `pageCount`. Missing materials, stale hashes and out-of-range pages return `404`. A busy renderer may return `503`, which the app lets a reader retry.
+Returns one rendered PNG page of a published PYQ. Guests can read the server-selected papers with `guestAccessible: true`. Other papers require sign-in and return `401` to guests. Responses use `Cache-Control: no-store`. Rate-limited per IP (`60` requests / `60s`; returns `429` with `Retry-After`). Use the material's `contentHash` as `:version` and a one-based page number within `pageCount`. Missing materials, stale hashes and out-of-range pages return `404`. A busy renderer may return `503`, which the app lets a reader retry.
 
 ### `GET /api/materials/:id/export`
-Returns the original PDF attachment for a published PYQ. Guests can export up to two older papers per subject, selected independently of client filters and pagination. Other PYQs return `401` to guests. Non-PYQ exports are rejected. The app uses this endpoint for public PDF downloads and sharing.
+Returns the original PDF attachment for a published PYQ. Guests can export up to two older papers per subject, selected independently of client filters and pagination. Other PYQs return `401` to guests. Non-PYQ exports are rejected. Rate-limited per IP (`40` requests / `60s`; returns `429` with `Retry-After`). The app uses this endpoint for public PDF downloads and sharing.
 
 The selection uses the exam year, falling back to a year in the title. Dated papers come first, oldest first. Creation time and ID break ties, and undated papers follow dated papers. Subjects with fewer than two published papers expose all of them. Eligibility is recomputed when metadata, files or previews are requested, so cached client metadata cannot authorize a file request.
 

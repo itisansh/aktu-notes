@@ -8,7 +8,7 @@ import { Text } from './Typography';
 import { formatSubjectShortName } from '../services/material-labels';
 import type { AcademicYear, ThemeMode } from '../services/theme';
 import { getTheme } from '../services/theme';
-import type { UserPreferences } from '../services/preferences-model';
+import type { PreferredMaterialType, UserPreferences } from '../services/preferences-model';
 
 export interface CustomizeFeedSheetProps {
   visible: boolean;
@@ -172,7 +172,7 @@ export default function CustomizeFeedSheet({
               value={prefs.preferredType || ''}
               options={[...typeOptions]}
               palette={palette}
-              onSelect={val => onUpdatePref('preferredType', (val || '') as UserPreferences['preferredType'])}
+              onSelect={val => onUpdatePref('preferredType', (val || 'all') as PreferredMaterialType)}
             />
 
             {availableElectives.length > 0 && (

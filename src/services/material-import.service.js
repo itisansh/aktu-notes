@@ -1,6 +1,7 @@
 import { getSubjectModel } from '../models/subject.model.js';
 import { getMaterialModel } from '../models/material.model.js';
 import { inspectMaterialFile, materialDirectory } from './material-files.service.js';
+import { invalidateCatalogueCache } from './catalogue.service.js';
 import { InputError } from '../utils/errors.js';
 
 const ENTRY_FIELDS = new Set(['file', 'title', 'type', 'source', 'unit', 'examSession', 'status', 'subject']);
@@ -93,5 +94,6 @@ export async function importMaterials(connection, entries, { env = process.env, 
     }
     results.push(result);
   }
+  invalidateCatalogueCache(connection);
   return results;
 }

@@ -140,6 +140,11 @@ export function testConnection() {
     if (a === b) return 0;
     if (a == null) return -1;
     if (b == null) return 1;
+    if (a instanceof Date || b instanceof Date) {
+      const aTime = a instanceof Date ? a.getTime() : new Date(a).getTime();
+      const bTime = b instanceof Date ? b.getTime() : new Date(b).getTime();
+      if (!Number.isNaN(aTime) && !Number.isNaN(bTime)) return aTime - bTime;
+    }
     if (typeof a === 'number' && typeof b === 'number') return a - b;
     return String(a).localeCompare(String(b));
   };
@@ -160,6 +165,7 @@ export function testConnection() {
             for (const [field, spec] of Object.entries(accumulators)) {
               if (spec && typeof spec === 'object') {
                 if ('$sum' in spec) entry.doc[field] = 0;
+                else if ('$max' in spec) entry.doc[field] = null;
                 else if ('$addToSet' in spec) {
                   entry.sets.set(field, new Map());
                   entry.doc[field] = [];
@@ -173,6 +179,13 @@ export function testConnection() {
             if ('$sum' in spec) {
               const inc = typeof spec.$sum === 'number' ? spec.$sum : Number(resolveExpr(doc, spec.$sum) || 0);
               entry.doc[field] += inc;
+            } else if ('$max' in spec) {
+              const val = resolveExpr(doc, spec.$max);
+              if (val !== null && val !== undefined && val !== REMOVE) {
+                if (entry.doc[field] === null || compareValues(val, entry.doc[field]) > 0) {
+                  entry.doc[field] = val;
+                }
+              }
             } else if ('$addToSet' in spec) {
               const val = resolveExpr(doc, spec.$addToSet);
               if (val !== undefined && val !== REMOVE) {

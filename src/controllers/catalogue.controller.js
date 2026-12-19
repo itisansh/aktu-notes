@@ -17,13 +17,18 @@ export function createCatalogueController(connection, options = {}) {
   const driveClient = options.driveClient ?? (isDriveConfigured(env) ? createDriveClient(env) : null);
   const directory = env.UPLOAD_DIR || !driveClient ? materialDirectory(env) : null;
 
+  const PUBLIC_CATALOGUE_CACHE_CONTROL = 'public, max-age=60, stale-while-revalidate=120';
+
   const sendList = (fetchList) => async (req, res) => {
-    res.json(await fetchList(req.query));
+    const body = await fetchList(req.query);
+    res.setHeader('Cache-Control', PUBLIC_CATALOGUE_CACHE_CONTROL);
+    res.json(body);
   };
 
   const sendItem = (fetchItem) => async (req, res) => {
     const item = await fetchItem(req.params.id);
     if (!item) return res.status(404).json({ error: 'Not found' });
+    res.setHeader('Cache-Control', PUBLIC_CATALOGUE_CACHE_CONTROL);
     res.json(item);
   };
 
@@ -80,7 +85,7 @@ export function createCatalogueController(connection, options = {}) {
 
   const sendPdf = (exportFile) => async (req, res, next) => {
       res.set('Cache-Control', 'no-store');
-      const material = await service.getMaterialFile(req.params.id);
+      const material = await service.getMaterialFile(req.params.id, { includeGuestAccess: !req.user });
       if (!req.user && !isGuestFreeMaterial(material)) {
         return res.status(401).json({ error: 'Sign in required' });
       }
@@ -121,7 +126,7 @@ export function createCatalogueController(connection, options = {}) {
     previewPyq: async (req, res) => {
       res.set('Cache-Control', 'no-store');
       const page = Number(req.params.page);
-      const material = await service.getMaterialFile(req.params.id);
+      const material = await service.getMaterialFile(req.params.id, { includeGuestAccess: !req.user });
       if (!/^[1-9]\d{0,3}$/.test(req.params.page) || material?.type !== 'pyq' || !Number.isInteger(material.pageCount) ||
           page > material.pageCount || !/^[a-f\d]{64}$/.test(material.contentHash || '') ||
           req.params.version !== material.contentHash) throw new HttpError(404, 'Preview unavailable');

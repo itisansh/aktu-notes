@@ -42,6 +42,7 @@ export class LibraryRepository {
         PRIMARY KEY(owner,id,hash)
       );
       CREATE UNIQUE INDEX IF NOT EXISTS one_offline_version ON documents(owner,id) WHERE offline=1;
+      CREATE INDEX IF NOT EXISTS idx_docs_owner_last_read ON documents(owner, last_read DESC);
       CREATE TABLE IF NOT EXISTS bookmarks (
         owner TEXT NOT NULL, id TEXT NOT NULL, hash TEXT NOT NULL, page INTEGER NOT NULL CHECK(page >= 1),
         PRIMARY KEY(owner,id,hash,page),
@@ -83,6 +84,17 @@ export class LibraryRepository {
       FROM documents d WHERE d.owner=? ${where} ORDER BY d.last_read DESC,d.id`, [accountId(owner)]);
     return rows.flatMap(row => {
       try { return [{ material: readableMaterial(JSON.parse(row.metadata)), offline: row.offline === 1, page: row.page, lastRead: row.last_read, bookmarkCount: row.bookmark_count }]; }
+      catch { return []; }
+    });
+  }
+  async listReadingProgress(owner: string): Promise<Array<{ material: ReadableMaterial; page: number }>> {
+    await this.writes.catch(() => {});
+    const rows = await this.store.all<{ metadata: string; page: number }>(
+      'SELECT metadata, page FROM documents WHERE owner=? AND page > 1 ORDER BY last_read DESC',
+      [accountId(owner)]
+    );
+    return rows.flatMap(row => {
+      try { return [{ material: readableMaterial(JSON.parse(row.metadata)), page: row.page }]; }
       catch { return []; }
     });
   }

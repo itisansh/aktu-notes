@@ -12,6 +12,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "check": "tsc --noEmit",
+    "check:strict": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "check:toolchain": "node scripts/check-toolchain.cjs",
     "check:hooks": "node --test scripts/check-hook-order.mjs",
     "check:announcements": "node --test scripts/check-announcements.mjs"

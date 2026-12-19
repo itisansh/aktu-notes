@@ -5,6 +5,7 @@ import { selectGuestPyqIds } from './guest-pyq-policy.js';
 
 const YEAR_KEYS = ['1', '2', '3', '4'];
 const CATALOGUE_CACHE_TTL_MS = 120_000;
+const CATALOGUE_CACHE_MAX_ENTRIES = 256;
 const LAB_NAME_RE = /\b(?:Lab|Workshop)\b/i;
 const NON_THEORY_CODE_RE = /^[A-Z]{2,4}[1-8]5\d[A-Z]?$/i;
 const NON_THEORY_NAME_RE =
@@ -14,20 +15,23 @@ const catalogueCacheStore = new WeakMap();
 
 function getConnectionCache(connection) {
   if (!connection || typeof connection !== 'object') return null;
-  let cache = catalogueCacheStore.get(connection);
-  if (!cache) {
-    cache = new Map();
-    catalogueCacheStore.set(connection, cache);
+  let store = catalogueCacheStore.get(connection);
+  if (!store) {
+    store = { cache: new Map(), inflight: new Map() };
+    catalogueCacheStore.set(connection, store);
   }
-  return cache;
+  return store;
 }
 
 /**
- * Clears cached /api/sources and /api/subjects responses after Drive sync writes new records.
+ * Clears cached catalogue responses and in-flight queries after Drive sync writes new records.
  */
 export function invalidateCatalogueCache(connection) {
-  const cache = connection && catalogueCacheStore.get(connection);
-  if (cache) cache.clear();
+  const store = connection && catalogueCacheStore.get(connection);
+  if (store) {
+    store.cache.clear();
+    store.inflight.clear();
+  }
 }
 
 function stableCacheKey(prefix, query) {
@@ -228,21 +232,40 @@ export function createCatalogueService(connection, options = {}) {
     return { items, total, page, limit };
   }
 
-  async function withCache(prefix, query, producer) {
+  async function withCache(prefix, query, producer, ttlMs = CATALOGUE_CACHE_TTL_MS) {
     if (query?.q !== undefined) return producer();
-    const cache = getConnectionCache(connection);
+    const store = getConnectionCache(connection);
+    if (!store) return producer();
     const key = stableCacheKey(prefix, query);
     const now = Date.now();
-    const hit = cache?.get(key);
+    const hit = store.cache.get(key);
     if (hit && hit.expiresAt > now) {
+      store.cache.delete(key);
+      store.cache.set(key, hit);
       return hit.value;
     }
-    const value = await producer();
-    if (cache) {
-      if (cache.size > 256) cache.clear();
-      cache.set(key, { value, expiresAt: now + CATALOGUE_CACHE_TTL_MS });
-    }
-    return value;
+    if (hit) store.cache.delete(key);
+    const pending = store.inflight.get(key);
+    if (pending) return pending;
+    const promise = Promise.resolve()
+      .then(producer)
+      .then((value) => {
+        if (store.inflight.get(key) === promise) {
+          if (store.cache.has(key)) store.cache.delete(key);
+          while (store.cache.size >= CATALOGUE_CACHE_MAX_ENTRIES) {
+            store.cache.delete(store.cache.keys().next().value);
+          }
+          store.cache.set(key, { value, expiresAt: Date.now() + ttlMs });
+        }
+        return value;
+      })
+      .finally(() => {
+        if (store.inflight.get(key) === promise) {
+          store.inflight.delete(key);
+        }
+      });
+    store.inflight.set(key, promise);
+    return promise;
   }
 
   return {
@@ -406,24 +429,26 @@ export function createCatalogueService(connection, options = {}) {
     },
     async listLabs(query) {
       const { filter, limit } = catalogueQuery(query, false);
-      const candidates = await Subject.find(filter).select(subjectPublicProjection).lean();
-      const labSubjects = candidates.filter(isLabSubjectDoc);
-      if (labSubjects.length === 0) return { items: [] };
-      const byId = new Map(labSubjects.map(subject => [String(subject._id), subject]));
-      const materials = await Material.find({
-        status: 'published',
-        subjectId: { $in: labSubjects.map(subject => subject._id) }
-      })
-        .select(materialPublicProjection)
-        .sort({ semester: 1, title: 1, _id: 1 })
-        .limit(limit)
-        .lean();
-      const items = materials.map(item => ({
-        ...item,
-        subjectName: byId.get(String(item.subjectId))?.name,
-        subjectCode: byId.get(String(item.subjectId))?.code
-      }));
-      return { items };
+      return withCache('labs', query, async () => {
+        const candidates = await Subject.find(filter).select(subjectPublicProjection).lean();
+        const labSubjects = candidates.filter(isLabSubjectDoc);
+        if (labSubjects.length === 0) return { items: [] };
+        const byId = new Map(labSubjects.map(subject => [String(subject._id), subject]));
+        const materials = await Material.find({
+          status: 'published',
+          subjectId: { $in: labSubjects.map(subject => subject._id) }
+        })
+          .select(materialPublicProjection)
+          .sort({ semester: 1, title: 1, _id: 1 })
+          .limit(limit)
+          .lean();
+        const items = materials.map(item => ({
+          ...item,
+          subjectName: byId.get(String(item.subjectId))?.name,
+          subjectCode: byId.get(String(item.subjectId))?.code
+        }));
+        return { items };
+      }, CATALOGUE_CACHE_TTL_MS);
     },
     async getSubjectById(id) {
       return Subject.findById(objectId(id)).select(subjectPublicProjection).lean();
@@ -431,16 +456,21 @@ export function createCatalogueService(connection, options = {}) {
     async listMaterials(query) {
       // Public requests can only see published materials.
       const { filter, page, limit } = catalogueQuery(query, true);
-      const effectiveFilter = await expandSameYearPyqSubjectFilter(filter);
-      const result = await paginate(Material, effectiveFilter, materialPublicProjection, page, limit, materialSortSpec(query));
-      return { ...result, items: await withGuestAccess(result.items) };
+      const run = async () => {
+        const effectiveFilter = await expandSameYearPyqSubjectFilter(filter);
+        const result = await paginate(Material, effectiveFilter, materialPublicProjection, page, limit, materialSortSpec(query));
+        return { ...result, items: await withGuestAccess(result.items) };
+      };
+      if (query?.q) return run();
+      return withCache('materials', query, run, CATALOGUE_CACHE_TTL_MS);
     },
     async getMaterialById(id) {
       const material = await Material.findOne({ _id: objectId(id), status: 'published' })
         .select(materialPublicProjection).lean();
       return material ? (await withGuestAccess([material]))[0] : null;
     },
-    async getMaterialFile(id) {
+    async getMaterialFile(id, options = {}) {
+      const { includeGuestAccess = true } = options;
       // Internal file lookup. Public catalogue responses never include disk paths or Drive IDs.
       const material = await Material.findOne({ _id: objectId(id), status: 'published' })
         .select({
@@ -455,7 +485,9 @@ export function createCatalogueService(connection, options = {}) {
           status: 1,
           pageCount: 1
         }).lean();
-      return material ? (await withGuestAccess([material]))[0] : null;
+      if (!material) return null;
+      if (!includeGuestAccess) return material;
+      return (await withGuestAccess([material]))[0];
     }
   };
 }
