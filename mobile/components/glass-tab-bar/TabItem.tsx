@@ -87,7 +87,7 @@ export const TabItem = React.memo(function TabItem({
     const collapseIconScale = interpolate(collapseProgress.value, [0, 1], [1, 0.88], Extrapolation.CLAMP);
     const activeLens = 1 + proximity * 0.06;
     const travelLens = 1 + proximity * 0.03 * travelling;
-    const holdLens = 1 + proximity * 0.07 * pressProgress.value;
+    const holdLens = 1 + proximity * 0.11 * pressProgress.value;
 
     return {
       opacity: interpolate(proximity + pressProgress.value * proximity, [0, 1], [0.9, 1], Extrapolation.CLAMP),

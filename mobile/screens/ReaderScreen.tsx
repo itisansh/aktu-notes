@@ -25,7 +25,7 @@ import {
   configureAndroidPdfCache,
   setAndroidPdfNightMode,
   useChatGptSharing,
-  useReaderFullscreen,
+  useReaderControls,
   useReaderKeepAwake
 } from '../services/reader-native';
 import { Text, TextInput } from '../components/Typography';
@@ -169,11 +169,11 @@ export default function ReaderScreen({
   const [notice, setNotice] = useState('');
   const [pdfFailed, setPdfFailed] = useState(false);
   const [pdfReady, setPdfReady] = useState(false);
-  const [showControls, setShowControls] = useState(true);
+  const { fullscreen, setFullscreen, toggleFullscreen } = useReaderControls();
+  const showControls = !fullscreen;
   const [jumpModalOpen, setJumpModalOpen] = useState(false);
   const [jumpInput, setJumpInput] = useState('');
   const [jumpError, setJumpError] = useState('');
-  useReaderFullscreen(!showControls);
   useReaderKeepAwake(pdfReady && !pdfFailed);
   const chatGptAvailable = useChatGptSharing();
   const [readerTheme, setReaderTheme] = useState<ThemeMode>(appTheme);
@@ -205,11 +205,8 @@ export default function ReaderScreen({
 
   useEffect(() => {
     if (!pdfReady || pdfFailed) return;
+    // The native PDF view is attached by onLoadComplete. Avoid a second redraw.
     void setAndroidPdfNightMode(isDark);
-    const retry = setTimeout(() => {
-      void setAndroidPdfNightMode(isDark);
-    }, 120);
-    return () => clearTimeout(retry);
   }, [pdfReady, pdfFailed, isDark]);
 
   useEffect(() => {
@@ -329,12 +326,12 @@ export default function ReaderScreen({
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (jumpModalOpen) { setJumpModalOpen(false); setJumpError(''); return true; }
-      if (!showControls) { setShowControls(true); return true; }
+      if (!showControls) { setFullscreen(false); return true; }
       if (!busy) leaveReader();
       return true;
     });
     return () => listener.remove();
-  }, [busy, jumpModalOpen, leaveReader, showControls]);
+  }, [busy, jumpModalOpen, leaveReader, showControls, setFullscreen]);
 
   const toggleBookmarkForPage = useCallback(async (targetPage: number, removedOnly = false) => {
     if (busy) return;
@@ -503,8 +500,8 @@ export default function ReaderScreen({
 
   const handleSingleTap = useCallback(() => {
     if (Date.now() - lastScaleAt.current < 400) return;
-    setShowControls((visible) => !visible);
-  }, []);
+    toggleFullscreen();
+  }, [toggleFullscreen]);
 
   const handlePdfError = useCallback(() => {
     setPdfFailed(true);
@@ -718,7 +715,7 @@ export default function ReaderScreen({
       {showControls && !pdfFailed && (
         <View style={[s.bottomWrap, { paddingBottom: Math.max(insets.bottom, 6) }]}>
           <ReaderToolbar palette={palette}>
-            <IconButton label="Enter fullscreen" palette={palette} onPress={() => setShowControls(false)}
+            <IconButton label="Enter fullscreen" palette={palette} onPress={() => setFullscreen(true)}
               icon={color => <FullscreenIcon color={color} />} />
             <Pressable
               accessibilityRole="button"
@@ -830,7 +827,7 @@ export default function ReaderScreen({
         <ReaderFullscreenExit
           palette={palette}
           bottomOffset={fullscreenBottomPad}
-          onPress={() => setShowControls(true)}
+          onPress={() => setFullscreen(false)}
         />
       )}
 

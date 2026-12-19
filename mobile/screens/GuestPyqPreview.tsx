@@ -16,7 +16,7 @@ import Action from '../components/Action';
 import IconButton from '../components/IconButton';
 import { ReaderFullscreenExit, ReaderHeader, ReaderToolbar } from '../components/ReaderChrome';
 import { ChatIcon, ChevronIcon, DownloadIcon, FullscreenIcon, MoonIcon, SunIcon, ZoomIcon } from '../components/StudyArtwork';
-import { useChatGptSharing, useReaderFullscreen, useReaderKeepAwake } from '../services/reader-native';
+import { useChatGptSharing, useReaderControls, useReaderKeepAwake } from '../services/reader-native';
 import { Text } from '../components/Typography';
 import { pyqPreviewUrl } from '../services/api';
 import { libraryStore } from '../services/library-store';
@@ -68,12 +68,11 @@ export default function GuestPyqPreview({
   const [initialPage, setInitialPage] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [zoomUi, setZoomUi] = useState(PYQ_MIN_ZOOM);
-  const [fullscreen, setFullscreen] = useState(false);
+  const { fullscreen, setFullscreen, toggleFullscreen } = useReaderControls();
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const [ratios, setRatios] = useState<Record<number, number>>({});
   const [canRotate, setCanRotate] = useState(false);
 
-  useReaderFullscreen(fullscreen);
   useReaderKeepAwake(initialPage !== null);
   const chatGptAvailable = useChatGptSharing();
 
@@ -193,7 +192,7 @@ export default function GuestPyqPreview({
       return true;
     });
     return () => subscription.remove();
-  }, [close, fullscreen]);
+  }, [close, fullscreen, setFullscreen]);
 
   const syncVisiblePageFromOffset = useCallback((tyVal: number, sVal: number) => {
     if (leaving.current) return;
@@ -218,10 +217,6 @@ export default function GuestPyqPreview({
 
   const syncZoomUi = useCallback((nextScale: number) => {
     setZoomUi(Math.round(nextScale * 100) / 100);
-  }, []);
-
-  const toggleFullscreen = useCallback(() => {
-    setFullscreen(prev => !prev);
   }, []);
 
   // Restore initial page offset once both initialPage and stage layout are ready
@@ -582,6 +577,8 @@ function PreviewPage({ material, number, width, height, palette, theme, onLoaded
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const source = useMemo(() => ({ uri: pyqPreviewUrl(material._id, material.contentHash, number) }),
+    [material._id, material.contentHash, number]);
   return (
     <View style={[{ width, height, overflow: 'hidden' }, theme === 'dark' && s.darkPageFrame]}>
       {failed ? (
@@ -595,7 +592,7 @@ function PreviewPage({ material, number, width, height, palette, theme, onLoaded
           accessible
           accessibilityLabel={`Question paper page ${number} of ${material.pageCount}`}
           resizeMode="contain"
-          source={{ uri: pyqPreviewUrl(material._id, material.contentHash, number) }}
+          source={source}
           style={{ width, height }}
           onError={() => setFailed(true)}
           onLoad={event => {

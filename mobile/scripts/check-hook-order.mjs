@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import { readingLayout } from '../components/reading-layout.ts';
-import { computeShellWidth, tabIndexFromX, tabPositionFromX } from '../components/glass-tab-bar/tab-layout.ts';
+import { capsuleMotion, computeCapsuleGeometry, computeShellWidth, tabIndexFromX, tabPositionFromX } from '../components/glass-tab-bar/tab-layout.ts';
 
 const mobileRequire = createRequire(new URL('../package.json', import.meta.url));
 const ts = mobileRequire('typescript');
@@ -93,6 +93,30 @@ test('first run opens the walkthrough and only dismissal persists completion', a
     evaluate(dismiss + '\ndismissTutorial();', context);
     assert.equal(open, false);
     assert.equal(writes, initialSeen ? 0 : 1);
+  }
+});
+
+test('dock expands on hold, deforms while scrubbing and stays within both shell sizes', () => {
+  for (const width of [280, 360, 720]) {
+    for (const progress of [0, 0.5, 1]) {
+      const shell = computeShellWidth(width, progress);
+      for (const pos of [0, 1.5, 3]) {
+        const { capsuleW: w, capsuleH: h, centerX: x } = computeCapsuleGeometry({
+          pos, tabCount: 4, fullBarWidth: width, collapseProgress: progress,
+          expandedCenters: [], collapsedCenters: [], expandedSlotWidth: 0, collapsedSlotWidth: 0
+        });
+        assert.deepEqual(capsuleMotion(0, 0, w, h, x, shell), { scaleX: 1, scaleY: 1 });
+        const hold = capsuleMotion(1, 0, w, h, x, shell);
+        assert.ok(hold.scaleX > 1 && hold.scaleY > 1);
+        for (const lag of [-2, 2]) {
+          const moving = capsuleMotion(1.2, lag, w, h, x, shell);
+          const half = w * moving.scaleX / 2;
+          assert.ok(x - half >= -0.001 && x + half <= shell + 0.001);
+          assert.ok(moving.scaleY < hold.scaleY && h * moving.scaleY <= h + 14);
+          if (pos === 1.5) assert.ok(moving.scaleX > hold.scaleX);
+        }
+      }
+    }
   }
 });
 

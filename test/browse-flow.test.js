@@ -11,6 +11,7 @@ import {
   filterSearchMaterials,
   isExplicitHandwrittenQuery,
   isExplicitOneShotQuery,
+  educatorPreview,
   mergeEducatorSources,
   mergeHighlightNotes,
   mergeUniqueMaterials,
@@ -91,6 +92,23 @@ test('PYQs preserve year selection and Syllabus goes straight to materials', () 
     assert.equal(syllabus.browseYear, null);
     assert.equal(syllabus.subject, null);
     assert.equal(stepBackBrowseFlow(syllabus), null);
+  }
+});
+
+test('educator preview ranks by the selected year and expands without dropping sources', () => {
+  const input = [7, 50, 16, 70, 27, 37, 51].map((materials, index) => ({
+    source: 'Tutor ' + index, materialCount: 100 - index, subjectCount: 1,
+    years: { '3': { materials, subjects: 1 } }
+  }));
+  const cards = mergeEducatorSources('notes', input, '3');
+  const preview = educatorPreview(cards, false);
+  assert.equal(preview.hasMoreEducators, true);
+  assert.deepEqual(preview.visibleEducators.map(item => item.materialCount), [70, 51, 50, 37]);
+  assert.equal(educatorPreview(cards, true).visibleEducators.length, 7);
+  assert.deepEqual(educatorPreview(cards, false), preview);
+  for (const length of [0, 1, 4]) {
+    const small = cards.slice(0, length);
+    assert.deepEqual(educatorPreview(small, false), { hasMoreEducators: false, visibleEducators: small });
   }
 });
 

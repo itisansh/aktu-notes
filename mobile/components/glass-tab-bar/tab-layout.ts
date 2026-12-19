@@ -130,6 +130,17 @@ export function computeCapsuleGeometry(params: {
   };
 }
 
+// Use spring lag as a displacement. No timers or per-frame React updates.
+export function capsuleMotion(press: number, lag: number, width: number, height: number, center: number, shell: number) {
+  'worklet';
+  const hold = Math.max(0, Math.min(1.2, press));
+  const travel = Math.min(1, Math.abs(lag) * 1.6);
+  const room = Math.max(0, Math.min(center, shell - center) - width / 2);
+  const growX = Math.min(room, 5 * hold + 8 * travel);
+  const growY = Math.min(6, 5 * hold) - 3 * travel;
+  return { scaleX: 1 + 2 * growX / width, scaleY: 1 + 2 * growY / height };
+}
+
 export function tabIndexFromX(
   x: number,
   tabCount: number,

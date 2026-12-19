@@ -2,6 +2,16 @@ import { isHandwrittenMaterial, isOneShotMaterial } from './material-labels.ts';
 import type { AcademicYear } from './theme';
 import type { Material, SourceSummary, Subject } from './types';
 
+// The source list is already ranked by the active year's note count.
+export function educatorPreview(cards: EducatorCardItem[], expanded: boolean) {
+  const limit = 4;
+  const hasMoreEducators = cards.length > limit;
+  return {
+    hasMoreEducators,
+    visibleEducators: hasMoreEducators && !expanded ? cards.slice(0, limit) : cards
+  };
+}
+
 export type MaterialSection = 'notes' | 'handwritten' | 'pyq' | 'syllabus';
 export type BrowseStep = 'sources' | 'years' | 'subjects' | 'subject-sources' | 'materials';
 export type NotesStyleFilter = 'all' | 'one-shot' | 'handwritten';

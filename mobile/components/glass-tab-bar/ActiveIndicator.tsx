@@ -7,6 +7,8 @@ import {
   BAR_HORIZONTAL_PADDING,
   COLLAPSED_HEIGHT,
   COLLAPSE_WIDTH_RATIO,
+  capsuleMotion,
+  computeShellWidth,
   computeCapsuleGeometry,
   computeCapsuleSize,
   EXPANDED_HEIGHT
@@ -22,6 +24,7 @@ interface ActiveIndicatorProps {
   expandedSlotWidth: SharedValue<number>;
   collapsedSlotWidth: SharedValue<number>;
   indicatorPos: SharedValue<number>;
+  targetPos: SharedValue<number>;
   pressProgress: SharedValue<number>;
   collapseProgress: SharedValue<number>;
   theme: ThemeMode;
@@ -35,6 +38,7 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
   expandedSlotWidth,
   collapsedSlotWidth,
   indicatorPos,
+  targetPos,
   pressProgress,
   collapseProgress,
   theme
@@ -58,8 +62,8 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
   });
 
   const transformStyle = useAnimatedStyle(() => {
-    const { translateX } = computeCapsuleGeometry({
-      pos: indicatorPos.value,
+    const { translateX, centerX, capsuleW, capsuleH } = computeCapsuleGeometry({
+      pos: Math.max(0, Math.min(tabCount - 1, indicatorPos.value)),
       tabCount,
       fullBarWidth: fullBarWidth.value,
       collapseProgress: collapseProgress.value,
@@ -69,7 +73,11 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
       collapsedSlotWidth: collapsedSlotWidth.value
     });
 
-    return { transform: [{ translateX }] };
+    const { scaleX, scaleY } = capsuleMotion(
+      pressProgress.value, targetPos.value - indicatorPos.value, capsuleW, capsuleH, centerX,
+      computeShellWidth(fullBarWidth.value, collapseProgress.value)
+    );
+    return { transform: [{ translateX }, { scaleX }, { scaleY }] };
   });
 
   const fillStyle = useAnimatedStyle(() => ({
@@ -81,7 +89,7 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
       pointerEvents="none"
       style={[
         styles.capsule,
-        { backgroundColor: palette.cardAlt },
+        { backgroundColor: palette.mode === 'dark' ? '#474643' : '#E6DED4' },
         boxStyle,
         transformStyle,
         fillStyle

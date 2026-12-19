@@ -33,11 +33,36 @@ test('fullscreen follows app visibility and restores bars on unmount', () => {
     'expo-modules-core': { requireOptionalNativeModule: () => native }, './types': { LibraryError }
   });
   reader.useReaderFullscreen(true);
-  appState.currentState = 'background'; onChange();
-  appState.currentState = 'active'; onChange();
+  onChange('active');
+  onChange('inactive');
+  onChange('background');
+  onChange('active');
+  onChange('active');
   cleanup();
   assert.deepEqual(calls, [true, false, true, false]);
   assert.equal(removed, true);
+});
+
+test('fullscreen exit ignores a delayed page tap and explicit controls stay responsive', () => {
+  const changes = [];
+  const clock = { current: 0 };
+  const reader = load('../services/reader-native.ts', {
+    react: {
+      useEffect() {}, useRef: () => clock, useCallback: fn => fn,
+      useState: initial => [initial, value => changes.push(typeof value === 'function' ? value(changes.at(-1) ?? initial) : value)]
+    },
+    'react-native': { Platform: { OS: 'ios' } },
+    'expo-modules-core': {}, './types': { LibraryError }
+  });
+  const { toggleFullscreen, setFullscreen } = reader.useReaderControls();
+  toggleFullscreen();
+  toggleFullscreen();
+  setFullscreen(false);
+  toggleFullscreen();
+  assert.deepEqual(changes, [true, false]);
+  clock.current = 0;
+  toggleFullscreen();
+  assert.deepEqual(changes, [true, false, true]);
 });
 
 test('direct ChatGPT sharing checks PDF support before handing off the file', async () => {

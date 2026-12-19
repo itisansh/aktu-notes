@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { LibraryError } from './types';
@@ -46,14 +46,41 @@ export function useReaderKeepAwake(active: boolean) {
 
 export function useReaderFullscreen(fullscreen: boolean) {
   useEffect(() => {
-    const apply = () => { void native?.setFullscreen(fullscreen && AppState.currentState === 'active').catch(() => {}); };
-    apply();
-    const subscription = AppState.addEventListener('change', apply);
+    if (!fullscreen || !native) return;
+    let hidden = false;
+    const apply = (active: boolean) => {
+      if (hidden === active) return;
+      hidden = active;
+      void native.setFullscreen(active).catch(() => {});
+    };
+    apply(AppState.currentState === 'active');
+    const subscription = AppState.addEventListener('change', state => apply(state === 'active'));
     return () => {
       subscription.remove();
-      void native?.setFullscreen(false).catch(() => {});
+      apply(false);
     };
   }, [fullscreen]);
+}
+
+export function useReaderControls() {
+  const [fullscreen, update] = useState(false);
+  const ignoreTapUntil = useRef(0);
+  useReaderFullscreen(fullscreen);
+
+  // Android may deliver a delayed single-tap after the toolbar has moved.
+  // Explicit controls and Back always win over a pending canvas gesture.
+  const setFullscreen = useCallback((enabled: boolean) => {
+    ignoreTapUntil.current = Date.now() + 350;
+    update(enabled);
+  }, []);
+  const toggleFullscreen = useCallback(() => {
+    const now = Date.now();
+    if (now < ignoreTapUntil.current) return;
+    ignoreTapUntil.current = now + 350;
+    update(previous => !previous);
+  }, []);
+
+  return { fullscreen, setFullscreen, toggleFullscreen };
 }
 
 export function useChatGptSharing() {

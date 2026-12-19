@@ -67,7 +67,6 @@ import {
   ResultChartIcon,
   SearchIcon,
   ShareIcon,
-  ShieldCheckIcon,
   SunIcon,
   SyllabusIcon,
   TrashIcon,
@@ -104,6 +103,7 @@ import {
   filterSearchMaterials,
   isExplicitHandwrittenQuery,
   isExplicitOneShotQuery,
+  educatorPreview,
   mergeEducatorSources,
   mergeHighlightNotes,
   mergeUniqueMaterials,
@@ -143,6 +143,7 @@ import {
   saveAccountAvatar,
   saveElectives
 } from '../services/preferences';
+import { SettingsIcon, type SettingsGlyph } from '../components/SettingsIcon';
 import { readingLayout } from '../components/reading-layout';
 import { AVATARS } from '../services/avatars';
 import type { AvatarId } from '../services/avatars';
@@ -1621,6 +1622,9 @@ function LibraryContent({
         : [],
     [section, browseStep, sourcesBySection, activeEducatorYear, activeEducatorYearKey]
   );
+  const [educatorsExpanded, setEducatorsExpanded] = useState(false);
+  useEffect(() => { setEducatorsExpanded(false); }, [section, activeEducatorYearKey, tab]);
+  const { visibleEducators, hasMoreEducators } = educatorPreview(educatorCards, educatorsExpanded);
   const subjectEducatorCards = useMemo(() => {
     if (browseStep !== 'subject-sources' || !subject) return [];
     const targetType = section === 'handwritten' ? 'handwritten' : 'notes,handwritten';
@@ -3460,10 +3464,8 @@ function LibraryContent({
           <Text style={[s.profileSectionLabel, { color: palette.faint }]}>STUDY &amp; APPEARANCE</Text>
           <View style={[s.groupCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <View style={s.setRow}>
-              <View style={[s.tile, { backgroundColor: palette.mode === 'dark' ? 'rgba(168, 85, 247, 0.18)' : 'rgba(217, 119, 6, 0.12)' }]}>
-                {prefs.theme === 'dark'
-                  ? <MoonIcon color="#C084FC" size={18} />
-                  : <SunIcon color="#D97706" size={18} />}
+              <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
+                <SettingsIcon name="appearance" color={palette.text} />
               </View>
               <View style={s.grow}>
                 <Text style={[s.setRowTitle, { color: palette.text }]}>Appearance</Text>
@@ -3481,8 +3483,7 @@ function LibraryContent({
 
             <ProfileSettingRow
               divided
-              icon={<BellIcon color={palette.blue} size={18} />}
-              tileBg={palette.blue + '18'}
+              icon="notices"
               title="Notifications &amp; Circulars"
               subtitle={
                 totalUnreadNotices > 0
@@ -3505,8 +3506,7 @@ function LibraryContent({
             {owner && onChangePassword && (
               <ProfileSettingRow
                 disabled={busy}
-                icon={<LockIcon color={palette.blue} size={18} />}
-                tileBg={palette.blue + '18'}
+                icon="password"
                 title="Change / Reset password"
                 subtitle={`Send a 6-digit verification code to ${accountEmail || 'your email'}.`}
                 palette={palette}
@@ -3516,10 +3516,7 @@ function LibraryContent({
             <ProfileSettingRow
               divided={Boolean(owner && onChangePassword)}
               disabled={busy}
-              icon={<LockIcon color={owner ? '#EF4444' : palette.mode === 'dark' ? '#4ADE80' : '#16A34A'} size={18} />}
-              tileBg={owner
-                ? (palette.mode === 'dark' ? 'rgba(239, 68, 68, 0.16)' : 'rgba(220, 38, 38, 0.09)')
-                : (palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.16)' : 'rgba(22, 163, 74, 0.10)')}
+              icon={owner ? 'signOut' : 'signIn'}
               title={owner ? 'Sign out' : 'Sign in / Create account'}
               subtitle={owner ? 'Clears reading history, saved files and downloads on this device.' : 'Sign in with Google or email.'}
               palette={palette}
@@ -3538,8 +3535,7 @@ function LibraryContent({
             {(onOpenUpdate || onCheckForUpdates) && (
               <ProfileSettingRow
                 disabled={busy || checkingUpdate}
-                icon={<RefreshIcon color={palette.blue} size={18} />}
-                tileBg={palette.blue + '18'}
+                icon="updates"
                 badge={settingsAppUpdate ? 'NEW' : undefined}
                 title={
                   settingsAppUpdate
@@ -3562,8 +3558,7 @@ function LibraryContent({
             )}
             <ProfileSettingRow
               divided={Boolean(onOpenUpdate || onCheckForUpdates)}
-              icon={<ShieldCheckIcon color={palette.mode === 'dark' ? '#4ADE80' : '#16A34A'} size={18} />}
-              tileBg={palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.16)' : 'rgba(22, 163, 74, 0.10)'}
+              icon="install"
               title="Installation and verification"
               subtitle="Play Protect, checksums and release verification"
               expanded={installationHelpOpen}
@@ -3574,8 +3569,7 @@ function LibraryContent({
               <>
                 <ProfileSettingRow
                   divided
-                  icon={<ShieldCheckIcon color={palette.mode === 'dark' ? '#4ADE80' : '#16A34A'} size={18} />}
-                  tileBg={palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.14)' : 'rgba(22, 163, 74, 0.08)'}
+                  icon="safety"
                   title="App safety"
                   subtitle="Permissions and data handling"
                   palette={palette}
@@ -3583,8 +3577,7 @@ function LibraryContent({
                 />
                 <ProfileSettingRow
                   divided
-                  icon={<ShieldCheckIcon color={palette.mode === 'dark' ? '#4ADE80' : '#16A34A'} size={18} />}
-                  tileBg={palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.14)' : 'rgba(22, 163, 74, 0.08)'}
+                  icon="protect"
                   title="Google Play Protect guide"
                   subtitle="How to check a directly installed APK"
                   palette={palette}
@@ -3592,8 +3585,7 @@ function LibraryContent({
                 />
                 <ProfileSettingRow
                   divided
-                  icon={<VerifiedBadgeIcon color={palette.mode === 'dark' ? '#4ADE80' : '#16A34A'} size={18} />}
-                  tileBg={palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.14)' : 'rgba(22, 163, 74, 0.08)'}
+                  icon="verify"
                   title="Verify this app"
                   subtitle="Release downloads and checksums"
                   palette={palette}
@@ -3603,8 +3595,7 @@ function LibraryContent({
             )}
             <ProfileSettingRow
               divided
-              icon={<InfoCircleIcon color={palette.purple} size={18} />}
-              tileBg={palette.mode === 'dark' ? 'rgba(168, 85, 247, 0.16)' : 'rgba(124, 58, 237, 0.10)'}
+              icon="contributors"
               title="About us &amp; contributors"
               subtitle="Ansh &amp; Aditya · Thanks: Anshika Bajpai (free notes) &amp; Mohd. Aamir (testing)."
               palette={palette}
@@ -3612,7 +3603,7 @@ function LibraryContent({
             />
             <ProfileSettingRow
               divided
-              icon={<LockIcon color={palette.text} size={18} />}
+              icon="privacy"
               title="Privacy &amp; materials policy"
               subtitle="Account data, private offline PDFs &amp; material ownership."
               palette={palette}
@@ -3620,7 +3611,7 @@ function LibraryContent({
             />
             <ProfileSettingRow
               divided
-              icon={<ShieldCheckIcon color={palette.text} size={18} />}
+              icon="copyright"
               title="DMCA &amp; Copyright policy"
               subtitle={`Content-removal requests via ${CONTACT_EMAIL}.`}
               palette={palette}
@@ -3629,8 +3620,7 @@ function LibraryContent({
             {onOpenTutorial && (
               <ProfileSettingRow
                 divided
-                icon={<InfoCircleIcon color={palette.accentStrong} size={18} />}
-                tileBg={palette.mode === 'dark' ? 'rgba(245, 158, 11, 0.16)' : 'rgba(217, 119, 6, 0.10)'}
+                icon="guide"
                 title="App walkthrough &amp; guide"
                 subtitle="Replay the tour of notes, tools &amp; notifications."
                 palette={palette}
@@ -3774,14 +3764,31 @@ function LibraryContent({
                   </Pressable>
 
                   <View style={s.educatorHeading}>
-                    <Text style={[s.profileSectionLabel, { color: palette.faint, marginTop: 0 }]}>
+                    <Text style={[s.profileSectionLabel, { color: palette.muted, marginTop: 0, flex: 1 }]}>
                       {activeEducatorYearKey ? `OR CHOOSE BY EDUCATOR (${YEAR_LABELS[activeEducatorYearKey].toUpperCase()})` : 'OR CHOOSE BY EDUCATOR'}
                     </Text>
                     {sourcesLoading && !(sourcesBySection[`${section || 'notes'}:${activeEducatorYear ?? 'all'}`]?.length) && (
                       <LoadingIndicator size="small" accessibilityLabel="Updating educator counts" color={palette.accent} />
                     )}
+                    {hasMoreEducators && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={educatorsExpanded ? 'Show fewer educators' : `View all ${educatorCards.length} educators`}
+                        accessibilityState={{ expanded: educatorsExpanded }}
+                        hitSlop={5}
+                        onPress={() => {
+                          collapse();
+                          setEducatorsExpanded(previous => !previous);
+                        }}
+                        style={({ pressed }) => [s.educatorToggle, pressed && { opacity: 0.65 }]}
+                      >
+                        <Text style={[s.relevantViewAll, { color: palette.accentStrong }]}>
+                          {educatorsExpanded ? 'Show less' : 'View all'}
+                        </Text>
+                      </Pressable>
+                    )}
                   </View>
-                  {educatorCards.length > 0 ? educatorCards.map((item) => (
+                  {visibleEducators.length > 0 ? visibleEducators.map((item) => (
                     <EducatorCard
                       key={item.source}
                       item={item}
@@ -5088,7 +5095,6 @@ const ThemeModeSwitch = React.memo(function ThemeModeSwitch({
 
 const ProfileSettingRow = React.memo(function ProfileSettingRow({
   icon,
-  tileBg,
   badge,
   title,
   subtitle,
@@ -5098,8 +5104,7 @@ const ProfileSettingRow = React.memo(function ProfileSettingRow({
   palette,
   onPress
 }: {
-  icon: React.ReactNode;
-  tileBg?: string;
+  icon: SettingsGlyph;
   badge?: string;
   title: string;
   subtitle: string;
@@ -5122,7 +5127,9 @@ const ProfileSettingRow = React.memo(function ProfileSettingRow({
           pressed && !disabled && { opacity: 0.78 }
         ]}
       >
-        <View style={[s.tile, { backgroundColor: tileBg || palette.cardAlt }]}>{icon}</View>
+        <View style={[s.tile, { backgroundColor: palette.cardAlt }]}>
+          <SettingsIcon name={icon} color={icon === 'signOut' ? palette.danger : palette.text} />
+        </View>
         <View style={s.grow}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
             <Text style={[s.setRowTitle, { color: palette.text, flexShrink: 1 }]} numberOfLines={1}>{title}</Text>
@@ -5975,6 +5982,7 @@ const s = StyleSheet.create({
   emptyDashed: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 16, padding: 18 },
   emptyActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   flowList: { gap: 9, paddingBottom: 6 },
+  educatorToggle: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 6 },
   educatorHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   stackedHeader: { flexDirection: 'column', alignItems: 'flex-start' },
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -5999,7 +6007,7 @@ const s = StyleSheet.create({
   avatarInitial: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   profileSectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.9, paddingHorizontal: 6, marginTop: 4 },
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 16 },
-  tile: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   setRowTitle: { fontSize: 15, fontWeight: '600' },
   setRowCopy: { fontSize: 12.5, fontWeight: '400', lineHeight: 17.5, marginTop: 2 },
   inspectWrap: { flex: 1, justifyContent: 'center', paddingHorizontal: 22 },

@@ -30,8 +30,8 @@ import type { GlassTabConfig } from './TabItem';
 import { useTabBarContext } from './TabBarContext';
 import type { ThemeMode } from '../../services/theme';
 
-const INDICATOR_SPRING = { damping: 24, stiffness: 360, mass: 0.7 } as const;
-const PRESS_SPRING = { damping: 20, stiffness: 320, mass: 0.6 } as const;
+const INDICATOR_SPRING = { damping: 22, stiffness: 560, mass: 0.6 } as const;
+const PRESS_SPRING = { damping: 14, stiffness: 440, mass: 0.55 } as const;
 
 export interface GlassTabBarProps {
   tabs: GlassTabConfig[];
@@ -229,7 +229,7 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
         }
         const position = tabPositionFromX(touch.x, count, getWidth());
         targetPos.value = position;
-        indicatorPos.value = position;
+        indicatorPos.value = withSpring(position, INDICATOR_SPRING);
       })
       .onTouchesUp((event, manager) => {
         'worklet';
@@ -317,6 +317,7 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
             expandedSlotWidth={expandedSlotWidth}
             collapsedSlotWidth={collapsedSlotWidth}
             indicatorPos={indicatorPos}
+            targetPos={targetPos}
             pressProgress={pressProgress}
             collapseProgress={collapseProgress}
             theme={theme}
