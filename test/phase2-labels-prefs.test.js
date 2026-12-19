@@ -512,3 +512,25 @@ test('PYQ labels avoid duplicate PYQ/session in v1.0.1 and v1.0.2, keep exam yea
   assert.equal(labelKit, '2022-23 (Odd) · KIT501');
   assert.notEqual(labelKcs, labelKit);
 });
+
+test('syllabus titles format uniformly across years while preserving raw title for long press', () => {
+  const firstYear = {
+    title: 'B.Tech 1st Year Common Syllabus 2026-27',
+    source: 'AKTU',
+    type: 'syllabus',
+    semester: 1
+  };
+  const thirdYear = {
+    title: 'B. Tech. CS CE and CSE Syllabus 3rd Year 2024 25 - AKTU',
+    source: 'AKTU',
+    type: 'syllabus',
+    semester: 5
+  };
+  assert.equal(formatSimpleMaterialTitle(firstYear), '1st Year — B.Tech CSE Syllabus');
+  assert.equal(formatSimpleMaterialTitle(thirdYear), '3rd Year — B.Tech CSE Syllabus');
+  assert.equal(
+    formatSimpleMaterialTitle({ title: 'B.Tech 4th Year Syllabus', source: 'AKTU', type: 'syllabus' }),
+    '4th Year — B.Tech CSE Syllabus'
+  );
+  assert.equal(formatFullMaterialName(thirdYear), thirdYear.title);
+});

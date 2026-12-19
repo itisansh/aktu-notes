@@ -86,7 +86,8 @@ test('GuestPyqPreview uses UI-thread focal-point 2D pinch/pan/double-tap with zo
     const obj = {
       onStart: fn => { handlers.pinchStart = fn; return obj; },
       onUpdate: fn => { handlers.pinchUpdate = fn; return obj; },
-      onEnd: fn => { handlers.pinchEnd = fn; return obj; }
+      onEnd: fn => { handlers.pinchEnd = fn; return obj; },
+      onFinalize: fn => { handlers.pinchFinalize = fn; return obj; }
     };
     return obj;
   };
@@ -94,6 +95,7 @@ test('GuestPyqPreview uses UI-thread focal-point 2D pinch/pan/double-tap with zo
     const obj = {
       minPointers: () => obj,
       maxPointers: () => obj,
+      minDistance: () => obj,
       onStart: fn => { handlers.panStart = fn; return obj; },
       onUpdate: fn => { handlers.panUpdate = fn; return obj; },
       onEnd: fn => { handlers.panEnd = fn; return obj; }
@@ -151,6 +153,7 @@ test('GuestPyqPreview uses UI-thread focal-point 2D pinch/pan/double-tap with zo
     startScale: sv(1), startTx: sv(0), startTy: sv(0),
     startFocalContentX: sv(0), startFocalContentY: sv(0),
     lastSyncTy: sv(0),
+    isPinching: sv(false),
     syncZoomUi: next => { lastZoomUi = next; },
     syncVisiblePageFromOffset: (tyVal, sVal) => { lastSync = { tyVal, sVal }; },
     toggleFullscreen: () => { toggledFullscreen += 1; }
@@ -165,14 +168,24 @@ test('GuestPyqPreview uses UI-thread focal-point 2D pinch/pan/double-tap with zo
   assert.equal(tx.value, -200);
   assert.equal(ty.value, -400);
   handlers.pinchEnd();
+  handlers.pinchFinalize();
   assert.equal(lastZoomUi, 2);
   assert.deepEqual(lastSync, { tyVal: -400, sVal: 2 });
 
   // Pinch below 1 clamps to zoom floor 1 and resets tx to 0
   handlers.pinchStart({ focalX: 200, focalY: 400 });
   handlers.pinchUpdate({ scale: 0.1, focalX: 200, focalY: 400 });
+  handlers.pinchFinalize();
   assert.equal(scale.value, 1);
   assert.equal(tx.value, 0);
+
+  // Pan is ignored while a pinch is active
+  const beforePinchPanTy = ty.value;
+  handlers.pinchStart({ focalX: 200, focalY: 400 });
+  handlers.panStart();
+  handlers.panUpdate({ translationX: 120, translationY: -300 });
+  assert.equal(ty.value, beforePinchPanTy);
+  handlers.pinchFinalize();
 
   // Pan at scale 1 keeps tx locked to 0 and clamps ty
   handlers.panStart();
@@ -198,4 +211,5 @@ test('GuestPyqPreview uses UI-thread focal-point 2D pinch/pan/double-tap with zo
   assert.match(rawSource, /accessibilityLabel="Toggle reader dark mode"/);
   assert.match(rawSource, /bottomOffset=\{fullscreenBottomPad\}/);
   assert.match(rawSource, /\(busy \|\| !!notice\) && \(/);
+  assert.match(rawSource, /darkPageVeil/);
 });

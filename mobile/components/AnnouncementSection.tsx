@@ -1,6 +1,7 @@
 import LoadingIndicator from './LoadingIndicator';
 import React, { useEffect, useState } from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import Action from './Action';
 import { openExternalResourceUrl } from '../screens/ResourceWebViewScreen';
 import { Text } from './Typography';
@@ -9,6 +10,50 @@ import { isAnnouncementUrl, OFFICIAL_CIRCULARS_URL } from '../services/announcem
 import type { AnnouncementFeed } from '../services/announcements-model';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
+
+function formatStatusTime(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit'
+    });
+  } catch {
+    return iso;
+  }
+}
+
+function formatNoticeDay(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+  if (!match) return iso;
+  try {
+    const dt = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    return dt.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+  } catch {
+    return iso;
+  }
+}
+
+function categoryStyle(category: string, isDark: boolean, palette: ReturnType<typeof getTheme>) {
+  if (category === 'Exams') {
+    return {
+      bg: isDark ? 'rgba(251, 191, 36, 0.14)' : 'rgba(217, 119, 6, 0.11)',
+      text: isDark ? '#FBBF24' : '#D97706'
+    };
+  }
+  if (category === 'Results') {
+    return {
+      bg: isDark ? 'rgba(96, 165, 250, 0.16)' : 'rgba(37, 99, 235, 0.10)',
+      text: isDark ? '#60A5FA' : '#2563EB'
+    };
+  }
+  return { bg: palette.cardAlt, text: palette.muted };
+}
 
 export function useAnnouncementSection({
   theme,
@@ -80,35 +125,59 @@ export function useAnnouncementSection({
     const opened = await openExternalResourceUrl(url, palette);
     if (!opened) setError('Could not open the official notice. Try the circulars page.');
   }
+  const isDark = theme === 'dark';
   const items = (feed?.items || []).filter(item => category === 'All' || item.category === category);
   const list = () => (
     <View style={s.list}>
-      {items.map(item => (
-        <Pressable key={item.id} accessibilityRole="link" accessibilityLabel={item.title + '. Open official notice'} onPress={() => void open(item.url)} style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-          <Text style={[s.meta, { color: palette.accentStrong }]}>{item.publishedAt} · {item.department || 'AKTU'}</Text>
-          <Text style={[s.title, { color: palette.text }]}>{item.title}</Text>
-          <Text style={[s.meta, { color: palette.muted }]}>Official AKTU circular (aktu.ac.in) ↗</Text>
-        </Pressable>
-      ))}
+      {items.map(item => {
+        const cat = categoryStyle(item.category, isDark, palette);
+        return (
+          <Pressable
+            key={item.id}
+            accessibilityRole="link"
+            accessibilityLabel={item.title + '. Open official notice'}
+            onPress={() => void open(item.url)}
+            style={({ pressed }) => [
+              s.card,
+              { backgroundColor: palette.card, borderColor: palette.lineSoft },
+              pressed && { opacity: 0.84, transform: [{ scale: 0.99 }] }
+            ]}
+          >
+            <View style={s.cardMetaRow}>
+              <View style={[s.categoryPill, { backgroundColor: cat.bg }]}>
+                <Text style={[s.categoryText, { color: cat.text }]}>{item.category.toUpperCase()}</Text>
+              </View>
+              <Text style={[s.meta, { color: palette.muted }]}>{formatNoticeDay(item.publishedAt)}</Text>
+              <Text style={[s.meta, { color: palette.muted }]}>· {item.department || 'AKTU'}</Text>
+              <Text style={[s.pdfHint, { color: palette.accentStrong }]}>PDF ↗</Text>
+            </View>
+            <Text style={[s.title, { color: palette.text }]}>{item.title}</Text>
+          </Pressable>
+        );
+      })}
       {!items.length && !loading && !error && <Text style={{ color: palette.muted }}>{online ? 'No official AKTU announcements to show yet.' : 'Connect to check official AKTU announcements.'}</Text>}
     </View>
   );
-  const status = feed?.lastUpdated ? 'Updated ' + new Date(feed.lastUpdated).toLocaleString() + (feed.stale ? ' · Cached' : '') : 'Live circulars from AKTU (aktu.ac.in)';
+  const statusText = feed?.lastUpdated
+    ? formatStatusTime(feed.lastUpdated) + (feed.stale ? ' · Cached' : '')
+    : 'Live circulars · aktu.ac.in';
   return { unreadCount, content: expanded ? (
     <>
-      <View style={[s.officialBadge, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
-        <Text style={[s.officialBadgeText, { color: palette.bannerText }]}>
-          OFFICIAL AKTU CIRCULARS · aktu.ac.in
-        </Text>
+      <View style={[s.statusStrip, { backgroundColor: palette.bannerBg, borderColor: palette.bannerBorder }]}>
+        <View style={[s.statusDot, { backgroundColor: palette.accent }]} />
+        <Text style={[s.statusHost, { color: palette.bannerText }]}>aktu.ac.in</Text>
+        <Text style={[s.meta, { color: palette.muted, flex: 1 }]} numberOfLines={1}>{statusText}</Text>
       </View>
-      <Text style={[s.meta, { color: palette.muted }]}>{status}</Text>
       <View style={s.filterRow}>
         {['All','Exams','Results','General'].map(value => (
           <Pressable
             key={value}
             accessibilityRole="button"
             accessibilityState={{ selected: category === value }}
-            onPress={() => setCategory(value)}
+            onPress={() => {
+              void Haptics.selectionAsync().catch(() => {});
+              setCategory(value);
+            }}
             style={[
               s.filter,
               {
@@ -121,21 +190,40 @@ export function useAnnouncementSection({
           </Pressable>
         ))}
       </View>
-      <Text style={[s.meta, { color: palette.muted }]}>Categories are automatic. Titles and departments are from AKTU.</Text>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.list}>{loading && <LoadingIndicator color={palette.accentStrong} />}{list()}</ScrollView>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={s.list}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading && Boolean(feed)}
+            onRefresh={() => setRevision(v => v + 1)}
+            tintColor={palette.accent}
+            colors={[palette.accent]}
+          />
+        }
+      >
+        {loading && !feed && <LoadingIndicator color={palette.accentStrong} />}
+        {list()}
+      </ScrollView>
       {!!error && <Text style={{ color: palette.muted }}>{error}</Text>}
-      <View style={s.row}><Action label="Refresh" disabled={!online || loading} secondary theme={theme} onPress={() => setRevision(value => value + 1)} /><Action label="Official circulars ↗" secondary theme={theme} onPress={() => void open(OFFICIAL_CIRCULARS_URL)} /></View>
+      <View style={[s.row, s.footerBar, { borderTopColor: palette.lineSoft }]}><Action label="Refresh" disabled={!online || loading} secondary theme={theme} onPress={() => setRevision(value => value + 1)} /><Action label="Official circulars ↗" secondary theme={theme} onPress={() => void open(OFFICIAL_CIRCULARS_URL)} /></View>
     </>
   ) : null };
 }
 const s = StyleSheet.create({
-  officialBadge: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },
-  officialBadgeText: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.6 },
-  list: { gap: 10 },
+  statusStrip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  statusHost: { fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
+  list: { gap: 10, paddingBottom: 12 },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  footerBar: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, paddingBottom: 4 },
+  cardMetaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  categoryPill: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
+  categoryText: { fontSize: 9.5, fontWeight: '800', letterSpacing: 0.5 },
+  pdfHint: { marginLeft: 'auto', fontSize: 10.5, fontWeight: '800' },
   meta: { fontSize: 11, lineHeight: 16 },
-  title: { fontSize: 14, lineHeight: 21, fontWeight: '700' }, card: { padding: 14, borderWidth: 1, borderRadius: 18, gap: 5 },
+  title: { fontSize: 14, lineHeight: 20, fontWeight: '700' }, card: { padding: 14, borderWidth: 1, borderRadius: 18, gap: 8 },
   filter: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   filterText: { fontSize: 12.5, fontWeight: '700' }
 });

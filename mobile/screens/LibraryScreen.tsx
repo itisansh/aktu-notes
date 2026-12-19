@@ -346,6 +346,7 @@ function LibraryContent({
   const [devPillDismissed, setDevPillDismissed] = useState(false);
   const [electives, setElectives] = useState<string[]>([]);
   const alive = useRef(true);
+  const openingDelayTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pyqTransfer = useRef<AbortController | null>(null);
   const batchDownloadSignal = useRef<AbortController | null>(null);
   const catalogueCache = useRef(new Map<string, CatalogueCacheEntry>());
@@ -637,6 +638,10 @@ function LibraryContent({
     });
     return () => {
       alive.current = false;
+      if (openingDelayTimer.current) {
+        clearTimeout(openingDelayTimer.current);
+        openingDelayTimer.current = null;
+      }
       pyqTransfer.current?.abort();
       void downloads()
         .then((manager) => manager.cancel(readerOwner))
@@ -1345,8 +1350,12 @@ function LibraryContent({
       return;
     }
     setOpeningMaterial(input);
-    setOpeningPdf(true);
     setPyqTransferFraction(0);
+    if (openingDelayTimer.current) clearTimeout(openingDelayTimer.current);
+    openingDelayTimer.current = setTimeout(() => {
+      openingDelayTimer.current = null;
+      if (alive.current) setOpeningPdf(true);
+    }, 140);
     void run(async () => {
       const material = readableMaterial(input);
       if (!owner && material.type === 'pyq') {
@@ -1363,6 +1372,10 @@ function LibraryContent({
         setReader({ material, path });
       }
     }).finally(() => {
+      if (openingDelayTimer.current) {
+        clearTimeout(openingDelayTimer.current);
+        openingDelayTimer.current = null;
+      }
       if (alive.current) {
         setOpeningPdf(false);
         setOpeningMaterial(null);
@@ -3184,21 +3197,23 @@ function LibraryContent({
                           setPage(1);
                         }}
                       />
-                      <DropdownField
-                        compact
-                        label="Semester"
-                        value={semester === null ? '' : String(semester)}
-                        options={semesterOptions}
-                        palette={palette}
-                        disabled={busy}
-                        onSelect={(nextSem) => {
-                          setBrowse((prev) => ({
-                            ...prev,
-                            semester: nextSem ? Number(nextSem) : null
-                          }));
-                          setPage(1);
-                        }}
-                      />
+                      {!(browseStep === 'subjects' && browseYear && browseYear !== 'all') && (
+                        <DropdownField
+                          compact
+                          label="Semester"
+                          value={semester === null ? '' : String(semester)}
+                          options={semesterOptions}
+                          palette={palette}
+                          disabled={busy}
+                          onSelect={(nextSem) => {
+                            setBrowse((prev) => ({
+                              ...prev,
+                              semester: nextSem ? Number(nextSem) : null
+                            }));
+                            setPage(1);
+                          }}
+                        />
+                      )}
                       {(tab === 'search' || !section) && (
                         <DropdownField
                           compact
@@ -3262,13 +3277,38 @@ function LibraryContent({
         <View style={s.inspectWrap}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close avatar picker" onPress={() => setAvatarOptionsOpen(false)} style={[s.inspectBackdrop, { backgroundColor: palette.overlay }]} />
           <View accessibilityViewIsModal style={[s.avatarPicker, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
-            <Text accessibilityRole="header" style={[s.title, { color: palette.text }]}>Choose an avatar</Text>
+            <View style={s.avatarPickerHeader}>
+              <View style={s.grow}>
+                <Text accessibilityRole="header" style={[s.avatarPickerTitle, { color: palette.text }]}>Choose an avatar</Text>
+                <Text style={[s.avatarPickerSub, { color: palette.muted }]}>Shown on your profile &amp; tab bar</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close avatar picker"
+                hitSlop={6}
+                onPress={() => setAvatarOptionsOpen(false)}
+                style={({ pressed }) => [
+                  s.avatarCloseBtn,
+                  { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                  pressed && { opacity: 0.72 }
+                ]}
+              >
+                <CloseIcon color={palette.text} size={15} />
+              </Pressable>
+            </View>
             <ScrollView contentContainerStyle={s.avatarOptions}>
               {photo && <Pressable accessibilityRole="button" accessibilityLabel="Use account profile photo"
                 accessibilityState={{ selected: selectedAvatar === 'account-photo', disabled: busy }} disabled={busy}
                 onPress={() => chooseAvatar('account-photo')}
-                style={[s.avatarOption, { backgroundColor: palette.cardAlt, borderColor: selectedAvatar === 'account-photo' ? palette.accent : palette.lineSoft }]}>
-                <AccountAvatar photo={photo} initial={avatarInitial} size={36} background={palette.ink} color={palette.inkText} />
+                style={[s.avatarOption, { backgroundColor: selectedAvatar === 'account-photo' ? palette.bannerBg : palette.cardAlt, borderColor: selectedAvatar === 'account-photo' ? palette.accent : palette.lineSoft }]}>
+                <View>
+                  <AccountAvatar photo={photo} initial={avatarInitial} size={36} background={palette.ink} color={palette.inkText} />
+                  {selectedAvatar === 'account-photo' && (
+                    <View style={[s.avatarCheck, { backgroundColor: palette.accent, borderColor: palette.card }]}>
+                      <Text style={s.avatarCheckText}>✓</Text>
+                    </View>
+                  )}
+                </View>
                 <Text style={[s.muted, { color: palette.text }]}>Account photo</Text>
               </Pressable>}
               {(Object.keys(AVATARS) as AvatarId[]).map(id => {
@@ -3282,11 +3322,18 @@ function LibraryContent({
                     onPress={() => chooseAvatar(id)}
                     style={[s.avatarOption, { backgroundColor: selected ? palette.bannerBg : palette.cardAlt, borderColor: selected ? palette.accent : palette.lineSoft }]}
                   >
-                    {id === 'initials' ? (
-                      <View style={[s.avatarInitial, { backgroundColor: palette.ink }]}>
-                        <Text style={{ color: palette.inkText, fontWeight: '800' }}>{avatarInitial}</Text>
-                      </View>
-                    ) : <ProfileAvatar id={id} size={36} />}
+                    <View>
+                      {id === 'initials' ? (
+                        <View style={[s.avatarInitial, { backgroundColor: palette.ink }]}>
+                          <Text style={{ color: palette.inkText, fontWeight: '800' }}>{avatarInitial}</Text>
+                        </View>
+                      ) : <ProfileAvatar id={id} size={36} />}
+                      {selected && (
+                        <View style={[s.avatarCheck, { backgroundColor: palette.accent, borderColor: palette.card }]}>
+                          <Text style={s.avatarCheckText}>✓</Text>
+                        </View>
+                      )}
+                    </View>
                     <Text style={[s.muted, { color: palette.text, textAlign: 'center' }]}>{AVATARS[id]}</Text>
                   </Pressable>
                 );
@@ -4018,20 +4065,55 @@ function LibraryContent({
                     <LoadingIndicator accessibilityLabel="Loading question papers" color={palette.accent} />
                   </View>
                 ) : <SkeletonList count={4} palette={palette} />
+              ) : tab === 'downloads' ? (
+                <View style={[s.libEmptyCard, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+                  <View style={[s.libEmptyIcon, { backgroundColor: palette.bannerBg }]}>
+                    {libTab === 'saved' ? (
+                      <BookmarkIcon color={palette.accentStrong} size={22} />
+                    ) : (
+                      <DownloadIcon color={palette.accentStrong} size={22} />
+                    )}
+                  </View>
+                  <Text style={[s.libEmptyTitle, { color: palette.text }]}>
+                    {!owner
+                      ? libTab === 'saved'
+                        ? 'Save notes to your Library'
+                        : 'Download PDFs for offline study'
+                      : libTab === 'saved'
+                        ? 'No saved files yet'
+                        : 'No offline downloads yet'}
+                  </Text>
+                  <Text style={[s.muted, { color: palette.muted, textAlign: 'center' }]}>
+                    {!owner
+                      ? libTab === 'saved'
+                        ? 'Create a free account to bookmark notes, PYQs, and syllabuses across sessions.'
+                        : 'Create a free account to save PDFs privately for offline reading.'
+                      : libTab === 'saved'
+                        ? 'Tap the bookmark icon on any file to keep it handy here.'
+                        : 'Browse study materials and tap Download to read offline.'}
+                  </Text>
+                  {!owner ? (
+                    <Action
+                      label="Sign in free"
+                      shape="pill"
+                      theme={prefs.theme}
+                      onPress={() => onSignIn(libTab === 'saved' ? GUEST_REASON_NOTES : GUEST_REASON_OFFLINE)}
+                    />
+                  ) : (
+                    <Action
+                      label="Browse Notes"
+                      shape="pill"
+                      theme={prefs.theme}
+                      onPress={() => handleTabSelect('search')}
+                    />
+                  )}
+                </View>
               ) : (
                 <View style={[s.emptyDashed, { backgroundColor: palette.card, borderColor: palette.line, gap: 10 }]}>
                   <Text style={[s.muted, { color: palette.muted, textAlign: 'center' }]}>
-                    {tab === 'downloads'
-                      ? libTab === 'saved'
-                        ? owner
-                          ? 'No saved files yet. Tap the bookmark on a file to save it here.'
-                          : 'Sign in to save files to your Library.'
-                        : owner
-                          ? 'No downloaded PDFs yet. Browse materials and tap Download to read offline.'
-                          : 'Sign in to download PDFs for offline reading.'
-                      : syllabusView
-                        ? search ? 'No syllabus PDFs match your search.' : 'No syllabus PDFs are available right now. Try the official syllabus website.'
-                        : showMaterialStyleFilter && notesStyle !== 'all'
+                    {syllabusView
+                      ? search ? 'No syllabus PDFs match your search.' : 'No syllabus PDFs are available right now. Try the official syllabus website.'
+                      : showMaterialStyleFilter && notesStyle !== 'all'
                         ? `No ${notesStyle === 'one-shot' ? 'One Shot' : notesStyle === 'handwritten' ? 'Handwritten' : 'matching'} notes found for this subject yet.`
                         : selectedSource
                           ? `No ${section ? SECTION_META[section].title.toLowerCase() : 'materials'} found for ${selectedSource}${browseYear && browseYear !== 'all' ? ` in ${YEAR_LABELS[browseYear]}` : ''} yet.`
@@ -4508,7 +4590,16 @@ function LibraryContent({
                               numberOfLines={1}
                               style={[s.electiveChipText, { color: active ? palette.inkText : palette.text }]}
                             >
-                              {`${active ? '✓ ' : ''}${subj.code} · ${shortLabel}`}
+                              {`${active ? '✓ ' : ''}${subj.code}${shortLabel && shortLabel !== subj.name ? ` · ${shortLabel}` : ''}`}
+                            </Text>
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                s.electiveChipSub,
+                                { color: active ? 'rgba(255, 255, 255, 0.78)' : palette.muted }
+                              ]}
+                            >
+                              {subj.name}
                             </Text>
                           </Pressable>
                         );
@@ -4956,8 +5047,9 @@ const EducatorCard = React.memo(function EducatorCard({
         <View style={s.grow}>
           <Text style={[s.cardTitle, { color: palette.text }]}>{item.source}</Text>
           <Text style={[s.muted, { color: palette.muted }]}>
-            {item.subtitle} · {item.materialCount} {item.materialCount === 1 ? 'note' : 'notes'}
-            {item.subjectCount > 0 ? ` · ${item.subjectCount} ${item.subjectCount === 1 ? 'subject' : 'subjects'}` : ''}
+            {item.materialCount > 0
+              ? `${item.subjectCount > 0 ? `${item.subjectCount} ${item.subjectCount === 1 ? 'subject' : 'subjects'} · ` : ''}${item.materialCount} ${item.materialCount === 1 ? 'note' : 'notes'}`
+              : item.subtitle}
           </Text>
         </View>
         <ChevronRightIcon color={palette.faint} size={16} />
@@ -5731,8 +5823,18 @@ const s = StyleSheet.create({
   themeSwitch: { flexDirection: 'row', alignItems: 'center', height: 38, borderWidth: 1, borderRadius: 11, padding: 3, gap: 3 },
   themeSwitchBtn: { borderRadius: 8, width: 32, height: 30, alignItems: 'center', justifyContent: 'center' },
   avatarPicker: { borderWidth: 1, borderRadius: 22, padding: 18, gap: 14, maxHeight: '88%' },
+  avatarPickerHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatarPickerTitle: { fontSize: 17, fontWeight: '800' },
+  avatarPickerSub: { fontSize: 12, marginTop: 1 },
+  avatarCloseBtn: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   avatarOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   avatarOption: { minWidth: 78, padding: 8, gap: 4, borderRadius: 16, borderWidth: 1, alignItems: 'center' },
+  avatarCheck: { position: 'absolute', right: -3, bottom: -3, width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  avatarCheckText: { color: '#FFFFFF', fontSize: 9.5, fontWeight: '800', lineHeight: 11 },
+  libEmptyCard: { borderWidth: 1, borderRadius: 22, padding: 24, alignItems: 'center', gap: 10 },
+  libEmptyIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  libEmptyTitle: { fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  electiveChipSub: { fontSize: 11, fontWeight: '500', marginTop: 1 },
   avatarInitial: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   profileSectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.9, paddingHorizontal: 6, marginTop: 4 },
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 16 },
@@ -5797,7 +5899,7 @@ const s = StyleSheet.create({
     gap: 10
   },
   quickToolCard: {
-    width: '48.5%',
+    flexBasis: '46%',
     flexGrow: 1,
     borderWidth: 1,
     borderRadius: 18,

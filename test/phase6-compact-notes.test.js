@@ -21,7 +21,7 @@ test('unknown subject labels and syllabus titles retain full names while PYQs ab
  assert.equal(formatSimpleMaterialTitle(base),'Special Topics in Learning - Unit 2 - Educator');
  assert.equal(formatSimpleMaterialTitle({...base,title:'Constructor — Unit 2'}),'Constructor - Unit 2 - Educator');
  assert.equal(formatSimpleMaterialTitle({title:'BCS501 PYQ 2024-25',type:'pyq',source:'AKTU',examSession:'2024-25'},'Database Management Systems'),'DBMS - PYQ 2024-25 - AKTU');
- assert.equal(formatSimpleMaterialTitle({title:'Compiler Design Syllabus',type:'syllabus',source:'AKTU'},'Compiler Design'),'Compiler Design - Syllabus - AKTU');
+ assert.equal(formatSimpleMaterialTitle({title:'Compiler Design Syllabus',type:'syllabus',source:'AKTU'},'Compiler Design'),'Compiler Design');
 });
 
 test('Relevant preview uses three results, both note styles and all saved academic filters',async()=>{

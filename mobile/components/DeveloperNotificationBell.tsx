@@ -1,6 +1,6 @@
 import LoadingIndicator from './LoadingIndicator';
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import Action from './Action';
 import { Text } from './Typography';
 import {
@@ -16,6 +16,38 @@ import type { DeveloperNotice, DeveloperNoticeFeed } from '../services/developer
 import { playNotificationSound } from '../services/notification-sound';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
+
+function tagStyle(tag: string, isDark: boolean, palette: ReturnType<typeof getTheme>) {
+  if (tag === 'Update') {
+    return {
+      bg: isDark ? 'rgba(96, 165, 250, 0.16)' : 'rgba(37, 99, 235, 0.10)',
+      border: isDark ? 'rgba(96, 165, 250, 0.30)' : 'rgba(37, 99, 235, 0.22)',
+      text: isDark ? '#60A5FA' : '#2563EB'
+    };
+  }
+  if (tag === 'Notes') {
+    return {
+      bg: isDark ? 'rgba(251, 191, 36, 0.14)' : 'rgba(217, 119, 6, 0.11)',
+      border: isDark ? 'rgba(251, 191, 36, 0.28)' : 'rgba(217, 119, 6, 0.22)',
+      text: isDark ? '#FBBF24' : '#D97706'
+    };
+  }
+  if (tag === 'Fix') {
+    return {
+      bg: isDark ? 'rgba(74, 222, 128, 0.15)' : 'rgba(22, 163, 74, 0.10)',
+      border: isDark ? 'rgba(74, 222, 128, 0.28)' : 'rgba(22, 163, 74, 0.22)',
+      text: isDark ? '#4ADE80' : '#16A34A'
+    };
+  }
+  if (tag === 'Alert') {
+    return {
+      bg: isDark ? 'rgba(248, 113, 113, 0.16)' : 'rgba(220, 38, 38, 0.10)',
+      border: isDark ? 'rgba(248, 113, 113, 0.30)' : 'rgba(220, 38, 38, 0.22)',
+      text: isDark ? '#F87171' : '#DC2626'
+    };
+  }
+  return { bg: palette.cardAlt, border: palette.lineSoft, text: palette.text };
+}
 
 function formatNoticeDate(iso: string): string {
   try {
@@ -162,36 +194,50 @@ export function useDeveloperNotifications({
         })}
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.list}>
-        {loading && <LoadingIndicator color={palette.accentStrong} />}
-        {items.map((item) => (
-          <View
-            key={item.id}
-            style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
-          >
-            <View style={s.cardTop}>
-              <View style={[s.tagPill, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
-                <Text style={[s.tagText, { color: palette.text }]}>{item.tag.toUpperCase()}</Text>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={s.list}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading && Boolean(feed)}
+            onRefresh={() => setRevision((v) => v + 1)}
+            tintColor={palette.accent}
+            colors={[palette.accent]}
+          />
+        }
+      >
+        {loading && !feed && <LoadingIndicator color={palette.accentStrong} />}
+        {items.map((item) => {
+          const ts = tagStyle(item.tag, theme === 'dark', palette);
+          return (
+            <View
+              key={item.id}
+              style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}
+            >
+              <View style={s.cardTop}>
+                <View style={[s.tagPill, { backgroundColor: ts.bg, borderColor: ts.border }]}>
+                  <Text style={[s.tagText, { color: ts.text }]}>{item.tag.toUpperCase()}</Text>
+                </View>
+                <Text style={[s.meta, { color: palette.muted }]}>{formatNoticeDate(item.createdAt)}</Text>
               </View>
-              <Text style={[s.meta, { color: palette.muted }]}>{formatNoticeDate(item.createdAt)}</Text>
+              <Text style={[s.title, { color: palette.text }]}>{item.title}</Text>
+              <Text style={[s.bodyText, { color: palette.muted }]}>{item.body}</Text>
+              {item.url && isSafeDeveloperNoticeUrl(item.url) && (
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={() => void Linking.openURL(item.url!).catch(() => {})}
+                  style={({ pressed }) => [
+                    s.linkBtn,
+                    { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                    pressed && { opacity: 0.78 }
+                  ]}
+                >
+                  <Text style={[s.linkText, { color: palette.text }]}>Open link ↗</Text>
+                </Pressable>
+              )}
             </View>
-            <Text style={[s.title, { color: palette.text }]}>{item.title}</Text>
-            <Text style={[s.bodyText, { color: palette.muted }]}>{item.body}</Text>
-            {item.url && isSafeDeveloperNoticeUrl(item.url) && (
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => void Linking.openURL(item.url!).catch(() => {})}
-                style={({ pressed }) => [
-                  s.linkBtn,
-                  { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-                  pressed && { opacity: 0.78 }
-                ]}
-              >
-                <Text style={[s.linkText, { color: palette.text }]}>Open link ↗</Text>
-              </Pressable>
-            )}
-          </View>
-        ))}
+          );
+        })}
         {!items.length && !loading && (
           <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <Text style={[s.bodyText, { color: palette.muted }]}>
@@ -201,7 +247,7 @@ export function useDeveloperNotifications({
         )}
       </ScrollView>
 
-      <View style={s.footerRow}>
+      <View style={[s.footerRow, { borderTopColor: palette.lineSoft }]}>
         <Action
           label="Refresh"
           secondary
@@ -233,5 +279,11 @@ const s = StyleSheet.create({
     paddingVertical: 7
   },
   linkText: { fontSize: 12.5, fontWeight: '700' },
-  footerRow: { flexDirection: 'row', justifyContent: 'flex-end' }
+  footerRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    paddingBottom: 4
+  }
 });

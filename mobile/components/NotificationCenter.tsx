@@ -59,7 +59,10 @@ export default function NotificationCenter({
             <IconButton label="Close notifications" palette={palette} onPress={close} icon={color => <BackIcon color={color} />} />
             <Text accessibilityRole="header" style={[s.heading, { color: palette.text }]}>Notifications</Text>
           </View>
-          <View style={s.row} accessibilityRole="tablist">
+          <View
+            style={[s.tabTrack, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}
+            accessibilityRole="tablist"
+          >
             {(['Official', 'Developer'] as const).map(name => {
               const count = name === 'Official' ? official.unreadCount : developer.unreadCount;
               const selected = name === tab;
@@ -70,9 +73,19 @@ export default function NotificationCenter({
                   accessibilityLabel={count ? `${name}, ${count} unread` : name}
                   accessibilityState={{ selected }}
                   onPress={() => setTab(name)}
-                  style={[s.tab, { backgroundColor: selected ? palette.ink : palette.cardAlt }]}
+                  style={[
+                    s.tab,
+                    selected && [
+                      s.tabActive,
+                      {
+                        backgroundColor: palette.card,
+                        shadowColor: '#0F1115',
+                        shadowOpacity: theme === 'dark' ? 0.28 : 0.08
+                      }
+                    ]
+                  ]}
                 >
-                  <Text style={{ color: selected ? palette.inkText : palette.text, fontWeight: '700' }}>
+                  <Text style={{ color: selected ? palette.text : palette.muted, fontWeight: '700' }}>
                     {name}{count > 0 ? ` · ${count}` : ''}
                   </Text>
                 </Pressable>
@@ -87,9 +100,18 @@ export default function NotificationCenter({
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: 18, gap: 12 },
+  screen: { flex: 1, paddingHorizontal: 18, paddingTop: 6, paddingBottom: 8, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tabTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 4
+  },
   heading: { fontSize: 18, fontWeight: '800', flexShrink: 1 },
-  tab: { flex: 1, minHeight: 44, borderRadius: 999, justifyContent: 'center', alignItems: 'center', padding: 8 },
+  tab: { flex: 1, minHeight: 40, borderRadius: 10, justifyContent: 'center', alignItems: 'center', padding: 8 },
+  tabActive: { elevation: 2, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
   dot: { position: 'absolute', top: -2, right: -4, width: 10, height: 10, borderRadius: 5, borderWidth: 2 }
 });

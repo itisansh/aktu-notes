@@ -63,26 +63,24 @@ function ExternalLinksCard({
 export function ProjectLinks({ theme = 'light' }: { theme?: ThemeMode }) {
   const open = useProjectInfo();
   const palette = getTheme(theme);
+  const items: ReadonlyArray<readonly [Page, string]> = [
+    ['about', 'About us'],
+    ['privacy', 'Privacy'],
+    ['dmca', 'DMCA'],
+    ['safety', 'Safety'],
+    ['play-protect', 'Play Protect'],
+    ['verify', 'Verify app']
+  ];
   return (
     <View style={s.links}>
-      <Pressable accessibilityRole="button" onPress={() => open('about')} style={s.link}>
-        <Text style={[s.linkText, { color: palette.muted }]}>About us</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => open('privacy')} style={s.link}>
-        <Text style={[s.linkText, { color: palette.muted }]}>Privacy</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => open('dmca')} style={s.link}>
-        <Text style={[s.linkText, { color: palette.muted }]}>DMCA</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => open('safety')} style={s.link}>
-        <Text style={[s.linkText, { color: palette.muted }]}>Safety</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => open('play-protect')} style={s.link}>
-        <Text style={[s.linkText, { color: palette.muted }]}>Play Protect</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => open('verify')} style={s.link}>
-        <Text style={[s.linkText, { color: palette.muted }]}>Verify app</Text>
-      </Pressable>
+      {items.map(([key, label], index) => (
+        <React.Fragment key={key}>
+          {index > 0 && <Text style={[s.linkSep, { color: palette.faint }]}>·</Text>}
+          <Pressable accessibilityRole="button" onPress={() => open(key)} style={s.link}>
+            <Text style={[s.linkText, { color: palette.muted }]}>{label}</Text>
+          </Pressable>
+        </React.Fragment>
+      ))}
     </View>
   );
 }
@@ -113,7 +111,7 @@ const about = [
 const privacy = [
   [
     'A free student side project',
-    'AKTU Notes is made by Ansh Kumar Vishwakarma and Aditya Kumar Chaubey. We do not earn money from this project or charge for access to study material. This policy describes the current app. Updated 6 December 2026.'
+    'AKTU Notes is made by Ansh Kumar Vishwakarma and Aditya Kumar Chaubey. We do not earn money from this project or charge for access to study material. This policy describes the current app. Updated 19 December 2026.'
   ],
   [
     'Account information',
@@ -536,7 +534,7 @@ export default function ProjectInfo({
               <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
                 <Text style={[s.heading, { color: palette.text }]}>Installed app certificate info</Text>
                 <Text style={[s.copy, { color: palette.muted }]}>
-                  App: {Constants.expoConfig?.name || 'AKTU Notes'} · v{Constants.expoConfig?.version || '1.0.0'}{'\n'}
+                  App: {Constants.expoConfig?.name || 'AKTU Notes'} · v{Constants.expoConfig?.version || '1.0.2'}{'\n'}
                   Package ID: {Constants.expoConfig?.android?.package || 'xyz.itsansh.aktunotes'}{'\n'}
                   Sensitive Permissions: 0 (Storage, Camera, Mic, Contacts & Location blocked){'\n'}
                   Network Policy: HTTPS-only (cleartext traffic disabled)
@@ -605,9 +603,10 @@ const s = StyleSheet.create({
   card: { padding: 22, borderRadius: 24, borderWidth: 1, gap: 10 },
   heading: { fontSize: 18, fontWeight: '800' },
   copy: { fontSize: 15, lineHeight: 25 },
-  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 4, rowGap: 0 },
-  link: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 4, paddingVertical: 4 },
-  linkText: { fontWeight: '700', fontSize: 14 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 6, rowGap: 2 },
+  link: { minHeight: 36, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 2, paddingVertical: 4 },
+  linkSep: { fontSize: 12.5, fontWeight: '700' },
+  linkText: { fontWeight: '700', fontSize: 12.5 },
   toast: {
     position: 'absolute',
     left: 16,

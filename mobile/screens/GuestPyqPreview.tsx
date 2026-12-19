@@ -122,6 +122,7 @@ export default function GuestPyqPreview({
   const startFocalContentX = useSharedValue(0);
   const startFocalContentY = useSharedValue(0);
   const lastSyncTy = useSharedValue(0);
+  const isPinching = useSharedValue(false);
 
   useEffect(() => {
     stageWSV.value = stageW;
@@ -238,6 +239,7 @@ export default function GuestPyqPreview({
     const pinch = Gesture.Pinch()
       .onStart((event) => {
         'worklet';
+        isPinching.value = true;
         cancelAnimation(scale);
         cancelAnimation(tx);
         cancelAnimation(ty);
@@ -265,13 +267,19 @@ export default function GuestPyqPreview({
         'worklet';
         runOnJS(syncZoomUi)(scale.value);
         runOnJS(syncVisiblePageFromOffset)(ty.value, scale.value);
+      })
+      .onFinalize(() => {
+        'worklet';
+        isPinching.value = false;
       });
 
     const pan = Gesture.Pan()
       .minPointers(1)
       .maxPointers(1)
+      .minDistance(4)
       .onStart(() => {
         'worklet';
+        if (isPinching.value) return;
         cancelAnimation(tx);
         cancelAnimation(ty);
         startTx.value = tx.value;
@@ -279,6 +287,7 @@ export default function GuestPyqPreview({
       })
       .onUpdate((event) => {
         'worklet';
+        if (isPinching.value) return;
         const s = scale.value;
         const w = stageWSV.value;
         const h = stageHSV.value;
@@ -298,6 +307,7 @@ export default function GuestPyqPreview({
       })
       .onEnd((event) => {
         'worklet';
+        if (isPinching.value) return;
         const s = scale.value;
         const w = stageWSV.value;
         const h = stageHSV.value;
@@ -369,7 +379,7 @@ export default function GuestPyqPreview({
     return Gesture.Simultaneous(pinch, pan, Gesture.Exclusive(doubleTap, singleTap));
   }, [
     scale, tx, ty, stageWSV, stageHSV, docHeightSV,
-    startScale, startTx, startTy, startFocalContentX, startFocalContentY, lastSyncTy,
+    startScale, startTx, startTy, startFocalContentX, startFocalContentY, lastSyncTy, isPinching,
     syncZoomUi, syncVisiblePageFromOffset, toggleFullscreen
   ]);
 
@@ -573,7 +583,7 @@ function PreviewPage({ material, number, width, height, palette, theme, onLoaded
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   return (
-    <View style={{ width, height, overflow: 'hidden' }}>
+    <View style={[{ width, height, overflow: 'hidden' }, theme === 'dark' && s.darkPageFrame]}>
       {failed ? (
         <View style={s.center}>
           <Text style={{ color: palette.text }}>Could not load page {number}.</Text>
@@ -595,6 +605,9 @@ function PreviewPage({ material, number, width, height, palette, theme, onLoaded
           }}
         />
       )}
+      {theme === 'dark' && ready && !failed && (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, s.darkPageVeil]} />
+      )}
       {!ready && !failed && (
         <LoadingIndicator
           accessibilityLabel={`Loading question paper page ${number}`}
@@ -612,6 +625,8 @@ const s = StyleSheet.create({
   stage: { flex: 1, overflow: 'hidden' },
   canvas: { alignItems: 'center' },
   placeholder: { borderRadius: 2 },
+  darkPageFrame: { borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.08)', borderRadius: 6 },
+  darkPageVeil: { backgroundColor: 'rgba(10, 12, 16, 0.24)' },
   loading: { position: 'absolute', alignSelf: 'center', top: 36 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10, padding: 16 },
   iconBtn: {

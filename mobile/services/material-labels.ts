@@ -475,6 +475,28 @@ export function formatSimpleMaterialTitle(
         ? subjectNameOrOptions
         : maybeOptions || {};
 
+  if (material.type === 'syllabus') {
+    const semYear =
+      typeof material.semester === 'number' &&
+      Number.isInteger(material.semester) &&
+      material.semester >= 1 &&
+      material.semester <= 8
+        ? Math.ceil(material.semester / 2)
+        : null;
+    const titleYearMatch = /\b([1-4])(?:st|nd|rd|th)?\s*year\b/i.exec(String(material.title || ''));
+    const yearNum = semYear ?? (titleYearMatch ? Number(titleYearMatch[1]) : null);
+    const yearLabels: Record<number, string> = {
+      1: '1st Year',
+      2: '2nd Year',
+      3: '3rd Year',
+      4: '4th Year'
+    };
+    if (yearNum && yearLabels[yearNum]) {
+      return `${yearLabels[yearNum]} — B.Tech CSE Syllabus`;
+    }
+    return extractSubjectName(material) || 'AKTU Syllabus';
+  }
+
   const explicitSubject = (options.subjectName || material.subjectName || '').trim();
   const effectiveSubjectCode = (options.subjectCode || material.subjectCode || '').trim().toUpperCase();
   const fullSubject = explicitSubject
