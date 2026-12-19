@@ -386,7 +386,7 @@ test('LibraryScreen uses section-aware bulk download copy (Download all PYQs) an
     ui,
     /const\s+hasSubjectSyllabus\s*=\s*Boolean\(\s*subjectSyllabusUnits\s*&&\s*Object\.keys\(subjectSyllabusUnits\)\.length\s*>\s*0\s*\)/
   );
-  assert.match(ui, /\{\(!subject \|\| hasSubjectSyllabus\)\s*&&\s*\(/);
+  assert.match(ui, /showSyllabus:\s*!subject\s*\|\|\s*hasSubjectSyllabus/);
 
   // Confirm Open Electives (e.g. BOE069) lack unit syllabus data while Core subjects (e.g. BCS502) have it.
   const oe = findSyllabusSubject('BOE069', 6);

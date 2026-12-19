@@ -861,7 +861,7 @@ const s = StyleSheet.create({
   },
   resultCaption: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.9 },
   resultFormula: { fontSize: 12.5, fontWeight: '600', marginTop: 3 },
-  resultValue: { fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
+  resultValue: { fontSize: 30, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   metricsRow: {
     flexDirection: 'row',
     borderTopWidth: 1,

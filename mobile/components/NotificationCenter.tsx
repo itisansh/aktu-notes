@@ -15,7 +15,7 @@ type NoticeTab = 'Official' | 'Developer';
 type Trigger = React.MutableRefObject<(() => void) | null>;
 
 export default function NotificationCenter({
-  theme, online, openOfficial, openDeveloper, onLatestItem, onLatestChange
+  theme, online, openOfficial, openDeveloper, onLatestItem, onLatestChange, onOfficialUnreadChange
 }: {
   theme: ThemeMode;
   online: boolean;
@@ -23,6 +23,7 @@ export default function NotificationCenter({
   openDeveloper: Trigger;
   onLatestItem: (item: Announcement | null) => void;
   onLatestChange: (info: { latest: DeveloperNotice | null; unreadCount: number }) => void;
+  onOfficialUnreadChange?: (count: number) => void;
 }) {
   const palette = getTheme(theme);
   const [tab, setTab] = useState<NoticeTab | null>(null);
@@ -30,6 +31,10 @@ export default function NotificationCenter({
   const developer = useDeveloperNotifications({ theme, online, expanded: tab === 'Developer', onLatestChange });
   const unread = official.unreadCount + developer.unreadCount;
   const close = () => setTab(null);
+
+  useEffect(() => {
+    onOfficialUnreadChange?.(official.unreadCount);
+  }, [official.unreadCount, onOfficialUnreadChange]);
 
   useEffect(() => {
     openOfficial.current = () => setTab('Official');

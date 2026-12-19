@@ -1098,14 +1098,14 @@ const s = StyleSheet.create({
     paddingVertical: 7,
     elevation: 5
   },
-  scrubText: { fontSize: 12.5, fontWeight: '800' },
+  scrubText: { fontSize: 12.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
   scrubStar: { fontSize: 13, fontWeight: '800' },
   pageBadgeBtn: {
     paddingHorizontal: 4,
     paddingVertical: 2,
     borderRadius: 6
   },
-  pageBadgeText: { fontSize: 11.5, fontWeight: '800', minWidth: 32, textAlign: 'right' },
+  pageBadgeText: { fontSize: 11.5, fontWeight: '800', minWidth: 32, textAlign: 'right', fontVariant: ['tabular-nums'] },
   markJumpBtn: {
     minWidth: 32,
     height: 26,

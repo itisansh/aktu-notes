@@ -126,7 +126,8 @@ const s = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     minWidth: 32,
-    textAlign: 'right'
+    textAlign: 'right',
+    fontVariant: ['tabular-nums']
   },
   cancelBtn: {
     paddingHorizontal: 9,

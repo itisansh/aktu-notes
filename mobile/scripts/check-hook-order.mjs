@@ -196,7 +196,7 @@ test('Resources native callbacks execute after the Resources early return', () =
         setShowCalculator: value => { changes.calculator = value; }, setShowResults: value => { changes.result = value; }, setNotice: () => {},
         setTab: value => { changes.tab = value; }, setBrowse: value => { changes.browse = value; },
         enterBrowseSection: (section, year) => ({ section, year }),
-        setNotesStyle: () => {}, setHighlightFilter: () => {}, clearBrowseSearch: () => {}, collapse: () => {}
+        setNotesStyle: () => {}, setMaterialSort: () => {}, setHighlightFilter: () => {}, clearBrowseSearch: () => {}, collapse: () => {}
       });
       assert.doesNotThrow(() => props[action]());
       if (section === 'calculator' || section === 'result') {

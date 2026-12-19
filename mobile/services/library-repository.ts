@@ -68,9 +68,16 @@ export class LibraryRepository {
     [accountId(owner), material._id, material.contentHash, JSON.stringify(material)]);
   }
   async remember(owner: string, input: ReadableMaterial) { await this.write(() => this.rememberRow(owner, input)); }
-  async list(owner: string, kind: 'downloads' | 'saved' | 'all' = 'all'): Promise<LocalDocument[]> {
+  async list(owner: string, kind: 'downloads' | 'saved' | 'recent' | 'all' = 'all'): Promise<LocalDocument[]> {
     await this.writes.catch(() => {});
-    const where = kind === 'downloads' ? 'AND d.offline=1' : kind === 'saved' ? 'AND d.saved=1' : '';
+    const where =
+      kind === 'downloads'
+        ? 'AND d.offline=1'
+        : kind === 'saved'
+          ? 'AND d.saved=1'
+          : kind === 'recent'
+            ? 'AND d.last_read > 0'
+            : '';
     const rows = await this.store.all<StoredDocument>(`SELECT d.metadata,d.offline,d.page,d.last_read,
       (SELECT COUNT(*) FROM bookmarks b WHERE b.owner=d.owner AND b.id=d.id AND b.hash=d.hash) AS bookmark_count
       FROM documents d WHERE d.owner=? ${where} ORDER BY d.last_read DESC,d.id`, [accountId(owner)]);
@@ -105,6 +112,15 @@ export class LibraryRepository {
       await this.rememberRow(owner, material);
       await this.store.run('UPDATE documents SET page=?,last_read=? WHERE owner=? AND id=? AND hash=?', [page, Date.now(), accountId(owner), material._id, material.contentHash]);
     });
+  }
+  async dismissRecent(owner: string, material: ReadableMaterial): Promise<void> {
+    await this.write(() =>
+      this.store.run('UPDATE documents SET last_read = 0 WHERE owner=? AND id=? AND hash=?', [
+        accountId(owner),
+        material._id,
+        material.contentHash
+      ])
+    );
   }
   async page(owner: string, material: ReadableMaterial): Promise<number> {
     await this.writes.catch(() => {});
