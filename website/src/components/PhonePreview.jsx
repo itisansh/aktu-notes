@@ -206,6 +206,7 @@ export default function PhonePreview() {
   const [lockOpen, setLockOpen] = useState(false);
 
   const readerScrollRef = useRef(null);
+  const tiltRef = useRef(null);
   const firstName = (profileName || 'Student').trim().split(' ')[0] || 'Student';
   const activeSourceObj = DEMO_SOURCES.find((s) => s.name === currentSource) || DEMO_SOURCES[0];
   const theme = useMemo(() => getTheme(darkTheme), [darkTheme]);
@@ -321,10 +322,32 @@ export default function PhonePreview() {
     { key: 'profile', label: 'Profile' },
   ];
 
+  const handleStagePointerMove = (e) => {
+    const el = tiltRef.current;
+    if (!el || e.pointerType !== 'mouse') return;
+    if (window.matchMedia?.('(pointer: coarse)').matches) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const px = (e.clientX - rect.left) / rect.width - 0.5;
+    const py = (e.clientY - rect.top) / rect.height - 0.5;
+    const rotateY = (px * 7).toFixed(2);
+    const rotateX = (-py * 7).toFixed(2);
+    el.style.transform = `perspective(1200px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+  };
+
+  const handleStagePointerLeave = () => {
+    const el = tiltRef.current;
+    if (el) el.style.transform = 'perspective(1200px) rotateX(0deg) rotateY(0deg)';
+  };
+
   return (
     <div className="mx-auto w-full max-w-[392px] font-sans select-none">
       <div
-        className={`rounded-[44px] border p-2.5 transition-colors ${
+        ref={tiltRef}
+        onPointerMove={handleStagePointerMove}
+        onPointerLeave={handleStagePointerLeave}
+        className={`phone-stage-3d rounded-[44px] border p-2.5 transition-colors ${
           darkTheme
             ? 'border-[#26272C] bg-[#121316] shadow-[0_18px_42px_rgba(0,0,0,0.5),0_0_0_5px_#1A1B1F]'
             : 'border-[#D6DAE1] bg-white shadow-[0_14px_30px_rgba(15,17,21,0.10),0_0_0_5px_#eaecf0]'
@@ -1259,6 +1282,23 @@ export default function PhonePreview() {
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => {
+            const next = !darkTheme;
+            setDarkTheme(next);
+            setReaderDark(next);
+          }}
+          aria-pressed={darkTheme}
+          aria-label={darkTheme ? 'Switch preview to light mode' : 'Switch preview to AMOLED dark mode'}
+          className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11.5px] font-bold transition-colors ${
+            darkTheme
+              ? 'border-[#0f1115] bg-[#0f1115] text-amber-300'
+              : 'border-amber-600/30 bg-amber-50/90 text-[#92400e] hover:border-amber-600/60 hover:bg-amber-100/80'
+          }`}
+        >
+          {darkTheme ? 'AMOLED Dark' : 'Light'}
+        </button>
       </div>
     </div>
   );

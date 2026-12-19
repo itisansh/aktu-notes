@@ -12,13 +12,30 @@ const NAV_LINKS = [
 
 export default function Header({ onNavigate, isPrivacy }) {
   const [scrolled, setScrolled] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 14);
-    onScroll();
+    let rafId = 0;
+
+    const updateScroll = () => {
+      rafId = 0;
+      const y = window.scrollY || 0;
+      setScrolled(y > 14);
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      setScrollProgress(maxScroll > 0 ? Math.min(1, Math.max(0, y / maxScroll)) : 0);
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(updateScroll);
+    };
+
+    updateScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const handleLinkClick = (to, e) => {
@@ -29,12 +46,17 @@ export default function Header({ onNavigate, isPrivacy }) {
   return (
     <header className="sticky top-2.5 sm:top-3 z-50 mx-auto mt-2.5 sm:mt-3.5 mb-4 sm:mb-3 w-[calc(100%-24px)] sm:w-[calc(100%-32px)] max-w-[1040px]">
       <div
-        className={`flex h-[58px] sm:h-16 items-center justify-between gap-3 sm:gap-5 rounded-[14px] sm:rounded-2xl border px-3.5 sm:px-[18px] transition-all duration-200 backdrop-blur-md ${
+        className={`relative overflow-hidden flex h-[58px] sm:h-16 items-center justify-between gap-3 sm:gap-5 rounded-[14px] sm:rounded-2xl border px-3.5 sm:px-[18px] transition-all duration-200 backdrop-blur-md ${
           scrolled
             ? 'bg-white/95 border-black/12 shadow-[0_10px_30px_rgba(15,17,21,0.08)]'
             : 'bg-white/88 border-black/[0.08] shadow-[0_1px_2px_rgba(15,17,21,0.04)]'
         }`}
       >
+        <div
+          aria-hidden="true"
+          style={{ transform: `scaleX(${scrollProgress})`, transformOrigin: 'left' }}
+          className="pointer-events-none absolute top-0 right-0 left-0 h-[2px] bg-[#d97706] will-change-transform"
+        />
         <a
           href="/"
           onClick={(e) => handleLinkClick('/', e)}

@@ -105,6 +105,7 @@ test('profile hold opens Settings plus account options without reverting and can
     count: 4, EXPANDED_HEIGHT: 72, COLLAPSED_HEIGHT: 56, fullBarWidth: ref(360), collapseProgress: ref(0),
     computeShellWidth, tabIndexFromX, tabPositionFromX, indicatorPos: ref(1), targetPos: ref(1),
     pressProgress: ref(0), selectedIndex: ref(1), pointerId: ref(-1), releasedIndex: ref(-1),
+    lastScrubIndex: ref(-1),
     profileHold: hold, profileHeld: ref(false), profileIndex: 3, hasProfileMenu: true,
     PRESS_SPRING: {}, INDICATOR_SPRING: {}, withSpring: value => value, runOnJS: callback => callback,
     ReduceMotion: { Never: 'never' },
@@ -115,7 +116,7 @@ test('profile hold opens Settings plus account options without reverting and can
     },
     withTiming: (_, options, callback) => ({ finish: callback }),
     cancelAnimation: value => { if (value.value?.finish) value.value.finish(false); value.value = 0; },
-    triggerHaptic() {}, pauseProfileTap() {}, cancelProfileTap() {},
+    triggerHaptic() {}, triggerScrubHaptic() {}, pauseProfileTap() {}, cancelProfileTap() {},
     triggerSelection: index => { selected.push(index); },
     triggerProfileMenu: () => {
       menus++;

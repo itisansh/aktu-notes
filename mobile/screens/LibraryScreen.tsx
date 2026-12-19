@@ -2011,6 +2011,19 @@ function LibraryContent({
     });
   }, []);
 
+  const pruneElectivesForYear = useCallback((yr: string) => {
+    if (!yr) return;
+    const validCodes = new Set(getElectiveSubjects(yr, null).map((e) => e.code.toUpperCase()));
+    setElectives((prev) => {
+      const pruned = prev.filter((code) => validCodes.has(code.toUpperCase()));
+      if (pruned.length !== prev.length) {
+        void saveElectives(pruned);
+        return pruned;
+      }
+      return prev;
+    });
+  }, []);
+
   const profileSummary = useMemo(() => {
     const parts: string[] = [];
     if (prefs.year) parts.push(YEAR_LABELS[prefs.year]);
@@ -2722,11 +2735,36 @@ function LibraryContent({
             <Pressable
               key={key}
               accessibilityRole="button"
-              onPress={() => openSection(key)}
+              onPress={() => {
+                void Haptics.selectionAsync().catch(() => {});
+                openSection(key);
+              }}
               style={({ pressed }) => [
                 s.entry,
-                { backgroundColor: palette.card, borderColor: palette.lineSoft },
-                pressed && { opacity: 0.86 }
+                palette.mode === 'dark'
+                  ? {
+                      backgroundColor: palette.card,
+                      borderColor: 'rgba(255, 255, 255, 0.10)',
+                      borderTopColor: 'rgba(255, 255, 255, 0.18)',
+                      borderBottomColor: 'rgba(0, 0, 0, 0.72)',
+                      shadowColor: '#000000',
+                      shadowOffset: { width: 0, height: 6 },
+                      shadowOpacity: 0.45,
+                      shadowRadius: 12,
+                      elevation: 4
+                    }
+                  : {
+                      backgroundColor: palette.card,
+                      borderColor: 'rgba(15, 17, 21, 0.08)',
+                      borderTopColor: 'rgba(255, 255, 255, 0.95)',
+                      borderBottomColor: 'rgba(15, 17, 21, 0.14)',
+                      shadowColor: '#0F1115',
+                      shadowOffset: { width: 0, height: 5 },
+                      shadowOpacity: 0.08,
+                      shadowRadius: 12,
+                      elevation: 3
+                    },
+                pressed && { opacity: 0.92, transform: [{ translateY: 2 }, { scale: 0.985 }] }
               ]}
             >
               <View style={s.entryHead}>
@@ -3022,13 +3060,31 @@ function LibraryContent({
       )}
 
       {appUpdate && onOpenUpdate && onDismissUpdate && (
-        <View style={[s.updateBanner, { backgroundColor: palette.card, borderColor: palette.bannerBorder }]}>
+        <View
+          style={[
+            s.updateBanner,
+            {
+              backgroundColor: palette.card,
+              borderColor: palette.bannerBorder,
+              borderTopColor: palette.mode === 'dark' ? 'rgba(96, 165, 250, 0.36)' : 'rgba(255, 255, 255, 0.95)',
+              borderBottomColor: palette.mode === 'dark' ? 'rgba(37, 99, 235, 0.42)' : 'rgba(37, 99, 235, 0.24)',
+              shadowColor: '#0F1115',
+              shadowOffset: { width: 0, height: 6 },
+              shadowOpacity: palette.mode === 'dark' ? 0.35 : 0.10,
+              shadowRadius: 14,
+              elevation: 5
+            }
+          ]}
+        >
           <View style={s.updateTopRow}>
             <View
               style={[
                 s.updateIconBadge,
                 {
-                  backgroundColor: palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)'
+                  backgroundColor: palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.10)',
+                  borderColor: palette.mode === 'dark' ? 'rgba(96, 165, 250, 0.28)' : 'rgba(37, 99, 235, 0.18)',
+                  borderTopColor: palette.mode === 'dark' ? 'rgba(147, 197, 253, 0.36)' : 'rgba(255, 255, 255, 0.85)',
+                  borderBottomColor: palette.mode === 'dark' ? 'rgba(37, 99, 235, 0.50)' : 'rgba(37, 99, 235, 0.30)'
                 }
               ]}
             >
@@ -4464,7 +4520,12 @@ function LibraryContent({
         typeOptions={profileTypeOptions}
         availableElectives={availableElectives}
         electives={electives}
-        onUpdatePref={onUpdatePref}
+        onUpdatePref={(key, value) => {
+          onUpdatePref(key, value);
+          if (key === 'year' && typeof value === 'string' && value) {
+            pruneElectivesForYear(value);
+          }
+        }}
         onToggleElective={toggleElective}
         onClearElectives={() => {
           setElectives([]);
@@ -4504,27 +4565,51 @@ function LibraryContent({
                   </View>
                   <View style={s.grow}>
                     <Text style={[s.setRowTitle, { color: palette.text }]}>{prefs.displayName || accountName}</Text>
-                    <Text style={[s.setRowCopy, { color: palette.muted }]}>Tap avatar to customize</Text>
+                    <Text style={[s.setRowCopy, { color: palette.muted }]}>
+                      {owner ? 'Tap avatar to customize' : 'Tap avatar · Sign in to save across sessions'}
+                    </Text>
                   </View>
                 </Pressable>
 
                 <View style={s.formField}>
                   <Text style={[s.fieldLabel, { color: palette.faint }]}>DISPLAY NAME</Text>
-                  <TextInput
-                    accessibilityLabel="Display name"
-                    placeholder={accountName || 'Your name'}
-                    placeholderTextColor={palette.faint}
-                    value={prefs.displayName}
-                    onChangeText={(value) => onUpdatePref('displayName', value)}
+                  <View
                     style={[
-                      s.input,
+                      s.displayNameWrap,
                       {
                         backgroundColor: palette.panel,
-                        borderColor: palette.line,
-                        color: palette.text
+                        borderColor: palette.line
                       }
                     ]}
-                  />
+                  >
+                    <TextInput
+                      accessibilityLabel="Display name"
+                      maxLength={40}
+                      placeholder={accountName || 'Your name'}
+                      placeholderTextColor={palette.faint}
+                      value={prefs.displayName}
+                      onChangeText={(value) => onUpdatePref('displayName', value)}
+                      style={[s.displayNameInput, { color: palette.text }]}
+                    />
+                    {prefs.displayName.length > 0 && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Clear display name"
+                        hitSlop={6}
+                        onPress={() => onUpdatePref('displayName', '')}
+                        style={({ pressed }) => [
+                          s.displayNameClearBtn,
+                          { backgroundColor: palette.cardAlt },
+                          pressed && { opacity: 0.7 }
+                        ]}
+                      >
+                        <Text style={[s.displayNameClearText, { color: palette.muted }]}>×</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                  <Text style={[s.displayNameHelper, { color: palette.faint }]}>
+                    {`Shown as “Namaste, ${firstName}” on Home`}
+                  </Text>
                 </View>
               </View>
 
@@ -4542,6 +4627,7 @@ function LibraryContent({
                           accessibilityState={{ selected: active }}
                           onPress={() => {
                             onUpdatePref('year', yr);
+                            pruneElectivesForYear(yr);
                             if (prefs.semester !== null && !yearSemesters(yr).includes(prefs.semester)) {
                               onUpdatePref('semester', null);
                             }
@@ -4705,6 +4791,46 @@ function LibraryContent({
                     </View>
                   </View>
                 )}
+
+                <View
+                  style={[
+                    s.feedPreviewBox,
+                    {
+                      backgroundColor: palette.panel,
+                      borderColor: palette.line
+                    }
+                  ]}
+                >
+                  <Text style={[s.feedPreviewLabel, { color: palette.faint }]}>Home feed preview</Text>
+                  <Text numberOfLines={2} style={[s.feedPreviewValue, { color: palette.text }]}>
+                    {profileSummary}
+                  </Text>
+                </View>
+
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    void Haptics.selectionAsync().catch(() => {});
+                    onUpdatePref('year', '3');
+                    onUpdatePref('semester', null);
+                    onUpdatePref('branch', 'CSE');
+                    onUpdatePref('preferredSource', '');
+                    onUpdatePref('preferredType', 'all');
+                    setElectives([]);
+                    void saveElectives([]);
+                    setBrowse((prev) => ({ ...prev, browseYear: '3', semester: null }));
+                  }}
+                  style={({ pressed }) => [
+                    s.resetPrefsBtn,
+                    {
+                      backgroundColor: palette.panel,
+                      borderColor: palette.line
+                    },
+                    pressed && { opacity: 0.78 }
+                  ]}
+                >
+                  <Text style={[s.resetPrefsBtnText, { color: palette.muted }]}>Reset study preferences</Text>
+                </Pressable>
 
                 <Text style={[s.muted, { color: palette.muted }]}>
                   Academic year, semester, branch, educator, and elective preferences customize Relevant for You on Home and prefill Browse filters.
@@ -4892,6 +5018,9 @@ function LibraryContent({
         theme={prefs.theme}
         onSelect={(nextYear) => {
           onUpdatePref('year', nextYear);
+          if (nextYear) {
+            pruneElectivesForYear(nextYear);
+          }
           if (prefs.semester !== null && (!nextYear || !yearSemesters(nextYear).includes(prefs.semester))) {
             onUpdatePref('semester', null);
           }
@@ -5604,6 +5733,7 @@ const s = StyleSheet.create({
     marginTop: 4,
     marginBottom: 8,
     borderWidth: 1,
+    borderBottomWidth: 3.5,
     borderRadius: 16,
     padding: 14,
     gap: 10
@@ -5613,6 +5743,8 @@ const s = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
+    borderWidth: 1,
+    borderBottomWidth: 2.5,
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -5782,6 +5914,7 @@ const s = StyleSheet.create({
     flexBasis: '46%',
     minHeight: 116,
     borderWidth: 1,
+    borderBottomWidth: 3.5,
     borderRadius: 16,
     padding: 13,
     gap: 5
@@ -5796,6 +5929,8 @@ const s = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
+    borderBottomWidth: 2.5,
+    borderBottomColor: 'rgba(0, 0, 0, 0.22)',
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -6155,5 +6290,50 @@ const s = StyleSheet.create({
   toggleTrack: { width: 40, height: 22, borderRadius: 11, padding: 2, justifyContent: 'center' },
   toggleThumb: { width: 18, height: 18, borderRadius: 9 },
   electiveHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  electiveClearText: { fontSize: 12, fontWeight: '700' }
+  electiveClearText: { fontSize: 12, fontWeight: '700' },
+  displayNameWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingLeft: 13,
+    paddingRight: 8,
+    gap: 8
+  },
+  displayNameInput: {
+    flex: 1,
+    paddingVertical: 12,
+    fontSize: 14.5
+  },
+  displayNameClearBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  displayNameClearText: { fontSize: 16, fontWeight: '700', lineHeight: 18 },
+  displayNameHelper: { fontSize: 11.5, fontWeight: '500', marginTop: 2 },
+  feedPreviewBox: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    gap: 3
+  },
+  feedPreviewLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+    textTransform: 'uppercase'
+  },
+  feedPreviewValue: { fontSize: 13, fontWeight: '700', lineHeight: 18 },
+  resetPrefsBtn: {
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8
+  },
+  resetPrefsBtnText: { fontSize: 12.5, fontWeight: '700' }
 });

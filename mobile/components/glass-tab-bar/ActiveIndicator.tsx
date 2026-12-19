@@ -22,6 +22,7 @@ interface ActiveIndicatorProps {
   expandedSlotWidth: SharedValue<number>;
   collapsedSlotWidth: SharedValue<number>;
   indicatorPos: SharedValue<number>;
+  targetPos: SharedValue<number>;
   pressProgress: SharedValue<number>;
   collapseProgress: SharedValue<number>;
   theme: ThemeMode;
@@ -35,6 +36,7 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
   expandedSlotWidth,
   collapsedSlotWidth,
   indicatorPos,
+  targetPos,
   pressProgress,
   collapseProgress,
   theme
@@ -69,13 +71,16 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
       collapsedSlotWidth: collapsedSlotWidth.value
     });
 
-    const pressScale = interpolate(pressProgress.value, [0, 1], [1, 1.06], Extrapolation.CLAMP);
+    const travel = Math.min(1, Math.abs(indicatorPos.value - targetPos.value));
+    const stretch = Math.min(1, travel * 1.15 + pressProgress.value * 0.25);
+    const dropletScaleX = 1 + stretch * 0.16;
+    const dropletScaleY = 1 - travel * 0.08 + pressProgress.value * 0.05;
 
     return {
       transform: [
         { translateX },
-        { scaleX: pressScale },
-        { scaleY: pressScale }
+        { scaleX: dropletScaleX },
+        { scaleY: dropletScaleY }
       ]
     };
   });
@@ -116,6 +121,20 @@ export const ActiveIndicator = React.memo(function ActiveIndicator({
             ]}
           />
         </Animated.View>
+        <View
+          pointerEvents="none"
+          style={[
+            styles.meniscus,
+            { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(255, 255, 255, 0.92)' }
+          ]}
+        />
+        <View
+          pointerEvents="none"
+          style={[
+            styles.bottomRim,
+            { backgroundColor: isDark ? 'rgba(0,0,0,0.35)' : 'rgba(15,17,21,0.06)' }
+          ]}
+        />
       </View>
     </Animated.View>
   );
@@ -141,5 +160,21 @@ const styles = StyleSheet.create({
   rimBorder: {
     ...StyleSheet.absoluteFillObject,
     opacity: 0.5
+  },
+  meniscus: {
+    position: 'absolute',
+    top: 1,
+    left: '16%',
+    right: '16%',
+    height: 1.5,
+    borderRadius: 99
+  },
+  bottomRim: {
+    position: 'absolute',
+    bottom: 0,
+    left: '12%',
+    right: '12%',
+    height: 2,
+    borderRadius: 99
   }
 });

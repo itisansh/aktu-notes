@@ -12,7 +12,7 @@ const sectionClass = 'cv-auto mx-auto w-full max-w-[1080px] px-4 pt-10 sm:px-7 m
 const sectionTitleClass =
   'mt-2.5 font-serif text-[clamp(1.75rem,6.5vw,2.2rem)] font-bold leading-[1.13] tracking-[-0.02em] sm:text-[clamp(2rem,3.3vw,2.65rem)]';
 const featureCardClass =
-  'group flex h-full flex-col rounded-[18px] border border-black/10 bg-white p-4 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-black/20 hover:shadow-[0_4px_10px_rgba(15,17,21,0.04),0_18px_38px_rgba(15,17,21,0.07)] sm:rounded-[22px] sm:p-6';
+  'bento-card group flex h-full flex-col rounded-[18px] border border-black/10 bg-white p-4 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] hover:-translate-y-1 hover:border-black/15 hover:shadow-[0_4px_10px_rgba(15,17,21,0.04),0_18px_38px_rgba(15,17,21,0.07)] sm:rounded-[22px] sm:p-6';
 const inlineLinkClass =
   'font-semibold text-[#0f1115] underline decoration-black/30 underline-offset-4 hover:text-[#b45309] hover:decoration-[#b45309]';
 const primaryBtnClass =
@@ -122,8 +122,31 @@ const parseRoute = () => {
 
 export default function App() {
   const [route, setRoute] = useState(parseRoute);
+  const [shaCopied, setShaCopied] = useState(false);
   const featuresRef = useRef(null);
+  const copyTimerRef = useRef(null);
   const featuresVisible = useInView(featuresRef);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleCopySha = () => {
+    if (!RELEASE_INFO.sha256 || !navigator.clipboard?.writeText) return;
+    navigator.clipboard.writeText(RELEASE_INFO.sha256).then(() => {
+      setShaCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setShaCopied(false), 2000);
+    }).catch(() => {});
+  };
+
+  const handleBentoPointer = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+    e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+  };
 
   useEffect(() => {
     const onPopState = () => setRoute(parseRoute());
@@ -166,6 +189,7 @@ export default function App() {
   const features = [
     {
       num: '01 / FIND',
+      span: 'md:col-span-7',
       title: 'Find what you need in two taps.',
       desc: 'Filter notes, one-shots, handwritten sets, previous year papers, and syllabuses by year, semester, and educator.',
       icon: (
@@ -191,8 +215,9 @@ export default function App() {
     },
     {
       num: '02 / READ',
+      span: 'md:col-span-5',
       title: 'Pick up where you left off.',
-      desc: 'Continuous PDF scrolling, AMOLED dark mode, bookmarks, saved positions, and one-tap PYQ sharing directly to ChatGPT.',
+      desc: 'AMOLED dark PDF mode, LRU instant reopen, bookmarks, saved positions, and one-tap PYQ sharing directly to ChatGPT.',
       icon: (
         <>
           <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z" />
@@ -214,6 +239,7 @@ export default function App() {
     },
     {
       num: '03 / KEEP',
+      span: 'md:col-span-5',
       title: 'Offline-first Library, always ready.',
       desc: 'Download verified PDFs with live progress inside the app. When offline, the app opens straight to your Library and SGPA Calculator.',
       icon: (
@@ -239,6 +265,7 @@ export default function App() {
     },
     {
       num: '04 / TOOLS & ALERTS',
+      span: 'md:col-span-7',
       title: 'Circulars & AKTU tools built in.',
       desc: 'Automatic AKTU circular alerts, an offline SGPA/CGPA calculator, and direct access to official Result, ERP & Admit Card portals.',
       icon: (
@@ -340,6 +367,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen text-[#0f1115]">
+      <div aria-hidden="true" className="editorial-grain" />
       <a href="#main" className="fixed -top-20 left-5 z-50 rounded-xl bg-[#0f1115] px-4 py-3 text-sm font-bold text-white focus:top-4">
         Skip to content
       </a>
@@ -449,17 +477,29 @@ export default function App() {
             </div>
           </section>
 
-          {/* Principles strip */}
-          <Reveal className="mx-auto flex w-full max-w-[1080px] flex-col items-start justify-between gap-2 border-y border-black/10 px-4 py-4 sm:px-7 md:flex-row md:items-center md:gap-5">
-            <span className="whitespace-nowrap text-[12px] font-extrabold tracking-[0.1em] text-[#6e7582]">FOR THE WAY YOU STUDY</span>
-            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 sm:gap-x-5 sm:gap-y-2">
-              <p className="m-0 text-[15px] font-bold tracking-[-0.01em] sm:text-[16.5px]">Find it fast</p>
-              <span aria-hidden="true" className="text-sm text-black/20">/</span>
-              <p className="m-0 text-[15px] font-bold tracking-[-0.01em] sm:text-[16.5px]">Read without clutter</p>
-              <span aria-hidden="true" className="text-sm text-black/20">/</span>
-              <p className="m-0 text-[15px] font-bold tracking-[-0.01em] sm:text-[16.5px]">Save offline</p>
-              <span aria-hidden="true" className="text-sm text-black/20">/</span>
-              <p className="m-0 text-[15px] font-bold tracking-[-0.01em] sm:text-[16.5px]">Never miss a circular</p>
+          {/* Live Proof / Metrics Strip */}
+          <Reveal className="mx-auto w-full max-w-[1080px] px-4 sm:px-7">
+            <div className="grid grid-cols-2 divide-y divide-black/10 border-y border-black/10 md:grid-cols-4 md:divide-x md:divide-y-0">
+              {[
+                { value: '1,269+', label: 'Verified PDFs' },
+                { value: 'Y1 – Y4', label: 'All B.Tech Years' },
+                { value: '0', label: 'Device Permissions' },
+                { value: '₹0', label: 'Free & Open Source' },
+              ].map((stat, idx) => (
+                <div
+                  key={stat.label}
+                  className={`flex flex-col items-start justify-center py-4 md:py-5 ${
+                    idx % 2 === 1 ? 'border-l border-black/10 pl-4 sm:pl-6 md:border-l-0' : 'pr-4 sm:pr-6'
+                  } ${idx === 0 ? 'md:pl-0' : 'md:pl-6'}`}
+                >
+                  <span className="font-serif text-[clamp(1.45rem,4vw,2rem)] font-bold leading-none tracking-[-0.025em] text-[#0f1115] tabular-nums">
+                    {stat.value}
+                  </span>
+                  <span className="mt-1.5 text-[11.5px] font-extrabold tracking-[0.07em] uppercase text-[#6e7582]">
+                    {stat.label}
+                  </span>
+                </div>
+              ))}
             </div>
           </Reveal>
 
@@ -477,9 +517,13 @@ export default function App() {
               </p>
             </Reveal>
 
-            <div ref={featuresRef} className="grid grid-cols-1 gap-3.5 sm:gap-4.5 md:grid-cols-2">
+            <div ref={featuresRef} className="grid grid-cols-1 gap-3.5 sm:gap-4.5 md:grid-cols-12">
               {features.map((f) => (
-                <article key={f.num} className={featureCardClass}>
+                <article
+                  key={f.num}
+                  onMouseMove={handleBentoPointer}
+                  className={`${featureCardClass} ${f.span}`}
+                >
                   <div className="mb-3.5 flex items-center justify-between sm:mb-4.5">
                     <span className="text-[12px] font-extrabold tracking-[0.08em] text-[#6e7582] sm:text-[13px]">{f.num}</span>
                     <span aria-hidden="true" className="grid h-9 w-9 place-items-center rounded-xl border border-black/10 bg-[#f5f5f2] text-[#0f1115] transition-colors duration-200 group-hover:border-[#0f1115] group-hover:bg-[#0f1115] group-hover:text-white">
@@ -705,14 +749,43 @@ export default function App() {
                     </a>
                   )}
                 </div>
-                <p className="mt-4 mb-0 border-l-2 border-[#d97706]/55 pl-3 text-[13px] leading-[1.58] text-[#574e42] sm:text-[13.5px]">
-                  <strong className="font-bold text-[#0f1115]">Install note:</strong> All notes, PYQs, and syllabus PDFs are 100% free. Zero device permissions (no storage, photos, location, or contacts access) and 100% open-source.
-                  Because this free student app isn’t on the Play Store yet, Play Protect may show an unrecognized-app warning — tap <strong className="font-bold text-[#0f1115]">More details → Install anyway</strong>.
-                </p>
+                <ol aria-label="Install steps" className="mt-4.5 mb-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-3 sm:gap-2.5">
+                  {[
+                    { step: '1', title: 'Download APK', desc: `${RELEASE_INFO.size} signed release` },
+                    { step: '2', title: 'More details → Install anyway', desc: 'Play Protect prompt for direct APKs' },
+                    { step: '3', title: 'Verify 0 permissions', desc: 'Open source, zero trackers' },
+                  ].map((item) => (
+                    <li
+                      key={item.step}
+                      className="flex items-start gap-2.5 rounded-xl border border-[#e2d5be] bg-white/75 px-3 py-2.5"
+                    >
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#0f1115] text-[11.5px] font-extrabold text-white tabular-nums">
+                        {item.step}
+                      </span>
+                      <div className="min-w-0">
+                        <strong className="block text-[12.5px] font-extrabold leading-snug text-[#0f1115]">{item.title}</strong>
+                        <span className="block text-[11.5px] leading-snug text-[#574e42]">{item.desc}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
                 {RELEASE_INFO.sha256 && (
-                  <p className="mt-2.5 mb-0 break-all font-mono text-[11.5px] leading-[1.5] text-[#574e42] sm:text-[12px]">
-                    <strong className="font-sans font-bold text-[#0f1115]">SHA-256:</strong> {RELEASE_INFO.sha256}
-                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <p className="m-0 min-w-0 flex-1 break-all font-mono text-[11.5px] leading-[1.5] text-[#574e42] sm:text-[12px]">
+                      <strong className="font-sans font-bold text-[#0f1115]">SHA-256:</strong> {RELEASE_INFO.sha256}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleCopySha}
+                      className={`shrink-0 cursor-pointer rounded-lg border px-2.5 py-1 text-[11.5px] font-bold transition-colors ${
+                        shaCopied
+                          ? 'border-emerald-700/30 bg-emerald-50 text-emerald-800'
+                          : 'border-black/15 bg-white/80 text-[#0f1115] hover:border-black/35 hover:bg-white'
+                      }`}
+                    >
+                      {shaCopied ? 'Copied ✓' : 'Copy SHA-256'}
+                    </button>
+                  </div>
                 )}
               </div>
 

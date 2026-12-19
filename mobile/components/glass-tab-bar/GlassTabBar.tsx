@@ -66,6 +66,7 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
   const selectedIndex = useSharedValue(activeIndex);
   const pointerId = useSharedValue(-1);
   const releasedIndex = useSharedValue(-1);
+  const lastScrubIndex = useSharedValue(-1);
   const profileHold = useSharedValue(0);
   const profileHeld = useSharedValue(false);
   const profileIndex = tabs.findIndex(item => item.key === 'profile');
@@ -164,6 +165,10 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
   }, []);
 
+  const triggerScrubHaptic = useCallback(() => {
+    void Haptics.selectionAsync().catch(() => {});
+  }, []);
+
   const gesture = useMemo(() => {
     const getWidth = () => {
       'worklet';
@@ -186,6 +191,7 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
         runOnJS(pauseProfileTap)();
         releasedIndex.value = -1;
         const index = tabIndexFromX(touch.x, count, getWidth());
+        lastScrubIndex.value = index;
         profileHeld.value = false;
         cancelAnimation(profileHold);
         profileHold.value = 0;
@@ -210,7 +216,12 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
           manager.fail();
           return;
         }
-        if (tabIndexFromX(touch.x, count, getWidth()) !== profileIndex) cancelAnimation(profileHold);
+        const hoveredIndex = tabIndexFromX(touch.x, count, getWidth());
+        if (hoveredIndex !== profileIndex) cancelAnimation(profileHold);
+        if (hoveredIndex !== lastScrubIndex.value) {
+          lastScrubIndex.value = hoveredIndex;
+          runOnJS(triggerScrubHaptic)();
+        }
         const position = tabPositionFromX(touch.x, count, getWidth());
         targetPos.value = position;
         indicatorPos.value = position;
@@ -233,6 +244,7 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
         'worklet';
         const index = releasedIndex.value;
         releasedIndex.value = -1;
+        lastScrubIndex.value = -1;
         pointerId.value = -1;
         cancelAnimation(profileHold);
         const held = profileHeld.value;
@@ -249,7 +261,7 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
         }
         if (!success) runOnJS(cancelProfileTap)();
       });
-  }, [count, collapseProgress, fullBarWidth, indicatorPos, targetPos, pressProgress, selectedIndex, pointerId, releasedIndex, triggerHaptic, triggerSelection, profileHold, profileHeld, profileIndex, hasProfileMenu, triggerProfileMenu, pauseProfileTap, cancelProfileTap]);
+  }, [count, collapseProgress, fullBarWidth, indicatorPos, targetPos, pressProgress, selectedIndex, pointerId, releasedIndex, lastScrubIndex, triggerHaptic, triggerScrubHaptic, triggerSelection, profileHold, profileHeld, profileIndex, hasProfileMenu, triggerProfileMenu, pauseProfileTap, cancelProfileTap]);
 
   const shellStyle = useAnimatedStyle(() => {
     const w = computeShellWidth(fullBarWidth.value, collapseProgress.value, COLLAPSE_WIDTH_RATIO);
@@ -300,6 +312,7 @@ function GlassTabBar({ tabs, activeKey, onSelect, onProfileMenu, theme = 'light'
             expandedSlotWidth={expandedSlotWidth}
             collapsedSlotWidth={collapsedSlotWidth}
             indicatorPos={indicatorPos}
+            targetPos={targetPos}
             pressProgress={pressProgress}
             collapseProgress={collapseProgress}
             theme={theme}
