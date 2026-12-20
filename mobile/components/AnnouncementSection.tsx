@@ -72,7 +72,8 @@ export function useAnnouncementSection({
   const [category, setCategory] = useState('All');
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
-  const [seen, setSeen] = useState<string[] | null>(null);
+  // undefined while reading SQLite, null until the first non-empty feed.
+  const [seen, setSeen] = useState<string[] | null | undefined>(undefined);
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -93,7 +94,7 @@ export function useAnnouncementSection({
   }, [online, revision]);
   useEffect(() => {
     let active = true;
-    void loadSeenAnnouncements().then(ids => { if (active) setSeen(ids); }).catch(() => { if (active) setSeen([]); });
+    void loadSeenAnnouncements().then(ids => { if (active) setSeen(ids); }).catch(() => { if (active) setSeen(null); });
     return () => { active = false; };
   }, []);
   useEffect(() => {
@@ -102,13 +103,23 @@ export function useAnnouncementSection({
     const listener = AppState.addEventListener('change', state => { if (state === 'active') setRevision(v => v + 1); });
     return () => { clearInterval(timer); listener.remove(); };
   }, [online]);
-  const unreadCount = seen === null ? 0 : (feed?.items || []).filter(item => !seen.includes(item.id)).length;
+  const unreadCount = seen === undefined || !feed ? 0
+    : seen === null ? Math.min(1, feed.items.length)
+    : feed.items.filter(item => !seen.includes(item.id)).length;
   useEffect(() => {
     if (expanded && online) setRevision(v => v + 1);
   }, [expanded, online]);
   useEffect(() => {
-    if (!expanded || !feed || seen === null) return;
+    if (!feed?.items.length || seen === undefined) return;
     const ids = feed.items.map(item => item.id);
+    if (seen === null) {
+      // The API returns newest first. Seed once, even if the user never opens the tab.
+      const initial = expanded ? ids : ids.slice(1);
+      setSeen(initial);
+      void saveSeenAnnouncements(initial).catch(() => {});
+      return;
+    }
+    if (!expanded) return;
     if (ids.every(id => seen.includes(id))) return;
     const merged = Array.from(new Set([...ids, ...seen])).slice(0, 200);
     setSeen(merged);

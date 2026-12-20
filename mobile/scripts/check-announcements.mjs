@@ -69,3 +69,31 @@ test('the two inbox tabs only mark their own feed as read', () => {
   assert.deepEqual(written, [tab]);
  }
 });
+
+test('initial AKTU sync leaves one unread, then tracks new arrivals until the tab opens', () => {
+ const compiled = ts.transpileModule(seenEffect, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+ const count = component.body.statements.find(n => n.getText(source).startsWith('const unreadCount =')).getText(source);
+ function sync(ids, seen, expanded = false) {
+  let saved;
+  const ctx = { feed: { items: ids.map(id => ({ id })) }, seen, expanded,
+   useEffect: fn => fn(), setSeen() {}, saveSeenAnnouncements: async value => { saved = Array.from(value); } };
+  const unread = runInNewContext(count + '\n unreadCount', ctx);
+  runInNewContext(compiled, ctx);
+  return { unread, saved };
+ }
+ const ids = Array.from({length: 200}, (_, i) => String(i));
+ assert.deepEqual(sync(ids, undefined), {unread: 0, saved: undefined});
+ assert.deepEqual(sync([], null), {unread: 0, saved: undefined});
+ const first = sync(ids, null);
+ assert.equal(first.unread, 1);
+ assert.deepEqual(first.saved, ids.slice(1));
+ assert.deepEqual(sync(ids, first.saved), {unread: 1, saved: undefined});
+ const next = ['new', ...ids.slice(0, 199)];
+ assert.equal(sync(next, first.saved).unread, 2);
+ const opened = sync(next, first.saved, true);
+ assert.equal(sync(next, opened.saved).unread, 0);
+ assert.equal(sync(['another', ...next.slice(0, 199)], opened.saved).unread, 1);
+ assert.deepEqual(sync(ids, null, true).saved, ids);
+ assert.deepEqual(sync(['only'], null).saved, []);
+ assert.equal(sync(['second','only'], []).unread, 2);
+});

@@ -42,13 +42,15 @@ export async function fetchAnnouncements(signal: AbortSignal): Promise<Announcem
   return feed;
 }
 
-export async function loadSeenAnnouncements(): Promise<string[]> {
+export async function loadSeenAnnouncements(): Promise<string[] | null> {
   try {
     const db = await cacheDb();
     const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM notification_state WHERE id = 1');
-    const ids: unknown = row ? JSON.parse(row.value) : [];
-    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string').slice(0, 200) : [];
-  } catch { return []; }
+    // A stored [] means the first feed contained just one unread circular.
+    if (!row) return null;
+    const ids: unknown = JSON.parse(row.value);
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string').slice(0, 200) : null;
+  } catch { return null; }
 }
 export async function saveSeenAnnouncements(ids: string[]): Promise<void> {
   try {
