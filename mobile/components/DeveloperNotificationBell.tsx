@@ -13,8 +13,14 @@ import {
   saveSeenDeveloperNotices
 } from '../services/developer-notices';
 import type { AppUpdateState } from '../services/app-update';
-import { isPastRelease, githubUpdateUrl, detectNewUnseenNoticeIds, isSafeDeveloperNoticeUrl } from '../services/developer-notices-model';
-import type { DeveloperNotice, DeveloperNoticeFeed } from '../services/developer-notices-model';
+import {
+  isPastRelease,
+  githubUpdateUrl,
+  detectNewUnseenNoticeIds,
+  isSafeDeveloperNoticeUrl,
+  isOfficialGithubApkUrl
+} from '../services/developer-notices-model';
+import type { DeveloperNotice, DeveloperNoticeAction, DeveloperNoticeFeed } from '../services/developer-notices-model';
 import { playNotificationSound } from '../services/notification-sound';
 import { getTheme } from '../services/theme';
 import type { ThemeMode } from '../services/theme';
@@ -186,7 +192,11 @@ export function useDeveloperNotifications({
   const showDownload = (tagFilter === 'All' || tagFilter === 'Update') &&
     onOpenUpdate && githubUpdateUrl(installedVersion, update);
   const report = showDownload === 'https://github.com/itisansh/aktu-notes/releases/download/v1.0.3/aktu-notes-v1.0.3.apk'
-    ? feed?.items.find(item => item.id === 'aktu-cse-all-years-v103')?.url
+    ? feed?.items.find(item =>
+        item.id === 'aktu-cse-all-years-v103' &&
+        isSafeDeveloperNoticeUrl(item.url) &&
+        item.url!.startsWith('https://www.virustotal.com/gui/file/')
+      )?.url
     : undefined;
   const items = (feed?.items || []).filter((item) => tagFilter === 'All' || item.tag === tagFilter);
 
@@ -257,6 +267,11 @@ export function useDeveloperNotifications({
         )}
         {items.map((item) => {
           const ts = tagStyle(item.tag, theme === 'dark', palette);
+          const actions: DeveloperNoticeAction[] = (item.actions || []).filter((action) => {
+            if (!isSafeDeveloperNoticeUrl(action.url)) return false;
+            if (/\.apk(?:[?#]|$)/i.test(action.url)) return isOfficialGithubApkUrl(action.url);
+            return true;
+          });
           return (
             <View
               key={item.id}
@@ -270,20 +285,47 @@ export function useDeveloperNotifications({
               </View>
               <Text style={[s.title, { color: palette.text }]}>{item.title}</Text>
               <Text style={[s.bodyText, { color: palette.muted }]}>{item.body}</Text>
-              {item.url && isSafeDeveloperNoticeUrl(item.url) && (
-                <Pressable
-                  accessibilityRole="link"
-                  onPress={() => void Linking.openURL(item.url!).catch(() => {})}
-                  style={({ pressed }) => [
-                    s.linkBtn,
-                    { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
-                    pressed && { opacity: 0.78 }
-                  ]}
-                >
-                  <Text style={[s.linkText, { color: palette.text }]}>
-                    {item.url.startsWith('https://www.virustotal.com/gui/file/') ? 'View VirusTotal report ↗' : 'Open link ↗'}
-                  </Text>
-                </Pressable>
+              {actions.length > 0 ? (
+                <View style={s.actionsRow}>
+                  {actions.map((action, index) => {
+                    const isPrimary = isOfficialGithubApkUrl(action.url);
+                    const label = /↗\s*$/.test(action.label) ? action.label : `${action.label} ↗`;
+                    return (
+                      <Pressable
+                        key={`${item.id}-${index}-${action.url}`}
+                        accessibilityRole="link"
+                        onPress={() => void Linking.openURL(action.url).catch(() => {})}
+                        style={({ pressed }) => [
+                          s.linkBtn,
+                          isPrimary
+                            ? { backgroundColor: palette.ink, borderColor: palette.ink }
+                            : { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                          pressed && { opacity: 0.78 }
+                        ]}
+                      >
+                        <Text style={[s.linkText, { color: isPrimary ? palette.inkText : palette.text }]}>
+                          {label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : (
+                item.url && isSafeDeveloperNoticeUrl(item.url) && !/\.apk(?:[?#]|$)/i.test(item.url) && (
+                  <Pressable
+                    accessibilityRole="link"
+                    onPress={() => void Linking.openURL(item.url!).catch(() => {})}
+                    style={({ pressed }) => [
+                      s.linkBtn,
+                      { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft },
+                      pressed && { opacity: 0.78 }
+                    ]}
+                  >
+                    <Text style={[s.linkText, { color: palette.text }]}>
+                      {item.url.startsWith('https://www.virustotal.com/gui/file/') ? 'View VirusTotal report ↗' : 'Open link ↗'}
+                    </Text>
+                  </Pressable>
+                )
               )}
             </View>
           );
@@ -329,6 +371,7 @@ const s = StyleSheet.create({
   tagText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
   title: { fontSize: 15, fontWeight: '700', lineHeight: 21 },
   bodyText: { fontSize: 13.5, lineHeight: 20 },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   linkBtn: {
     alignSelf: 'flex-start',
     borderWidth: 1,

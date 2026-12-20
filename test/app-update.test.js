@@ -266,3 +266,36 @@ test('previous public APK config migrates while custom and future releases remai
   env.APP_LATEST_VERSION = '1.0.4';
   assert.equal(appUpdateInfo(env).latestVersion, '1.0.4');
 });
+
+test('GET /api/download/latest redirects only to official GitHub Releases APKs with no-store', async () => {
+  const cases = [
+    [{}, 'https://github.com/itisansh/aktu-notes/releases/download/v1.0.3/aktu-notes-v1.0.3.apk'],
+    [
+      {
+        APP_LATEST_VERSION: '1.0.9',
+        APP_APK_URL: 'https://github.com/itisansh/aktu-notes/releases/download/v1.0.9/aktu-notes-v1.0.9.apk'
+      },
+      'https://github.com/itisansh/aktu-notes/releases/download/v1.0.9/aktu-notes-v1.0.9.apk'
+    ],
+    [
+      { APP_LATEST_VERSION: '1.0.9', APP_APK_URL: 'https://evil.example.com/malware.apk' },
+      'https://github.com/itisansh/aktu-notes/releases/download/v1.0.3/aktu-notes-v1.0.3.apk'
+    ]
+  ];
+
+  for (const [env, expectedLocation] of cases) {
+    const app = createApp(testConnection(), null, {}, { env });
+    const server = await new Promise((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    try {
+      const { port } = server.address();
+      const res = await fetch(`http://127.0.0.1:${port}/api/download/latest`, { redirect: 'manual' });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get('location'), expectedLocation);
+      assert.equal(res.headers.get('cache-control'), 'no-store');
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  }
+});

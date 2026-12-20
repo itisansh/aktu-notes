@@ -2,34 +2,47 @@ import { randomUUID } from 'node:crypto';
 import { verifyBearerToken } from '../utils/bearerAuth.js';
 
 export const MAX_DEVELOPER_NOTICES = 50;
+export const MAX_DEVELOPER_NOTICE_ACTIONS = 4;
 export const DEVELOPER_NOTICE_TAGS = ['Update', 'Notes', 'Fix', 'Alert'];
 
-const cseNotice = {
-  id: 'aktu-cse-all-years-v103',
-  title: 'Major update: CSE notes and PYQs for all four years',
-  body: 'Explore notes and previous-year question papers for CSE from first through fourth year. The link below opens the VirusTotal report for the v1.0.3 APK.',
-  url: 'https://www.virustotal.com/gui/file/80e80aefe768c180cf34ffb43557a024bc0e9a77ed72552b3d4f59f64d97e8b8?nocache=1',
-  tag: 'Notes',
-  createdAt: '2026-12-20T07:12:00.000Z'
-};
+const RELEASE_APK_VERSION_RE = /^https:\/\/github\.com\/itisansh\/aktu-notes\/releases\/download\/v?(\d+\.\d+\.\d+)\//i;
 
-// Present the release once per device without rewriting stored notices on deployment.
+function isOldReleaseApk(url, latestVersion) {
+  if (typeof url !== 'string') return false;
+  const version = url.match(RELEASE_APK_VERSION_RE)?.[1];
+  return Boolean(version && version !== latestVersion);
+}
+
+// Keep stored notices as the single source of truth; strip only stale release APK links.
 export function releaseFeed(feed, latestVersion) {
   if (!latestVersion) return feed;
-  const items = [cseNotice, ...feed.items.filter(item => item.id !== cseNotice.id)]
+  const items = feed.items
     .map(item => {
+      let next = item;
       // Keep historical release text, but don't offer an old APK to legacy clients.
-      const version = item.url?.match(/^https:\/\/github\.com\/itisansh\/aktu-notes\/releases\/download\/v?(\d+\.\d+\.\d+)\//i)?.[1];
-      if (!version || version === latestVersion) return item;
-      const { url, ...history } = item;
-      return history;
+      if (isOldReleaseApk(next.url, latestVersion)) {
+        const { url, ...history } = next;
+        next = history;
+      }
+      if (Array.isArray(next.actions)) {
+        const filteredActions = next.actions.filter(action => !isOldReleaseApk(action?.url, latestVersion));
+        if (filteredActions.length !== next.actions.length) {
+          if (filteredActions.length > 0) {
+            next = { ...next, actions: filteredActions };
+          } else {
+            const { actions, ...withoutActions } = next;
+            next = withoutActions;
+          }
+        }
+      }
+      return next;
     })
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
     .slice(0, MAX_DEVELOPER_NOTICES);
   return {
     ...feed,
     items,
-    lastUpdated: Date.parse(feed.lastUpdated) > Date.parse(cseNotice.createdAt) ? feed.lastUpdated : cseNotice.createdAt
+    lastUpdated: feed.lastUpdated || null
   };
 }
 
@@ -59,6 +72,31 @@ function validHttpsUrl(raw) {
   return parsed.toString();
 }
 
+function normalizeDeveloperNoticeActions(raw) {
+  if (raw === undefined || raw === null) return undefined;
+  if (!Array.isArray(raw)) {
+    throw new Error('Notice actions must be an array.');
+  }
+  if (raw.length === 0) return undefined;
+  if (raw.length > MAX_DEVELOPER_NOTICE_ACTIONS) {
+    throw new Error(`Notice actions cannot exceed ${MAX_DEVELOPER_NOTICE_ACTIONS} items.`);
+  }
+  return raw.map((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new Error('Each notice action must be an object with label and url.');
+    }
+    const label = typeof entry.label === 'string' ? entry.label.replace(/\s+/g, ' ').trim() : '';
+    if (!label || label.length > 48) {
+      throw new Error('Notice action label must be 1–48 characters.');
+    }
+    const url = validHttpsUrl(entry.url);
+    if (!url) {
+      throw new Error('Notice action URL must be a valid HTTPS URL.');
+    }
+    return { label, url };
+  });
+}
+
 export function normalizeDeveloperNoticeInput(input) {
   if (!input || typeof input !== 'object') {
     throw new Error('Invalid developer notice payload.');
@@ -73,7 +111,14 @@ export function normalizeDeveloperNoticeInput(input) {
   }
   const tag = typeof input.tag === 'string' && DEVELOPER_NOTICE_TAGS.includes(input.tag) ? input.tag : 'Update';
   const url = validHttpsUrl(input.url);
-  return { title, body, tag, ...(url ? { url } : {}) };
+  const actions = normalizeDeveloperNoticeActions(input.actions);
+  return {
+    title,
+    body,
+    tag,
+    ...(url ? { url } : {}),
+    ...(actions ? { actions } : {})
+  };
 }
 
 export function verifyDeveloperNoticeToken(authHeader, env = process.env) {

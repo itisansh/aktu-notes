@@ -3,6 +3,11 @@ import type { AppUpdateState } from './app-update.ts';
 
 export type DeveloperNoticeTag = 'Update' | 'Notes' | 'Fix' | 'Alert';
 
+export interface DeveloperNoticeAction {
+  label: string;
+  url: string;
+}
+
 export interface DeveloperNotice {
   id: string;
   title: string;
@@ -10,6 +15,7 @@ export interface DeveloperNotice {
   tag: DeveloperNoticeTag;
   createdAt: string;
   url?: string;
+  actions?: DeveloperNoticeAction[];
 }
 
 export interface DeveloperNoticeFeed {
@@ -19,6 +25,42 @@ export interface DeveloperNoticeFeed {
 }
 
 const VALID_TAGS = new Set<DeveloperNoticeTag>(['Update', 'Notes', 'Fix', 'Alert']);
+const MAX_NOTICE_ACTIONS = 4;
+const MAX_ACTION_LABEL_LENGTH = 48;
+const APK_URL_RE = /\.apk(?:[?#]|$)/i;
+const GITHUB_RELEASES_RE = /^https:\/\/github\.com\/itisansh\/aktu-notes\/releases\//i;
+
+export function isOfficialGithubApkUrl(raw: unknown): boolean {
+  if (typeof raw !== 'string' || !APK_URL_RE.test(raw.trim())) return false;
+  const safeUrl = validApkDownloadUrl(raw);
+  return Boolean(safeUrl && GITHUB_RELEASES_RE.test(safeUrl));
+}
+
+function sanitizeDeveloperNoticeAction(raw: unknown): DeveloperNoticeAction | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rec = raw as Record<string, unknown>;
+  if (typeof rec.label !== 'string' || typeof rec.url !== 'string') return null;
+  const label = rec.label.trim();
+  if (!label || label.length > MAX_ACTION_LABEL_LENGTH) return null;
+  if (!isSafeDeveloperNoticeUrl(rec.url)) return null;
+  const url = rec.url.trim();
+  if (APK_URL_RE.test(url)) {
+    const safeApk = validApkDownloadUrl(url);
+    if (!safeApk || !GITHUB_RELEASES_RE.test(safeApk)) return null;
+    return { label, url: safeApk };
+  }
+  return { label, url };
+}
+
+function parseDeveloperNoticeActions(raw: unknown): DeveloperNoticeAction[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const actions: DeveloperNoticeAction[] = [];
+  for (const entry of raw.slice(0, MAX_NOTICE_ACTIONS)) {
+    const action = sanitizeDeveloperNoticeAction(entry);
+    if (action) actions.push(action);
+  }
+  return actions.length > 0 ? actions : undefined;
+}
 
 export function isSafeDeveloperNoticeUrl(raw: unknown): boolean {
   if (typeof raw !== 'string' || !raw.trim()) return false;
@@ -76,13 +118,15 @@ export function parseDeveloperNoticeFeed(raw: unknown): DeveloperNoticeFeed {
         ? (row.tag as DeveloperNoticeTag)
         : 'Update';
     const url = typeof row.url === 'string' && isSafeDeveloperNoticeUrl(row.url) ? row.url.trim() : undefined;
+    const actions = parseDeveloperNoticeActions(row.actions);
     return {
       id: row.id.trim(),
       title: row.title.trim(),
       body: row.body.trim(),
       tag,
       createdAt: row.createdAt,
-      ...(url && !/\.apk(?:[?#]|$)/i.test(url) ? { url } : {})
+      ...(url && !APK_URL_RE.test(url) ? { url } : {}),
+      ...(actions ? { actions } : {})
     };
   });
 

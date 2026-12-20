@@ -57,6 +57,14 @@ export function createApp(connection, auth, providers = {}, options = {}) {
 
   const developerNotices = options.developerNotices || createDeveloperNoticeService(connection);
   app.locals.developerNotices = developerNotices;
+  app.get('/api/download/latest', (_req, res) => {
+    const fallbackApkUrl = 'https://github.com/itisansh/aktu-notes/releases/download/v1.0.3/aktu-notes-v1.0.3.apk';
+    const candidate = appUpdateInfo(options.env).apkUrl;
+    const isOfficialReleaseApk = typeof candidate === 'string'
+      && /^https:\/\/github\.com\/itisansh\/aktu-notes\/releases\/download\/[^?#]+\.apk(?:[?#].*)?$/i.test(candidate);
+    res.set('Cache-Control', 'no-store');
+    return res.redirect(302, isOfficialReleaseApk ? candidate : fallbackApkUrl);
+  });
   app.get('/api/developer-notices', async (_req, res, next) => {
     try {
       res.set('Cache-Control', 'public, max-age=30');

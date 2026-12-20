@@ -188,10 +188,9 @@ test('new notices precede release history and old downloads never displace the l
   const feed = { items: [DEFAULT_WELCOME_NOTICE, old, newest], lastUpdated: newest.createdAt };
   assert.equal(releaseFeed(feed, null), feed);
   const next = releaseFeed(feed, '1.0.4');
-  assert.deepEqual(next.items.map(i => i.id), ['new', 'aktu-cse-all-years-v103', old.id, DEFAULT_WELCOME_NOTICE.id]);
+  assert.deepEqual(next.items.map(i => i.id), ['new', old.id, DEFAULT_WELCOME_NOTICE.id]);
   assert.equal(next.items[0].url, newest.url);
-  assert.equal(next.items[1].url, 'https://www.virustotal.com/gui/file/80e80aefe768c180cf34ffb43557a024bc0e9a77ed72552b3d4f59f64d97e8b8?nocache=1');
-  assert.equal(next.items[2].url, undefined);
+  assert.equal(next.items[1].url, undefined);
   assert.equal(old.url, asset('1.0.1'));
   assert.deepEqual(releaseFeed(next, '1.0.4'), next);
   const cached = parseDeveloperNoticeFeed(feed);
@@ -217,4 +216,167 @@ test('past releases stay readable without triggering a fresh alert', () => {
   assert.equal(isPastRelease(release, '1.0.10'), true);
   assert.equal(isPastRelease(release, '1.0.1'), false);
   assert.equal(isPastRelease({ ...release, title: 'New notes available' }, '1.0.3'), false);
+});
+
+test('normalizeDeveloperNoticeInput validates optional actions and rejects invalid, non-HTTPS, or excess entries', () => {
+  const websiteUrl = 'https://aktunotes.itsansh.xyz';
+  const apkUrl = asset('1.0.3');
+
+  const valid = normalizeDeveloperNoticeInput({
+    title: 'AKTU Notes v1.0.3 is now available',
+    body: 'Website and GitHub APK download links included.',
+    tag: 'Update',
+    url: websiteUrl,
+    actions: [
+      { label: '  Open   Website  ', url: websiteUrl },
+      { label: 'Download APK (GitHub)', url: apkUrl }
+    ]
+  });
+  assert.equal(valid.url, `${websiteUrl}/`);
+  assert.deepEqual(valid.actions, [
+    { label: 'Open Website', url: `${websiteUrl}/` },
+    { label: 'Download APK (GitHub)', url: apkUrl }
+  ]);
+
+  const omitted = normalizeDeveloperNoticeInput({ title: 'No actions', body: 'Empty list omitted.', actions: [] });
+  assert.equal('actions' in omitted, false);
+
+  assert.throws(() => normalizeDeveloperNoticeInput({ title: 'Bad', body: 'ok', actions: 'not-an-array' }), /array/i);
+  assert.throws(() => normalizeDeveloperNoticeInput({ title: 'Bad', body: 'ok', actions: [null] }), /object/i);
+  assert.throws(() => normalizeDeveloperNoticeInput({ title: 'Bad', body: 'ok', actions: [{ label: '   ', url: websiteUrl }] }), /label/i);
+  assert.throws(() => normalizeDeveloperNoticeInput({ title: 'Bad', body: 'ok', actions: [{ label: 'x'.repeat(49), url: websiteUrl }] }), /label/i);
+  assert.throws(() => normalizeDeveloperNoticeInput({ title: 'Bad', body: 'ok', actions: [{ label: 'Missing URL' }] }), /HTTPS/i);
+  assert.throws(() => normalizeDeveloperNoticeInput({ title: 'Bad', body: 'ok', actions: [{ label: 'HTTP', url: 'http://aktunotes.itsansh.xyz' }] }), /HTTPS/i);
+  assert.throws(() => normalizeDeveloperNoticeInput({ title: 'Bad', body: 'ok', actions: [{ label: 'JS', url: 'javascript:alert(1)' }] }), /HTTPS/i);
+  assert.throws(() => normalizeDeveloperNoticeInput({ title: 'Bad', body: 'ok', actions: [{ label: 'Creds', url: 'https://user:pass@aktunotes.itsansh.xyz' }] }), /HTTPS/i);
+  assert.throws(
+    () => normalizeDeveloperNoticeInput({
+      title: 'Too many',
+      body: 'ok',
+      actions: Array.from({ length: 5 }, (_, i) => ({ label: `Link ${i + 1}`, url: websiteUrl }))
+    }),
+    /4 items/i
+  );
+});
+
+test('releaseFeed preserves existing user notices and strips stale APK action links only when version != latestVersion', () => {
+  const v101 = {
+    id: 'c6c5d78b-0d49-4ccb-9cac-9a57bcb48886',
+    title: 'AKTU Notes v1.0.1 is now available',
+    body: 'Initial release notes.',
+    tag: 'Update',
+    url: asset('1.0.1'),
+    actions: [
+      { label: 'Open Website', url: 'https://aktunotes.itsansh.xyz' },
+      { label: 'Download v1.0.1 APK', url: asset('1.0.1') }
+    ],
+    createdAt: '2026-12-12T00:00:00.000Z'
+  };
+  const welcome = {
+    ...DEFAULT_WELCOME_NOTICE,
+    id: 'aktu-3rd-year-notes-v3'
+  };
+  const apkOnlyOld = {
+    id: 'apk-only-v102',
+    title: 'AKTU Notes v1.0.2 is now available',
+    body: 'Old APK-only action notice.',
+    tag: 'Update',
+    actions: [{ label: 'Download v1.0.2 APK', url: asset('1.0.2') }],
+    createdAt: '2026-12-15T00:00:00.000Z'
+  };
+  const v103 = {
+    id: 'v103-notice',
+    title: 'AKTU Notes v1.0.3 is now available',
+    body: 'Rebuilt v1.0.3 APK is live.',
+    tag: 'Update',
+    url: 'https://aktunotes.itsansh.xyz',
+    actions: [
+      { label: 'Open Website', url: 'https://aktunotes.itsansh.xyz' },
+      { label: 'Download APK (GitHub)', url: asset('1.0.3') }
+    ],
+    createdAt: '2026-12-20T09:00:00.000Z'
+  };
+  const feed = { items: [v103, apkOnlyOld, v101, welcome], lastUpdated: v103.createdAt };
+
+  const at103 = releaseFeed(feed, '1.0.3');
+  assert.deepEqual(
+    at103.items.map((i) => i.id),
+    ['v103-notice', 'apk-only-v102', 'c6c5d78b-0d49-4ccb-9cac-9a57bcb48886', 'aktu-3rd-year-notes-v3']
+  );
+  // Current version APK action is preserved.
+  assert.deepEqual(at103.items[0].actions, v103.actions);
+  // Stale APK-only action notice drops the actions key while keeping the notice item.
+  assert.equal('actions' in at103.items[1], false);
+  // Older v1.0.1 notice stays intact with website action kept and stale APK url/action stripped.
+  assert.equal('url' in at103.items[2], false);
+  assert.deepEqual(at103.items[2].actions, [{ label: 'Open Website', url: 'https://aktunotes.itsansh.xyz' }]);
+  // Welcome notice is preserved completely unchanged.
+  assert.deepEqual(at103.items[3], welcome);
+  // Original objects are not mutated.
+  assert.equal(v101.url, asset('1.0.1'));
+  assert.equal(v101.actions.length, 2);
+
+  // When latestVersion moves forward, v1.0.3 APK action is stripped too while Website stays.
+  const at104 = releaseFeed(feed, '1.0.4');
+  const v103At104 = at104.items.find((i) => i.id === 'v103-notice');
+  assert.deepEqual(v103At104.actions, [{ label: 'Open Website', url: 'https://aktunotes.itsansh.xyz' }]);
+  assert.equal(v103.actions.length, 2);
+});
+
+test('parseDeveloperNoticeFeed keeps valid Website and official GitHub APK actions and drops untrusted ones without failing', () => {
+  const websiteUrl = 'https://aktunotes.itsansh.xyz';
+  const officialApk = 'https://github.com/itisansh/aktu-notes/releases/download/v1.0.3/aktu-notes-v1.0.3.apk';
+
+  const parsed = parseDeveloperNoticeFeed({
+    items: [
+      {
+        id: 'mixed-actions',
+        title: 'AKTU Notes v1.0.3 is now available',
+        body: 'Two trusted actions plus invalid ones that should be dropped.',
+        tag: 'Update',
+        url: officialApk,
+        createdAt: '2026-12-20T09:00:00.000Z',
+        actions: [
+          { label: '  Open Website  ', url: websiteUrl },
+          { label: 'Download APK (GitHub)', url: officialApk },
+          { label: 'Untrusted Host APK', url: 'https://evil.example/aktu-notes-v1.0.3.apk' },
+          { label: 'HTTP APK', url: 'http://github.com/itisansh/aktu-notes/releases/download/v1.0.3/aktu-notes-v1.0.3.apk' }
+        ]
+      },
+      {
+        id: 'more-bad-actions',
+        title: 'Another Notice',
+        body: 'All actions invalid or unsafe.',
+        tag: 'Alert',
+        createdAt: '2026-12-19T09:00:00.000Z',
+        actions: [
+          { label: 'Other Repo APK', url: 'https://github.com/other/aktu-notes/releases/download/v1.0.3/app.apk' },
+          { label: 'Query APK', url: 'https://evil.example/app.apk?dl=1' },
+          { label: 'x'.repeat(49), url: websiteUrl },
+          { label: 'HTTP Website', url: 'http://aktunotes.itsansh.xyz' }
+        ]
+      },
+      {
+        id: 'valid-url-kept',
+        title: 'Website Notice',
+        body: 'Legacy single URL still works.',
+        tag: 'Notes',
+        url: websiteUrl,
+        createdAt: '2026-12-18T09:00:00.000Z'
+      }
+    ],
+    lastUpdated: '2026-12-20T09:00:00.000Z',
+    stale: false
+  });
+
+  assert.equal(parsed.items.length, 3);
+  // Single item.url still strips .apk links.
+  assert.equal(parsed.items[0].url, undefined);
+  assert.deepEqual(parsed.items[0].actions, [
+    { label: 'Open Website', url: websiteUrl },
+    { label: 'Download APK (GitHub)', url: officialApk }
+  ]);
+  // Invalid-only actions are omitted without failing the feed.
+  assert.equal('actions' in parsed.items[1], false);
+  assert.equal(parsed.items[2].url, websiteUrl);
 });
