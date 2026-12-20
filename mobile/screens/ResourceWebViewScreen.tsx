@@ -86,6 +86,7 @@ export default function ResourceWebViewScreen({
   url,
   note,
   isPayment = false,
+  preferBrowser = false,
   backLabel = 'Back',
   onClose
 }: {
@@ -94,6 +95,7 @@ export default function ResourceWebViewScreen({
   url: string;
   note?: string;
   isPayment?: boolean;
+  preferBrowser?: boolean;
   backLabel?: string;
   onClose: () => void;
 }) {
@@ -104,12 +106,15 @@ export default function ResourceWebViewScreen({
   const [canGoBack, setCanGoBack] = useState(false);
   const [loading, setLoading] = useState(approvedInitialUrl);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [browserMode, setBrowserMode] = useState(preferBrowser);
+  const [browserLaunched, setBrowserLaunched] = useState(false);
   const [browserError, setBrowserError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
   const webViewRef = useRef<WebViewType | null>(null);
   const mainFrameUrl = useRef(url.trim());
   const mountedRef = useRef(true);
+  const autoOpenedRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -124,9 +129,47 @@ export default function ResourceWebViewScreen({
     setCanGoBack(false);
     setLoading(valid);
     setLoadFailed(false);
+    setBrowserMode(preferBrowser);
+    setBrowserLaunched(false);
     setBrowserError('');
     mainFrameUrl.current = url.trim();
-  }, [url]);
+    autoOpenedRef.current = false;
+  }, [url, preferBrowser]);
+
+  const openCustomTab = useCallback(async (closeOnReturn = false) => {
+    if (!approvedInitialUrl) return;
+    const targetUrl = url.trim();
+    setBrowserError('');
+    try {
+      await WebBrowser.openBrowserAsync(targetUrl, {
+        showTitle: true,
+        enableDefaultShareMenuItem: true,
+        toolbarColor: palette.panel,
+        secondaryToolbarColor: palette.ink
+      });
+      if (mountedRef.current) {
+        setBrowserLaunched(true);
+        if (closeOnReturn) onClose();
+      }
+      return;
+    } catch {
+      // Fall back to system browser when Custom Tabs are unavailable.
+    }
+    const opened = await openExternalResourceUrl(targetUrl, palette);
+    if (mountedRef.current) {
+      if (opened) {
+        setBrowserLaunched(true);
+      } else {
+        setBrowserError('Could not open an external browser on this device.');
+      }
+    }
+  }, [approvedInitialUrl, onClose, palette, url]);
+
+  useEffect(() => {
+    if (!browserMode || !approvedInitialUrl || autoOpenedRef.current) return;
+    autoOpenedRef.current = true;
+    void openCustomTab(true);
+  }, [approvedInitialUrl, browserMode, openCustomTab]);
 
   const handleHardwareBack = useCallback(() => {
     if (canGoBack && webViewRef.current) {
@@ -314,7 +357,33 @@ export default function ResourceWebViewScreen({
       ) : null}
 
       <View style={s.viewerWrap}>
-        {!WebViewComponent ? (
+        {browserMode ? (
+          <View style={[s.errorState, { backgroundColor: palette.panel }]}>
+            <Text style={[s.errorTitle, { color: palette.text }]}>Opening in browser</Text>
+            <Text style={[s.errorCopy, { color: palette.muted }]}>
+              {browserLaunched
+                ? 'AKTU OneView opened in your browser so its certificate verifies safely.'
+                : 'Opening AKTU’s official portal in your browser for reliable CAPTCHA and certificate support.'}
+            </Text>
+            <View style={s.errorActions}>
+              <Action label="Open in Browser" shape="pill" theme={theme} onPress={() => void openCustomTab(false)} />
+              <Action
+                label="Try in-app viewer"
+                shape="pill"
+                secondary
+                theme={theme}
+                onPress={() => {
+                  setBrowserMode(false);
+                  setLoadFailed(false);
+                  setLoading(true);
+                }}
+              />
+            </View>
+            {browserError ? (
+              <Text style={[s.inlineError, { color: palette.danger }]}>{browserError}</Text>
+            ) : null}
+          </View>
+        ) : !WebViewComponent ? (
           unavailableFallback
         ) : loadFailed ? (
           errorFallback

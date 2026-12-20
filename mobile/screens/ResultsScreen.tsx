@@ -13,6 +13,7 @@ export default function ResultsScreen({ theme, online, onClose }: {
       theme={theme}
       title="Check AKTU Result"
       url={OFFICIAL_RESULT_URL}
+      preferBrowser={online}
       note={online ? 'Enter your details and complete the CAPTCHA on AKTU’s official portal.' : 'Connect to the internet to check your AKTU result.'}
       backLabel="Back"
       onClose={onClose}
