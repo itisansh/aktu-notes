@@ -20,6 +20,7 @@ import {
   formatResourceHostLabel,
   isAllowedResourceUrl,
   isSafeResourceWebViewNavigationUrl,
+  OFFICIAL_RESULT_URL,
   PAYMENT_WARNING_COPY,
   WEBVIEW_ERROR_COPY
 } from '../services/resources';
@@ -107,6 +108,7 @@ export default function ResourceWebViewScreen({
   const [reloadKey, setReloadKey] = useState(0);
 
   const webViewRef = useRef<WebViewType | null>(null);
+  const mainFrameUrl = useRef(url.trim());
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -123,7 +125,7 @@ export default function ResourceWebViewScreen({
     setLoading(valid);
     setLoadFailed(false);
     setBrowserError('');
-    setReloadKey((n) => n + 1);
+    mainFrameUrl.current = url.trim();
   }, [url]);
 
   const handleHardwareBack = useCallback(() => {
@@ -150,6 +152,14 @@ export default function ResourceWebViewScreen({
         : '';
     if (!targetUrl) return;
     setBrowserError('');
+    if (url.trim() === OFFICIAL_RESULT_URL && (loadFailed || !WebViewComponent)) {
+      try {
+        await WebBrowser.openBrowserAsync(OFFICIAL_RESULT_URL, { showTitle: true, toolbarColor: palette.panel });
+        return;
+      } catch {
+        // Fall back to the device browser if Custom Tabs are unavailable.
+      }
+    }
     const opened = await openExternalResourceUrl(targetUrl, palette);
     if (!opened && mountedRef.current) {
       setBrowserError('Could not open an external browser on this device.');
@@ -327,7 +337,8 @@ export default function ResourceWebViewScreen({
               setSupportMultipleWindows={false}
               mixedContentMode="never"
               allowsBackForwardNavigationGestures={true}
-              onLoadStart={() => {
+              onLoadStart={(event) => {
+                mainFrameUrl.current = event.nativeEvent.url;
                 if (!mountedRef.current) return;
                 setLoading(true);
                 setLoadFailed(false);
@@ -349,6 +360,7 @@ export default function ResourceWebViewScreen({
               }}
               onHttpError={(event) => {
                 if (!mountedRef.current) return;
+                if (event.nativeEvent.url !== mainFrameUrl.current) return;
                 if (event.nativeEvent.statusCode === 404 || event.nativeEvent.statusCode >= 500) {
                   setLoading(false);
                   setLoadFailed(true);

@@ -448,3 +448,10 @@ test('enterDirectSubjectBrowse routes Subject -> Educators -> Materials for note
   const backToHandwrittenSources = stepBackBrowseFlow(backToYears);
   assert.equal(backToHandwrittenSources?.step, 'sources');
 });
+
+test('third year promotes Bitwise in both lists without changing other years', () => {
+  const cards = ['A', 'B', 'C', 'D', 'Bitwise Learning'].map(source => ({ source }));
+  assert.deepEqual(educatorPreview(cards, false, '3').visibleEducators, [cards[0], cards[1], cards[4], cards[2]]);
+  assert.deepEqual(educatorPreview(cards, true, '3').visibleEducators.map(c => c.source), ['A','B','Bitwise Learning','C','D']);
+  assert.deepEqual(educatorPreview(cards, true, '2').visibleEducators.map(c => c.source), ['A','B','C','D','Bitwise Learning']);
+});

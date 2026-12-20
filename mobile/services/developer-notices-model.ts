@@ -1,3 +1,5 @@
+import { compareSemver } from './app-update.ts';
+
 export type DeveloperNoticeTag = 'Update' | 'Notes' | 'Fix' | 'Alert';
 
 export interface DeveloperNotice {
@@ -27,7 +29,7 @@ export function isSafeDeveloperNoticeUrl(raw: unknown): boolean {
   }
 }
 
-export function parseDeveloperNoticeFeed(raw: unknown): DeveloperNoticeFeed {
+export function parseDeveloperNoticeFeed(raw: unknown, installedVersion?: string): DeveloperNoticeFeed {
   if (!raw || typeof raw !== 'object') {
     throw new Error('Invalid developer notice feed');
   }
@@ -75,7 +77,12 @@ export function parseDeveloperNoticeFeed(raw: unknown): DeveloperNoticeFeed {
       : null;
 
   return {
-    items,
+    items: items.filter(item => {
+      if (!installedVersion || item.tag !== 'Update') return true;
+      const version = item.url?.match(/^https:\/\/github\.com\/itisansh\/aktu-notes\/releases\/(?:download|tag)\/v?(\d+\.\d+\.\d+)(?:\/|$)/i)?.[1]
+        ?? item.title.match(/^AKTU Notes v(\d+\.\d+\.\d+) is now available\b/i)?.[1];
+      return !version || compareSemver(installedVersion, version) < 0;
+    }),
     lastUpdated,
     stale: feed.stale === true
   };

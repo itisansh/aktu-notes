@@ -39,6 +39,16 @@ export function appUpdateInfo(env = process.env) {
     };
   }
 
+  // Migrate only the previous public release pair. Custom URLs and disabled updates stay untouched.
+  if (latestVersion === '1.0.1' && apkUrl === 'https://github.com/itisansh/aktu-notes/releases/download/v1.0.1/aktu-notes-v1.0.1.apk') {
+    return {
+      latestVersion: '1.0.3',
+      minSupportedVersion,
+      apkUrl: 'https://github.com/itisansh/aktu-notes/releases/download/v1.0.3/aktu-notes-v1.0.3.apk',
+      releaseNotes: 'CSE notes and previous-year question papers for all four years, updated navigation and reader controls.'
+    };
+  }
+
   return {
     latestVersion,
     minSupportedVersion,

@@ -3,12 +3,20 @@ import type { AcademicYear } from './theme';
 import type { Material, SourceSummary, Subject } from './types';
 
 // The source list is already ranked by the active year's note count.
-export function educatorPreview(cards: EducatorCardItem[], expanded: boolean) {
+export function educatorPreview(cards: EducatorCardItem[], expanded: boolean, year?: AcademicYear | null) {
+  let ranked = cards;
+  if (year === '3') {
+    const index = cards.findIndex(card => card.source.trim().toLowerCase() === 'bitwise learning');
+    if (index > 2) {
+      ranked = cards.slice();
+      ranked.splice(2, 0, ...ranked.splice(index, 1));
+    }
+  }
   const limit = 4;
   const hasMoreEducators = cards.length > limit;
   return {
     hasMoreEducators,
-    visibleEducators: hasMoreEducators && !expanded ? cards.slice(0, limit) : cards
+    visibleEducators: hasMoreEducators && !expanded ? ranked.slice(0, limit) : ranked
   };
 }
 

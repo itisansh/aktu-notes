@@ -81,7 +81,7 @@ export async function fetchAppUpdate(
   if (!data) return { status: 'up-to-date' };
   const latestVersion = typeof data?.latestVersion === 'string' && parseSemver(data.latestVersion) ? data.latestVersion.trim() : null;
   const apkUrl = validApkDownloadUrl(data?.apkUrl);
-  if (!latestVersion || !apkUrl) return { status: 'up-to-date' };
+  if (!latestVersion || !apkUrl || compareSemver(currentVersion, latestVersion) >= 0) return { status: 'up-to-date' };
 
   const minSupported =
     typeof data?.minSupportedVersion === 'string' && parseSemver(data.minSupportedVersion)
@@ -93,8 +93,6 @@ export async function fetchAppUpdate(
       : null;
 
   const required = Boolean(minSupported && compareSemver(currentVersion, minSupported) < 0);
-  const optional = compareSemver(currentVersion, latestVersion) < 0;
-  if (!required && !optional) return { status: 'up-to-date' };
 
   return {
     status: required ? 'required' : 'optional',

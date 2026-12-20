@@ -256,3 +256,13 @@ test('with-patched-gradle pins unpatched Gradle 8.x/9.x to 8.14.9 (Kotlin 2.1.20
   assert.match(patchedGradle.contents, /resolutionStrategy\.force "org\.jetbrains:annotations:23\.0\.0"/);
   assert.deepEqual(patchRootBuildGradle(patchedGradle.contents), { contents: patchedGradle.contents, changed: false });
 });
+
+test('previous public APK config migrates while custom and future releases remain configurable', () => {
+  const env = { APP_LATEST_VERSION: '1.0.1', APP_APK_URL: 'https://github.com/itisansh/aktu-notes/releases/download/v1.0.1/aktu-notes-v1.0.1.apk' };
+  assert.equal(appUpdateInfo(env).latestVersion, '1.0.3');
+  assert.match(appUpdateInfo(env).apkUrl, /v1\.0\.3\/aktu-notes-v1\.0\.3\.apk$/);
+  env.APP_APK_URL = 'https://example.org/app.apk';
+  assert.equal(appUpdateInfo(env).latestVersion, '1.0.1');
+  env.APP_LATEST_VERSION = '1.0.4';
+  assert.equal(appUpdateInfo(env).latestVersion, '1.0.4');
+});

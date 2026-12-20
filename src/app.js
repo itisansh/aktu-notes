@@ -1,7 +1,9 @@
+import { appUpdateInfo } from './services/app-update.service.js';
 import express from 'express';
 import { createAnnouncementService } from './services/announcements.service.js';
 import {
   createDeveloperNoticeService,
+  releaseFeed,
   verifyDeveloperNoticeToken
 } from './services/developer-notices.service.js';
 import { createAuthRouter } from './routes/auth.routes.js';
@@ -58,7 +60,7 @@ export function createApp(connection, auth, providers = {}, options = {}) {
   app.get('/api/developer-notices', async (_req, res, next) => {
     try {
       res.set('Cache-Control', 'public, max-age=30');
-      res.json(await developerNotices.read());
+      res.json(releaseFeed(await developerNotices.read(), appUpdateInfo(options.env).latestVersion));
     } catch (error) { next(error); }
   });
   const devNoticeWriteLimiter = createCatalogueRateLimiter({ windowMs: 60_000, max: 15 });

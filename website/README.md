@@ -37,7 +37,7 @@ Deploy as a **Static Site** from `itisansh/aktu-notes` alongside the API service
 
 ## Update the published APK release
 
-`APK_URL` and `RELEASE_INFO` in `src/data/siteData.js` currently point to `v1.0.1` (`versionCode: 2`). When publishing a newer Android APK (e.g., `v1.0.2`), build with EAS, upload the APK to GitHub Releases, and update `APK_URL`, `version`, `versionCode`, `size`, `sizeBytes`, `sha256`, `releaseUrl`, and `virusTotalUrl` together in `src/data/siteData.js`.
+`APK_URL` and `RELEASE_INFO` in `src/data/siteData.js` currently point to `v1.0.3` (`versionCode: 4`). When publishing a newer Android APK, build with EAS, upload the APK to GitHub Releases, and update `APK_URL`, `version`, `versionCode`, `size`, `sizeBytes`, `sha256`, `releaseUrl`, and `virusTotalUrl` together in `src/data/siteData.js`.
 
 ## Interactive preview & placeholders
 

@@ -1624,7 +1624,7 @@ function LibraryContent({
   );
   const [educatorsExpanded, setEducatorsExpanded] = useState(false);
   useEffect(() => { setEducatorsExpanded(false); }, [section, activeEducatorYearKey, tab]);
-  const { visibleEducators, hasMoreEducators } = educatorPreview(educatorCards, educatorsExpanded);
+  const { visibleEducators, hasMoreEducators } = educatorPreview(educatorCards, educatorsExpanded, activeEducatorYearKey);
   const subjectEducatorCards = useMemo(() => {
     if (browseStep !== 'subject-sources' || !subject) return [];
     const targetType = section === 'handwritten' ? 'handwritten' : 'notes,handwritten';

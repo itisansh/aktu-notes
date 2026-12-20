@@ -307,15 +307,11 @@ export default function App() {
       q: 'Is the APK safe? How can I verify it?',
       a: APK_URL ? (
         <>
-          Yes —{' '}
+          From GitHub Releases, {' '}
           <a className={inlineLinkClass} href={APK_URL}>
             download {RELEASE_INFO.version} ({RELEASE_INFO.size})
           </a>{' '}
-          directly, inspect the{' '}
-          <a className={inlineLinkClass} href={RELEASE_INFO.virusTotalUrl} target="_blank" rel="noreferrer">
-            VirusTotal scan report
-          </a>
-          , or verify the SHA-256 checksum on{' '}
+          and compare its SHA-256 checksum with the one on{' '}
           <a className={inlineLinkClass} href={RELEASE_INFO.releaseUrl} target="_blank" rel="noreferrer">
             GitHub Releases
           </a>
@@ -408,7 +404,7 @@ export default function App() {
               </h1>
 
               <p className="mb-5 max-w-[46ch] text-[15.5px] leading-[1.62] text-[#525965] sm:mb-6 sm:text-[17.5px]">
-                Notes, handwritten sets, previous year papers, SGPA tools, and official AKTU circulars — sorted by year and subject in one calm app.
+                Find CSE notes and previous year papers for all four years, calculate your SGPA, and follow official AKTU circulars.
               </p>
 
               <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-5">
@@ -547,7 +543,7 @@ export default function App() {
                 <span className={eyebrowClass}>PRIVACY &amp; OPEN CODE</span>
                 <h2 id="trust-title" className={sectionTitleClass}>Education should be free.</h2>
                 <p className="mt-3 mb-4.5 max-w-[38ch] text-[15px] leading-[1.62] text-[#525965] sm:text-[16.5px]">
-                  All notes, PYQs, and syllabi are free — no ads, no trackers, no paid locks. Verify the APK on VirusTotal or inspect every line on GitHub.
+                  All notes, PYQs, and syllabi are free — no ads, no trackers, no paid locks. Check the APK checksum or inspect the source code on GitHub.
                 </p>
                 <div className="flex flex-wrap items-center gap-4">
                   <a href="https://github.com/itisansh/aktu-notes" target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 border-b-[1.5px] border-black/25 pb-0.5 text-[14.5px] font-bold text-[#0f1115] transition-colors hover:border-[#b45309] hover:text-[#b45309] sm:text-[15.5px]">

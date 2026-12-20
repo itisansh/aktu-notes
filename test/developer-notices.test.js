@@ -4,6 +4,7 @@ import { createApp } from '../src/app.js';
 import { testConnection } from './helpers/models.js';
 import {
   createDeveloperNoticeService,
+  releaseFeed,
   DEFAULT_WELCOME_NOTICE,
   MAX_DEVELOPER_NOTICES,
   normalizeDeveloperNoticeInput,
@@ -174,4 +175,23 @@ test('mobile developer-notices model parses feeds strictly and detects newly arr
   assert.deepEqual(detectNewUnseenNoticeIds(parsed.items, ['n1'], []), ['n2']);
   assert.deepEqual(detectNewUnseenNoticeIds(parsed.items, [], ['n2']), ['n1']);
   assert.deepEqual(detectNewUnseenNoticeIds(parsed.items, ['n1', 'n2'], []), []);
+});
+
+test('release feed retires old notices once and preserves unrelated notices', () => {
+  const other = { ...DEFAULT_WELCOME_NOTICE, id: 'other', tag: 'Update' };
+  const feed = { items: [DEFAULT_WELCOME_NOTICE, { id: 'c6c5d78b-0d49-4ccb-9cac-9a57bcb48886' }, other] };
+  assert.equal(releaseFeed(feed, null), feed);
+  const next = releaseFeed(feed, '1.0.3');
+  assert.deepEqual(next.items.map(i => i.id), ['aktu-cse-all-years-v103', 'other']);
+  assert.deepEqual(releaseFeed(next, '1.0.3'), next);
+  assert.equal(feed.items.length, 3);
+});
+
+test('installed version hides older and equal APK notices only', () => {
+  const items = ['1.0.1','1.0.3','1.0.10'].map(id => ({
+    ...DEFAULT_WELCOME_NOTICE, id, tag: 'Update',
+    url: 'https://github.com/itisansh/aktu-notes/releases/download/v' + id + '/app.apk'
+  }));
+  items.push(DEFAULT_WELCOME_NOTICE);
+  assert.deepEqual(parseDeveloperNoticeFeed({ items }, '1.0.3').items.map(i => i.id), ['1.0.10', DEFAULT_WELCOME_NOTICE.id]);
 });

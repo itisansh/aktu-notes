@@ -4,6 +4,29 @@ import { verifyBearerToken } from '../utils/bearerAuth.js';
 export const MAX_DEVELOPER_NOTICES = 50;
 export const DEVELOPER_NOTICE_TAGS = ['Update', 'Notes', 'Fix', 'Alert'];
 
+const cseNotice = {
+  id: 'aktu-cse-all-years-v103',
+  title: 'Major update: CSE notes and PYQs for all four years',
+  body: 'Explore notes and previous-year question papers for CSE from first through fourth year. If you use v1.0.1 or earlier, open Settings to check for v1.0.3.',
+  tag: 'Notes',
+  createdAt: '2026-12-20T07:12:00.000Z',
+  url: 'https://github.com/itisansh/aktu-notes/releases/tag/v1.0.3'
+};
+
+// Present the release once per device without rewriting stored notices on deployment.
+export function releaseFeed(feed, latestVersion) {
+  if (latestVersion !== '1.0.3') return feed;
+  const retired = new Set([DEFAULT_WELCOME_NOTICE.id, 'c6c5d78b-0d49-4ccb-9cac-9a57bcb48886', cseNotice.id]);
+  const items = [cseNotice, ...feed.items.filter(item => !retired.has(item.id))]
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, MAX_DEVELOPER_NOTICES);
+  return {
+    ...feed,
+    items,
+    lastUpdated: Date.parse(feed.lastUpdated) > Date.parse(cseNotice.createdAt) ? feed.lastUpdated : cseNotice.createdAt
+  };
+}
+
 export const DEFAULT_WELCOME_NOTICE = Object.freeze({
   id: 'aktu-3rd-year-notes-v3',
   title: 'AKTU B.Tech notes are live for all 4 years',

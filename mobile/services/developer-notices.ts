@@ -4,6 +4,11 @@ import { fetchWithTimeout } from './fetch-with-timeout';
 import { parseDeveloperNoticeFeed } from './developer-notices-model';
 import type { DeveloperNoticeFeed } from './developer-notices-model';
 
+import Constants from 'expo-constants';
+import { getAppVersion } from './app-constants';
+
+const installedVersion = getAppVersion(Constants.expoConfig?.version);
+
 let dbPromise: Promise<SQLite.SQLiteDatabase> | undefined;
 
 async function noticeDb(): Promise<SQLite.SQLiteDatabase> {
@@ -28,7 +33,7 @@ export async function loadCachedDeveloperNotices(): Promise<DeveloperNoticeFeed 
   try {
     const db = await noticeDb();
     const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM feed WHERE id = 1');
-    return row ? { ...parseDeveloperNoticeFeed(JSON.parse(row.value)), stale: true } : null;
+    return row ? { ...parseDeveloperNoticeFeed(JSON.parse(row.value), installedVersion), stale: true } : null;
   } catch {
     return null;
   }
@@ -42,7 +47,7 @@ export async function fetchDeveloperNotices(signal: AbortSignal): Promise<Develo
     { signal }
   );
   if (!response.ok) throw new Error('Developer notices unavailable');
-  const feed = parseDeveloperNoticeFeed(await response.json());
+  const feed = parseDeveloperNoticeFeed(await response.json(), installedVersion);
   try {
     const db = await noticeDb();
     await db.runAsync('INSERT OR REPLACE INTO feed (id, value) VALUES (1, ?)', [JSON.stringify(feed)]);
