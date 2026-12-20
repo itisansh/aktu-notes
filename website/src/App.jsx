@@ -37,7 +37,7 @@ const TRUST_ITEMS = [
   },
   {
     title: 'Free account with Google or email',
-    desc: 'All notes, PYQs (including paid ones), and syllabus PDFs are 100% free. Preview Syllabus, Unit 1 notes, and 2 older PYQs as a guest, or sign in at ₹0 for full access.',
+    desc: 'All notes, PYQs (including paid ones), and syllabus PDFs are 100% free. Preview Syllabus, notes for Units 1 and 2, and 2 older PYQs as a guest, or sign in at ₹0 for full access.',
     icon: (
       <>
         <circle cx="12" cy="8" r="4" />
@@ -301,7 +301,7 @@ export default function App() {
   const faqs = [
     {
       q: 'Is AKTU Notes really 100% free?',
-      a: 'Yes — completely free. Every note (including paid/premium notes), every PYQ, and every syllabus PDF costs ₹0 with zero ads or paywalls. Syllabus, Unit 1 notes, and two older PYQs per subject are open without signing in; creating a free account with Google or email unlocks all files and offline downloads.',
+      a: 'Yes — completely free. Every note (including paid/premium notes), every PYQ, and every syllabus PDF costs ₹0 with zero ads or paywalls. Syllabus, notes for Units 1 and 2, and two older PYQs per subject are open without signing in; creating a free account with Google or email unlocks all files and offline downloads.',
     },
     {
       q: 'Is the APK safe? How can I verify it?',

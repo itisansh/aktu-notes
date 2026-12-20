@@ -87,6 +87,9 @@ test('direct file registration and authenticated PDF delivery', async t => {
       assert.match(catalogue.items[0].contentHash, /^[a-f\d]{64}$/);
       assert.equal((await getFile(result.id, false)).status, 200);
       await importMaterials(connection, [{ ...entry, unit: '2', status: 'published' }], { env });
+      assert.equal((await getFile(result.id, false)).status, 200);
+      assert.equal((await fetch(`${origin}/api/materials/${result.id}/export`)).status, 403);
+      await importMaterials(connection, [{ ...entry, unit: '3', status: 'published' }], { env });
       assert.equal((await getFile(result.id, false)).status, 401);
       await importMaterials(connection, [{ ...entry, unit: '1', status: 'published' }], { env });
     });

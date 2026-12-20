@@ -706,8 +706,8 @@ function AccountApp({
                         <Text style={[s.brandTitle, { color: palette.text }]}>
                           {mode === 'login' ? 'Welcome back' : 'Create free account'}
                         </Text>
-                        <Text style={[s.brandSub, { color: palette.muted }]} numberOfLines={1}>
-                          100% free · Unlock all units, PYQs &amp; offline PDFs
+                        <Text style={[s.brandSub, { color: palette.muted }]}>
+                          Free access to notes and PYQs
                         </Text>
                       </View>
                     </View>

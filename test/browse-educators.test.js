@@ -241,11 +241,11 @@ test('educator sources, subject folders, and materials never mix educators', asy
     assert.equal(multiMlt.total, 1);
     assert.ok(multiMlt.items.every(item => item.source === 'Multi Atoms'));
 
-    // 6. PDF access rules remain consistent: Unit 1 free for guest, Unit 2 requires auth.
+    // 6. PDF access rules remain consistent: Guests can read Units 1 and 2.
     const unit1 = bitwiseMlt.items.find(item => item.unit === '1');
     const unit2 = bitwiseMlt.items.find(item => item.unit === '2');
     assert.equal((await fetch(`${origin}/api/materials/${unit1._id}/file`)).status, 200);
-    assert.equal((await fetch(`${origin}/api/materials/${unit2._id}/file`)).status, 401);
+    assert.equal((await fetch(`${origin}/api/materials/${unit2._id}/file`)).status, 200);
     assert.equal(
       (await fetch(`${origin}/api/materials/${unit2._id}/file`, { headers: { 'x-test-session': 'ok' } })).status,
       200

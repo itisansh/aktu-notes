@@ -272,7 +272,7 @@ Fetches metadata for a single **published** material by 24-hex ObjectId (`400` i
 ---
 
 ### `GET /api/materials/:id/file`
-Streams a published file from Google Drive (`STORAGE_MODE=gdrive`) or the configured local disk (`UPLOAD_DIR`) for the app reader and app-private offline storage. Supports HTTP byte ranges (`Accept-Ranges: bytes`). Syllabus PDFs, Unit 1 notes and handwritten Unit 1 materials are guest-readable. Up to two older published PYQs per subject are also guest-readable. Their metadata contains `guestAccessible: true`. Other PYQs and non-Unit-1 notes require sign-in.
+Streams a published file from Google Drive (`STORAGE_MODE=gdrive`) or the configured local disk (`UPLOAD_DIR`) for the app reader and app-private offline storage. Supports HTTP byte ranges (`Accept-Ranges: bytes`). Syllabus PDFs, regular notes and handwritten notes for Units 1 and 2 are guest-readable. Up to two older published PYQs per subject are also guest-readable. Their metadata contains `guestAccessible: true`. Other PYQs and remaining notes require sign-in.
 
 **Response Headers (`200` / `206`):**
 - `Content-Type: application/pdf`

@@ -129,7 +129,7 @@ References: [Resend domains](https://resend.com/docs/dashboard/domains/introduct
 
 ## About, privacy and extensible catalogue
 
-The app opens to a guest-browsable dashboard with a centered sign-in dialog. Guests can view, download and share up to two older PYQs per subject, and read syllabus PDFs and eligible Unit 1 notes. The server exposes PYQ eligibility as `guestAccessible` and rechecks it on every file and preview request. Other PYQs require sign-in. Non-PYQ materials use the private reader and offline library without a public export action. Account verification and recovery use the configured email service.
+The app opens to a guest-browsable dashboard with a centered sign-in dialog. Guests can view, download and share up to two older PYQs per subject, and read syllabus PDFs and regular and handwritten notes for Units 1 and 2. The server exposes PYQ eligibility as `guestAccessible` and rechecks it on every file and preview request. Other PYQs require sign-in. Non-PYQ materials use the private reader and offline library without a public export action. Account verification and recovery use the configured email service.
 
 About and Privacy & materials are available on the dashboard and Profile. A creator banner appears on app launch/foreground, disappears after five seconds, supports left/right swipe dismissal and an explicit close button, and opens About on tap. Persistent links remain after it disappears. Contact: hnkhbno@gmail.com.
 

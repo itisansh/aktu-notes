@@ -840,7 +840,7 @@ export default function PhonePreview() {
                 <div className="space-y-2.5">
                   {filteredUnits.map(([unit, topic, style]) => {
                     const title = `${currentSubject.abbr} ${unit} — ${topic}`;
-                    const locked = !signedIn && unit !== 'U1';
+                    const locked = !signedIn && unit !== 'U1' && unit !== 'U2';
                     return (
                       <RowCard
                         key={unit}
@@ -856,7 +856,7 @@ export default function PhonePreview() {
                   })}
                 </div>
                 <p className={`mt-2.5 text-[11px] leading-[1.45] ${theme.muted}`}>
-                  All notes &amp; PYQs are free · Unit 1 free as a guest, sign in for Unit 2+.
+                  All notes &amp; PYQs are free · Guests can read Units 1 and 2. Sign in for all units.
                 </p>
               </div>
             )}
@@ -1128,7 +1128,7 @@ export default function PhonePreview() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <h4 className="m-0 text-[15px] font-bold">{signedIn ? 'Signed in' : 'Guest mode'}</h4>
-                      <p className={`m-0 text-[13px] font-medium ${theme.muted}`}>{signedIn ? 'All units unlocked in preview.' : 'Unit 1 free · Unit 2+ needs sign-in.'}</p>
+                      <p className={`m-0 text-[13px] font-medium ${theme.muted}`}>{signedIn ? 'All units unlocked in preview.' : 'Units 1 and 2 are free to read as a guest.'}</p>
                     </div>
                   </div>
                   <button type="button" onClick={() => setSignedIn((s) => !s)} className={`flex w-full cursor-pointer items-center gap-3 border-t p-3.5 text-left ${darkTheme ? 'border-white/10' : 'border-black/[0.07]'}`}>
@@ -1137,7 +1137,7 @@ export default function PhonePreview() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <h4 className="m-0 text-[15px] font-bold">{signedIn ? 'Signed in (demo)' : 'Sign in (demo)'}</h4>
-                      <p className={`m-0 text-[13px] font-medium ${theme.muted}`}>{signedIn ? 'Unit 2+ unlocked. Tap to sign out.' : 'Tap to unlock Unit 2+ in preview.'}</p>
+                      <p className={`m-0 text-[13px] font-medium ${theme.muted}`}>{signedIn ? 'Units 3–5 unlocked. Tap to sign out.' : 'Tap to unlock Units 3–5 in preview.'}</p>
                     </div>
                     <Chevron className={`h-4 w-4 shrink-0 ${theme.faint}`} />
                   </button>
@@ -1153,7 +1153,7 @@ export default function PhonePreview() {
                 <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-black/15" />
                 <div className="mb-2 grid place-items-center text-[#B45309]"><LockIcon className="h-6 w-6" /></div>
                 <h3 className="m-0 mb-1.5 text-center text-base font-extrabold">Sign in (free) for full access</h3>
-                <p className={`m-0 mb-3 text-center text-[13px] leading-snug ${theme.muted}`}>Demo preview: all notes &amp; PYQs are free — tap to simulate signing in for Unit 2+.</p>
+                <p className={`m-0 mb-3 text-center text-[13px] leading-snug ${theme.muted}`}>Demo preview: all notes &amp; PYQs are free — tap to simulate signing in for Units 3–5.</p>
                 <button
                   type="button"
                   onClick={() => {

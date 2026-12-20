@@ -168,9 +168,9 @@ type HomeSearchHit =
   | { kind: 'subject'; item: Subject }
   | { kind: 'material'; item: Material };
 
-const GUEST_REASON_NOTES = 'Free account required — unlock Unit 2–5 notes, all PYQs, and offline downloads.';
-const GUEST_REASON_PYQ = 'Free account required — download, save, and share all AKTU PYQs.';
-const GUEST_REASON_OFFLINE = 'Free account required — save notes offline so you can study without internet.';
+const GUEST_REASON_NOTES = 'Sign in for free access to all units, PYQs, and offline downloads.';
+const GUEST_REASON_PYQ = 'Sign in to download, save, and share all AKTU PYQs for free.';
+const GUEST_REASON_OFFLINE = 'Sign in to save notes for free and read them offline.';
 
 const SECTION_META: Record<
   MaterialSection,

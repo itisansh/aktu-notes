@@ -297,11 +297,11 @@ test('Phase 7 end-to-end journey: launch, auth/guest, educator, year, subject, P
   );
   assert.equal(formatPageCount(unit1.pageCount), '3 pages');
 
-  // 4. Guest access rules: Unit 1 free, Unit 2 requires auth
+  // 4. Guest access rules: Guests can read Units 1 and 2
   assert.equal(isGuestFreeMaterial(unit1), true);
-  assert.equal(isGuestFreeMaterial(unit2), false);
+  assert.equal(isGuestFreeMaterial(unit2), true);
   assert.equal((await fetch(`${origin}/api/materials/${unit1._id}/file`)).status, 200);
-  assert.equal((await fetch(`${origin}/api/materials/${unit2._id}/file`)).status, 401);
+  assert.equal((await fetch(`${origin}/api/materials/${unit2._id}/file`)).status, 200);
 
   // 5. Download Unit 2, save reading position & bookmark, test reader zoom/slider
   const savedPath = await downloadManager.save(userId, unit2);
