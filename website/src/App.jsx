@@ -1,22 +1,27 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import BrandLogo from './components/BrandLogo.jsx';
 import Footer from './components/Footer.jsx';
 import Header from './components/Header.jsx';
 import PhonePreview from './components/PhonePreview.jsx';
+import { useMagnetic } from './hooks/useMagnetic.js';
 import { APK_URL, CONTRIBUTORS, CREATORS, RELEASE_INFO } from './data/siteData.js';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const PrivacyPage = lazy(() => import('./components/PrivacyPage.jsx'));
 
 const eyebrowClass = 'inline-flex items-center gap-2 text-[12px] sm:text-[13px] font-extrabold tracking-[0.1em] uppercase text-[#b45309]';
-const sectionClass = 'cv-auto mx-auto w-full max-w-[1080px] px-4 pt-10 sm:px-7 md:pt-14';
+const sectionClass = 'mx-auto w-full max-w-[1080px] px-4 pt-10 sm:px-7 md:pt-14';
 const sectionTitleClass =
   'mt-2.5 font-serif text-[clamp(1.75rem,6.5vw,2.2rem)] font-bold leading-[1.13] tracking-[-0.02em] sm:text-[clamp(2rem,3.3vw,2.65rem)]';
 const featureCardClass =
   'bento-card group flex h-full flex-col rounded-[18px] border border-black/10 bg-white p-4 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] hover:-translate-y-1 hover:border-black/15 hover:shadow-[0_4px_10px_rgba(15,17,21,0.04),0_18px_38px_rgba(15,17,21,0.07)] sm:rounded-[22px] sm:p-6';
 const inlineLinkClass =
-  'font-semibold text-[#0f1115] underline decoration-black/30 underline-offset-4 hover:text-[#b45309] hover:decoration-[#b45309]';
+  'font-semibold text-[#0f1115] underline decoration-black/30 underline-offset-4 transition-colors hover:text-[#b45309] hover:decoration-[#b45309]';
 const primaryBtnClass =
-  'group inline-flex items-center justify-center gap-2 rounded-[12px] border border-white/10 bg-[#0f1115] px-5 py-2.5 text-[15px] font-bold tracking-[-0.01em] text-white shadow-[0_6px_18px_rgba(15,17,21,0.14)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#232730] hover:shadow-[0_10px_24px_rgba(15,17,21,0.2)] sm:rounded-[14px] sm:px-6 sm:py-3 sm:text-base';
+  'btn-tactile group inline-flex items-center justify-center gap-2 rounded-[12px] border border-white/10 bg-[#0f1115] px-5 py-2.5 text-[15px] font-bold tracking-[-0.01em] text-white hover:bg-[#1e222b] sm:rounded-[14px] sm:px-6 sm:py-3 sm:text-base';
 
 const FOLDER_ROWS = [
   { label: 'Notes & One-Shot', tag: 'Unit PDFs', offset: '', shift: 'group-hover:translate-x-1' },
@@ -68,46 +73,6 @@ const TRUST_ITEMS = [
   },
 ];
 
-function useInView(ref) {
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
-      setVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -30px 0px' }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref]);
-
-  return visible;
-}
-
-function Reveal({ children, className = '', delay = 0 }) {
-  const ref = useRef(null);
-  const visible = useInView(ref);
-  return (
-    <div
-      ref={ref}
-      style={{ transitionDelay: `${delay}ms` }}
-      className={`transition-all duration-500 ease-out ${visible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'} ${className}`}
-    >
-      {children}
-    </div>
-  );
-}
-
 const SECTION_IDS = new Set(['demo', 'features', 'trust', 'contribute', 'download']);
 
 const parseRoute = () => {
@@ -123,9 +88,12 @@ const parseRoute = () => {
 export default function App() {
   const [route, setRoute] = useState(parseRoute);
   const [shaCopied, setShaCopied] = useState(false);
-  const featuresRef = useRef(null);
+  const [openFaqIndex, setOpenFaqIndex] = useState(0);
+  const mainRef = useRef(null);
   const copyTimerRef = useRef(null);
-  const featuresVisible = useInView(featuresRef);
+  const heroCtaRef = useMagnetic(0.22, 5);
+  const downloadCtaRef = useMagnetic(0.22, 5);
+  const shareCtaRef = useMagnetic(0.18, 4);
 
   useEffect(() => {
     return () => {
@@ -133,13 +101,126 @@ export default function App() {
     };
   }, []);
 
+  useLayoutEffect(() => {
+    if (route.page !== 'home') return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    const ctx = gsap.context(() => {
+      // 1. Crisp editorial hero entrance
+      const heroTl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+      heroTl
+        .from('[data-hero="stagger"]', {
+          y: 22,
+          opacity: 0,
+          duration: 0.7,
+          stagger: 0.075,
+          clearProps: 'transform,opacity',
+        })
+        .from(
+          '[data-hero="phone"]',
+          {
+            y: 28,
+            scale: 0.985,
+            opacity: 0,
+            duration: 0.85,
+            clearProps: 'transform,opacity',
+          },
+          '-=0.52'
+        );
+
+      // 2. Metrics strip reveal + 1,269+ count-up
+      gsap.from('[data-stat-cell]', {
+        y: 16,
+        opacity: 0,
+        duration: 0.55,
+        stagger: 0.06,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: { trigger: '[data-stats-strip]', start: 'top 88%', once: true },
+      });
+
+      const countEl = mainRef.current?.querySelector('[data-count-target]');
+      if (countEl) {
+        const counter = { val: 0 };
+        gsap.to(counter, {
+          val: 1269,
+          duration: 1.35,
+          ease: 'power2.out',
+          scrollTrigger: { trigger: '[data-stats-strip]', start: 'top 88%', once: true },
+          onUpdate: () => {
+            countEl.textContent = `${Math.round(counter.val).toLocaleString('en-US')}+`;
+          },
+        });
+      }
+
+      // 3. Bento cards stagger + reading progress fill
+      gsap.from('[data-bento-card]', {
+        y: 24,
+        opacity: 0,
+        duration: 0.65,
+        stagger: 0.08,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: { trigger: '[data-bento-grid]', start: 'top 84%', once: true },
+      });
+
+      gsap.fromTo(
+        '[data-reading-bar]',
+        { scaleX: 0.15 },
+        {
+          scaleX: 1,
+          duration: 1.0,
+          ease: 'power3.out',
+          scrollTrigger: { trigger: '[data-bento-grid]', start: 'top 78%', once: true },
+        }
+      );
+
+      // 4. Section reveals (Trust, Community, FAQ, Download)
+      gsap.utils.toArray('[data-reveal]').forEach((el) => {
+        gsap.from(el, {
+          y: 22,
+          opacity: 0,
+          duration: 0.65,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: { trigger: el, start: 'top 86%', once: true },
+        });
+      });
+
+      // 5. Subtle scrubbed parallax on Download CTA BrandLogo
+      const parallaxLogo = mainRef.current?.querySelector('[data-parallax-logo]');
+      if (parallaxLogo) {
+        gsap.fromTo(
+          parallaxLogo,
+          { y: 12, rotation: -12 },
+          {
+            y: -12,
+            rotation: -4,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: '#download',
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 1.2,
+            },
+          }
+        );
+      }
+    }, mainRef);
+
+    return () => ctx.revert();
+  }, [route.page]);
+
   const handleCopySha = () => {
     if (!RELEASE_INFO.sha256 || !navigator.clipboard?.writeText) return;
-    navigator.clipboard.writeText(RELEASE_INFO.sha256).then(() => {
-      setShaCopied(true);
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => setShaCopied(false), 2000);
-    }).catch(() => {});
+    navigator.clipboard
+      .writeText(RELEASE_INFO.sha256)
+      .then(() => {
+        setShaCopied(true);
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => setShaCopied(false), 2000);
+      })
+      .catch(() => {});
   };
 
   const handleBentoPointer = (e) => {
@@ -178,7 +259,13 @@ export default function App() {
   const contributorRows = useMemo(
     () =>
       CONTRIBUTORS.filter(
-        (p) => p?.name?.trim() && Number.isInteger(p.notes) && p.notes >= 0 && Number.isInteger(p.corrections) && p.corrections >= 0 && p.notes + p.corrections > 0
+        (p) =>
+          p?.name?.trim() &&
+          Number.isInteger(p.notes) &&
+          p.notes >= 0 &&
+          Number.isInteger(p.corrections) &&
+          p.corrections >= 0 &&
+          p.notes + p.corrections > 0
       )
         .map((p) => ({ ...p, points: p.notes * 10 + p.corrections * 5 }))
         .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
@@ -230,7 +317,11 @@ export default function App() {
             <span className="block text-[11px] font-extrabold tracking-[0.08em] text-[#b45309]">CONTINUE READING</span>
             <strong className="mt-1 mb-2 block text-[15.5px] font-extrabold tracking-[-0.02em]">DBMS — Unit 3</strong>
             <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-[#e9decd]">
-              <div className="h-full rounded-full bg-[#d97706] transition-[width] duration-900 ease-out" style={{ width: featuresVisible ? '68%' : '12%' }} />
+              <div
+                data-reading-bar
+                style={{ width: '68%', transformOrigin: 'left' }}
+                className="h-full rounded-full bg-[#d97706] will-change-transform"
+              />
             </div>
             <small className="block text-[12.5px] font-semibold text-[#525965]">Page 18 of 26 · Remembered</small>
           </div>
@@ -307,11 +398,19 @@ export default function App() {
       q: 'Is the APK safe? How can I verify it?',
       a: APK_URL ? (
         <>
-          From GitHub Releases, {' '}
+          From GitHub Releases,{' '}
           <a className={inlineLinkClass} href={APK_URL}>
             download {RELEASE_INFO.version} ({RELEASE_INFO.size})
-          </a>{' '}
-          and compare its SHA-256 checksum with the one on{' '}
+          </a>
+          {RELEASE_INFO.virusTotalUrl && (
+            <>
+              , inspect the{' '}
+              <a className={inlineLinkClass} href={RELEASE_INFO.virusTotalUrl} target="_blank" rel="noreferrer">
+                VirusTotal scan report
+              </a>
+            </>
+          )}
+          , and compare its SHA-256 checksum with the one on{' '}
           <a className={inlineLinkClass} href={RELEASE_INFO.releaseUrl} target="_blank" rel="noreferrer">
             GitHub Releases
           </a>
@@ -336,11 +435,7 @@ export default function App() {
       a: (
         <>
           Only account info (name, email, session records) needed for sign-in and PDF access. No ads and no data selling.{' '}
-          <a
-            className={inlineLinkClass}
-            href="/privacy"
-            onClick={(e) => navigate('/privacy', e)}
-          >
+          <a className={inlineLinkClass} href="/privacy" onClick={(e) => navigate('/privacy', e)}>
             Read the privacy policy
           </a>
           .
@@ -375,20 +470,24 @@ export default function App() {
           <PrivacyPage />
         </Suspense>
       ) : (
-        <main id="main">
+        <main id="main" ref={mainRef}>
           {/* Hero */}
           <section
             aria-labelledby="hero-title"
             className="mx-auto grid w-full max-w-[1080px] grid-cols-1 items-start gap-8 px-4 pt-3 pb-8 sm:px-7 lg:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] lg:items-center lg:gap-10 lg:pt-5 lg:pb-12"
           >
             <div className="min-w-0 pb-1 lg:pb-4">
-              <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-black/10 bg-white/85 px-3 py-1 text-[11px] font-extrabold tracking-[0.07em] uppercase text-[#b45309] shadow-xs sm:px-3.5 sm:py-1.5 sm:text-[12px]">
+              <div
+                data-hero="stagger"
+                className="inline-flex flex-wrap items-center gap-2 rounded-full border border-black/10 bg-white/85 px-3 py-1 text-[11px] font-extrabold tracking-[0.07em] uppercase text-[#b45309] shadow-xs sm:px-3.5 sm:py-1.5 sm:text-[12px]"
+              >
                 <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#15803d] shadow-[0_0_0_4px_rgba(21,128,61,0.14)]" />
                 {APK_URL ? `${RELEASE_INFO.version} LIVE · ANDROID APK` : 'FREE & OPEN-SOURCE PROJECT'}
               </div>
 
               <h1
                 id="hero-title"
+                data-hero="stagger"
                 className="mt-3.5 mb-4 font-serif text-[clamp(2.4rem,10.5vw,3.1rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#0f1115] sm:mt-4.5 sm:mb-5 sm:text-[clamp(2.9rem,4.6vw,4.1rem)]"
               >
                 Less searching.
@@ -403,12 +502,13 @@ export default function App() {
                 </span>
               </h1>
 
-              <p className="mb-5 max-w-[46ch] text-[15.5px] leading-[1.62] text-[#525965] sm:mb-6 sm:text-[17.5px]">
+              <p data-hero="stagger" className="mb-5 max-w-[46ch] text-[15.5px] leading-[1.62] text-[#525965] sm:mb-6 sm:text-[17.5px]">
                 Find CSE notes and previous year papers for all four years, calculate your SGPA, and follow official AKTU circulars.
               </p>
 
-              <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-5">
+              <div data-hero="stagger" className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-5">
                 <a
+                  ref={heroCtaRef}
                   href={APK_URL || '/download'}
                   download={APK_URL ? `aktu-notes-${RELEASE_INFO.version}.apk` : undefined}
                   onClick={APK_URL ? undefined : (e) => navigate('/download', e)}
@@ -428,13 +528,18 @@ export default function App() {
               </div>
 
               {RELEASE_INFO.virusTotalUrl && (
-                <a href={RELEASE_INFO.virusTotalUrl} target="_blank" rel="noreferrer"
-                  className="mt-3 inline-block text-sm font-semibold text-[#525965] underline underline-offset-4 hover:text-[#b45309]">
+                <a
+                  data-hero="stagger"
+                  href={RELEASE_INFO.virusTotalUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-3 inline-block text-sm font-semibold text-[#525965] underline decoration-black/25 underline-offset-4 transition-colors hover:text-[#b45309] hover:decoration-[#b45309]"
+                >
                   View VirusTotal report for {RELEASE_INFO.version} ↗
                 </a>
               )}
 
-              <ul aria-label="Highlights" className="mt-5 mb-1 flex list-none flex-wrap gap-x-3.5 gap-y-2 p-0 sm:gap-x-5">
+              <ul data-hero="stagger" aria-label="Highlights" className="mt-5 mb-1 flex list-none flex-wrap gap-x-3.5 gap-y-2 p-0 sm:gap-x-5">
                 {['100% free PDFs', 'Offline library', 'AMOLED dark mode', 'Open source'].map((item) => (
                   <li key={item} className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#525965] sm:text-[14.5px]">
                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#15803d] sm:h-4 sm:w-4">
@@ -445,7 +550,7 @@ export default function App() {
                 ))}
               </ul>
 
-              <div className="mt-4.5 inline-flex max-w-full items-center gap-2 rounded-xl border border-black/10 bg-white/85 px-3.5 py-2 shadow-sm sm:mt-6 sm:rounded-full sm:px-4">
+              <div data-hero="stagger" className="mt-4.5 inline-flex max-w-full items-center gap-2 rounded-xl border border-black/10 bg-white/85 px-3.5 py-2 shadow-sm sm:mt-6 sm:rounded-full sm:px-4">
                 <span aria-hidden="true" className="shrink-0 text-[14px] leading-none text-[#d97706]">✦</span>
                 <p className="m-0 text-[13px] leading-snug text-[#525965] sm:text-[14.5px]">
                   Made by{' '}
@@ -461,7 +566,7 @@ export default function App() {
               </div>
             </div>
 
-            <div id="demo" className="relative flex w-full min-w-0 scroll-mt-24 flex-col items-center">
+            <div id="demo" data-hero="phone" className="relative flex w-full min-w-0 scroll-mt-24 flex-col items-center">
               <div className="mb-3.5">
                 <span className={eyebrowClass}>
                   <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#d97706] shadow-[0_0_0_4px_rgba(217,119,6,0.15)]" />
@@ -481,21 +586,25 @@ export default function App() {
           </section>
 
           {/* Live Proof / Metrics Strip */}
-          <Reveal className="mx-auto w-full max-w-[1080px] px-4 sm:px-7">
+          <div data-stats-strip className="mx-auto w-full max-w-[1080px] px-4 sm:px-7">
             <div className="grid grid-cols-2 divide-y divide-black/10 border-y border-black/10 md:grid-cols-4 md:divide-x md:divide-y-0">
               {[
-                { value: '1,269+', label: 'Verified PDFs' },
+                { value: '1,269+', label: 'Verified PDFs', countUp: true },
                 { value: 'Y1 – Y4', label: 'All B.Tech Years' },
                 { value: '0', label: 'Device Permissions' },
                 { value: '₹0', label: 'Free & Open Source' },
               ].map((stat, idx) => (
                 <div
                   key={stat.label}
+                  data-stat-cell
                   className={`flex flex-col items-start justify-center py-4 md:py-5 ${
                     idx % 2 === 1 ? 'border-l border-black/10 pl-4 sm:pl-6 md:border-l-0' : 'pr-4 sm:pr-6'
                   } ${idx === 0 ? 'md:pl-0' : 'md:pl-6'}`}
                 >
-                  <span className="font-serif text-[clamp(1.45rem,4vw,2rem)] font-bold leading-none tracking-[-0.025em] text-[#0f1115] tabular-nums">
+                  <span
+                    data-count-target={stat.countUp ? 'true' : undefined}
+                    className="font-serif text-[clamp(1.45rem,4vw,2rem)] font-bold leading-none tracking-[-0.025em] text-[#0f1115] tabular-nums"
+                  >
                     {stat.value}
                   </span>
                   <span className="mt-1.5 text-[11.5px] font-extrabold tracking-[0.07em] uppercase text-[#6e7582]">
@@ -504,11 +613,11 @@ export default function App() {
                 </div>
               ))}
             </div>
-          </Reveal>
+          </div>
 
           {/* Features */}
           <section id="features" aria-labelledby="features-title" className={sectionClass}>
-            <Reveal className="mb-5 md:mb-7 md:flex md:items-end md:justify-between md:gap-8">
+            <div data-reveal className="mb-5 md:mb-7 md:flex md:items-end md:justify-between md:gap-8">
               <div>
                 <span className={eyebrowClass}>THE APP</span>
                 <h2 id="features-title" className={sectionTitleClass}>
@@ -518,12 +627,13 @@ export default function App() {
               <p className="mt-2.5 max-w-[40ch] text-[15px] leading-[1.6] text-[#525965] sm:text-[16.5px] md:mt-0">
                 From Unit 1 lectures and handwritten revision sets to night-before-exam PYQs and official AKTU notices.
               </p>
-            </Reveal>
+            </div>
 
-            <div ref={featuresRef} className="grid grid-cols-1 gap-3.5 sm:gap-4.5 md:grid-cols-12">
+            <div data-bento-grid className="grid grid-cols-1 gap-3.5 sm:gap-4.5 md:grid-cols-12">
               {features.map((f) => (
                 <article
                   key={f.num}
+                  data-bento-card
                   onMouseMove={handleBentoPointer}
                   className={`${featureCardClass} ${f.span}`}
                 >
@@ -545,7 +655,7 @@ export default function App() {
 
           {/* Trust */}
           <section id="trust" aria-labelledby="trust-title" className={sectionClass}>
-            <Reveal className="grid grid-cols-1 gap-5 rounded-[18px] border border-black/10 bg-[#eceee9] p-4 sm:gap-8 sm:rounded-[24px] sm:p-7 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)] lg:gap-10 lg:p-9">
+            <div data-reveal className="grid grid-cols-1 gap-5 rounded-[18px] border border-black/10 bg-[#eceee9] p-4 sm:gap-8 sm:rounded-[24px] sm:p-7 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)] lg:gap-10 lg:p-9">
               <div>
                 <span className={eyebrowClass}>PRIVACY &amp; OPEN CODE</span>
                 <h2 id="trust-title" className={sectionTitleClass}>Education should be free.</h2>
@@ -589,12 +699,12 @@ export default function App() {
                   </article>
                 ))}
               </div>
-            </Reveal>
+            </div>
           </section>
 
           {/* Community */}
           <section id="contribute" aria-labelledby="community-title" className={`${sectionClass} grid grid-cols-1 items-center gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-10`}>
-            <Reveal>
+            <div data-reveal>
               <span className={eyebrowClass}>PASS IT ON</span>
               <h2 id="community-title" className={sectionTitleClass}>Your notes could save someone’s semester.</h2>
               <p className="mt-3 mb-3 max-w-[44ch] text-[15px] leading-[1.62] text-[#525965] sm:text-[17px]">
@@ -604,15 +714,16 @@ export default function App() {
                 Original or authorized material only. Buying someone else’s notes does not grant redistribution rights.
               </p>
               <a
+                ref={shareCtaRef}
                 href="mailto:hnkhbno@gmail.com?subject=AKTU%20Notes%20contribution&body=Name%3A%0ASubject%20and%20semester%3A%0AMaterial%20link%3A%0AAuthor%20and%20sharing%20permission%20or%20licence%3A%0APreferred%20public%20credit%20name%20(optional)%3A%0A"
-                className="group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[12px] border border-black/20 bg-white px-5 py-2.5 text-[15px] font-bold tracking-[-0.01em] text-[#0f1115] shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0f1115] hover:shadow-[0_4px_10px_rgba(15,17,21,0.04),0_18px_38px_rgba(15,17,21,0.07)] sm:min-h-[48px] sm:rounded-[14px] sm:px-6 sm:py-3 sm:text-base"
+                className="group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[12px] border border-black/20 bg-white px-5 py-2.5 text-[15px] font-bold tracking-[-0.01em] text-[#0f1115] shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0f1115] hover:shadow-[0_4px_10px_rgba(15,17,21,0.04),0_18px_38px_rgba(15,17,21,0.07)] active:scale-[0.98] sm:min-h-[48px] sm:rounded-[14px] sm:px-6 sm:py-3 sm:text-base"
               >
                 Share your notes
                 <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
               </a>
-            </Reveal>
+            </div>
 
-            <Reveal delay={80}>
+            <div data-reveal>
               <aside aria-labelledby="contributors-title" className="rounded-[18px] border border-black/10 bg-white p-4 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] sm:rounded-[20px] sm:p-6">
                 <div className="mb-3.5 flex items-center gap-3">
                   <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#fbf3e6] text-lg text-[#b45309] sm:h-10 sm:w-10">✳</span>
@@ -668,12 +779,12 @@ export default function App() {
                   </p>
                 </details>
               </aside>
-            </Reveal>
+            </div>
           </section>
 
           {/* FAQ */}
           <section aria-labelledby="faq-title" className={`${sectionClass} grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-10`}>
-            <Reveal>
+            <div data-reveal>
               <span className={eyebrowClass}>GOOD TO KNOW</span>
               <h2 id="faq-title" className={sectionTitleClass}>Quick answers.</h2>
               <p className="mt-3 max-w-[38ch] text-[15px] leading-[1.6] text-[#525965] sm:text-base">
@@ -687,25 +798,43 @@ export default function App() {
                 </a>
                 {' — you can visit us on LinkedIn.'}
               </p>
-            </Reveal>
+            </div>
 
-            <Reveal delay={80} className="border-t border-black/10">
-              {faqs.map((item) => (
-                <details key={item.q} className="group border-b border-black/10">
-                  <summary className="relative cursor-pointer list-none py-3.5 pr-7 text-[16.5px] font-bold tracking-[-0.015em] transition-colors hover:text-[#b45309] marker:hidden sm:py-4 sm:text-[18px]">
-                    {item.q}
-                    <span aria-hidden="true" className="absolute top-3 right-0.5 text-[20px] font-medium leading-none text-[#525965] group-open:hidden sm:top-3.5">+</span>
-                    <span aria-hidden="true" className="absolute top-3 right-0.5 hidden text-[20px] font-medium leading-none text-[#0f1115] group-open:inline sm:top-3.5">−</span>
-                  </summary>
-                  <p className="mt-0 mr-5 mb-4 text-[15px] leading-[1.62] text-[#525965] sm:text-[16px]">{item.a}</p>
-                </details>
-              ))}
-            </Reveal>
+            <div data-reveal className="border-t border-black/10">
+              {faqs.map((item, idx) => {
+                const isOpen = openFaqIndex === idx;
+                return (
+                  <div key={item.q} className="border-b border-black/10">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaqIndex(isOpen ? -1 : idx)}
+                      className="group relative flex w-full cursor-pointer items-center justify-between gap-4 py-3.5 text-left text-[16.5px] font-bold tracking-[-0.015em] text-[#0f1115] transition-colors hover:text-[#b45309] sm:py-4 sm:text-[18px]"
+                    >
+                      <span>{item.q}</span>
+                      <span
+                        aria-hidden="true"
+                        className={`shrink-0 text-[20px] font-medium leading-none transition-transform duration-200 ${
+                          isOpen ? 'rotate-45 text-[#b45309]' : 'text-[#525965] group-hover:text-[#0f1115]'
+                        }`}
+                      >
+                        +
+                      </span>
+                    </button>
+                    <div className="faq-panel" data-open={isOpen}>
+                      <div className="faq-panel-inner">
+                        <p className="mt-0 mr-5 mb-4 text-[15px] leading-[1.62] text-[#525965] sm:text-[16px]">{item.a}</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </section>
 
           {/* Download CTA */}
           <section id="download" aria-labelledby="download-title" className={`${sectionClass} pb-10 md:pb-14`}>
-            <Reveal className="group relative flex flex-col items-start justify-between gap-5 overflow-hidden rounded-[18px] border border-[#e2d5be] bg-gradient-to-br from-[#f3e9d8] to-[#efe9df] p-4.5 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] sm:gap-8 sm:rounded-[24px] sm:p-8 md:flex-row md:items-center lg:p-10">
+            <div data-reveal className="group relative flex flex-col items-start justify-between gap-5 overflow-hidden rounded-[18px] border border-[#e2d5be] bg-gradient-to-br from-[#f3e9d8] to-[#efe9df] p-4.5 shadow-[0_1px_2px_rgba(15,17,21,0.04),0_4px_12px_rgba(15,17,21,0.04)] sm:gap-8 sm:rounded-[24px] sm:p-8 md:flex-row md:items-center lg:p-10">
               <div className="max-w-[600px]">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={eyebrowClass}>ANDROID RELEASE · {RELEASE_INFO.version}</span>
@@ -723,6 +852,7 @@ export default function App() {
                 </p>
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5">
                   <a
+                    ref={downloadCtaRef}
                     id="apk-link"
                     href={APK_URL || 'https://github.com/itisansh/aktu-notes/releases'}
                     download={APK_URL ? `aktu-notes-${RELEASE_INFO.version}.apk` : undefined}
@@ -737,7 +867,7 @@ export default function App() {
                     href={RELEASE_INFO.releaseUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[12px] border border-black/15 bg-white/75 px-4 py-2 text-[14px] font-bold text-[#0f1115] transition-colors hover:border-black/35 hover:bg-white sm:min-h-[48px] sm:rounded-[14px] sm:px-4.5 sm:text-[14.5px]"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[12px] border border-black/15 bg-white/75 px-4 py-2 text-[14px] font-bold text-[#0f1115] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/35 hover:bg-white active:scale-[0.98] sm:min-h-[48px] sm:rounded-[14px] sm:px-4.5 sm:text-[14.5px]"
                   >
                     Release notes ↗
                   </a>
@@ -746,7 +876,7 @@ export default function App() {
                       href={RELEASE_INFO.virusTotalUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[12px] border border-black/15 bg-white/75 px-4 py-2 text-[14px] font-bold text-[#0f1115] transition-colors hover:border-black/35 hover:bg-white sm:min-h-[48px] sm:rounded-[14px] sm:px-4.5 sm:text-[14.5px]"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[12px] border border-black/15 bg-white/75 px-4 py-2 text-[14px] font-bold text-[#0f1115] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/35 hover:bg-white active:scale-[0.98] sm:min-h-[48px] sm:rounded-[14px] sm:px-4.5 sm:text-[14.5px]"
                     >
                       VirusTotal scan ↗
                     </a>
@@ -758,10 +888,7 @@ export default function App() {
                     { step: '2', title: 'More details → Install anyway', desc: 'Play Protect prompt for direct APKs' },
                     { step: '3', title: 'Verify 0 permissions', desc: 'Open source, zero trackers' },
                   ].map((item) => (
-                    <li
-                      key={item.step}
-                      className="flex items-start gap-2.5 rounded-xl border border-[#e2d5be] bg-white/75 px-3 py-2.5"
-                    >
+                    <li key={item.step} className="flex items-start gap-2.5 rounded-xl border border-[#e2d5be] bg-white/75 px-3 py-2.5">
                       <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#0f1115] text-[11.5px] font-extrabold text-white tabular-nums">
                         {item.step}
                       </span>
@@ -780,7 +907,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleCopySha}
-                      className={`shrink-0 cursor-pointer rounded-lg border px-2.5 py-1 text-[11.5px] font-bold transition-colors ${
+                      className={`shrink-0 cursor-pointer rounded-lg border px-2.5 py-1 text-[11.5px] font-bold transition-all active:scale-95 ${
                         shaCopied
                           ? 'border-emerald-700/30 bg-emerald-50 text-emerald-800'
                           : 'border-black/15 bg-white/80 text-[#0f1115] hover:border-black/35 hover:bg-white'
@@ -792,10 +919,14 @@ export default function App() {
                 )}
               </div>
 
-              <span aria-hidden="true" className="hidden h-[168px] w-[168px] shrink-0 -rotate-10 overflow-hidden rounded-[38px] shadow-[16px_22px_36px_rgba(15,17,21,0.14)] transition-transform duration-300 group-hover:-rotate-5 group-hover:-translate-y-1 md:block">
+              <span
+                data-parallax-logo
+                aria-hidden="true"
+                className="hidden h-[168px] w-[168px] shrink-0 -rotate-10 overflow-hidden rounded-[38px] shadow-[16px_22px_36px_rgba(15,17,21,0.14)] will-change-transform md:block"
+              >
                 <BrandLogo className="h-full w-full" />
               </span>
-            </Reveal>
+            </div>
           </section>
         </main>
       )}

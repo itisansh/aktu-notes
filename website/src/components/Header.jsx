@@ -1,19 +1,25 @@
 import { useEffect, useState } from 'react';
 import BrandLogo from './BrandLogo.jsx';
 import { APK_URL, RELEASE_INFO } from '../data/siteData.js';
+import { useMagnetic } from '../hooks/useMagnetic.js';
 
 const NAV_LINKS = [
-  { to: '/features', label: 'The app' },
-  { to: '/demo', label: 'Preview' },
-  { to: '/trust', label: 'Trust' },
-  { to: '/contribute', label: 'Contribute' },
+  { to: '/features', id: 'features', label: 'The app' },
+  { to: '/demo', id: 'demo', label: 'Preview' },
+  { to: '/trust', id: 'trust', label: 'Trust' },
+  { to: '/contribute', id: 'contribute', label: 'Contribute' },
   { href: 'https://github.com/itisansh/aktu-notes', label: 'GitHub', external: true },
 ];
+
+// Matches actual top-to-bottom DOM order in App.jsx
+const SECTION_ORDER = ['demo', 'features', 'trust', 'contribute'];
 
 export default function Header({ onNavigate, isPrivacy }) {
   const [scrolled, setScrolled] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
+  const [activeSection, setActiveSection] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
+  const ctaRef = useMagnetic(0.2, 4);
 
   useEffect(() => {
     let rafId = 0;
@@ -24,6 +30,15 @@ export default function Header({ onNavigate, isPrivacy }) {
       setScrolled(y > 14);
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
       setScrollProgress(maxScroll > 0 ? Math.min(1, Math.max(0, y / maxScroll)) : 0);
+
+      if (!isPrivacy) {
+        let current = '';
+        for (const id of SECTION_ORDER) {
+          const el = document.getElementById(id);
+          if (el && el.getBoundingClientRect().top <= 160) current = id;
+        }
+        setActiveSection(current);
+      }
     };
 
     const onScroll = () => {
@@ -36,7 +51,7 @@ export default function Header({ onNavigate, isPrivacy }) {
       window.removeEventListener('scroll', onScroll);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, []);
+  }, [isPrivacy]);
 
   const handleLinkClick = (to, e) => {
     setMenuOpen(false);
@@ -77,32 +92,42 @@ export default function Header({ onNavigate, isPrivacy }) {
         {!isPrivacy ? (
           <>
             <nav aria-label="Main navigation" className="hidden md:flex items-center gap-6">
-              {NAV_LINKS.map((item) => (
-                <a
-                  key={item.label}
-                  href={item.to || item.href}
-                  onClick={item.to ? (e) => handleLinkClick(item.to, e) : undefined}
-                  target={item.external ? '_blank' : undefined}
-                  rel={item.external ? 'noreferrer' : undefined}
-                  className="group relative inline-flex items-center gap-1 py-1.5 text-[15px] font-semibold text-[#525965] transition-colors hover:text-[#0f1115]"
-                >
-                  {item.label}
-                  {item.external && (
-                    <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                      ↗
-                    </span>
-                  )}
-                  <span className="absolute inset-x-0 bottom-0.5 h-0.5 origin-left scale-x-0 rounded bg-[#d97706] transition-transform duration-200 group-hover:scale-x-100" />
-                </a>
-              ))}
+              {NAV_LINKS.map((item) => {
+                const isActive = item.id && activeSection === item.id;
+                return (
+                  <a
+                    key={item.label}
+                    href={item.to || item.href}
+                    onClick={item.to ? (e) => handleLinkClick(item.to, e) : undefined}
+                    target={item.external ? '_blank' : undefined}
+                    rel={item.external ? 'noreferrer' : undefined}
+                    className={`group relative inline-flex items-center gap-1 py-1.5 text-[15px] font-semibold transition-colors ${
+                      isActive ? 'text-[#0f1115]' : 'text-[#525965] hover:text-[#0f1115]'
+                    }`}
+                  >
+                    {item.label}
+                    {item.external && (
+                      <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                        ↗
+                      </span>
+                    )}
+                    <span
+                      className={`absolute inset-x-0 bottom-0.5 h-0.5 origin-left rounded bg-[#d97706] transition-transform duration-200 ${
+                        isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
+                      }`}
+                    />
+                  </a>
+                );
+              })}
             </nav>
 
             <div className="flex items-center gap-2">
               <a
+                ref={ctaRef}
                 href={APK_URL || '/download'}
                 download={APK_URL ? `aktu-notes-${RELEASE_INFO.version}.apk` : undefined}
                 onClick={APK_URL ? undefined : (e) => handleLinkClick('/download', e)}
-                className="group inline-flex min-h-[40px] sm:min-h-[42px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/10 bg-[#0f1115] px-3.5 sm:px-4.5 py-2 text-[14px] sm:text-[15px] font-bold tracking-[-0.01em] text-white shadow-[0_6px_18px_rgba(15,17,21,0.14)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#232730] hover:shadow-[0_10px_24px_rgba(15,17,21,0.2)]"
+                className="btn-tactile group inline-flex min-h-[40px] sm:min-h-[42px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/10 bg-[#0f1115] px-3.5 sm:px-4.5 py-2 text-[14px] sm:text-[15px] font-bold tracking-[-0.01em] text-white hover:bg-[#1e222b]"
               >
                 Get APK
                 <span aria-hidden="true" className="inline-block transition-transform duration-200 group-hover:translate-y-0.5">
@@ -115,7 +140,7 @@ export default function Header({ onNavigate, isPrivacy }) {
                 aria-expanded={menuOpen}
                 aria-label="Toggle navigation menu"
                 onClick={() => setMenuOpen((v) => !v)}
-                className="grid h-10 w-10 place-items-center rounded-xl border border-black/10 bg-white text-[#0f1115] transition-colors hover:bg-[#f5f5f2] md:hidden"
+                className="grid h-10 w-10 place-items-center rounded-xl border border-black/10 bg-white text-[#0f1115] transition-colors hover:bg-[#f5f5f2] active:scale-95 md:hidden"
               >
                 {menuOpen ? (
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-5 w-5" aria-hidden="true">

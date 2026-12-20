@@ -5,13 +5,13 @@ export const RELEASE_INFO = {
   version: 'v1.0.3',
   versionCode: 4,
   packageName: 'xyz.itsansh.aktunotes',
-  size: '24.6 MiB',
-  sizeBytes: 25742843,
+  size: '24.55 MiB',
+  sizeBytes: 25744855,
   minAndroid: 'Android 7.0+',
   targetSdk: 36,
-  sha256: '80e80aefe768c180cf34ffb43557a024bc0e9a77ed72552b3d4f59f64d97e8b8',
+  sha256: '5501270ee5b335f622cf1e44c6e7b6dad92eedc9a04fd9a7284e18dfb57a1c70',
   releaseUrl: 'https://github.com/itisansh/aktu-notes/releases/tag/v1.0.3',
-  virusTotalUrl: 'https://www.virustotal.com/gui/file/80e80aefe768c180cf34ffb43557a024bc0e9a77ed72552b3d4f59f64d97e8b8?nocache=1',
+  virusTotalUrl: 'https://www.virustotal.com/gui/file/5501270ee5b335f622cf1e44c6e7b6dad92eedc9a04fd9a7284e18dfb57a1c70',
 };
 
 export const CREATORS = [
