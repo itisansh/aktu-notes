@@ -94,11 +94,20 @@ export function useDeveloperNotifications({
   const palette = getTheme(theme);
   const [feed, setFeed] = useState<DeveloperNoticeFeed | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [tagFilter, setTagFilter] = useState('All');
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const [seen, setSeen] = useState<string[] | null>(null);
   const announced = useRef(new Set<string>());
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (refreshTimer.current) {
+      clearTimeout(refreshTimer.current);
+      refreshTimer.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -142,7 +151,14 @@ export function useDeveloperNotifications({
         }
       }
     })().finally(() => {
-      if (active) setLoading(false);
+      if (active) {
+        setLoading(false);
+        if (refreshTimer.current) {
+          clearTimeout(refreshTimer.current);
+          refreshTimer.current = null;
+        }
+        setRefreshing(false);
+      }
     });
 
     return () => {
@@ -240,10 +256,17 @@ export function useDeveloperNotifications({
         contentContainerStyle={s.list}
         refreshControl={
           <RefreshControl
-            refreshing={loading && Boolean(feed)}
+            refreshing={refreshing}
             onRefresh={() => {
+              if (!online) return;
+              if (refreshTimer.current) clearTimeout(refreshTimer.current);
+              setRefreshing(true);
+              refreshTimer.current = setTimeout(() => {
+                refreshTimer.current = null;
+                setRefreshing(false);
+              }, 12000);
               setRevision(v => v + 1);
-              if (online) void onCheckForUpdates?.(false, true);
+              void onCheckForUpdates?.(false, true);
             }}
             tintColor={palette.accent}
             colors={[palette.accent]}

@@ -1,5 +1,5 @@
 import LoadingIndicator from './LoadingIndicator';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Action from './Action';
@@ -69,11 +69,13 @@ export function useAnnouncementSection({
   const palette = getTheme(theme);
   const [feed, setFeed] = useState<AnnouncementFeed | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [category, setCategory] = useState('All');
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   // undefined while reading SQLite, null until the first non-empty feed.
   const [seen, setSeen] = useState<string[] | null | undefined>(undefined);
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -89,9 +91,24 @@ export function useAnnouncementSection({
       } catch {
         if (active) { setFeed(prev => prev ? { ...prev, stale: true } : null); setError('Unable to refresh right now. Try again or open official circulars.'); }
       }
-    })().finally(() => { if (active) setLoading(false); });
+    })().finally(() => {
+      if (active) {
+        setLoading(false);
+        if (refreshTimer.current) {
+          clearTimeout(refreshTimer.current);
+          refreshTimer.current = null;
+        }
+        setRefreshing(false);
+      }
+    });
     return () => { active = false; controller.abort(); };
   }, [online, revision]);
+  useEffect(() => () => {
+    if (refreshTimer.current) {
+      clearTimeout(refreshTimer.current);
+      refreshTimer.current = null;
+    }
+  }, []);
   useEffect(() => {
     let active = true;
     void loadSeenAnnouncements().then(ids => { if (active) setSeen(ids); }).catch(() => { if (active) setSeen(null); });
@@ -206,8 +223,17 @@ export function useAnnouncementSection({
         contentContainerStyle={s.list}
         refreshControl={
           <RefreshControl
-            refreshing={loading && Boolean(feed)}
-            onRefresh={() => setRevision(v => v + 1)}
+            refreshing={refreshing}
+            onRefresh={() => {
+              if (!online) return;
+              if (refreshTimer.current) clearTimeout(refreshTimer.current);
+              setRefreshing(true);
+              refreshTimer.current = setTimeout(() => {
+                refreshTimer.current = null;
+                setRefreshing(false);
+              }, 12000);
+              setRevision(v => v + 1);
+            }}
             tintColor={palette.accent}
             colors={[palette.accent]}
           />

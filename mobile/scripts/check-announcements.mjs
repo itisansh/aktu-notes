@@ -8,16 +8,16 @@ const source=ts.createSourceFile('AnnouncementSection.tsx',readFileSync(new URL(
 const component=source.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='useAnnouncementSection');
 const effect=component.body.statements.find(n=>n.getText(source).startsWith('useEffect(')).getText(source);
 async function simulate({online, cached, fail=false, unmount=false}) {
- let feed=null,loading=true,error='',calls=0,cleanup,signal;
+ let feed=null,loading=true,refreshing=true,error='',calls=0,cleanup,signal;
  runInNewContext(ts.transpileModule(effect,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,{
-  useEffect: fn=>{cleanup=fn();},AbortController,online,revision:0,
-  setFeed: value=>{feed=typeof value==='function'?value(feed):value;},setLoading:value=>{loading=value;},setError:value=>{error=value;},
+  useEffect: fn=>{cleanup=fn();},AbortController,online,revision:0,refreshTimer:{current:null},clearTimeout,
+  setFeed: value=>{feed=typeof value==='function'?value(feed):value;},setLoading:value=>{loading=value;},setRefreshing:value=>{refreshing=value;},setError:value=>{error=value;},
   loadCachedAnnouncements:async()=>cached,
   fetchAnnouncements:async s=>{calls++;signal=s;if(fail)throw Error('offline');return {...cached,stale:false};}
  });
  if(unmount)cleanup();
  await new Promise(resolve=>setImmediate(resolve));
- return {feed,loading,error,calls,signal};
+ return {feed,loading,refreshing,error,calls,signal};
 }
 const cached={items:[{id:'one',title:'Existing notice'}],lastUpdated:'2026-12-09T00:00:00Z',stale:true};
 test('offline launch reads saved announcements without fetching',async()=>{

@@ -412,6 +412,8 @@ function LibraryContent({
   const openDevNoticesRef = useRef<(() => void) | null>(null);
   const lastHandledRevision = useRef(0);
   const lastDashboardRevision = useRef(0);
+  const pullRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pullRefreshScopeRef = useRef<string | null>(null);
   const lastBrowseTapRef = useRef(0);
   const browseSearchInputRef = useRef<RNTextInput | null>(null);
   const dashboardScrollRef = useRef<ScrollView | null>(null);
@@ -913,6 +915,14 @@ function LibraryContent({
         if (active) {
           lastDashboardRevision.current = revision;
           setRelevantLoading(false);
+          if (pullRefreshScopeRef.current === 'dashboard') {
+            pullRefreshScopeRef.current = null;
+            if (pullRefreshTimer.current) {
+              clearTimeout(pullRefreshTimer.current);
+              pullRefreshTimer.current = null;
+            }
+            setPullRefreshing(false);
+          }
         }
       });
     return () => {
@@ -975,6 +985,14 @@ function LibraryContent({
         lastHandledRevision.current = revision;
         setSubjectSourcesLoading(false);
         setNotice('');
+        if (pullRefreshScopeRef.current && pullRefreshScopeRef.current !== 'dashboard') {
+          pullRefreshScopeRef.current = null;
+          if (pullRefreshTimer.current) {
+            clearTimeout(pullRefreshTimer.current);
+            pullRefreshTimer.current = null;
+          }
+          setPullRefreshing(false);
+        }
         return;
       }
       const controller = new AbortController();
@@ -1007,6 +1025,14 @@ function LibraryContent({
           if (active) {
             lastHandledRevision.current = revision;
             setSubjectSourcesLoading(false);
+            if (pullRefreshScopeRef.current && pullRefreshScopeRef.current !== 'dashboard') {
+              pullRefreshScopeRef.current = null;
+              if (pullRefreshTimer.current) {
+                clearTimeout(pullRefreshTimer.current);
+                pullRefreshTimer.current = null;
+              }
+              setPullRefreshing(false);
+            }
           }
         });
       return () => {
@@ -1019,6 +1045,14 @@ function LibraryContent({
       const sourceSection = section || 'notes';
       if (!sectionHasEducator(sourceSection) && browseStep === 'sources') {
         lastHandledRevision.current = revision;
+        if (pullRefreshScopeRef.current && pullRefreshScopeRef.current !== 'dashboard') {
+          pullRefreshScopeRef.current = null;
+          if (pullRefreshTimer.current) {
+            clearTimeout(pullRefreshTimer.current);
+            pullRefreshTimer.current = null;
+          }
+          setPullRefreshing(false);
+        }
         return;
       }
       const targetYear = browseStep === 'sources' ? activeEducatorYear : undefined;
@@ -1035,6 +1069,14 @@ function LibraryContent({
         );
         setSourcesLoading(false);
         setNotice('');
+        if (pullRefreshScopeRef.current && pullRefreshScopeRef.current !== 'dashboard') {
+          pullRefreshScopeRef.current = null;
+          if (pullRefreshTimer.current) {
+            clearTimeout(pullRefreshTimer.current);
+            pullRefreshTimer.current = null;
+          }
+          setPullRefreshing(false);
+        }
         return;
       }
       let active = true;
@@ -1065,6 +1107,14 @@ function LibraryContent({
           if (active) {
             lastHandledRevision.current = revision;
             setSourcesLoading(false);
+            if (pullRefreshScopeRef.current && pullRefreshScopeRef.current !== 'dashboard') {
+              pullRefreshScopeRef.current = null;
+              if (pullRefreshTimer.current) {
+                clearTimeout(pullRefreshTimer.current);
+                pullRefreshTimer.current = null;
+              }
+              setPullRefreshing(false);
+            }
           }
         });
       return () => {
@@ -1079,6 +1129,14 @@ function LibraryContent({
         setRemote({ scope, ...cached });
         setLoading(false);
         setNotice('');
+        if (pullRefreshScopeRef.current && pullRefreshScopeRef.current !== 'dashboard') {
+          pullRefreshScopeRef.current = null;
+          if (pullRefreshTimer.current) {
+            clearTimeout(pullRefreshTimer.current);
+            pullRefreshTimer.current = null;
+          }
+          setPullRefreshing(false);
+        }
         return;
       }
     }
@@ -1110,6 +1168,14 @@ function LibraryContent({
         if (active) {
           lastHandledRevision.current = revision;
           setLoading(false);
+          if (pullRefreshScopeRef.current && pullRefreshScopeRef.current !== 'dashboard') {
+            pullRefreshScopeRef.current = null;
+            if (pullRefreshTimer.current) {
+              clearTimeout(pullRefreshTimer.current);
+              pullRefreshTimer.current = null;
+            }
+            setPullRefreshing(false);
+          }
         }
       });
 
@@ -1857,23 +1923,52 @@ function LibraryContent({
         : sourcesLoading
       : loading || remote.scope !== scope);
 
+  const finishPullRefresh = useCallback(() => {
+    pullRefreshScopeRef.current = null;
+    if (pullRefreshTimer.current) {
+      clearTimeout(pullRefreshTimer.current);
+      pullRefreshTimer.current = null;
+    }
+    if (alive.current) setPullRefreshing(false);
+  }, []);
+
+  useEffect(() => () => {
+    if (pullRefreshTimer.current) {
+      clearTimeout(pullRefreshTimer.current);
+      pullRefreshTimer.current = null;
+    }
+  }, []);
+
   const handlePullRefresh = useCallback(() => {
+    if (pullRefreshTimer.current) {
+      clearTimeout(pullRefreshTimer.current);
+      pullRefreshTimer.current = null;
+    }
     if (tab === 'downloads') {
+      pullRefreshScopeRef.current = 'downloads';
       setPullRefreshing(true);
+      pullRefreshTimer.current = setTimeout(finishPullRefresh, 12000);
       void refresh()
         .catch(() => {
           if (alive.current) setNotice('Could not refresh Library. Please try again.');
         })
-        .finally(() => {
-          if (alive.current) setPullRefreshing(false);
-        });
+        .finally(finishPullRefresh);
       return;
     }
     if (!online) {
+      finishPullRefresh();
       setNotice('You are offline. Connect to refresh.');
       return;
     }
+    if (!isDashboard && !isBrowseTab) {
+      finishPullRefresh();
+      void refresh().catch(() => {});
+      return;
+    }
+    pullRefreshScopeRef.current = isDashboard ? 'dashboard' : 'browse';
     setPullRefreshing(true);
+    // Hard cap so a cancelled/stalled request can never trap the Android RefreshControl spinner.
+    pullRefreshTimer.current = setTimeout(finishPullRefresh, 12000);
     catalogueCache.current.clear();
     sourceCache.current.clear();
     setSubjectSourcesByKey({});
@@ -1882,18 +1977,27 @@ function LibraryContent({
     setRevision((value) => value + 1);
     void onCheckForUpdates?.(false);
     void refresh().catch(() => {});
-  }, [tab, online, refresh, onCheckForUpdates]);
+  }, [tab, online, isDashboard, isBrowseTab, refresh, finishPullRefresh, onCheckForUpdates]);
 
   useEffect(() => {
-    if (!pullRefreshing || tab === 'downloads') return;
-    if (!online || tab === 'profile') {
-      setPullRefreshing(false);
+    if (!pullRefreshing) return;
+    if (tab === 'downloads') return;
+    if (!online || tab === 'profile' || (!isDashboard && !isBrowseTab)) {
+      finishPullRefresh();
       return;
     }
     if (isDashboard) {
-      if (lastDashboardRevision.current === revision && !relevantLoading) {
-        setPullRefreshing(false);
+      if (pullRefreshScopeRef.current && pullRefreshScopeRef.current !== 'dashboard') {
+        finishPullRefresh();
+        return;
       }
+      if (lastDashboardRevision.current === revision && !relevantLoading) {
+        finishPullRefresh();
+      }
+      return;
+    }
+    if (pullRefreshScopeRef.current === 'dashboard') {
+      finishPullRefresh();
       return;
     }
     const stillLoading = isFlowSelectionView
@@ -1902,20 +2006,22 @@ function LibraryContent({
         : sourcesLoading
       : loading;
     if (lastHandledRevision.current === revision && !stillLoading) {
-      setPullRefreshing(false);
+      finishPullRefresh();
     }
   }, [
     pullRefreshing,
     tab,
     online,
     isDashboard,
+    isBrowseTab,
     relevantLoading,
     isFlowSelectionView,
     browseStep,
     subjectSourcesLoading,
     sourcesLoading,
     loading,
-    revision
+    revision,
+    finishPullRefresh
   ]);
   const firstName = owner
     ? prefs.displayName.trim().split(' ')[0] || accountName.trim().split(' ')[0] || 'Student'
