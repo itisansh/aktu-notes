@@ -427,6 +427,13 @@ export default function App() {
                 </a>
               </div>
 
+              {RELEASE_INFO.virusTotalUrl && (
+                <a href={RELEASE_INFO.virusTotalUrl} target="_blank" rel="noreferrer"
+                  className="mt-3 inline-block text-sm font-semibold text-[#525965] underline underline-offset-4 hover:text-[#b45309]">
+                  View VirusTotal report for {RELEASE_INFO.version} ↗
+                </a>
+              )}
+
               <ul aria-label="Highlights" className="mt-5 mb-1 flex list-none flex-wrap gap-x-3.5 gap-y-2 p-0 sm:gap-x-5">
                 {['100% free PDFs', 'Offline library', 'AMOLED dark mode', 'Open source'].map((item) => (
                   <li key={item} className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#525965] sm:text-[14.5px]">

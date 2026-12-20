@@ -11,7 +11,7 @@ export const RELEASE_INFO = {
   targetSdk: 36,
   sha256: '80e80aefe768c180cf34ffb43557a024bc0e9a77ed72552b3d4f59f64d97e8b8',
   releaseUrl: 'https://github.com/itisansh/aktu-notes/releases/tag/v1.0.3',
-  virusTotalUrl: null,
+  virusTotalUrl: 'https://www.virustotal.com/gui/file/80e80aefe768c180cf34ffb43557a024bc0e9a77ed72552b3d4f59f64d97e8b8?nocache=1',
 };
 
 export const CREATORS = [

@@ -279,13 +279,13 @@ function AccountApp({
   }, []);
 
   const checkForUpdates = useCallback(
-    async (manual = false) => {
+    async (manual = false, force = false) => {
       if (network.isConnected === false || network.isInternetReachable === false) {
         if (manual) setScreenNotice('You are offline. Connect to check for updates.');
         return;
       }
       const now = Date.now();
-      if (!manual && now - lastUpdateCheckAtRef.current < 15 * 60 * 1000) return;
+      if (!manual && !force && now - lastUpdateCheckAtRef.current < 15 * 60 * 1000) return;
       lastUpdateCheckAtRef.current = now;
       if (manual) setCheckingUpdate(true);
       const controller = new AbortController();

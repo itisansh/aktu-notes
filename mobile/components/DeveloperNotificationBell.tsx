@@ -12,7 +12,8 @@ import {
   saveKnownDeveloperNoticeIds,
   saveSeenDeveloperNotices
 } from '../services/developer-notices';
-import { detectNewUnseenNoticeIds, isSafeDeveloperNoticeUrl } from '../services/developer-notices-model';
+import type { AppUpdateState } from '../services/app-update';
+import { isPastRelease, githubUpdateUrl, detectNewUnseenNoticeIds, isSafeDeveloperNoticeUrl } from '../services/developer-notices-model';
 import type { DeveloperNotice, DeveloperNoticeFeed } from '../services/developer-notices-model';
 import { playNotificationSound } from '../services/notification-sound';
 import { getTheme } from '../services/theme';
@@ -62,12 +63,23 @@ function formatNoticeDate(iso: string): string {
   }
 }
 
+export interface ReleasePanelProps {
+  installedVersion: string;
+  update?: Exclude<AppUpdateState, { status: 'up-to-date' }> | null;
+  onOpenUpdate?: () => void;
+  onCheckForUpdates?: (manual?: boolean, force?: boolean) => Promise<void>;
+}
+
 export function useDeveloperNotifications({
   theme,
   online,
   expanded,
+  installedVersion,
+  update,
+  onOpenUpdate,
+  onCheckForUpdates,
   onLatestChange
-}: {
+}: ReleasePanelProps & {
   theme: ThemeMode;
   online: boolean;
   expanded: boolean;
@@ -107,7 +119,9 @@ export function useDeveloperNotifications({
         setFeed(next);
         setError('');
 
-        const freshIds = detectNewUnseenNoticeIds(next.items, knownIds, seenIds)
+        const freshIds = detectNewUnseenNoticeIds(
+          next.items.filter(item => !isPastRelease(item, installedVersion)), knownIds, seenIds
+        )
           .filter(id => !announced.current.has(id));
         if (freshIds.length > 0) {
           freshIds.forEach(id => announced.current.add(id));
@@ -129,7 +143,7 @@ export function useDeveloperNotifications({
       active = false;
       controller.abort();
     };
-  }, [online, revision]);
+  }, [online, revision, installedVersion]);
 
   useEffect(() => {
     if (!online) return;
@@ -145,18 +159,20 @@ export function useDeveloperNotifications({
     };
   }, [online]);
 
-  const unreadItems = seen === null ? [] : (feed?.items || []).filter((item) => !seen.includes(item.id));
+  const unreadItems = seen === null ? [] : (feed?.items || []).filter((item) => !seen.includes(item.id) && !isPastRelease(item, installedVersion));
 
   useEffect(() => {
     onLatestChange?.({
-      latest: feed?.items[0] ?? null,
+      latest: unreadItems[0] ?? feed?.items[0] ?? null,
       unreadCount: unreadItems.length
     });
-  }, [feed, unreadItems.length, onLatestChange]);
+  }, [feed, seen, unreadItems.length, onLatestChange]);
 
   useEffect(() => {
-    if (expanded && online) setRevision(v => v + 1);
-  }, [expanded, online]);
+    if (!expanded || !online) return;
+    setRevision(v => v + 1);
+    void onCheckForUpdates?.(false);
+  }, [expanded, online, onCheckForUpdates]);
 
   useEffect(() => {
     if (!expanded || !feed || seen === null) return;
@@ -167,6 +183,11 @@ export function useDeveloperNotifications({
     void saveSeenDeveloperNotices(merged);
   }, [expanded, feed, seen]);
 
+  const showDownload = (tagFilter === 'All' || tagFilter === 'Update') &&
+    onOpenUpdate && githubUpdateUrl(installedVersion, update);
+  const report = showDownload === 'https://github.com/itisansh/aktu-notes/releases/download/v1.0.3/aktu-notes-v1.0.3.apk'
+    ? feed?.items.find(item => item.id === 'aktu-cse-all-years-v103')?.url
+    : undefined;
   const items = (feed?.items || []).filter((item) => tagFilter === 'All' || item.tag === tagFilter);
 
   return { unreadCount: unreadItems.length, content: expanded ? (
@@ -210,13 +231,30 @@ export function useDeveloperNotifications({
         refreshControl={
           <RefreshControl
             refreshing={loading && Boolean(feed)}
-            onRefresh={() => setRevision((v) => v + 1)}
+            onRefresh={() => {
+              setRevision(v => v + 1);
+              if (online) void onCheckForUpdates?.(false, true);
+            }}
             tintColor={palette.accent}
             colors={[palette.accent]}
           />
         }
       >
         {loading && !feed && <LoadingIndicator color={palette.accentStrong} />}
+        {showDownload && update && onOpenUpdate && (
+          <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
+            <Text style={[s.title, { color: palette.text }]}>AKTU Notes v{update.latestVersion} is available</Text>
+            <Text style={[s.bodyText, { color: palette.muted }]}>Installed v{installedVersion}</Text>
+            {update.releaseNotes && <Text style={[s.bodyText, { color: palette.muted }]}>{update.releaseNotes}</Text>}
+            <Action label="Download APK from GitHub" shape="pill" theme={theme} onPress={onOpenUpdate} />
+            {report?.startsWith('https://www.virustotal.com/gui/file/') && (
+              <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(report).catch(() => {})}
+                style={[s.linkBtn, { backgroundColor: palette.cardAlt, borderColor: palette.lineSoft }]}>
+                <Text style={[s.linkText, { color: palette.text }]}>View VirusTotal report ↗</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
         {items.map((item) => {
           const ts = tagStyle(item.tag, theme === 'dark', palette);
           return (
@@ -226,7 +264,7 @@ export function useDeveloperNotifications({
             >
               <View style={s.cardTop}>
                 <View style={[s.tagPill, { backgroundColor: ts.bg, borderColor: ts.border }]}>
-                  <Text style={[s.tagText, { color: ts.text }]}>{item.tag.toUpperCase()}</Text>
+                  <Text style={[s.tagText, { color: ts.text }]}>{isPastRelease(item, installedVersion) ? 'HISTORY' : item.tag.toUpperCase()}</Text>
                 </View>
                 <Text style={[s.meta, { color: palette.muted }]}>{formatNoticeDate(item.createdAt)}</Text>
               </View>
@@ -242,13 +280,15 @@ export function useDeveloperNotifications({
                     pressed && { opacity: 0.78 }
                   ]}
                 >
-                  <Text style={[s.linkText, { color: palette.text }]}>Open link ↗</Text>
+                  <Text style={[s.linkText, { color: palette.text }]}>
+                    {item.url.startsWith('https://www.virustotal.com/gui/file/') ? 'View VirusTotal report ↗' : 'Open link ↗'}
+                  </Text>
                 </Pressable>
               )}
             </View>
           );
         })}
-        {!items.length && !loading && (
+        {!items.length && !showDownload && !loading && (
           <View style={[s.card, { backgroundColor: palette.card, borderColor: palette.lineSoft }]}>
             <Text style={[s.bodyText, { color: palette.muted }]}>
               {error || 'No developer notifications in this category yet.'}

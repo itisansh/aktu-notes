@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAnnouncementSection } from './AnnouncementSection';
+import type { ReleasePanelProps } from './DeveloperNotificationBell';
 import { useDeveloperNotifications } from './DeveloperNotificationBell';
 import IconButton from './IconButton';
 import { BackIcon, BellIcon } from './StudyArtwork';
@@ -15,8 +16,8 @@ type NoticeTab = 'Official' | 'Developer';
 type Trigger = React.MutableRefObject<(() => void) | null>;
 
 export default function NotificationCenter({
-  theme, online, openOfficial, openDeveloper, onLatestItem, onLatestChange, onOfficialUnreadChange
-}: {
+  theme, online, openOfficial, openDeveloper, onLatestItem, onLatestChange, onOfficialUnreadChange, ...release
+}: ReleasePanelProps & {
   theme: ThemeMode;
   online: boolean;
   openOfficial: Trigger;
@@ -28,7 +29,7 @@ export default function NotificationCenter({
   const palette = getTheme(theme);
   const [tab, setTab] = useState<NoticeTab | null>(null);
   const official = useAnnouncementSection({ theme, online, expanded: tab === 'Official', onLatestItem });
-  const developer = useDeveloperNotifications({ theme, online, expanded: tab === 'Developer', onLatestChange });
+  const developer = useDeveloperNotifications({ theme, online, expanded: tab === 'Developer', onLatestChange, ...release });
   const unread = official.unreadCount + developer.unreadCount;
   const close = () => setTab(null);
 

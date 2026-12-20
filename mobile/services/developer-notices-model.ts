@@ -1,4 +1,5 @@
-import { compareSemver } from './app-update.ts';
+import { compareSemver, validApkDownloadUrl } from './app-update.ts';
+import type { AppUpdateState } from './app-update.ts';
 
 export type DeveloperNoticeTag = 'Update' | 'Notes' | 'Fix' | 'Alert';
 
@@ -29,7 +30,21 @@ export function isSafeDeveloperNoticeUrl(raw: unknown): boolean {
   }
 }
 
-export function parseDeveloperNoticeFeed(raw: unknown, installedVersion?: string): DeveloperNoticeFeed {
+export function isPastRelease(item: DeveloperNotice, installed: string): boolean {
+  if (item.tag !== 'Update') return false;
+  const version = item.title.match(/^AKTU Notes v(\d+\.\d+\.\d+)\b/i)?.[1];
+  return Boolean(version && compareSemver(installed, version) >= 0);
+}
+
+// The update action belongs to the live version check, never to a cached announcement.
+export function githubUpdateUrl(installed: string, update?: AppUpdateState | null): string | null {
+  if (!update || update.status === 'up-to-date' || compareSemver(installed, update.latestVersion) >= 0) return null;
+  const url = validApkDownloadUrl(update.apkUrl);
+  const version = url?.match(/^https:\/\/github\.com\/itisansh\/aktu-notes\/releases\/download\/v?(\d+\.\d+\.\d+)\/[^/?#]+\.apk(?:[?#].*)?$/i)?.[1];
+  return version === update.latestVersion ? url : null;
+}
+
+export function parseDeveloperNoticeFeed(raw: unknown): DeveloperNoticeFeed {
   if (!raw || typeof raw !== 'object') {
     throw new Error('Invalid developer notice feed');
   }
@@ -67,7 +82,7 @@ export function parseDeveloperNoticeFeed(raw: unknown, installedVersion?: string
       body: row.body.trim(),
       tag,
       createdAt: row.createdAt,
-      ...(url ? { url } : {})
+      ...(url && !/\.apk(?:[?#]|$)/i.test(url) ? { url } : {})
     };
   });
 
@@ -77,12 +92,7 @@ export function parseDeveloperNoticeFeed(raw: unknown, installedVersion?: string
       : null;
 
   return {
-    items: items.filter(item => {
-      if (!installedVersion || item.tag !== 'Update') return true;
-      const version = item.url?.match(/^https:\/\/github\.com\/itisansh\/aktu-notes\/releases\/(?:download|tag)\/v?(\d+\.\d+\.\d+)(?:\/|$)/i)?.[1]
-        ?? item.title.match(/^AKTU Notes v(\d+\.\d+\.\d+) is now available\b/i)?.[1];
-      return !version || compareSemver(installedVersion, version) < 0;
-    }),
+    items: items.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
     lastUpdated,
     stale: feed.stale === true
   };

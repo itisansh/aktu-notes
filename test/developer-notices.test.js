@@ -11,6 +11,8 @@ import {
   verifyDeveloperNoticeToken
 } from '../src/services/developer-notices.service.js';
 import {
+  isPastRelease,
+  githubUpdateUrl,
   detectNewUnseenNoticeIds,
   isSafeDeveloperNoticeUrl,
   parseDeveloperNoticeFeed
@@ -177,21 +179,42 @@ test('mobile developer-notices model parses feeds strictly and detects newly arr
   assert.deepEqual(detectNewUnseenNoticeIds(parsed.items, ['n1', 'n2'], []), []);
 });
 
-test('release feed retires old notices once and preserves unrelated notices', () => {
-  const other = { ...DEFAULT_WELCOME_NOTICE, id: 'other', tag: 'Update' };
-  const feed = { items: [DEFAULT_WELCOME_NOTICE, { id: 'c6c5d78b-0d49-4ccb-9cac-9a57bcb48886' }, other] };
+const asset = version => 'https://github.com/itisansh/aktu-notes/releases/download/v' + version + '/app.apk';
+
+test('new notices precede release history and old downloads never displace the latest', () => {
+  const old = { ...DEFAULT_WELCOME_NOTICE, id: 'c6c5d78b-0d49-4ccb-9cac-9a57bcb48886',
+    tag: 'Update', url: asset('1.0.1'), createdAt: '2026-12-12T00:00:00Z' };
+  const newest = { ...old, id: 'new', url: asset('1.0.4'), createdAt: '2026-12-21T00:00:00Z' };
+  const feed = { items: [DEFAULT_WELCOME_NOTICE, old, newest], lastUpdated: newest.createdAt };
   assert.equal(releaseFeed(feed, null), feed);
-  const next = releaseFeed(feed, '1.0.3');
-  assert.deepEqual(next.items.map(i => i.id), ['aktu-cse-all-years-v103', 'other']);
-  assert.deepEqual(releaseFeed(next, '1.0.3'), next);
-  assert.equal(feed.items.length, 3);
+  const next = releaseFeed(feed, '1.0.4');
+  assert.deepEqual(next.items.map(i => i.id), ['new', 'aktu-cse-all-years-v103', old.id, DEFAULT_WELCOME_NOTICE.id]);
+  assert.equal(next.items[0].url, newest.url);
+  assert.equal(next.items[1].url, 'https://www.virustotal.com/gui/file/80e80aefe768c180cf34ffb43557a024bc0e9a77ed72552b3d4f59f64d97e8b8?nocache=1');
+  assert.equal(next.items[2].url, undefined);
+  assert.equal(old.url, asset('1.0.1'));
+  assert.deepEqual(releaseFeed(next, '1.0.4'), next);
+  const cached = parseDeveloperNoticeFeed(feed);
+  assert.deepEqual(cached.items.map(i => i.id), ['new', old.id, DEFAULT_WELCOME_NOTICE.id]);
+  assert.equal(cached.items[1].url, undefined);
+  assert.equal(cached.items[2].url, DEFAULT_WELCOME_NOTICE.url);
 });
 
-test('installed version hides older and equal APK notices only', () => {
-  const items = ['1.0.1','1.0.3','1.0.10'].map(id => ({
-    ...DEFAULT_WELCOME_NOTICE, id, tag: 'Update',
-    url: 'https://github.com/itisansh/aktu-notes/releases/download/v' + id + '/app.apk'
-  }));
-  items.push(DEFAULT_WELCOME_NOTICE);
-  assert.deepEqual(parseDeveloperNoticeFeed({ items }, '1.0.3').items.map(i => i.id), ['1.0.10', DEFAULT_WELCOME_NOTICE.id]);
+test('only a newer version with a matching GitHub release asset offers a download', () => {
+  const update = { status: 'optional', latestVersion: '1.0.10', apkUrl: asset('1.0.10') };
+  assert.equal(githubUpdateUrl('1.0.3', update), update.apkUrl);
+  assert.equal(githubUpdateUrl('1.0.10', update), null);
+  assert.equal(githubUpdateUrl('1.1.0', update), null);
+  assert.equal(githubUpdateUrl('1.0.3', null), null);
+  for (const apkUrl of [asset('1.0.1'), asset('1.0.10').replace('itisansh', 'other'), 'https://example.com/x.apk']) {
+    assert.equal(githubUpdateUrl('1.0.3', { ...update, apkUrl }), null);
+  }
+});
+
+test('past releases stay readable without triggering a fresh alert', () => {
+  const release = { tag: 'Update', title: 'AKTU Notes v1.0.3 is now available' };
+  assert.equal(isPastRelease(release, '1.0.3'), true);
+  assert.equal(isPastRelease(release, '1.0.10'), true);
+  assert.equal(isPastRelease(release, '1.0.1'), false);
+  assert.equal(isPastRelease({ ...release, title: 'New notes available' }, '1.0.3'), false);
 });

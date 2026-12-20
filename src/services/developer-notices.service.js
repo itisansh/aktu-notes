@@ -7,17 +7,23 @@ export const DEVELOPER_NOTICE_TAGS = ['Update', 'Notes', 'Fix', 'Alert'];
 const cseNotice = {
   id: 'aktu-cse-all-years-v103',
   title: 'Major update: CSE notes and PYQs for all four years',
-  body: 'Explore notes and previous-year question papers for CSE from first through fourth year. If you use v1.0.1 or earlier, open Settings to check for v1.0.3.',
+  body: 'Explore notes and previous-year question papers for CSE from first through fourth year. The link below opens the VirusTotal report for the v1.0.3 APK.',
+  url: 'https://www.virustotal.com/gui/file/80e80aefe768c180cf34ffb43557a024bc0e9a77ed72552b3d4f59f64d97e8b8?nocache=1',
   tag: 'Notes',
-  createdAt: '2026-12-20T07:12:00.000Z',
-  url: 'https://github.com/itisansh/aktu-notes/releases/tag/v1.0.3'
+  createdAt: '2026-12-20T07:12:00.000Z'
 };
 
 // Present the release once per device without rewriting stored notices on deployment.
 export function releaseFeed(feed, latestVersion) {
-  if (latestVersion !== '1.0.3') return feed;
-  const retired = new Set([DEFAULT_WELCOME_NOTICE.id, 'c6c5d78b-0d49-4ccb-9cac-9a57bcb48886', cseNotice.id]);
-  const items = [cseNotice, ...feed.items.filter(item => !retired.has(item.id))]
+  if (!latestVersion) return feed;
+  const items = [cseNotice, ...feed.items.filter(item => item.id !== cseNotice.id)]
+    .map(item => {
+      // Keep historical release text, but don't offer an old APK to legacy clients.
+      const version = item.url?.match(/^https:\/\/github\.com\/itisansh\/aktu-notes\/releases\/download\/v?(\d+\.\d+\.\d+)\//i)?.[1];
+      if (!version || version === latestVersion) return item;
+      const { url, ...history } = item;
+      return history;
+    })
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
     .slice(0, MAX_DEVELOPER_NOTICES);
   return {

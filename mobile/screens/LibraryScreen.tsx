@@ -234,7 +234,7 @@ type LibraryScreenProps = {
   checkingUpdate?: boolean;
   onOpenUpdate?: () => void;
   onDismissUpdate?: () => void;
-  onCheckForUpdates?: (manual?: boolean) => Promise<void>;
+  onCheckForUpdates?: (manual?: boolean, force?: boolean) => Promise<void>;
   onSignIn: (reason?: string) => void;
   onCreateAccount?: () => void;
   onChangePassword?: () => void;
@@ -2958,6 +2958,10 @@ function LibraryContent({
           <NotificationCenter
             theme={prefs.theme}
             online={online}
+            installedVersion={getAppVersion(appVersion)}
+            update={settingsAppUpdate}
+            onOpenUpdate={onOpenUpdate}
+            onCheckForUpdates={onCheckForUpdates}
             openOfficial={openAnnouncementsRef}
             openDeveloper={openDevNoticesRef}
             onLatestItem={setLatestNotice}
