@@ -170,7 +170,14 @@ export function createAnnouncementService(connection, { fetchImpl = fetch, now =
         );
         return true;
       } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error || 'Unknown error');
+        const baseReason = error instanceof Error ? error.message : String(error || 'Unknown error');
+        const cause = error instanceof Error ? error.cause : null;
+        const causeDetail = cause && typeof cause === 'object'
+          ? [cause.code, cause.message].filter(Boolean).join(': ')
+          : cause
+            ? String(cause)
+            : '';
+        const reason = causeDetail ? `${baseReason} (${causeDetail})` : baseReason;
         logger.warn(`[announcements] Sync failed: ${reason}`);
         await collection().updateOne(
           { _id: 'aktu' },

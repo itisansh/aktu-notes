@@ -249,3 +249,19 @@ test('admin announcements refresh returns 503 when announcements service is omit
     await connection.close();
   }
 });
+
+test('announcements refresh logs and persists error.cause code and message on fetch failure', async () => {
+  const db = store();
+  const warnings = [];
+  const logger = { warn: (msg) => warnings.push(msg) };
+  const fetchImpl = async () => {
+    const cause = Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' });
+    throw new TypeError('fetch failed', { cause });
+  };
+  const service = createAnnouncementService(db.connection, { fetchImpl, logger });
+  const ok = await service.refresh();
+  assert.equal(ok, false);
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0], '[announcements] Sync failed: fetch failed (ETIMEDOUT: connect ETIMEDOUT)');
+  assert.equal(db.value.lastError, 'fetch failed (ETIMEDOUT: connect ETIMEDOUT)');
+});
