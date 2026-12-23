@@ -178,8 +178,8 @@ test('email password minimum length, expo/email-otp plugins, rate limits, and pr
   assert.ok(auth.options.trustedOrigins.includes('aktunotes://'));
   assert.ok(auth.options.trustedOrigins.includes('aktunotes://*'));
   assert.equal(auth.options.rateLimit.max, 120);
-  assert.equal(auth.options.rateLimit.customRules['/sign-up/*'].max, 20);
-  assert.equal(auth.options.rateLimit.customRules['/sign-in/*'].max, 20);
+  assert.equal(auth.options.rateLimit.customRules['/sign-up/*'].max, 35);
+  assert.equal(auth.options.rateLimit.customRules['/sign-in/*'].max, 35);
   assert.deepEqual(auth.options.advanced.ipAddress.ipAddressHeaders, ['x-resolved-client-ip']);
 });
 

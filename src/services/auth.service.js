@@ -184,12 +184,12 @@ export function createAuth(connection, env = process.env, sendMail) {
       window: 60,
       max: 120,
       customRules: {
-        '/sign-in/*': { window: 60, max: 20 },
-        '/sign-up/*': { window: 60, max: 20 },
+        '/sign-in/*': { window: 60, max: 35 },
+        '/sign-up/*': { window: 60, max: 35 },
         '/request-password-reset': { window: 60, max: 10 },
         '/send-verification-email': { window: 60, max: 10 },
         '/reset-password': { window: 60, max: 15 },
-        '/email-otp/send-verification-otp': { window: 60, max: 10 },
+        '/email-otp/send-verification-otp': { window: 60, max: 35 },
         '/email-otp/verify-email': { window: 60, max: 20 },
         '/email-otp/request-password-reset': { window: 60, max: 10 },
         '/email-otp/reset-password': { window: 60, max: 15 }

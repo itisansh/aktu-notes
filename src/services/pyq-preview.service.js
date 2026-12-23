@@ -1,8 +1,8 @@
 import { Worker } from 'node:worker_threads';
 import { HttpError } from '../utils/errors.js';
 
-const MAX_PENDING = 8;
-const MAX_CACHE_BYTES = 12 * 1024 * 1024;
+const MAX_PENDING = 24;
+const MAX_CACHE_BYTES = 24 * 1024 * 1024;
 const TIMEOUT_MS = 15000;
 const pending = new Map();
 const pageCache = new Map();

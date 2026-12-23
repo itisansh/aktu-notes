@@ -9,9 +9,9 @@ import { createCatalogueRateLimiter } from '../services/catalogue-rate-limit.ser
 export function createCatalogueRouter(connection, auth, options = {}) {
   const router = Router();
   const controller = createCatalogueController(connection, options);
-  const previewLimiter = createCatalogueRateLimiter({ windowMs: 60_000, max: 60 });
-  const fileLimiter = createCatalogueRateLimiter({ windowMs: 60_000, max: 40 });
-  const searchLimiter = createCatalogueRateLimiter({ windowMs: 60_000, max: 60 });
+  const previewLimiter = createCatalogueRateLimiter({ windowMs: 60_000, max: 180 });
+  const fileLimiter = createCatalogueRateLimiter({ windowMs: 60_000, max: 120 });
+  const searchLimiter = createCatalogueRateLimiter({ windowMs: 60_000, max: 120 });
   const limitTextSearch = (req, res, next) => (
     req.query?.q !== undefined ? searchLimiter(req, res, next) : next()
   );

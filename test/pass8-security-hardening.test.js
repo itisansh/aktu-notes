@@ -127,7 +127,7 @@ test('admin drive-sync validates folderId and write/search endpoints enforce rat
     });
     assert.equal(limitedNoticeRes.status, 429);
 
-    for (let i = 0; i < 60; i += 1) {
+    for (let i = 0; i < 120; i += 1) {
       const res = await fetch(`${baseUrl}/api/materials?q=notes`);
       assert.equal(res.status, 200, `expected 200 on search request ${i + 1}, got ${res.status}`);
     }
