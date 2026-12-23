@@ -276,6 +276,23 @@ export function testConnection() {
         return project(stored);
       }
     });
+    Model.updateMany = async (filter, update = {}) => {
+      if (name === 'materials' && connection.failInsert) throw Error('Private database diagnostic');
+      const matched = records[name].filter(candidate => matches(candidate, filter));
+      let modifiedCount = 0;
+      for (const item of matched) {
+        const setFields = update.$set || (!update.$unset ? update : {});
+        const data = { ...item, ...setFields };
+        for (const key of Object.keys(update.$unset || {})) delete data[key];
+        const document = new Model(data);
+        await document.validate();
+        const stored = document.toObject();
+        for (const key of Object.keys(update.$unset || {})) delete item[key];
+        Object.assign(item, stored);
+        modifiedCount += 1;
+      }
+      return { matchedCount: matched.length, modifiedCount };
+    };
     Model.bulkWrite = async (ops = []) => {
       if (name === 'materials' && connection.failInsert) throw Error('Private database diagnostic');
       let matchedCount = 0;

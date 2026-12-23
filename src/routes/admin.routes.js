@@ -107,5 +107,18 @@ export function createAdminRouter(connection, options = {}) {
     }
   });
 
+  router.post('/announcements/refresh', adminLimiter, requireSyncAuth, async (_req, res, next) => {
+    if (!options.announcements) {
+      return res.status(503).json({ error: 'Announcement service is not configured.' });
+    }
+    try {
+      const ok = await options.announcements.refresh();
+      const feed = await options.announcements.read();
+      return res.json({ ok, ...feed });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
   return router;
 }

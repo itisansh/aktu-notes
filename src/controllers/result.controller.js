@@ -149,6 +149,9 @@ export function createResultController(options = {}) {
           res.destroy();
         }
       });
+      res.on('close', () => {
+        if (!res.writableEnded) stream.destroy();
+      });
       return stream.pipe(res);
     }
   };

@@ -307,42 +307,19 @@ export function createCatalogueService(connection, options = {}) {
       const materialScope = subjectMaterialScope(query ?? {});
       return withCache('subjects', query, async () => {
         if (!materialScope) {
-          const hasCurriculumScope = Boolean(
-            query?.semester !== undefined || query?.year !== undefined ||
-            query?.branch !== undefined || query?.programme !== undefined
-          );
-          if (hasCurriculumScope) {
-            const allSubjects = (await Subject.find(filter).select(subjectPublicProjection).lean())
-              .filter(subject => !isNonTheorySubjectDoc(subject));
-            if (allSubjects.length === 0) return { items: [], total: 0, page, limit };
-            const countRows = await Material.aggregate([
-              { $match: { status: 'published', subjectId: { $in: allSubjects.map(item => item._id) } } },
-              { $group: { _id: '$subjectId', materialCount: { $sum: 1 } } }
-            ]);
-            const countsBySubject = new Map(countRows.map(row => [String(row._id), row.materialCount]));
-            const sorted = allSubjects
-              .map(subject => ({ ...subject, materialCount: countsBySubject.get(String(subject._id)) || 0 }))
-              .sort(compareSubjects);
-            const start = (page - 1) * limit;
-            return { items: sorted.slice(start, start + limit), total: sorted.length, page, limit };
-          }
-
-          const result = await paginate(Subject, filter, subjectPublicProjection, page, limit);
-          const visibleSubjects = result.items.filter(subject => !isNonTheorySubjectDoc(subject));
-          if (visibleSubjects.length === 0) return { ...result, items: [], total: result.items.length > 0 ? 0 : result.total };
+          const allSubjects = (await Subject.find(filter).select(subjectPublicProjection).lean())
+            .filter(subject => !isNonTheorySubjectDoc(subject));
+          if (allSubjects.length === 0) return { items: [], total: 0, page, limit };
           const countRows = await Material.aggregate([
-            { $match: { status: 'published', subjectId: { $in: visibleSubjects.map(item => item._id) } } },
+            { $match: { status: 'published', subjectId: { $in: allSubjects.map(item => item._id) } } },
             { $group: { _id: '$subjectId', materialCount: { $sum: 1 } } }
           ]);
           const countsBySubject = new Map(countRows.map(row => [String(row._id), row.materialCount]));
-          const items = visibleSubjects
-            .map(subject => ({
-              ...subject,
-              materialCount: countsBySubject.get(String(subject._id)) || 0
-            }))
+          const sorted = allSubjects
+            .map(subject => ({ ...subject, materialCount: countsBySubject.get(String(subject._id)) || 0 }))
             .sort(compareSubjects);
-          const excludedCount = result.items.length - visibleSubjects.length;
-          return { ...result, items, total: Math.max(items.length, result.total - excludedCount) };
+          const start = (page - 1) * limit;
+          return { items: sorted.slice(start, start + limit), total: sorted.length, page, limit };
         }
 
         // For single-semester PYQ browsing, include PYQs from same-named siblings in the other semester of that year.

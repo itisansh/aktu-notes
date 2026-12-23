@@ -138,11 +138,12 @@ const DEFAULT_EXTRA_CURRICULUM = loadExtraCurriculum(DEFAULT_CURRICULUM_DIR);
 export function loadCurriculumCatalog(curriculumDir = DEFAULT_CURRICULUM_DIR) {
   const subjects = {};
   const yearMeta = {};
+  const extraCurriculum =
+    curriculumDir === DEFAULT_CURRICULUM_DIR
+      ? DEFAULT_EXTRA_CURRICULUM
+      : loadExtraCurriculum(curriculumDir);
   if (existsSync(curriculumDir)) {
-    const branchGroups =
-      curriculumDir === DEFAULT_CURRICULUM_DIR
-        ? DEFAULT_EXTRA_CURRICULUM.branchGroups
-        : loadExtraCurriculum(curriculumDir).branchGroups;
+    const branchGroups = extraCurriculum.branchGroups;
     const files = readdirSync(curriculumDir)
       .filter((name) => /^syllabus-.*\.json$/i.test(name))
       .sort();
@@ -206,10 +207,10 @@ export function loadCurriculumCatalog(curriculumDir = DEFAULT_CURRICULUM_DIR) {
       }
     }
   }
-  return { subjects, yearMeta };
+  return { subjects, yearMeta, extraCurriculum };
 }
 
-function matchesSubjectEntry(item, { rawName, rawCode, trimmed }) {
+function matchesSubjectEntry(item, { rawName, rawCode, trimmed }, extraCurriculum = DEFAULT_EXTRA_CURRICULUM) {
   const rawNameLower = rawName.toLowerCase();
   const trimmedLower = trimmed.toLowerCase();
   const codeCandidates = [rawCode, trimmed].filter(Boolean).map(normalizeCodeKey);
@@ -218,7 +219,7 @@ function matchesSubjectEntry(item, { rawName, rawCode, trimmed }) {
 
   // Explicit subject codes must never be hijacked by another course's name or word alias across semesters.
   if (rawCode) {
-    const legacyCodes = DEFAULT_EXTRA_CURRICULUM.legacyAliases[String(item.code || '').toUpperCase()] || [];
+    const legacyCodes = extraCurriculum?.legacyAliases?.[String(item.code || '').toUpperCase()] || [];
     if (legacyCodes.some(code => codeCandidates.includes(normalizeCodeKey(code)))) return true;
     if (Array.isArray(item.aliases)) {
       return item.aliases.some((alias) => {
@@ -283,7 +284,16 @@ export function parseSubjectFolderSegment(segment, subjects, semester, defaults 
       : null;
   const normalizedRawCode = rawCode ? normalizeCodeKey(rawCode) : null;
 
-  const extraSubjects = DEFAULT_EXTRA_CURRICULUM.subjects;
+  const extraCurriculum = defaults.extraCurriculum || DEFAULT_EXTRA_CURRICULUM;
+  const extraSubjects = Array.isArray(extraCurriculum.subjects) ? extraCurriculum.subjects : [];
+  const legacyAliases =
+    extraCurriculum.legacyAliases && typeof extraCurriculum.legacyAliases === 'object'
+      ? extraCurriculum.legacyAliases
+      : {};
+  const extraByCode =
+    extraCurriculum.byCode instanceof Map
+      ? extraCurriculum.byCode
+      : new Map(extraSubjects.map((item) => [item.code, item]));
   const entries = [...Object.values(subjects), ...extraSubjects];
   const directCandidate =
     (rawCode && (subjects[rawCode] || subjects[normalizedRawCode] || extraSubjects.find(e => e.code === rawCode || normalizeCodeKey(e.code) === normalizedRawCode))) ||
@@ -303,9 +313,9 @@ export function parseSubjectFolderSegment(segment, subjects, semester, defaults 
     directMatch ||
     exactCodeMatch ||
     entries.find(
-      (item) => Number(item.semester) === Number(semester) && matchesSubjectEntry(item, { rawName, rawCode, trimmed })
+      (item) => Number(item.semester) === Number(semester) && matchesSubjectEntry(item, { rawName, rawCode, trimmed }, extraCurriculum)
     ) ||
-    entries.find((item) => matchesSubjectEntry(item, { rawName, rawCode, trimmed }));
+    entries.find((item) => matchesSubjectEntry(item, { rawName, rawCode, trimmed }, extraCurriculum));
 
   const name = lookup?.name || rawName;
   const code = (lookup?.code || rawCode || '').toUpperCase();
@@ -326,7 +336,7 @@ export function parseSubjectFolderSegment(segment, subjects, semester, defaults 
     throw new InputError(`Invalid semester (${resolvedSemester}) for "${segment}".`);
   }
 
-  const extraMeta = DEFAULT_EXTRA_CURRICULUM.byCode.get(code) || {};
+  const extraMeta = extraByCode.get(code) || {};
   const defaultBranch = defaults.branch || 'CSE';
   const lookupBranches = Array.isArray(lookup?.branches)
     ? lookup.branches
@@ -347,7 +357,7 @@ export function parseSubjectFolderSegment(segment, subjects, semester, defaults 
   const mergedAliases = [...new Set([
     ...(Array.isArray(lookup?.aliases) ? lookup.aliases : []),
     ...(Array.isArray(extraMeta.aliases) ? extraMeta.aliases : []),
-    ...(DEFAULT_EXTRA_CURRICULUM.legacyAliases[code] || [])
+    ...(legacyAliases[code] || [])
   ].map(a => String(a || '').trim()).filter(Boolean))];
 
   const resolvedSyllabusVersion = isDiscontinuedLegacy
@@ -611,7 +621,7 @@ export function parseDrivePath(drivePath, catalog = loadCurriculumCatalog()) {
   const sectionRoot = parts[sectionIdx];
   const baseType = SECTION_MAP[sectionRoot.toLowerCase()];
   const rest = parts.slice(sectionIdx + 1);
-  const { subjects, yearMeta } = catalog;
+  const { subjects, yearMeta, extraCurriculum = DEFAULT_EXTRA_CURRICULUM } = catalog;
 
   // Year-level Syllabus: Syllabus/<Year>/<file>.pdf
   if (baseType === 'syllabus' && rest.length === 2 && parseYearSegment(rest[0]) !== null) {
@@ -709,7 +719,8 @@ export function parseDrivePath(drivePath, catalog = loadCurriculumCatalog()) {
     programme,
     branch,
     explicitBranch,
-    yearMeta
+    yearMeta,
+    extraCurriculum
   });
   if (year !== null) {
     const expectedMin = (year - 1) * 2 + 1;

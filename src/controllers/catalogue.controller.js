@@ -52,6 +52,11 @@ export function createCatalogueController(connection, options = {}) {
         rangeHeader: req.headers.range,
         signal: abortController.signal
       });
+      if (abortController.signal.aborted || res.destroyed) {
+        await upstream.body?.cancel?.().catch(() => {});
+        res.off('close', onClose);
+        return;
+      }
       res.status(upstream.status);
       res.set({
         'Content-Type': 'application/pdf',

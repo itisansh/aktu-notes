@@ -18,6 +18,59 @@ import {
   parseDeveloperNoticeFeed
 } from '../mobile/services/developer-notices-model.ts';
 
+function matchesNoticeQuery(doc, query) {
+  if (!doc || query._id !== doc._id) return false;
+  if ('items.id' in query) {
+    return Array.isArray(doc.items) && doc.items.some((item) => item?.id === query['items.id']);
+  }
+  return true;
+}
+
+function applyNoticeUpdate(target, update, { isInsert }) {
+  const before = JSON.stringify(target);
+  if (isInsert && update.$setOnInsert) {
+    Object.assign(target, structuredClone(update.$setOnInsert));
+  }
+  if (update.$set) {
+    Object.assign(target, structuredClone(update.$set));
+  }
+  if (update.$push) {
+    for (const [field, spec] of Object.entries(update.$push)) {
+      const current = Array.isArray(target[field]) ? [...target[field]] : [];
+      if (spec && typeof spec === 'object' && !Array.isArray(spec) && Array.isArray(spec.$each)) {
+        const values = structuredClone(spec.$each);
+        const pos = Number.isInteger(spec.$position)
+          ? Math.max(0, Math.min(current.length, spec.$position))
+          : current.length;
+        current.splice(pos, 0, ...values);
+        if (Number.isInteger(spec.$slice)) {
+          target[field] = spec.$slice >= 0
+            ? current.slice(0, spec.$slice)
+            : current.slice(spec.$slice);
+        } else {
+          target[field] = current;
+        }
+      } else {
+        current.push(structuredClone(spec));
+        target[field] = current;
+      }
+    }
+  }
+  if (update.$pull) {
+    for (const [field, condition] of Object.entries(update.$pull)) {
+      if (!Array.isArray(target[field])) continue;
+      if (condition && typeof condition === 'object' && !Array.isArray(condition)) {
+        target[field] = target[field].filter(
+          (entry) => !Object.entries(condition).every(([k, v]) => entry?.[k] === v)
+        );
+      } else {
+        target[field] = target[field].filter((entry) => entry !== condition);
+      }
+    }
+  }
+  return JSON.stringify(target) !== before;
+}
+
 function fakeConnection(initialDoc = null) {
   let stored = initialDoc ? structuredClone(initialDoc) : null;
   const db = {
@@ -25,13 +78,19 @@ function fakeConnection(initialDoc = null) {
       assert.equal(name, 'developerNotices');
       return {
         async findOne(query) {
-          if (query._id === 'feed') return stored ? structuredClone(stored) : null;
-          return null;
+          return matchesNoticeQuery(stored, query) ? structuredClone(stored) : null;
         },
-        async updateOne(query, update) {
-          if (query._id === 'feed' && update.$set) {
-            stored = { _id: 'feed', ...structuredClone(update.$set) };
+        async updateOne(query, update, options = {}) {
+          if (matchesNoticeQuery(stored, query)) {
+            const modified = applyNoticeUpdate(stored, update, { isInsert: false });
+            return { matchedCount: 1, modifiedCount: modified ? 1 : 0, upsertedCount: 0 };
           }
+          if (options.upsert && !stored && query._id === 'feed') {
+            stored = { _id: 'feed' };
+            applyNoticeUpdate(stored, update, { isInsert: true });
+            return { matchedCount: 0, modifiedCount: 0, upsertedCount: 1 };
+          }
+          return { matchedCount: 0, modifiedCount: 0, upsertedCount: 0 };
         }
       };
     }
@@ -75,6 +134,30 @@ test('developer notices service returns welcome notice when unseeded, publishes 
     await service.publish({ title: `Notice ${i}`, body: `Message ${i}` });
   }
   assert.equal((await service.read()).items.length, MAX_DEVELOPER_NOTICES);
+});
+
+test('concurrent developer notice publishes seed welcome notice once and lose no writes', async () => {
+  const conn = fakeConnection();
+  let tick = 0;
+  const service = createDeveloperNoticeService(conn, {
+    now: () => new Date(Date.UTC(2026, 11, 12, 10, tick++))
+  });
+
+  const published = await Promise.all([
+    service.publish({ title: 'First', body: 'Concurrent 1', tag: 'Update' }),
+    service.publish({ title: 'Second', body: 'Concurrent 2', tag: 'Notes' }),
+    service.publish({ title: 'Third', body: 'Concurrent 3', tag: 'Alert' })
+  ]);
+  const feed = await service.read();
+  assert.equal(feed.items.length, 4);
+  for (const item of published) {
+    assert.ok(feed.items.some((entry) => entry.id === item.id));
+  }
+  assert.equal(feed.items.at(-1).id, DEFAULT_WELCOME_NOTICE.id);
+  assert.equal(await service.remove(''), false);
+  assert.equal(await service.remove('   '), false);
+  assert.equal(await service.remove(published[0].id), true);
+  assert.equal(await service.remove(published[0].id), false);
 });
 
 test('normalizeDeveloperNoticeInput and verifyDeveloperNoticeToken enforce strict bounds and secret checks', () => {

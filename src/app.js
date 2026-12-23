@@ -11,6 +11,7 @@ import { createHealthRouter } from './routes/health.routes.js';
 import { createCatalogueRouter } from './routes/catalogue.routes.js';
 import { createResultRouter } from './routes/result.routes.js';
 import { createAdminRouter } from './routes/admin.routes.js';
+import { createDriveClient, isDriveConfigured } from './services/gdrive.service.js';
 import { createCatalogueRateLimiter } from './services/catalogue-rate-limit.service.js';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware.js';
 
@@ -98,9 +99,11 @@ export function createApp(connection, auth, providers = {}, options = {}) {
       return next(error);
     }
   });
+  const env = options.env || process.env;
+  const sharedDriveClient = options.driveClient ?? (isDriveConfigured(env) ? createDriveClient(env) : null);
   app.use('/api/result', createResultRouter(options));
-  app.use('/api/admin', createAdminRouter(connection, options));
-  app.use('/api', createCatalogueRouter(connection, auth, options));
+  app.use('/api/admin', createAdminRouter(connection, { ...options, driveClient: sharedDriveClient, announcements }));
+  app.use('/api', createCatalogueRouter(connection, auth, { ...options, driveClient: sharedDriveClient }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -50,15 +50,16 @@ test('query helpers reject null/array queries safely and page 1 avoids redundant
   assert.equal(countCalls, 0);
   const fullPage = await service.listSubjects({ limit: '1' });
   assert.equal(fullPage.total, 1);
-  assert.equal(countCalls, 1);
+  assert.equal(countCalls, 0);
 });
 
-test('paginate skips countDocuments on partial page > 1 but checks when empty or full', async () => {
+test('listSubjects avoids countDocuments and excludes non-theory subjects before sorting and pagination', async () => {
   const connection = testConnection();
   const Subject = getSubjectModel(connection);
   for (let i = 1; i <= 3; i += 1) {
     await Subject.create({ name: `Subject ${i}`, code: `BCS50${i}`, branches: ['CSE'], semester: 5, syllabusVersion: '2024-25' });
   }
+  await Subject.create({ name: 'Database Lab', code: 'BCS551', branches: ['CSE'], semester: 5, syllabusVersion: '2024-25' });
   let countCalls = 0;
   const originalCount = Subject.countDocuments;
   Subject.countDocuments = async filter => {
@@ -67,17 +68,25 @@ test('paginate skips countDocuments on partial page > 1 but checks when empty or
   };
   const service = createCatalogueService(connection, { minSourceThreshold: false });
 
-  // Page 2 with limit 2 returns 1 item (< limit), so total = 2 + 1 = 3 without countDocuments.
+  // Unscoped pagination excludes non-theory subjects before slicing, so total is 3 across every page.
+  const page1 = await service.listSubjects({ page: '1', limit: '2' });
+  assert.equal(page1.items.length, 2);
+  assert.equal(page1.total, 3);
+  assert.equal(page1.page, 1);
+  assert.equal(page1.limit, 2);
+  assert.ok(page1.items.every(item => item.code !== 'BCS551'));
+  assert.equal(countCalls, 0);
+
   const partialPage2 = await service.listSubjects({ page: '2', limit: '2' });
   assert.equal(partialPage2.items.length, 1);
   assert.equal(partialPage2.total, 3);
+  assert.ok(partialPage2.items.every(item => item.code !== 'BCS551'));
   assert.equal(countCalls, 0);
 
-  // Page 3 with limit 2 returns 0 items, so countDocuments is required to get total = 3.
   const emptyPage3 = await service.listSubjects({ page: '3', limit: '2' });
   assert.equal(emptyPage3.items.length, 0);
   assert.equal(emptyPage3.total, 3);
-  assert.equal(countCalls, 1);
+  assert.equal(countCalls, 0);
 });
 
 test('listSources and scoped listSubjects use Material.aggregate with bounded $in pagination', async () => {

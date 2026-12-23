@@ -539,20 +539,24 @@ export async function syncDriveLibrary(connection, options = {}) {
 
   // Soft-archive missing Drive files ONLY on full tree scan with prune=true and zero errors/remaining.
   if (prune && !folderId && summary.remaining === 0 && summary.errors.length === 0) {
-    for (const mat of existingMaterials) {
-      if (mat.storageProvider === 'gdrive' && mat.driveFileId && mat.status !== 'archived' && !seenDriveIds.has(mat.driveFileId)) {
-        summary.archived++;
-        summary.changes.push({
-          action: 'archive',
-          id: String(mat._id),
-          driveFileId: mat.driveFileId,
-          drivePath: mat.drivePath,
-          title: mat.title
-        });
-        if (!dryRun) {
-          await Material.findOneAndUpdate({ _id: mat._id }, { $set: { status: 'archived' } }, { returnDocument: 'after' }).lean();
-        }
-      }
+    const toArchive = existingMaterials.filter(
+      mat => mat.storageProvider === 'gdrive' && mat.driveFileId && mat.status !== 'archived' && !seenDriveIds.has(mat.driveFileId)
+    );
+    for (const mat of toArchive) {
+      summary.archived++;
+      summary.changes.push({
+        action: 'archive',
+        id: String(mat._id),
+        driveFileId: mat.driveFileId,
+        drivePath: mat.drivePath,
+        title: mat.title
+      });
+    }
+    if (!dryRun && toArchive.length > 0) {
+      await Material.updateMany(
+        { _id: { $in: toArchive.map(mat => mat._id) } },
+        { $set: { status: 'archived' } }
+      );
     }
   }
 

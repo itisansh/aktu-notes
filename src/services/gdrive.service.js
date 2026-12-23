@@ -15,6 +15,68 @@ const DRIVE_READ_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 const PDF_MIME = 'application/pdf';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const TEMP_CACHE_MAX_BYTES = 96 * 1024 * 1024;
+const TRANSIENT_DRIVE_STATUSES = new Set([429, 500, 502, 503, 504]);
+const TOKEN_TIMEOUT_MS = 15_000;
+const MEDIA_HEADER_TIMEOUT_MS = 30_000;
+
+function sleepWithSignal(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal.reason || new Error('Aborted'));
+    };
+    if (signal) {
+      if (signal.aborted) return onAbort();
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+  });
+}
+
+function createTimeoutError() {
+  return new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+}
+
+async function fetchWithMediaHeaderTimeout(fetchImpl, url, init, headers, timeoutMs) {
+  if (!init.signal) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(createTimeoutError()), timeoutMs);
+    try {
+      return await fetchImpl(url, { ...init, headers, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Preserve exact init.signal reference equality when the caller supplies a signal,
+  // while still bounding header wait and clearing the timer before body streaming.
+  let timer;
+  let timedOut = false;
+  const fetchPromise = Promise.resolve().then(() => fetchImpl(url, { ...init, headers, signal: init.signal }));
+  try {
+    return await Promise.race([
+      fetchPromise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(createTimeoutError());
+        }, timeoutMs);
+      })
+    ]);
+  } catch (err) {
+    if (timedOut) {
+      fetchPromise
+        .then(lateRes => lateRes?.body?.cancel?.().catch(() => {}))
+        .catch(() => {});
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function base64Url(input) {
   return Buffer.from(input).toString('base64url');
@@ -118,7 +180,8 @@ export function createDriveClient(env = process.env, options = {}) {
     const res = await fetchImpl(OAUTH_TOKEN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body
+      body,
+      signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS)
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data?.access_token) {
@@ -139,18 +202,38 @@ export function createDriveClient(env = process.env, options = {}) {
   }
 
   async function driveFetch(url, init = {}) {
-    const timeout = String(url).includes('uploadType=') ? 120_000 : 25_000;
-    const useTimeout = !init.signal && !String(url).includes('alt=media');
-    async function request() {
+    const method = String(init.method || 'GET').toUpperCase();
+    const isMedia = String(url).includes('alt=media');
+    const isUpload = String(url).includes('uploadType=');
+    const timeoutMs = isUpload ? 120_000 : isMedia ? MEDIA_HEADER_TIMEOUT_MS : 25_000;
+    const maxAttempts = method === 'GET' ? 3 : 1;
+
+    const attemptOnce = async () => {
       const headers = new Headers(init.headers || {});
-      headers.set('Authorization', 'Bearer ' + await getAccessToken());
-      return fetchImpl(url, { ...init, headers, ...(useTimeout ? { signal: AbortSignal.timeout(timeout) } : {}) });
+      headers.set('Authorization', 'Bearer ' + (await getAccessToken()));
+      if (isMedia) {
+        return fetchWithMediaHeaderTimeout(fetchImpl, url, init, headers, timeoutMs);
+      }
+      const signal = init.signal || AbortSignal.timeout(timeoutMs);
+      return fetchImpl(url, { ...init, headers, signal });
+    };
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      let res = await attemptOnce();
+      if (res.status === 401) {
+        await res.body?.cancel?.().catch(() => {});
+        cachedToken = null;
+        tokenExpiresAt = 0;
+        res = await attemptOnce();
+      }
+      if (TRANSIENT_DRIVE_STATUSES.has(res.status) && attempt < maxAttempts) {
+        await res.body?.cancel?.().catch(() => {});
+        const backoffMs = Math.min(2_000, 250 * 2 ** (attempt - 1)) + Math.floor(Math.random() * 150);
+        await sleepWithSignal(backoffMs, init.signal);
+        continue;
+      }
+      return res;
     }
-    const res = await request();
-    if (res.status !== 401) return res;
-    cachedToken = null;
-    tokenExpiresAt = 0;
-    return request();
   }
 
   async function listFolderChildren(folderId) {
@@ -254,9 +337,20 @@ export function createDriveClient(env = process.env, options = {}) {
       `${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
       { headers, signal }
     );
-    if (res.status === 404) throw new HttpError(404, 'PDF unavailable');
-    if (res.status === 416) throw new HttpError(416, 'Requested range not satisfiable');
+    if (res.status === 404) {
+      await res.body?.cancel?.().catch(() => {});
+      throw new HttpError(404, 'PDF unavailable');
+    }
+    if (res.status === 416) {
+      await res.body?.cancel?.().catch(() => {});
+      throw new HttpError(416, 'Requested range not satisfiable');
+    }
+    if (res.status === 403 || res.status === 429) {
+      await res.body?.cancel?.().catch(() => {});
+      throw new HttpError(503, 'PDF temporarily rate-limited. Please try again in a moment.');
+    }
     if (!res.ok && res.status !== 206) {
+      await res.body?.cancel?.().catch(() => {});
       throw new HttpError(502, `Google Drive download failed (${res.status}).`);
     }
     return {

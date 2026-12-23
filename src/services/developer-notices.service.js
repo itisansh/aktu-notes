@@ -159,28 +159,46 @@ export function createDeveloperNoticeService(connection, { now = () => new Date(
       ...clean,
       createdAt
     };
-    const existing = await collection().findOne({ _id: 'feed' });
-    const current = Array.isArray(existing?.items) ? existing.items : [DEFAULT_WELCOME_NOTICE];
-    const items = [item, ...current].slice(0, MAX_DEVELOPER_NOTICES);
+    try {
+      await collection().updateOne(
+        { _id: 'feed' },
+        {
+          $setOnInsert: {
+            items: [DEFAULT_WELCOME_NOTICE],
+            lastUpdated: DEFAULT_WELCOME_NOTICE.createdAt
+          }
+        },
+        { upsert: true }
+      );
+    } catch (error) {
+      if (error?.code !== 11000) throw error;
+    }
     await collection().updateOne(
       { _id: 'feed' },
-      { $set: { items, lastUpdated: createdAt } },
-      { upsert: true }
+      {
+        $push: {
+          items: {
+            $each: [item],
+            $position: 0,
+            $slice: MAX_DEVELOPER_NOTICES
+          }
+        },
+        $set: { lastUpdated: createdAt }
+      }
     );
     return item;
   }
 
   async function remove(id) {
     if (typeof id !== 'string' || !id.trim()) return false;
-    const snapshot = await collection().findOne({ _id: 'feed' });
-    if (!snapshot || !Array.isArray(snapshot.items)) return false;
-    const filtered = snapshot.items.filter((item) => item.id !== id);
-    if (filtered.length === snapshot.items.length) return false;
-    await collection().updateOne(
-      { _id: 'feed' },
-      { $set: { items: filtered, lastUpdated: now().toISOString() } }
+    const res = await collection().updateOne(
+      { _id: 'feed', 'items.id': id },
+      {
+        $pull: { items: { id } },
+        $set: { lastUpdated: now().toISOString() }
+      }
     );
-    return true;
+    return Number(res?.modifiedCount) > 0;
   }
 
   return { read, publish, remove };
