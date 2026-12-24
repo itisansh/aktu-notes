@@ -2,7 +2,7 @@
 
 ## Static website
 
-The public landing page is in [`website/`](website/README.md) (React + Vite + Tailwind CSS), configured in `render.yaml` as the `aktu-notes-web` Render Static Site alongside the API. It includes an interactive phone preview, app information, privacy details, and direct links to the published Android APK release (`v1.0.1` in `website/src/data/siteData.js`; app source on this branch is `1.0.2`, Android `versionCode: 3`).
+The public landing page is in [`website/`](website/README.md) (React + Vite + Tailwind CSS), configured in `render.yaml` as the `aktu-notes-web` Render Static Site alongside the API. It includes an interactive phone preview, app information, privacy details, and direct links to the published Android APK release (`v1.0.3` in `website/src/data/siteData.js`; app source on this branch is `1.0.3`, Android `versionCode: 4`).
 
 Free study materials for university students. React Native (Expo SDK 55) app with a Node.js 24, Express 5 and Mongoose backend connected to MongoDB Atlas. Production storage uses Google Drive streaming (`STORAGE_MODE=gdrive`) with legacy Render persistent-disk support (`STORAGE_MODE=local`, `UPLOAD_DIR`) retained for existing local records and rollback. Catalogue, authentication, Drive sync, announcements, developer notices, AKTU results, native PDF reader, and app-private offline downloads are implemented.
 

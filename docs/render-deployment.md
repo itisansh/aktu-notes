@@ -73,7 +73,7 @@ Enter secrets privately in Render Environment; do not put them in Git or chat.
 | RESULT_NODOB_PROVIDER_URL | Optional HTTPS URL for pluggable No-DOB AKTU result provider |
 | RESULT_NODOB_PROVIDER_METHOD | Optional provider HTTP method: `POST` (default) or `GET` |
 | RESULT_NODOB_PROVIDER_TIMEOUT_MS | Optional provider timeout in ms (`1000`–`30000`, default `15000`) |
-| APP_LATEST_VERSION | Optional: latest mobile release semver (e.g. `1.0.2`) |
+| APP_LATEST_VERSION | Optional: latest mobile release semver (e.g. `1.0.3`) |
 | APP_MIN_VERSION | Optional: minimum supported semver before blocking update modal |
 | APP_APK_URL | Optional: HTTPS GitHub Release `.apk` asset URL |
 | APP_RELEASE_NOTES | Optional: short release summary shown in the in-app update prompt |

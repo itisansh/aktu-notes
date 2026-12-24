@@ -78,10 +78,10 @@ Returns public Android APK update metadata from backend environment variables (`
 **Response `200`:**
 ```json
 {
-  "latestVersion": "1.0.2",
+  "latestVersion": "1.0.3",
   "minSupportedVersion": "0.1.0",
-  "apkUrl": "https://github.com/itisansh/aktu-notes/releases/download/v1.0.2/AKTU-Notes-Free-v1.0.2.apk",
-  "releaseNotes": "Smaller APK, faster Browse tab, and 6-digit email verification."
+  "apkUrl": "https://github.com/itisansh/aktu-notes/releases/download/v1.0.3/aktu-notes-v1.0.3.apk",
+  "releaseNotes": "CSE notes and previous-year question papers for all four years, updated navigation and reader controls."
 }
 ```
 
