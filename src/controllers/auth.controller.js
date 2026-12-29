@@ -1,18 +1,18 @@
 import { toNodeHandler } from 'better-auth/node';
+import { resolveClientIp } from '../utils/clientIp.js';
 
 /**
  * Creates Express handlers for auth configuration, Better Auth endpoints, and the current session user.
  */
-export function createAuthController(auth, providers = {}) {
+export function createAuthController(auth, providers = {}, env = process.env) {
   const authHandler = toNodeHandler(auth);
   return {
     getAuthConfig: (_req, res) => res.json(providers),
     handleAuth: (req, res) => {
-      // Overwrite any client-supplied internal IP header using Express's trust-proxy req.ip
-      // so multi-hop X-Forwarded-For headers resolve per-client instead of sharing one bucket.
       delete req.headers['x-resolved-client-ip'];
-      if (req.ip) {
-        req.headers['x-resolved-client-ip'] = req.ip;
+      const clientIp = resolveClientIp(req, env);
+      if (clientIp && clientIp !== 'unknown') {
+        req.headers['x-resolved-client-ip'] = clientIp;
       }
       return authHandler(req, res);
     },

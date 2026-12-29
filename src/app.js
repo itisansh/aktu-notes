@@ -1,4 +1,5 @@
-import { appUpdateInfo } from './services/app-update.service.js';
+import compression from 'compression';
+import { appConfigInfo, appUpdateInfo } from './services/app-update.service.js';
 import express from 'express';
 import { createAnnouncementService } from './services/announcements.service.js';
 import {
@@ -42,16 +43,27 @@ export function createApp(connection, auth, providers = {}, options = {}) {
     }
     next();
   });
+  app.use(compression({
+    filter: (req, res) => {
+      const type = String(res.getHeader('Content-Type') || '').toLowerCase();
+      if (type.includes('application/pdf') || type.startsWith('image/')) return false;
+      return compression.filter(req, res);
+    }
+  }));
 
   if (auth) {
-    app.use('/api', createAuthRouter(auth, providers));
+    app.use('/api', createAuthRouter(auth, providers, options.env));
   }
   app.use('/', createHealthRouter(connection, options));
+  app.get('/api/app-config', (_req, res) => {
+    res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=300');
+    res.json(appConfigInfo(options.env));
+  });
   const announcements = options.announcements || createAnnouncementService(connection, options.env ? { env: options.env } : undefined);
   app.locals.announcements = announcements;
   app.get('/api/announcements', async (_req, res, next) => {
     try {
-      res.set('Cache-Control', 'public, max-age=60');
+      res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
       res.json(await announcements.read());
     } catch (error) { next(error); }
   });
@@ -68,7 +80,7 @@ export function createApp(connection, auth, providers = {}, options = {}) {
   });
   app.get('/api/developer-notices', async (_req, res, next) => {
     try {
-      res.set('Cache-Control', 'public, max-age=30');
+      res.set('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=300');
       res.json(releaseFeed(await developerNotices.read(), appUpdateInfo(options.env).latestVersion));
     } catch (error) { next(error); }
   });

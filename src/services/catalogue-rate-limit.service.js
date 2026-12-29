@@ -1,3 +1,5 @@
+import { resolveClientIp } from '../utils/clientIp.js';
+
 const DEFAULT_MAX_KEYS = 5_000;
 
 function pruneTimestamps(list, cutoff) {
@@ -14,19 +16,17 @@ function secondsUntilWindowOpens(timestamps, windowMs, now) {
   return Math.max(1, Math.ceil(remainingMs / 1000));
 }
 
-function getClientIp(req) {
-  return String(req?.ip || req?.socket?.remoteAddress || 'unknown');
-}
-
 /**
- * Creates a memory-bounded sliding-window per-IP rate limiter middleware.
- * Bypasses enforcement when NODE_ENV === 'test' unless enforceInTest is true.
+ * Creates a memory-bounded sliding-window rate limiter middleware.
+ * Supports custom keyGenerator (e.g. user:<id> vs guest:<ip>) and Cloudflare-safe IP resolution.
  */
 export function createCatalogueRateLimiter({
   windowMs,
   max,
   maxKeys = DEFAULT_MAX_KEYS,
-  enforceInTest = false
+  enforceInTest = false,
+  keyGenerator,
+  env = process.env
 } = {}) {
   const buckets = new Map();
 
@@ -36,7 +36,9 @@ export function createCatalogueRateLimiter({
     }
 
     const now = Date.now();
-    const key = getClientIp(req);
+    const key = typeof keyGenerator === 'function'
+      ? String(keyGenerator(req) || 'unknown')
+      : resolveClientIp(req, env);
     const pruned = pruneTimestamps(buckets.get(key) || [], now - windowMs);
 
     if (pruned.length === 0) {

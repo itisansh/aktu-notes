@@ -497,8 +497,14 @@ export function createDriveClient(env = process.env, options = {}) {
     return res.json();
   }
 
+  function invalidateToken() {
+    cachedToken = null;
+    tokenExpiresAt = 0;
+  }
+
   return {
     getAccessToken,
+    invalidateToken,
     listFolderChildren,
     listDriveTree,
     getFileStream,

@@ -3,6 +3,7 @@ import { createAktuNoDobProvider, ResultProviderError } from '../services/aktu-n
 import { parseRollNo } from '../services/result-calc.service.js';
 import { writeResultPdfToTempFile } from '../services/result-pdf.service.js';
 import { createResultGuard } from '../services/result-rate-limit.service.js';
+import { resolveClientIp } from '../utils/clientIp.js';
 
 function sendProviderError(res, error) {
   if (error instanceof ResultProviderError) {
@@ -62,7 +63,7 @@ export function createResultController(options = {}) {
       }
 
       const cached = guard.getCachedResult(rollNo);
-      const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
+      const clientIp = resolveClientIp(req, env);
       const limit = guard.checkLookupLimit(clientIp, rollNo, { isCached: Boolean(cached) });
       if (!limit.allowed) {
         res.set('Retry-After', String(limit.retryAfterSeconds));
@@ -95,7 +96,7 @@ export function createResultController(options = {}) {
         });
       }
 
-      const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
+      const clientIp = resolveClientIp(req, env);
       const limit = guard.checkPdfLimit(clientIp, rollNo);
       if (!limit.allowed) {
         res.set('Retry-After', String(limit.retryAfterSeconds));

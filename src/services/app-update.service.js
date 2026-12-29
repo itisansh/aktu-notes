@@ -56,3 +56,29 @@ export function appUpdateInfo(env = process.env) {
     releaseNotes
   };
 }
+
+/**
+ * Returns public remote configuration flags and cache limits for mobile clients.
+ */
+export function appConfigInfo(env = process.env) {
+  const update = appUpdateInfo(env);
+  const usePresignedUrls = String(env.APP_USE_PRESIGNED_URLS || '').trim().toLowerCase() === 'true';
+  return {
+    minSupportedVersion: update.minSupportedVersion || '1.0.3',
+    latestVersion: update.latestVersion || '1.0.3',
+    updateBanner: {
+      enabled: Boolean(update.latestVersion && update.apkUrl),
+      message: update.releaseNotes || '',
+      url: update.apkUrl || ''
+    },
+    cache: {
+      maxFiles: 25,
+      maxBytes: 250 * 1024 * 1024
+    },
+    features: {
+      noDobResultEnabled: Boolean(String(env.RESULT_NODOB_PROVIDER_URL || '').trim()),
+      guestPyqPreviewPrefetch: 1,
+      usePresignedUrls
+    }
+  };
+}

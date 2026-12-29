@@ -1,0 +1,16 @@
+name = "aktu-notes-pdf-edge"
+main = "src/index.js"
+compatibility_date = "2026-12-29"
+
+# Workers Custom Domain auto-issues a free SSL cert for 2nd-level api.aktunotes.itsansh.xyz
+routes = [
+  { pattern = "api.aktunotes.itsansh.xyz", custom_domain = true }
+]
+
+[vars]
+# Replace with your exact raw Render URL (never api.aktunotes.itsansh.xyz)
+RENDER_ORIGIN = "https://aktu-notes-api.onrender.com"
+
+# Keep Render Free awake during student hours: 01:00-20:59 UTC = 6:30 AM-2:20 AM IST (~620h/mo < 750h cap)
+[triggers]
+crons = ["*/12 1-20 * * *"]
