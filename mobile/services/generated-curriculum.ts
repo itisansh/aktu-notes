@@ -91,7 +91,7 @@ export const GENERATED_SYLLABUS_SUBJECTS: readonly GeneratedSyllabusSubjectEntry
     syllabusVersion: '2026-27',
     shortName: 'ECE',
     branches: ['CSE'],
-    aliases: ['Electronics Engineering', 'Electronics', 'ECE'],
+    aliases: ['Electronics', 'ECE'],
     units: {
       '1': 'Diodes and Power Supply Circuits',
       '2': 'Transistors as Switches and Amplifiers',
@@ -349,7 +349,7 @@ export const GENERATED_SYLLABUS_SUBJECTS: readonly GeneratedSyllabusSubjectEntry
     syllabusVersion: '2026-27',
     shortName: 'ECE',
     branches: ['CSE'],
-    aliases: ['Electronics Engineering', 'Electronics', 'ECE'],
+    aliases: ['Electronics', 'ECE'],
     units: {
       '1': 'Diodes and Power Supply Circuits',
       '2': 'Transistors as Switches and Amplifiers',

@@ -952,30 +952,58 @@ test('streamDrivePdf keeps streaming if req finishes before body and aborts upst
   }
 });
 
-test('parseDrivePath distinguishes same-session multi-scheme PYQs by paperCode and title', () => {
+test('parseDrivePath distinguishes same-session multi-scheme PYQs and maps KCS052 to Web Designing', () => {
   const kcs052 = parseDrivePath(
-    'B.Tech/CSE/PYQs/3rd Year/Sem 5/Web Technology (BCS502)/KCS052-2022-23.pdf'
+    'B.Tech/CSE/PYQs/3rd Year/Sem 5/Web Designing (KCS052)/KCS052-2022-23.pdf'
   );
-  const kit501 = parseDrivePath(
-    'B.Tech/CSE/PYQs/3rd Year/Sem 5/Web Technology (BCS502)/KIT501-2022-23.pdf'
+  const kcs602 = parseDrivePath(
+    'B.Tech/CSE/PYQs/3rd Year/Sem 5/Web Technology (BCS502)/e 22-23 WEB-TECHNOLOGY-KCS-602.pdf'
+  );
+  const bcs502 = parseDrivePath(
+    'B.Tech/CSE/PYQs/3rd Year/Sem 5/Web Technology (BCS502)/BCS502-2022-23.pdf'
   );
 
   assert.equal(kcs052.type, 'pyq');
-  assert.equal(kit501.type, 'pyq');
-  assert.equal(kcs052.subject.code, 'BCS502');
-  assert.equal(kit501.subject.code, 'BCS502');
-  assert.equal(kcs052.subject.shortName, 'WT');
-  assert.equal(kit501.subject.shortName, 'WT');
+  assert.equal(kcs052.subject.code, 'KCS052');
+  assert.equal(kcs052.subject.name, 'Web Designing');
+  assert.equal(kcs052.subject.shortName, 'WD');
   assert.equal(kcs052.examSession, '2022-23');
-  assert.equal(kit501.examSession, '2022-23');
   assert.equal(kcs052.paperCode, 'KCS052');
-  assert.equal(kit501.paperCode, 'KIT501');
-  assert.notEqual(kcs052.paperCode, kit501.paperCode);
   assert.equal(kcs052.examParity, 'Odd');
-  assert.equal(kit501.examParity, 'Odd');
-  assert.equal(kcs052.title, 'WT — KCS052 2022-23 (Odd) [PYQ]');
-  assert.equal(kit501.title, 'WT — KIT501 2022-23 (Odd) [PYQ]');
-  assert.notEqual(kcs052.title, kit501.title);
+  assert.equal(kcs052.title, 'WD — KCS052 2022-23 (Odd) [PYQ]');
+
+  assert.equal(kcs602.type, 'pyq');
+  assert.equal(bcs502.type, 'pyq');
+  assert.equal(kcs602.subject.code, 'BCS502');
+  assert.equal(bcs502.subject.code, 'BCS502');
+  assert.equal(kcs602.subject.shortName, 'WT');
+  assert.equal(bcs502.subject.shortName, 'WT');
+  assert.equal(kcs602.examSession, '2022-23');
+  assert.equal(bcs502.examSession, '2022-23');
+  assert.equal(kcs602.paperCode, 'KCS602');
+  assert.equal(bcs502.paperCode, 'BCS502');
+  assert.notEqual(kcs602.paperCode, bcs502.paperCode);
+  assert.equal(kcs602.examParity, 'Even');
+  assert.equal(bcs502.examParity, 'Odd');
+  assert.equal(kcs602.title, 'WT — KCS602 2022-23 (Even) [PYQ]');
+  assert.equal(bcs502.title, 'WT — BCS502 2022-23 (Odd) [PYQ]');
+  assert.notEqual(kcs602.title, bcs502.title);
+
+  // Guard against BOE309/BOE409 -> AEC101A alias collision (with or without explicit code)
+  const eeSem3 = parseDrivePath('B.Tech/CSE/Notes/2nd Year/Sem 3/Electronics Engineering/Multi Atoms/Notes/Notes_Final.pdf');
+  const eeSem4 = parseDrivePath('B.Tech/CSE/Notes/2nd Year/Sem 4/Electronics Engineering/Multi Atoms/Notes/Notes_Final.pdf');
+  assert.equal(eeSem3.subject.code, 'BOE309');
+  assert.equal(eeSem4.subject.code, 'BOE409');
+  assert.equal(eeSem3.unit, 'ALL');
+  assert.equal(eeSem4.unit, 'ALL');
+
+  // Guard: OneShot always renders with a space in title and Final resolves to unit ALL
+  const finalNote = parseDrivePath('B.Tech/CSE/Notes/4th Year/Sem 7/Cloud Computing (BCS071)/University Academy/Handwritten/BCS071_Cloud_Computing_Notes_Final.pdf');
+  assert.equal(finalNote.unit, 'ALL');
+  const oneShotNote = parseDrivePath('B.Tech/CSE/Notes/3rd Year/Sem 5/Web Technology (BCS502)/EIOV/Notes/OneShot/BCS502_OneShot_Unit1.pdf');
+  assert.equal(oneShotNote.isOneShot, true);
+  assert.ok(oneShotNote.title.includes('One Shot'));
+  assert.ok(!/oneshot/i.test(oneShotNote.title));
 
   const wtOdd = parseDrivePath(
     'B.Tech/CSE/PYQs/3rd Year/Sem 5/Web Technology (BCS502)/o25-26-BCS502.pdf'

@@ -309,13 +309,27 @@ export function parseSubjectFolderSegment(segment, subjects, semester, defaults 
       entries.find((item) => normalizeCodeKey(item.code) === normalizedRawCode)
     : null;
 
+  const rawNameLower = rawName.toLowerCase();
+  const isExactName = (item) =>
+    item.name?.toLowerCase() === rawNameLower ||
+    (item.name && sanitizeFolderSegment(item.name).toLowerCase() === rawNameLower);
+
+  const isBlockedAliasCollision = (item) =>
+    (normalizedRawCode === 'BOE309' || normalizedRawCode === 'BOE409' || normalizedRawCode === 'KOE038' || normalizedRawCode === 'KOE048') &&
+    /^AEC[12]01A$/i.test(String(item.code || ''));
+
+  const filteredEntries = entries.filter((item) => !isBlockedAliasCollision(item));
   const lookup =
     directMatch ||
     exactCodeMatch ||
-    entries.find(
+    (!rawCode
+      ? filteredEntries.find((item) => Number(item.semester) === Number(semester) && isExactName(item)) ||
+        filteredEntries.find((item) => isExactName(item))
+      : null) ||
+    filteredEntries.find(
       (item) => Number(item.semester) === Number(semester) && matchesSubjectEntry(item, { rawName, rawCode, trimmed }, extraCurriculum)
     ) ||
-    entries.find((item) => matchesSubjectEntry(item, { rawName, rawCode, trimmed }, extraCurriculum));
+    filteredEntries.find((item) => matchesSubjectEntry(item, { rawName, rawCode, trimmed }, extraCurriculum));
 
   const name = lookup?.name || rawName;
   const code = (lookup?.code || rawCode || '').toUpperCase();
@@ -398,7 +412,7 @@ function extractUnit(value) {
   if (match) return match[1];
   if (
     isOneShotText(trimmed) ||
-    /(?:^|[^a-z0-9])(?:numericals|important[\s_-]*questions?|formulas?)(?:$|[^a-z0-9])/i.test(raw)
+    /(?:^|[^a-z0-9])(?:final|numericals|important[\s_-]*questions?|formulas?)(?:$|[^a-z0-9])/i.test(raw)
   ) {
     return 'ALL';
   }

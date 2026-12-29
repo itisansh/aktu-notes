@@ -478,39 +478,39 @@ test('PYQ labels avoid duplicate PYQ/session in v1.0.1 and v1.0.2, keep exam yea
   }
 
   // Same-session multi-scheme PYQs under BCS502 must render visually distinct labels in subject view.
-  const kcs052 = {
-    title: 'WT — KCS052 2022-23 (Odd) [PYQ]',
+  const bcs502 = {
+    title: 'WT — BCS502 2022-23 (Odd) [PYQ]',
     source: 'AKTU',
     type: 'pyq',
     examSession: '2022-23',
     examParity: 'Odd',
-    paperCode: 'KCS052',
+    paperCode: 'BCS502',
     semester: 5
   };
-  const kit501 = {
-    title: 'WT — KIT501 2022-23 (Odd) [PYQ]',
+  const kcs602 = {
+    title: 'WT — KCS602 2022-23 (Even) [PYQ]',
     source: 'AKTU',
     type: 'pyq',
     examSession: '2022-23',
-    examParity: 'Odd',
-    paperCode: 'KIT501',
+    examParity: 'Even',
+    paperCode: 'KCS602',
     semester: 5
   };
-  const labelKcs = formatSimpleMaterialTitle(kcs052, {
+  const labelBcs = formatSimpleMaterialTitle(bcs502, {
     subjectName: 'Web Technology',
     subjectCode: 'BCS502',
     subjectShortName: 'WT',
     inSubjectView: true
   });
-  const labelKit = formatSimpleMaterialTitle(kit501, {
+  const labelKcs = formatSimpleMaterialTitle(kcs602, {
     subjectName: 'Web Technology',
     subjectCode: 'BCS502',
     subjectShortName: 'WT',
     inSubjectView: true
   });
-  assert.equal(labelKcs, '2022-23 (Odd) · KCS052');
-  assert.equal(labelKit, '2022-23 (Odd) · KIT501');
-  assert.notEqual(labelKcs, labelKit);
+  assert.equal(labelBcs, '2022-23 (Odd) · BCS502');
+  assert.equal(labelKcs, '2022-23 (Even) · KCS602');
+  assert.notEqual(labelBcs, labelKcs);
 });
 
 test('syllabus titles format uniformly across years while preserving raw title for long press', () => {

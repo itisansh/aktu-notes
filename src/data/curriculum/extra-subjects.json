@@ -61,12 +61,12 @@
       "BME201"
     ],
     "BCAI501": [
-      "KOT063",
-      "KDS071"
+      "KOT063"
     ],
     "BCAM051": [
       "KCS713",
-      "KOE081"
+      "KOE081",
+      "KML051"
     ],
     "BCS051": [
       "KIT051"
@@ -84,7 +84,6 @@
       "KOE093"
     ],
     "BCS502": [
-      "KCS052",
       "KCS602"
     ],
     "BCS061": [
@@ -1107,6 +1106,21 @@
       "branches": [
         "CSE"
       ]
+    },
+    {
+      "code": "KCS052",
+      "name": "Web Designing",
+      "shortName": "WD",
+      "aliases": [
+        "WD",
+        "Web Designing"
+      ],
+      "semester": 5,
+      "syllabusVersion": "2022-23",
+      "branches": [
+        "CSE"
+      ],
+      "discontinued": true
     },
     {
       "code": "KCS072",
