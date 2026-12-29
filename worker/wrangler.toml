@@ -1,6 +1,7 @@
 name = "aktu-notes-pdf-edge"
 main = "src/index.js"
 compatibility_date = "2026-12-29"
+workers_dev = false
 
 # Workers Custom Domain auto-issues a free SSL cert for 2nd-level api.aktunotes.itsansh.xyz
 routes = [
